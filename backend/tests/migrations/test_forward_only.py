@@ -53,6 +53,8 @@ COLUMNS_ADDED_AFTER_0003 = (
     ("studies", "time_step_minutes"),
     ("studies", "min_duration_minutes"),
     ("studies", "report_mode"),
+    ("studies", "allow_template_copy"),
+    ("studies", "study_text_proxy_handoff"),
     ("day_labels", "display_names"),
     ("study_participants", "study_submitted_at"),
     ("study_participants", "display_name"),
