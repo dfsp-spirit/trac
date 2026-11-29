@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>mount: stage machine proxy handoff</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module">
+      import { context } from './fixture.js';
+      import { createStageMachine } from '/src/js/ui/stageMachine.js';
+
+      const { root, t } = await context('en');
+      const host = document.createElement('div');
+      const chrome = document.createElement('div');
+      root.append(host, chrome);
+
+      const routes = {
+        diary: 'diary',
+        consent: 'consent',
+        instructions: 'instructions',
+        tasks: 'tasks',
+        done: 'thanks',
+        unavailable: 'unavailable',
+      };
+      const router = {
+        settle: (stage) => routes[stage] || 'unavailable',
+        requested: () => null,
+        go: () => {},
+        returnUrl: () => null,
+      };
+
+      const sessions = [
+        {
+          stage: 'diary',
+          study_name: 'Fixture study',
+          study_text_proxy_handoff: null,
+          allow_template_copy: true,
+          proxy: {
+            active: {
+              participant_id: 'c1',
+              display_name: 'Ada',
+              index: 1,
+              total: 2,
+              has_entries: false,
+            },
+            finished_count: 0,
+            total: 2,
+            previous_child: null,
+            copy_source: null,
+          },
+        },
+        {
+          stage: 'diary',
+          study_name: 'Fixture study',
+          study_text_proxy_handoff: null,
+          allow_template_copy: true,
+          proxy: {
+            active: {
+              participant_id: 'c2',
+              display_name: 'Bo',
+              index: 2,
+              total: 2,
+              has_entries: false,
+            },
+            finished_count: 1,
+            total: 2,
+            previous_child: { participant_id: 'c1', display_name: 'Ada', index: 1 },
+            copy_source: { participant_id: 'c1', display_name: 'Ada', index: 1 },
+          },
+        },
+      ];
+
+      let index = 0;
+      let copied = false;
+      window.__enters = [];
+      const api = {
+        getStudyConfig: async () => sessions[index],
+        giveConsent: async () => ({ stage: 'diary' }),
+        completeInstructions: async () => ({ stage: 'diary' }),
+        copyPreviousQuestionnaire: async () => {
+          copied = true;
+          return { copied: 3 };
+        },
+      };
+      const machine = createStageMachine({
+        router,
+        host,
+        diaryChrome: [chrome],
+        t,
+        api,
+        getLanguage: () => 'en',
+        onEnterDiary: ({ reset }) => window.__enters.push(reset),
+        onSession: () => {},
+      });
+      window.__copied = () => copied;
+      window.__hostHidden = () => host.hidden;
+      window.__next = () => {
+        index = 1;
+        return machine.refresh();
+      };
+      machine.show(sessions[0]);
+    </script>
+  </body>
+</html>

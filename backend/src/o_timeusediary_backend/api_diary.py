@@ -854,6 +854,14 @@ def copy_previous_questionnaire(
         )
 
     study = context.study
+    if not study.allow_template_copy:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "template_copy.disabled",
+                "message": "Copying a questionnaire is not available for this study.",
+            },
+        )
     target_id = context.study_participant.participant_id
 
     if _activity_rows(session, study, target_id):

@@ -157,6 +157,7 @@ async def test_get_study_texts_returns_values_and_field_metadata(
     field_keys = {field["key"] for field in payload["fields"]}
     assert "description" in field_keys
     assert "study_text_consent" in field_keys
+    assert "study_text_proxy_handoff" in field_keys
     assert "inactivity_page_custom_text" in field_keys
 
 

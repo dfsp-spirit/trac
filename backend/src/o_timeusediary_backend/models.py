@@ -63,6 +63,10 @@ class Study(SQLModel, table=True):
     # longer protocol. A diary-only study does not need it, and a button that
     # ends the study must never appear by accident.
     allow_skip_timeuse: bool = Field(default=False)
+    # Proxy studies only: offer the previous child's diary as a starting point
+    # between two questionnaires. Default on; the handoff page itself is always
+    # shown, with or without the copy option.
+    allow_template_copy: bool = Field(default=True)
     require_diary_before_external_tasks: bool = Field(default=False)
     default_language: str = Field(default="en", sa_type=String(32))
     study_text_intro: Optional[Dict[str, str]] = Field(
@@ -87,6 +91,11 @@ class Study(SQLModel, table=True):
     # instructions page. When unset, the frontend keeps its localized
     # `instructions.welcomeTitle` default.
     study_text_instructions_title: Optional[Dict[str, str]] = Field(
+        default=None, sa_column=Column(JSON, nullable=True)
+    )
+    # Proxy studies only: the page between two children's questionnaires.
+    # Placeholders: {previous_child}, {next_child}.
+    study_text_proxy_handoff: Optional[Dict[str, str]] = Field(
         default=None, sa_column=Column(JSON, nullable=True)
     )
     activities_json_url: str = Field(sa_type=String(2048))

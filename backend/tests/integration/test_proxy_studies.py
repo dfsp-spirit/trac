@@ -72,6 +72,8 @@ def _study_config(
     *,
     require_diary_before_external_tasks: bool = False,
     external_tasks: list[dict] | None = None,
+    allow_template_copy: bool = True,
+    study_text_proxy_handoff: dict | None = None,
 ) -> dict:
     study = {
         "name": f"Proxy {name_short}",
@@ -80,6 +82,7 @@ def _study_config(
         "allow_unlisted_participants": False,
         "is_listed_publicly": False,
         "allow_skip_timeuse": True,
+        "allow_template_copy": allow_template_copy,
         "default_language": "en",
         "supported_languages": ["en"],
         "day_labels": [
@@ -97,6 +100,8 @@ def _study_config(
     }
     if external_tasks is not None:
         study["external_tasks"] = external_tasks
+    if study_text_proxy_handoff is not None:
+        study["study_text_proxy_handoff"] = study_text_proxy_handoff
     return {"studies": [study]}
 
 
@@ -105,6 +110,8 @@ async def _create_proxy_study(
     *,
     require_diary_before_external_tasks: bool = False,
     external_tasks: list[dict] | None = None,
+    allow_template_copy: bool = True,
+    study_text_proxy_handoff: dict | None = None,
 ) -> str:
     name_short = f"it_proxy_{uuid.uuid4().hex[:8]}"
     response = await client.post(
@@ -119,6 +126,8 @@ async def _create_proxy_study(
                         name_short,
                         require_diary_before_external_tasks=require_diary_before_external_tasks,
                         external_tasks=external_tasks,
+                        allow_template_copy=allow_template_copy,
+                        study_text_proxy_handoff=study_text_proxy_handoff,
                     )
                 ).encode("utf-8"),
                 "application/json",
@@ -827,3 +836,88 @@ async def test_reseed_refuses_a_proxy_child():
         )
         assert allowed.status_code == 200, allowed.text
         assert allowed.json()["assignment_count"] == 0
+
+
+@pytest.mark.asyncio
+async def test_proxy_handoff_payload_names_the_previous_child_and_offers_copy():
+    async with httpx.AsyncClient() as client:
+        study = await _create_proxy_study(client)
+        await _upload_roster(
+            client,
+            study,
+            _roster("p1", [("c1", "Ada"), ("c2", "Bo")], _deadline()),
+        )
+
+        first = (await _study_config_payload(client, study, "p1")).json()
+        assert first["allow_template_copy"] is True
+        assert first["proxy"]["active"]["participant_id"] == "c1"
+        assert first["proxy"]["active"]["has_entries"] is False
+        assert first["proxy"]["previous_child"] is None
+        assert first["proxy"]["copy_source"] is None
+
+        await _fill_one_day(client, study, "p1")
+        submitted = await client.post(
+            f"{BASE_URL}/api/studies/{study}/participants/p1/diary/submit"
+        )
+        assert submitted.status_code == 200, submitted.text
+
+        second = (await _study_config_payload(client, study, "p1")).json()
+        assert second["proxy"]["active"]["participant_id"] == "c2"
+        assert second["proxy"]["active"]["has_entries"] is False
+        assert second["proxy"]["finished_count"] == 1
+        assert second["proxy"]["previous_child"]["participant_id"] == "c1"
+        assert second["proxy"]["previous_child"]["display_name"] == "Ada"
+        assert second["proxy"]["copy_source"]["participant_id"] == "c1"
+        assert second["proxy"]["copy_source"]["display_name"] == "Ada"
+
+
+@pytest.mark.asyncio
+async def test_proxy_handoff_copy_can_be_disabled():
+    async with httpx.AsyncClient() as client:
+        study = await _create_proxy_study(client, allow_template_copy=False)
+        await _upload_roster(
+            client,
+            study,
+            _roster("p1", [("c1", "Ada"), ("c2", "Bo")], _deadline()),
+        )
+        await _fill_one_day(client, study, "p1")
+        submitted = await client.post(
+            f"{BASE_URL}/api/studies/{study}/participants/p1/diary/submit"
+        )
+        assert submitted.status_code == 200, submitted.text
+
+        payload = (await _study_config_payload(client, study, "p1")).json()
+        assert payload["allow_template_copy"] is False
+        assert payload["proxy"]["previous_child"]["participant_id"] == "c1"
+        assert payload["proxy"]["copy_source"] is None
+
+        copy = await client.post(
+            f"{BASE_URL}/api/studies/{study}/participants/p1/template-copy"
+        )
+        assert copy.status_code == 403, copy.text
+        assert copy.json()["detail"]["code"] == "template_copy.disabled"
+
+
+@pytest.mark.asyncio
+async def test_proxy_handoff_text_is_sent_and_exported():
+    async with httpx.AsyncClient() as client:
+        text = "Between {previous_child} and {next_child}."
+        study = await _create_proxy_study(
+            client, study_text_proxy_handoff={"en": text}
+        )
+        await _upload_roster(
+            client, study, _roster("p1", [("c1", "Ada")], _deadline())
+        )
+
+        payload = (await _study_config_payload(client, study, "p1")).json()
+        assert payload["study_text_proxy_handoff"] == text
+
+        export = await client.get(
+            f"{BASE_URL}/api/admin/export/studies-runtime-config",
+            params={"study_name": study},
+            auth=ADMIN_AUTH,
+        )
+        assert export.status_code == 200, export.text
+        exported = export.json()["studies_config"]["studies"][0]
+        assert exported["study_text_proxy_handoff"] == {"en": text}
+        assert exported["allow_template_copy"] is True

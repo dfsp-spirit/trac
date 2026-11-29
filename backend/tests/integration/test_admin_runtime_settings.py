@@ -325,3 +325,33 @@ async def test_runtime_settings_rejects_unknown_and_negative_values():
         assert empty.status_code == 400
 
         await _delete_study(client, name_short)
+
+
+@pytest.mark.asyncio
+async def test_runtime_settings_can_toggle_template_copy():
+    name_short = f"it_runtime_{uuid.uuid4().hex[:8]}"
+
+    async with httpx.AsyncClient() as client:
+        await _import_study(client, _study_payload(name_short))
+        url = f"{BASE_URL}/api/admin/studies/{name_short}/runtime-settings"
+
+        response = await client.patch(
+            url,
+            json={"allow_template_copy": False},
+            auth=ADMIN_AUTH,
+        )
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["changed"] == ["allow_template_copy"]
+        assert body["settings"]["allow_template_copy"] is False
+
+        export = await client.get(
+            f"{BASE_URL}/api/admin/export/studies-runtime-config",
+            params={"study_name": name_short},
+            auth=ADMIN_AUTH,
+        )
+        assert export.status_code == 200, export.text
+        exported = export.json()["studies_config"]["studies"][0]
+        assert exported["allow_template_copy"] is False
+
+        await _delete_study(client, name_short)

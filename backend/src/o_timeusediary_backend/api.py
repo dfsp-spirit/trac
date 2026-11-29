@@ -3049,6 +3049,7 @@ class UpdateStudyCollectionWindowRequest(BaseModel):
 STUDY_RUNTIME_SETTING_FIELDS = (
     "require_consent",
     "allow_skip_timeuse",
+    "allow_template_copy",
     "num_recent_activities_shown",
     "time_step_minutes",
     "min_duration_minutes",
@@ -3069,6 +3070,7 @@ class UpdateStudyRuntimeSettingsRequest(BaseModel):
 
     require_consent: Optional[bool] = None
     allow_skip_timeuse: Optional[bool] = None
+    allow_template_copy: Optional[bool] = None
     num_recent_activities_shown: Optional[int] = Field(default=None, ge=0)
     time_step_minutes: Optional[int] = Field(default=None, ge=1)
     min_duration_minutes: Optional[int] = Field(default=None, ge=1)
@@ -3138,6 +3140,7 @@ class ImportStudiesConfigStudy(BaseModel):
     activities_json_files: Optional[Dict[str, str]] = None
     require_consent: bool = False
     allow_skip_timeuse: bool = True
+    allow_template_copy: bool = True
     is_paused: bool = False
     require_diary_before_external_tasks: bool = False
     external_tasks: List[CfgFileExternalTask] = Field(default_factory=list)
@@ -3148,6 +3151,7 @@ class ImportStudiesConfigStudy(BaseModel):
     study_text_consent: Optional[Dict[str, str]] = None
     study_text_instructions: Optional[Dict[str, str]] = None
     study_text_instructions_title: Optional[Dict[str, str]] = None
+    study_text_proxy_handoff: Optional[Dict[str, str]] = None
     data_collection_start: datetime
     data_collection_end: datetime
     # Where the reporting day starts (D26). 0 = midnight; 240 keeps the legacy
@@ -4334,6 +4338,7 @@ def _create_study_from_import_payload(
         is_listed_publicly=study_payload.is_listed_publicly,
         require_consent=study_payload.require_consent,
         allow_skip_timeuse=study_payload.allow_skip_timeuse,
+        allow_template_copy=study_payload.allow_template_copy,
         is_paused=study_payload.is_paused,
         require_diary_before_external_tasks=study_payload.require_diary_before_external_tasks,
         default_language=default_language,
@@ -4347,6 +4352,7 @@ def _create_study_from_import_payload(
         study_text_consent=study_payload.study_text_consent,
         study_text_instructions=study_payload.study_text_instructions,
         study_text_instructions_title=study_payload.study_text_instructions_title,
+        study_text_proxy_handoff=study_payload.study_text_proxy_handoff,
         activities_json_url=f"db_blob://{study_payload.name_short}/{default_language}",
         data_collection_start=study_payload.data_collection_start,
         data_collection_end=study_payload.data_collection_end,
@@ -5546,6 +5552,7 @@ async def export_runtime_studies_config(
                 "is_listed_publicly": study.is_listed_publicly,
                 "require_consent": study.require_consent,
                 "allow_skip_timeuse": study.allow_skip_timeuse,
+                "allow_template_copy": study.allow_template_copy,
                 "is_paused": study.is_paused,
                 "require_diary_before_external_tasks": study.require_diary_before_external_tasks,
                 "save_browser_identification": study.save_browser_identification,
@@ -5621,6 +5628,7 @@ async def export_runtime_studies_config(
                 "study_text_consent": study.study_text_consent,
                 "study_text_instructions": study.study_text_instructions,
                 "study_text_instructions_title": study.study_text_instructions_title,
+                "study_text_proxy_handoff": study.study_text_proxy_handoff,
                 "data_collection_start": study.data_collection_start,
                 "data_collection_end": study.data_collection_end,
             }
@@ -9684,6 +9692,7 @@ async def admin_extract_studies(
                 "require_consent": current_study.require_consent,
                 "is_paused": current_study.is_paused,
                 "allow_skip_timeuse": current_study.allow_skip_timeuse,
+                "allow_template_copy": current_study.allow_template_copy,
                 "require_diary_before_external_tasks": (
                     current_study.require_diary_before_external_tasks
                 ),
@@ -9701,6 +9710,7 @@ async def admin_extract_studies(
                     "end_completed": current_study.study_text_end_completed,
                     "end_skipped": current_study.study_text_end_skipped,
                     "end_noconsent": current_study.study_text_end_noconsent,
+                    "proxy_handoff": current_study.study_text_proxy_handoff,
                     "inactivity_page_custom_text": (
                         current_study.inactivity_page_custom_text
                     ),
@@ -10593,6 +10603,16 @@ class ParticipantExternalTaskResponse(BaseModel):
     locked_reason: Optional[str] = None
 
 
+class ProxyCopySourceResponse(BaseModel):
+    """The finished sibling a parent may copy into the active questionnaire."""
+
+    participant_id: str
+    #: The child's first name, decrypted for the family's own browser.
+    display_name: Optional[str] = None
+    #: 1-based position in the roster, so the page can say which child it is.
+    index: int
+
+
 class ProxyActiveSubjectResponse(BaseModel):
     """The child whose questionnaire is open right now."""
 
@@ -10602,6 +10622,9 @@ class ProxyActiveSubjectResponse(BaseModel):
     #: 1-based position in the roster, so the client can say "2 of 3".
     index: int
     total: int
+    #: False while the questionnaire is empty. The client shows the handoff page
+    #: between children only for an empty target; a started child is reopened.
+    has_entries: bool = False
 
 
 class ProxyFamilyResponse(BaseModel):
@@ -10614,6 +10637,12 @@ class ProxyFamilyResponse(BaseModel):
     active: Optional[ProxyActiveSubjectResponse] = None
     finished_count: int = 0
     total: int = 0
+    #: The last finished sibling, whether or not it has entries. The page names
+    #: it in the explanatory text even when there is nothing to copy.
+    previous_child: Optional[ProxyCopySourceResponse] = None
+    #: The previous child when it has entries and the study allows copying.
+    #: None means the between-children page has no copy button.
+    copy_source: Optional[ProxyCopySourceResponse] = None
 
 
 class StudyConfigResponse(BaseModel):
@@ -10628,6 +10657,7 @@ class StudyConfigResponse(BaseModel):
     allow_unlisted_participants: bool
     require_consent: bool = False
     allow_skip_timeuse: bool = True
+    allow_template_copy: bool = True
     require_diary_before_external_tasks: bool = False
     data_collection_start: datetime
     data_collection_end: datetime
@@ -10642,6 +10672,7 @@ class StudyConfigResponse(BaseModel):
     study_text_consent: Optional[str] = None
     study_text_instructions: Optional[str] = None
     study_text_instructions_title: Optional[str] = None
+    study_text_proxy_handoff: Optional[str] = None
     consent_given: Optional[bool] = None
     consent_decided_at: Optional[datetime] = None
     instructions_completed: bool = False
@@ -10854,6 +10885,9 @@ def get_study_config(
     study_text_instructions_title = _get_localized_study_text(
         study, "study_text_instructions_title", selected_language
     )
+    study_text_proxy_handoff = _get_localized_study_text(
+        study, "study_text_proxy_handoff", selected_language
+    )
     require_consent = bool(study.require_consent)
 
     # Consent and instructions are family-level in a proxy study (decision 14),
@@ -10904,6 +10938,9 @@ def get_study_config(
     )
     study_text_instructions_title = substitute_study_text_placeholders(
         study_text_instructions_title, text_values
+    )
+    study_text_proxy_handoff = substitute_study_text_placeholders(
+        study_text_proxy_handoff, text_values
     )
 
     participant_external_tasks = _get_participant_external_tasks(
@@ -10960,6 +10997,47 @@ def get_study_config(
     if family is not None:
         children = family.children
         active = family.active
+        child_ids = [child.participant_id for child in children]
+        # One grouped count is enough to tell an empty target from a started one
+        # and to know whether the copy source has anything to copy.
+        activity_counts = {
+            participant_id: int(count)
+            for participant_id, count in session.exec(
+                select(Activity.participant_id, func.count(Activity.id))
+                .where(
+                    Activity.study_id == study.id,
+                    Activity.participant_id.in_(child_ids),
+                )
+                .group_by(Activity.participant_id)
+            ).all()
+        }
+        # Predictable source: the last finished sibling. It is offered only if
+        # it actually has entries; an earlier sibling is never substituted.
+        last_finished = None
+        last_finished_index = 0
+        for position, child in enumerate(children, start=1):
+            if active is not None and child.participant_id == active.participant_id:
+                continue
+            if child.study_submitted_at is not None:
+                last_finished = child
+                last_finished_index = position
+        previous_child = (
+            ProxyCopySourceResponse(
+                participant_id=last_finished.participant_id,
+                display_name=resolve_display_name(last_finished),
+                index=last_finished_index,
+            )
+            if last_finished is not None
+            else None
+        )
+        copy_source = None
+        if (
+            active is not None
+            and study.allow_template_copy
+            and previous_child is not None
+            and activity_counts.get(previous_child.participant_id, 0) > 0
+        ):
+            copy_source = previous_child
         proxy_payload = ProxyFamilyResponse(
             active=(
                 ProxyActiveSubjectResponse(
@@ -10971,6 +11049,7 @@ def get_study_config(
                         if child.participant_id == active.participant_id
                     ),
                     total=len(children),
+                    has_entries=activity_counts.get(active.participant_id, 0) > 0,
                 )
                 if active is not None
                 else None
@@ -10979,6 +11058,8 @@ def get_study_config(
                 1 for child in children if child.study_submitted_at is not None
             ),
             total=len(children),
+            previous_child=previous_child,
+            copy_source=copy_source,
         )
 
     # Resolve localized study description for the selected language when possible
@@ -11000,6 +11081,7 @@ def get_study_config(
         allow_unlisted_participants=study.allow_unlisted_participants,
         require_consent=require_consent,
         allow_skip_timeuse=study.allow_skip_timeuse,
+        allow_template_copy=study.allow_template_copy,
         require_diary_before_external_tasks=study.require_diary_before_external_tasks,
         data_collection_start=study.data_collection_start,
         data_collection_end=study.data_collection_end,
@@ -11014,6 +11096,7 @@ def get_study_config(
         study_text_consent=study_text_consent,
         study_text_instructions=study_text_instructions,
         study_text_instructions_title=study_text_instructions_title,
+        study_text_proxy_handoff=study_text_proxy_handoff,
         consent_given=consent_given,
         consent_decided_at=consent_decided_at,
         instructions_completed=instructions_completed,

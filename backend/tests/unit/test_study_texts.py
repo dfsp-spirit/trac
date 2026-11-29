@@ -27,6 +27,7 @@ def _values(**overrides):
         "study_text_end_noconsent": {"en": "No consent", "sv": "Inget samtycke"},
         "study_text_end_completed": {"en": "Done", "sv": "Klar"},
         "study_text_end_skipped": {"en": "Skipped", "sv": "Hoppade över"},
+        "study_text_proxy_handoff": {"en": "Between", "sv": "Mellan"},
         "inactivity_page_custom_text": {"en": "Timeout", "sv": "Tidsgräns"},
     }
     values.update(overrides)
@@ -46,6 +47,7 @@ def test_specs_cover_every_editable_text():
     assert "description" in STUDY_TEXT_FIELD_NAMES
     assert "inactivity_page_custom_text" in STUDY_TEXT_FIELD_NAMES
     assert "study_text_instructions_title" in STUDY_TEXT_FIELD_NAMES
+    assert "study_text_proxy_handoff" in STUDY_TEXT_FIELD_NAMES
 
 
 def test_complete_maps_pass():

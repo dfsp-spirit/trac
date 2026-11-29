@@ -960,6 +960,7 @@ def create_config_file_studies_in_database(config_path: str) -> list[dict[str, o
                     require_consent=study_config.require_consent,
                     is_paused=study_config.is_paused,
                     allow_skip_timeuse=study_config.allow_skip_timeuse,
+                    allow_template_copy=study_config.allow_template_copy,
                     require_diary_before_external_tasks=study_config.require_diary_before_external_tasks,
                     default_language=study_config.default_language,
                     num_recent_activities_shown=study_config.num_recent_activities_shown,
@@ -978,6 +979,7 @@ def create_config_file_studies_in_database(config_path: str) -> list[dict[str, o
                     study_text_instructions_title=(
                         study_config.study_text_instructions_title
                     ),
+                    study_text_proxy_handoff=study_config.study_text_proxy_handoff,
                     activities_json_url=default_activities_url,
                     data_collection_start=study_config.data_collection_start,
                     data_collection_end=study_config.data_collection_end,

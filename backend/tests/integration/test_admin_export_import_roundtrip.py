@@ -480,6 +480,7 @@ def _kitchen_sink_study_payload(name_short: str, name: str) -> dict:
         "is_listed_publicly": False,
         "require_consent": True,
         "allow_skip_timeuse": True,
+        "allow_template_copy": False,
         "is_paused": True,
         "require_diary_before_external_tasks": True,
         "save_browser_identification": True,
@@ -516,6 +517,10 @@ def _kitchen_sink_study_payload(name_short: str, name: str) -> dict:
         "study_text_end_skipped": {
             "en": "Skipped (EN)",
             "sv": "Hoppade över (SV)",
+        },
+        "study_text_proxy_handoff": {
+            "en": "Between (EN)",
+            "sv": "Mellan (SV)",
         },
         "inactivity_page_custom_text": {
             "en": "Session timeout (EN)",

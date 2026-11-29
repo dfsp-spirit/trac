@@ -417,6 +417,7 @@ its own title scale; this table is about the instructions page.)
 | `study_text_end_skipped` | `{lang: text}` | No | Text shown if the participant skipped the time-use part. Raw HTML. |
 | `study_text_consent` | `{lang: text}` | No | Consent text shown on the consent page. Markdown. |
 | `study_text_end_noconsent` | `{lang: text}` | No | Text shown if the participant did not give consent. Raw HTML. |
+| `study_text_proxy_handoff` | `{lang: text}` | No | Page shown between two children's questionnaires in a proxy study. Markdown. Placeholders: `{previous_child}`, `{next_child}`. Falls back to a built-in localized default. |
 
 #### Participant names in study texts
 
@@ -1123,10 +1124,19 @@ stored names.
 ### What a parent sees
 
 One invitation link, no child in it. The app shows the first child whose
-questionnaire is not finished; submitting it continues with the next child, and
-only after the last one does the family reach the thank-you page. Skipping closes
-every still-unfinished child at once. The deadline is a hard stop: nothing can be
+questionnaire is not finished. Submitting one child opens a between-children
+page: it names the finished child and the next one, says the previous diary is
+submitted and cannot be changed, and offers either to copy the previous child's
+entries as a starting point or to start with an empty diary. Only after the last
+child does the family reach the thank-you page. Skipping closes every
+still-unfinished child at once. The deadline is a hard stop: nothing can be
 saved, submitted or skipped afterwards.
+
+Copying is controlled by `allow_template_copy` (default `true`). Turning it off
+removes only the copy button; the between-children page stays. Its text is
+configurable with `study_text_proxy_handoff` (see the study texts table), with
+`{previous_child}` and `{next_child}` placeholders; an empty value uses the
+built-in localized default.
 
 ## The Activities File
 

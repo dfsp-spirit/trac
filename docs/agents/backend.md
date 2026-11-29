@@ -363,6 +363,18 @@ in `study-config` and `activities-config`. A child's id is refused everywhere
 (submitted or skipped). `stages.stage_for_family` turns that into the parent's
 stage, so no new stage value and no new client route exists.
 
+**Between children.** `study-config` sends `proxy.active.has_entries`,
+`proxy.previous_child` (the last finished sibling, named even when it has
+nothing to copy) and `proxy.copy_source` (that sibling only when it has entries
+and `allow_template_copy` is on). The client shows a full between-children page
+for an empty next child; the server stage stays `diary`. Copying goes through
+`POST /template-copy`, which uses the same last-finished source and refuses when
+`allow_template_copy` is off (`template_copy.disabled`). The page text is
+`study_text_proxy_handoff` with `{previous_child}` and `{next_child}`
+placeholders, or the frontend's localized default. `allow_template_copy` is a
+study boolean (default true) and a runtime setting; turning it off removes only
+the copy button, never the page.
+
 **External tasks.** Tasks belong to the parent, not to a child: `study-config`,
 launch and confirm use the parent's `study_external_task_assignments`, so there
 is one task set per parent. `_is_external_tasks_locked_for_family` applies the

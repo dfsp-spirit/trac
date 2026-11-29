@@ -545,11 +545,22 @@
       "sending": "Hoppar över…",
       "failed": "Dagboken kunde inte hoppas över. Försök igen."
     },
-    "templateCopy": {
-      "title": "Kopiera föregående frågeformulär?",
-      "text": "Du kan börja detta frågeformulär med det föregående barnets poster och ändra dem efteråt.",
-      "copy": "Kopiera föregående poster",
-      "blank": "Börja med tom dagbok"
+    "proxyHandoff": {
+      "title": "Nästa: {{name}}",
+      "titleFallback": "Nästa barn",
+      "progress": "{{finished}} av {{total}} barn klara",
+      "previousChild": "det föregående barnet",
+      "nextChild": "nästa barn",
+      "defaultText": "Tack – dagboken för {{previous_child}} är klar. Nu fyller du i dagboken för {{next_child}}.\n\nDu kan kopiera posterna från {{previous_child}} och anpassa dem innan du skickar in, eller börja med en tom dagbok. Kopieringen skickar inte in dagboken för {{next_child}}; du granskar den innan du skickar in.",
+      "defaultTextNoCopy": "Tack – dagboken för {{previous_child}} är klar. Nu fyller du i dagboken för {{next_child}}. Börja med en tom dagbok för {{next_child}}.",
+      "copy": "Kopiera poster från {{name}}",
+      "copying": "Kopierar…",
+      "blank": "Börja med en tom dagbok",
+      "start": "Börja med dagboken för {{name}}",
+      "copyDisabled": "Det går inte att kopiera den föregående dagboken i den här studien.",
+      "noEntries": "Det finns inga poster att kopiera från dagboken för {{previous_child}}.",
+      "copyFailedTitle": "Det gick inte att kopiera posterna",
+      "copyFailedText": "Försök igen eller börja med en tom dagbok."
     }
   }
 }

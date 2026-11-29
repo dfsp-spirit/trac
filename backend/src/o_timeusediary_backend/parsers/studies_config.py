@@ -635,6 +635,8 @@ class CfgFileStudy(BaseModel):
     # Opt-in (see the model): a study that wants the participant to be able to
     # abandon the diary has to say so.
     allow_skip_timeuse: bool = False
+    # Proxy studies: offer the previous child's diary as a starting point.
+    allow_template_copy: bool = True
     is_paused: bool = False
     require_diary_before_external_tasks: bool = False
     external_tasks: List[CfgFileExternalTask] = Field(default_factory=list)
@@ -645,6 +647,7 @@ class CfgFileStudy(BaseModel):
     study_text_consent: Optional[Dict[str, str]] = None
     study_text_instructions: Optional[Dict[str, str]] = None
     study_text_instructions_title: Optional[Dict[str, str]] = None
+    study_text_proxy_handoff: Optional[Dict[str, str]] = None
     data_collection_start: datetime  # UTC-aware datetime, parsed from ISO 8601 string
     data_collection_end: datetime  # UTC-aware datetime, parsed from ISO 8601 string
     activities_logged_by_userid: Dict[str, Dict[str, List[CfgFileLoggedActivity]]] = (

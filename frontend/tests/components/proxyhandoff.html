@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>mount: proxy handoff</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module">
+      import { context, param, session } from './fixture.js';
+      import { createProxyHandoff } from '/src/js/ui/proxyHandoff.js';
+
+      const { root, t } = await context('en');
+      const mode = param('mode', 'copy');
+      let copied = false;
+      const api = {
+        copyPreviousQuestionnaire: async () => {
+          if (mode === 'fail') throw new Error('copy failed');
+          copied = true;
+          return { copied: 3 };
+        },
+      };
+      const handoff = createProxyHandoff({ host: root, t, api });
+      const study = session({
+        study_name: 'Fixture study',
+        allow_template_copy: mode !== 'disabled',
+        study_text_proxy_handoff:
+          mode === 'configured'
+            ? 'Custom text for {previous_child} and {next_child}.'
+            : null,
+        proxy: {
+          active: {
+            participant_id: 'c2',
+            display_name: 'Bo',
+            index: 2,
+            total: 2,
+            has_entries: false,
+          },
+          finished_count: 1,
+          total: 2,
+          previous_child: { participant_id: 'c1', display_name: 'Ada', index: 1 },
+          copy_source:
+            mode === 'none' || mode === 'disabled'
+              ? null
+              : { participant_id: 'c1', display_name: 'Ada', index: 1 },
+        },
+      });
+      window.__started = 0;
+      window.__copied = () => copied;
+      window.__active = () => handoff.active();
+      handoff.show(study, () => {
+        window.__started += 1;
+      });
+    </script>
+  </body>
+</html>

@@ -428,6 +428,16 @@
                             <p class="hint">Adds or removes the skip entry in the participant menu.</p>
                         </div>
 
+                        {% if study.report_mode == 'proxy' %}
+                        <div class="window-control-field">
+                            <label class="settings-check" for="runtime-allow-template-copy-{{ study.id }}">
+                                <input type="checkbox" id="runtime-allow-template-copy-{{ study.id }}"{% if study.allow_template_copy %} checked{% endif %} disabled>
+                                <strong>Offer copying the previous child's diary</strong>
+                            </label>
+                            <p class="hint">The between-children page always appears. This adds the option to start from the previous child's entries.</p>
+                        </div>
+                        {% endif %}
+
                         <div class="window-control-field">
                             <label for="runtime-recent-{{ study.id }}"><strong>Recent activities shown</strong></label>
                             <input id="runtime-recent-{{ study.id }}" type="number" min="0" step="1" value="{{ study.num_recent_activities_shown }}" disabled>
@@ -1163,6 +1173,7 @@
             const timeout = runtimeSettingsElement(studyId, 'inactivity-timeout');
             const requireConsent = runtimeSettingsElement(studyId, 'require-consent');
             const allowSkip = runtimeSettingsElement(studyId, 'allow-skip');
+            const allowTemplateCopy = runtimeSettingsElement(studyId, 'allow-template-copy');
             const hideLinks = runtimeSettingsElement(studyId, 'hide-links');
             if (!recent || !step || !minDuration || !timeout || !requireConsent || !allowSkip || !hideLinks) {
                 return null;
@@ -1170,6 +1181,9 @@
             return {
                 require_consent: requireConsent.checked,
                 allow_skip_timeuse: allowSkip.checked,
+                allow_template_copy: allowTemplateCopy
+                    ? allowTemplateCopy.checked
+                    : INITIAL_RUNTIME_SETTINGS.allow_template_copy,
                 num_recent_activities_shown: readIntegerField(recent),
                 time_step_minutes: Number(step.value),
                 min_duration_minutes: readIntegerField(minDuration),
