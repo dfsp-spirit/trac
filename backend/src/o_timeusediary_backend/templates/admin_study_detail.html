@@ -285,9 +285,9 @@
             <div class="study-header">
                 <h2>Export study data</h2>
                 <p class="study-section-hint">
-                    Download research data (CSV/JSON) or the server runtime config for this study.
-                    The participant export has one row per participant and is the only place the
-                    browser/device identification is delivered.
+                    Download research data (CSV/JSON), participant state, or the study
+                    <em>setup</em>. The participant export has one row per participant and is the
+                    only place the browser/device identification is delivered.
                 </p>
             </div>
             <div class="tab-content">
@@ -324,10 +324,21 @@
                 </div>
                 <div class="export-group">
                     <h3>Study configuration on server</h3>
-                    <p class="hint">Backup of the study configuration including modifications made at runtime</p>
+                    <p class="hint">
+                        Backup of the study <em>setup</em>, including modifications made at runtime:
+                        settings, texts, day labels, activities definition, enrolment (participant
+                        ids, or a proxy study's parent/child roster) and external task definitions.
+                    </p>
+                    <p class="hint export-warning">
+                        Contains <strong>no logged activities</strong>, no participant progress
+                        (consent, instructions, submitted or skipped diaries), no browser
+                        identification and <strong>no external task tokens</strong>. Use the exports
+                        above for data and the token tools on the participant page for credentials.
+                        Restoring this file creates a fresh study with no answers.
+                    </p>
                     <div class="actions">
-                        <a href="{{ request.scope.root_path }}/api/admin/export/studies-runtime-config?study_name={{ study.name_short }}" class="export-btn">Server runtime config JSON</a>
-                        <a href="{{ request.scope.root_path }}/api/admin/export/studies-runtime-config?study_name={{ study.name_short }}&mode=split_zip" class="export-btn">Server runtime config ZIP</a>
+                        <a href="{{ request.scope.root_path }}/api/admin/export/studies-runtime-config?study_name={{ study.name_short }}" class="export-btn">Study config JSON (no data)</a>
+                        <a href="{{ request.scope.root_path }}/api/admin/export/studies-runtime-config?study_name={{ study.name_short }}&mode=split_zip" class="export-btn">Study config ZIP (no data)</a>
                     </div>
                 </div>
             </div>

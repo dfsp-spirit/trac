@@ -276,13 +276,15 @@ async def test_study_detail_page_separates_configuration_from_status():
     for heading, explanation in (
         ("Scientific results", "The activities logged by users"),
         ("Participant state", "Information like completion state, by participant"),
-        (
-            "Study configuration on server",
-            "Backup of the study configuration including modifications made at runtime",
-        ),
+        ("Study configuration on server", "Backup of the study <em>setup</em>"),
     ):
         assert f"<h3>{heading}</h3>" in export_section, heading
         assert explanation in export_section, heading
+
+    # The download must never look like a data backup.
+    assert "no logged activities" in export_section
+    assert "no external task tokens" in export_section
+    assert "Study config JSON (no data)" in export_section
 
     # Participants are summarized here and managed in one paginated table, so
     # the page must not grow a second roster again.

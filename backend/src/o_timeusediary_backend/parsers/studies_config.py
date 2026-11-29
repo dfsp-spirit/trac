@@ -269,7 +269,7 @@ def get_external_task_callback_tokens(
     )
     if callback_token_group.open_pool:
         return list(callback_token_group.open_pool)
-    if callback_token_group.by_participant is None:
+    if not callback_token_group.by_participant:
         return []
     return [
         callback_token_group.by_participant[participant_id]
@@ -539,7 +539,11 @@ def validate_external_tasks_for_study(
                     )
                 # Validate by_participant tokens (existing logic)
                 participant_keys = set(token_group.by_participant.keys())
-                if participant_keys != participant_ids_set:
+                # An empty map means "no tokens yet": a runtime-config export
+                # deliberately carries no credentials, and a newly created task
+                # has none. A *partial* map is still refused - that is a broken
+                # config, not a pristine task.
+                if participant_keys and participant_keys != participant_ids_set:
                     raise ValueError(
                         f"Study '{study_name_short}': external task '{external_task.task_key}' token group '{token_group.name}' must define tokens for exactly the study participants"
                     )

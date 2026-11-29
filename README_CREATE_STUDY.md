@@ -250,14 +250,24 @@ shows plain text only, not a rendered preview.
 Editing the consent text changes what future participants see; it does not
 re-consent participants who already agreed.
 
-The admin interface also supports **exporting** the current runtime study
+The admin interface also supports **exporting** the current study
 configuration via `GET /api/admin/export/studies-runtime-config`, which is
-useful for backups, cloning studies, or migrating between environments. The
-export is intended to be lossless for study configuration: it includes the
-collection window, day start, inactivity settings and text, day labels and their
-translations, day groups, footer links, flags, study texts, and external-task
-configuration. Ownership (`owner_usernames`) and recorded participant data are
-intentionally excluded.
+useful for cloning a study setup or migrating between environments. The export
+is intended to be lossless for **configuration**: it includes the collection
+window, day start, inactivity settings and text, day labels and their
+translations, day groups, footer links, flags, study texts, the activities
+definition, who is enrolled (participant ids, or a proxy study's parent/child
+roster with sealed names and the family deadline), and external-task
+definitions.
+
+It is **not a backup of research data**. Logged activities, participant progress
+(consent, instructions, submitted or skipped diaries), browser identification,
+UX events, sessions, messages and external-task tokens are deliberately left
+out; a study has separate activity and participant exports for data, and its
+token tools for credentials. Ownership (`owner_usernames`) is also excluded.
+Every token group travels empty (`by_participant: {}` or `open_pool: []`), so a
+restore recreates the task structure with no tokens - generate or import them on
+the target. A restore always creates a **fresh** study: no answers are copied.
 
 ---
 

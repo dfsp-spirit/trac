@@ -680,6 +680,14 @@ a.btn-secondary:hover {
     margin-top: 0.65rem;
 }
 
+.export-warning {
+    margin-top: 0.4rem;
+    padding: 0.55rem 0.8rem;
+    background: #fdf6e7;
+    border: 1px solid #e6d2a6;
+    border-radius: var(--radius-md);
+}
+
 /* ── Forms ──────────────────────────────────────────────────────────────── */
 
 .field {

@@ -366,7 +366,7 @@ def _external_task_payload_open_pool(
     confirmation_type: str = "callback",
 ) -> dict:
     """Build an external task payload using open_pool instead of by_participant."""
-    tokens = pool_tokens or ["open-tok-1", "open-tok-2"]
+    tokens = pool_tokens if pool_tokens is not None else ["open-tok-1", "open-tok-2"]
     return {
         "task_key": task_key,
         "name": {"en": "Payment Survey"},
@@ -524,6 +524,46 @@ def test_load_studies_config_rejects_external_tasks_with_wrong_token_count(tmp_p
         ValueError, match="must define tokens for exactly the study participants"
     ):
         load_studies_config(str(config_file))
+
+
+def test_load_studies_config_allows_a_closed_task_without_tokens_yet(tmp_path):
+    """An empty by_participant map means "no tokens generated yet".
+
+    The runtime-config export deliberately carries no credentials, so every
+    token group is written empty and has to import back. A *partial* map is
+    still an error (see the wrong-count test above).
+    """
+    _write_default_multilingual_activities(tmp_path)
+    payload = _valid_studies_payload()
+    payload["studies"][0]["study_participant_ids"] = ["p1", "p2"]
+    task = _external_task_payload("payment")
+    task["outbound_tokens"] = [{"name": "survey_token", "by_participant": {}}]
+    payload["studies"][0]["external_tasks"] = [task]
+
+    config_file = tmp_path / "studies_config.json"
+    config_file.write_text(json.dumps(payload), encoding="utf-8")
+
+    config = load_studies_config(str(config_file))
+
+    assert config.studies[0].external_tasks[0].outbound_tokens[0].by_participant == {}
+
+
+def test_load_studies_config_allows_an_open_task_with_an_empty_pool(tmp_path):
+    """An open study's task may have no pool tokens yet (same restore contract)."""
+    _write_default_multilingual_activities(tmp_path)
+    payload = _valid_studies_payload()
+    payload["studies"][0]["allow_unlisted_participants"] = True
+    payload["studies"][0]["study_participant_ids"] = []
+    payload["studies"][0]["external_tasks"] = [
+        _external_task_payload_open_pool("payment", pool_tokens=[])
+    ]
+
+    config_file = tmp_path / "studies_config.json"
+    config_file.write_text(json.dumps(payload), encoding="utf-8")
+
+    config = load_studies_config(str(config_file))
+
+    assert config.studies[0].external_tasks[0].outbound_tokens[0].open_pool == []
 
 
 def test_load_studies_config_rejects_external_tasks_with_unsupported_confirmation_type(

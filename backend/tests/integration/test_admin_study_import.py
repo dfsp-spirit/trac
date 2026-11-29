@@ -584,13 +584,11 @@ async def test_admin_export_external_tasks_roundtrip(created_studies_for_cleanup
                 "outbound_url": "https://example.org/payment?pid={participant_id}&study={study_name}&task={task_key}&survey_token={survey_token}",
                 "confirmation_type": "none",
                 "task_level": 1,
+                # The task travels; its tokens are credentials and do not.
                 "outbound_tokens": [
                     {
                         "name": "survey_token",
-                        "by_participant": {
-                            "p1": "tok-1",
-                            "p2": "tok-2",
-                        },
+                        "by_participant": {},
                     }
                 ],
                 "callback_token_name": "survey_token",

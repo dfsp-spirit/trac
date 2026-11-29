@@ -929,3 +929,121 @@ async def test_proxy_handoff_text_is_sent_and_exported():
         exported = export.json()["studies_config"]["studies"][0]
         assert exported["study_text_proxy_handoff"] == {"en": text}
         assert exported["allow_template_copy"] is True
+
+
+async def _export_study_config(client: httpx.AsyncClient, study: str) -> dict:
+    response = await client.get(
+        f"{BASE_URL}/api/admin/export/studies-runtime-config",
+        params={"study_name": study, "mode": "embedded_json"},
+        auth=ADMIN_AUTH,
+    )
+    assert response.status_code == 200, response.text
+    return response.json()["studies_config"]["studies"][0]
+
+
+@pytest.mark.asyncio
+async def test_proxy_config_roundtrip_restores_the_family_but_no_answers_or_tokens():
+    """Export/import a proxy study: configuration yes, data and tokens no.
+
+    The runtime-config export is a setup backup. A restore has to rebuild the
+    family (parents, children, sealed names, deadline) and every study setting,
+    but it must not carry the answers or the task tokens - and adding either to
+    the source must leave the exported configuration unchanged.
+    """
+    async with httpx.AsyncClient(timeout=60.0) as client:
+        source = await _create_proxy_study(client, external_tasks=[_external_task()])
+        clone = ""
+        try:
+            await _upload_roster(
+                client,
+                source,
+                _roster("p1", [("c1", "Ada"), ("c2", "Bo")], _deadline()),
+            )
+
+            export_before = await _export_study_config(client, source)
+
+            # One finished child adds an answered questionnaire; a generated
+            # token adds a credential. Neither is configuration.
+            await _fill_one_day(client, source, "p1")
+            submitted = await client.post(
+                f"{BASE_URL}/api/studies/{source}/participants/p1/diary/submit"
+            )
+            assert submitted.status_code == 200, submitted.text
+            generated = await client.post(
+                f"{BASE_URL}/api/admin/studies/{source}/generate-tokens",
+                auth=ADMIN_AUTH,
+            )
+            assert generated.status_code == 200, generated.text
+            assert generated.json()["summary"]["tokens_generated"] == 1
+
+            exported = await _export_study_config(client, source)
+            assert exported == export_before, (
+                "the config export must not change when answers or tokens are added"
+            )
+
+            assert exported["report_mode"] == "proxy"
+            assert exported["study_participant_ids"] == []
+            family = exported["proxy_roster"][0]
+            assert family["parent_id"] == "p1"
+            assert family["deadline_at"]
+            sealed = [child["subject_name_encrypted"] for child in family["children"]]
+            assert [child["participant_id"] for child in family["children"]] == [
+                "c1",
+                "c2",
+            ]
+            assert all(value.startswith("v1.") for value in sealed)
+            assert exported["external_tasks"][0]["outbound_tokens"] == [
+                {"name": "survey_token", "by_participant": {}}
+            ]
+
+            clone = f"it_proxy_cfg_{uuid.uuid4().hex[:8]}"
+            import_payload = dict(exported)
+            import_payload["name_short"] = clone
+            import_payload["name"] = f"Proxy {clone}"
+            imported = await client.post(
+                f"{BASE_URL}/api/admin/studies/import-config",
+                auth=ADMIN_AUTH,
+                json={
+                    "mode": "create_only",
+                    "transaction_mode": "all_or_nothing",
+                    "studies": [import_payload],
+                },
+            )
+            assert imported.status_code == 200, imported.text
+            assert imported.json()["summary"]["created"] == 1
+
+            clone_export = await _export_study_config(client, clone)
+            for key in (
+                "proxy_roster",
+                "report_mode",
+                "allow_template_copy",
+                "study_text_proxy_handoff",
+                "study_participant_ids",
+                "external_tasks",
+            ):
+                assert clone_export[key] == exported[key], key
+
+            # A restore is a fresh study: the first child is active and nothing
+            # is finished, even though the source had one submitted child.
+            clone_config = (
+                await _study_config_payload(client, clone, "p1")
+            ).json()
+            assert clone_config["proxy"]["active"]["participant_id"] == "c1"
+            assert clone_config["proxy"]["active"]["display_name"] == "Ada"
+            assert clone_config["proxy"]["active"]["has_entries"] is False
+            assert clone_config["proxy"]["finished_count"] == 0
+
+            # No token survived the restore: generating one starts from scratch.
+            clone_tokens = await client.post(
+                f"{BASE_URL}/api/admin/studies/{clone}/generate-tokens",
+                auth=ADMIN_AUTH,
+            )
+            assert clone_tokens.status_code == 200, clone_tokens.text
+            assert clone_tokens.json()["summary"]["tokens_generated"] == 1
+            assert clone_tokens.json()["summary"]["tokens_skipped_existing"] == 0
+        finally:
+            for name in (source, clone):
+                if name:
+                    await client.delete(
+                        f"{BASE_URL}/api/admin/studies/{name}", auth=ADMIN_AUTH
+                    )

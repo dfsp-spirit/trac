@@ -203,12 +203,13 @@ async def test_runtime_export_import_roundtrip_external_tasks_closed_study():
             task_keys_exported = sorted(t["task_key"] for t in exported_ext_tasks)
             assert task_keys_exported == ["depression_survey", "payment_info"]
 
-            # Verify per-participant tokens are preserved
+            # The task definitions travel, but tokens are credentials and stay
+            # out of the file: every group is present with an empty map.
             for task in exported_ext_tasks:
                 assert len(task.get("outbound_tokens", [])) > 0
                 for token_def in task["outbound_tokens"]:
-                    assert "by_participant" in token_def
-                    assert len(token_def["by_participant"]) > 0
+                    assert token_def["by_participant"] == {}
+                    assert "open_pool" not in token_def
 
             embedded_import_study = dict(exported_embedded_study)
             embedded_import_study["name_short"] = embedded_clone_name_short
@@ -230,7 +231,18 @@ async def test_runtime_export_import_roundtrip_external_tasks_closed_study():
             assert embedded_import_result["summary"]["created"] == 1
             assert embedded_import_result["summary"]["failed"] == 0
 
-            # Verify imported study has external_tasks via study-config API
+            # The token assignments were not restored - on purpose. The clone can
+            # generate a fresh token for every participant it has, and only then
+            # does a participant see the tasks (a task needs its token).
+            embedded_tokens_response = await client.post(
+                f"{BASE_URL}/api/admin/studies/{embedded_clone_name_short}/generate-tokens",
+                auth=ADMIN_AUTH,
+            )
+            assert embedded_tokens_response.status_code == 200
+            embedded_tokens = embedded_tokens_response.json()["summary"]
+            assert embedded_tokens["tokens_generated"] > 0
+            assert embedded_tokens["tokens_skipped_existing"] == 0
+
             embedded_verify_response = await client.get(
                 f"{BASE_URL}/api/studies/{embedded_clone_name_short}/study-config",
                 params={"participant_id": "bernd", "lang": "de"},
@@ -322,6 +334,14 @@ async def test_runtime_export_import_roundtrip_external_tasks_closed_study():
                 zip_clone_name_short
             )
 
+            # Same contract as the embedded clone: tokens are generated here.
+            zip_tokens_response = await client.post(
+                f"{BASE_URL}/api/admin/studies/{zip_clone_name_short}/generate-tokens",
+                auth=ADMIN_AUTH,
+            )
+            assert zip_tokens_response.status_code == 200
+            assert zip_tokens_response.json()["summary"]["tokens_generated"] > 0
+
             zip_verify_response = await client.get(
                 f"{BASE_URL}/api/studies/{zip_clone_name_short}/study-config",
                 params={"participant_id": "bernd", "lang": "de"},
@@ -375,11 +395,12 @@ async def test_runtime_export_import_roundtrip_external_tasks_open_study():
             open_study["allow_unlisted_participants"] = True
             open_study["study_participant_ids"] = []
 
+            # The export carries the task's token *groups* without values, so
+            # switching to an open study just swaps the empty map for an empty pool.
             for task in open_study.get("external_tasks", []):
                 for token_def in task.get("outbound_tokens", []):
-                    by_participant = token_def.pop("by_participant", {})
-                    all_tokens = list(by_participant.values())
-                    token_def["open_pool"] = all_tokens
+                    token_def.pop("by_participant", None)
+                    token_def["open_pool"] = []
 
             import_response = await client.post(
                 f"{BASE_URL}/api/admin/studies/import-config",
@@ -415,11 +436,29 @@ async def test_runtime_export_import_roundtrip_external_tasks_open_study():
             reopened_study = reopen_payload["studies_config"]["studies"][0]
             assert "external_tasks" in reopened_study
             assert len(reopened_study["external_tasks"]) == 2
-            # Verify open_pool format was preserved
+            # Verify open_pool format was preserved (with no credentials in it)
             for task in reopened_study["external_tasks"]:
                 for token_def in task.get("outbound_tokens", []):
-                    assert "open_pool" in token_def
-                    assert len(token_def["open_pool"]) > 0
+                    assert token_def["open_pool"] == []
+
+            # Tokens added at runtime are not configuration and never show up in
+            # the export, so a downloaded file cannot leak them.
+            pool_response = await client.post(
+                f"{BASE_URL}/api/admin/studies/{open_clone_name_short}"
+                "/external-tasks/depression_survey/pool/add-tokens",
+                auth=ADMIN_AUTH,
+                json={"tokens": ["pool-token-1"]},
+            )
+            assert pool_response.status_code == 200, pool_response.text
+            after_pool_export = await client.get(
+                f"{BASE_URL}/api/admin/export/studies-runtime-config",
+                params={"study_name": open_clone_name_short, "mode": "embedded_json"},
+                auth=ADMIN_AUTH,
+            )
+            after_pool_study = after_pool_export.json()["studies_config"]["studies"][0]
+            for task in after_pool_study["external_tasks"]:
+                for token_def in task.get("outbound_tokens", []):
+                    assert token_def["open_pool"] == []
 
             # Verify activities config (open study, no participant_id needed)
             activities_response = await client.get(

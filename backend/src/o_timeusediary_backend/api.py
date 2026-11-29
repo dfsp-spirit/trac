@@ -3788,32 +3788,44 @@ def _build_split_export_activities_relative_path(
     return f"activities/{safe_study}/activities_{safe_study}_{safe_language}.json"
 
 
-def _clean_export_outbound_tokens(
-    outbound_tokens: list,
+def _export_outbound_token_groups(
+    external_task: StudyExternalTask, *, open_study: bool
 ) -> list:
-    """Clean outbound_tokens for export so they match the studies_config.json format.
+    """The task's token groups, with the tokens removed.
 
-    Ensures mutual exclusivity: if open_pool is present, removes empty by_participant;
-    if by_participant has entries, removes open_pool.
+    This export restores a study *configuration* on another deployment; a token
+    is a credential handed to a participant and to an external system, so it is
+    not part of the file. Every group is still written, with an empty value, so
+    the task keeps its group structure and imports back unchanged:
+
+    * a closed study gets ``"by_participant": {}``,
+    * an open study gets ``"open_pool": []``.
+
+    Tokens are generated or imported again on the target (Generate tokens /
+    Import tokens on the participant page). Exporting the stored assignments
+    instead would leak credentials and would still not be the runtime truth for
+    tokens generated after study creation.
     """
-    cleaned: list = []
-    for token_group in outbound_tokens:
-        if not isinstance(token_group, dict):
-            cleaned.append(token_group)
-            continue
-        entry: dict = {"name": token_group.get("name", "")}
-        has_open_pool = isinstance(token_group.get("open_pool"), list) and bool(
-            token_group.get("open_pool")
-        )
-        has_by_participant = isinstance(
-            token_group.get("by_participant"), dict
-        ) and bool(token_group.get("by_participant"))
-        if has_open_pool:
-            entry["open_pool"] = list(token_group["open_pool"])
-        elif has_by_participant:
-            entry["by_participant"] = dict(token_group["by_participant"])
-        cleaned.append(entry)
-    return cleaned
+    config = external_task.config if isinstance(external_task.config, dict) else {}
+    raw_groups = config.get("outbound_tokens")
+    names = [
+        str(group.get("name"))
+        for group in (raw_groups if isinstance(raw_groups, list) else [])
+        if isinstance(group, dict) and group.get("name")
+    ]
+    if not names:
+        # Configs written by this app always have a group; fall back to the
+        # callback name so a damaged row still yields an importable task.
+        names = [str(config.get("callback_token_name") or "callback")]
+    return [
+        {
+            "name": name,
+            ("open_pool" if open_study else "by_participant"): (
+                [] if open_study else {}
+            ),
+        }
+        for name in names
+    ]
 
 
 def _load_json_file_with_studies_config_base(file_path: str) -> dict:
@@ -5406,14 +5418,25 @@ async def export_runtime_studies_config(
     current_admin: str = Depends(verify_admin),
     session: Session = Depends(get_session),
 ):
-    """Export runtime study setup as a studies_config-like structure plus activities definitions.
+    """Export the study *configuration* for a restore on another deployment.
 
-    The export contains two top-level keys:
-    - studies_config: compatible studies list with runtime participant IDs
-    - activities: map keyed by study_name_short with the loaded activities.json content per language
+    What it is: a studies_config-like structure plus the activities definitions,
+    so the same studies can be set up elsewhere or a copy of the setup can be
+    kept. What it is not: a data export. Recorded activities, participant
+    progress (consent, instructions, submitted/skipped diaries), browser
+    identification, UX events, sessions and messages are excluded - each study
+    has dedicated activity/participant exports for those.
 
-    Note:
-    - participant IDs are random external IDs.
+    Participant *enrolment* does travel (self-report ids, or a proxy study's
+    parent/child roster with sealed names and the family deadline), so a restore
+    can hand out the same invitation links. External-task tokens do not: every
+    token group is exported empty because a token is a credential, and the
+    runtime assignments are not the config-time ones anyway. Generate or import
+    tokens again on the target.
+
+    The payload has two top-level keys:
+    - studies_config: the importable studies list
+    - activities: map keyed by study_name_short with the activities.json content per language
     """
     study_query = select(Study).order_by(Study.name_short)
     if study_name:
@@ -5486,40 +5509,6 @@ async def export_runtime_studies_config(
         participant_ids = [
             association.participant_id for association in study_participants
         ]
-
-        activity_rows = session.exec(
-            select(Activity, DayLabel, Timeline)
-            .join(DayLabel, Activity.day_label_id == DayLabel.id)
-            .join(Timeline, Activity.timeline_id == Timeline.id)
-            .where(Activity.study_id == study.id)
-            .order_by(
-                DayLabel.display_order, Activity.participant_id, Activity.start_minutes
-            )
-        ).all()
-
-        day_keys = [day_label.name for day_label in day_labels]
-        logged_activities: Dict = {
-            participant_id: {day_key: [] for day_key in day_keys}
-            for participant_id in participant_ids
-        }
-
-        for activity, day_label, timeline in activity_rows:
-            participant_key = activity.participant_id
-            day_key = day_label.name
-
-            if participant_key not in logged_activities:
-                logged_activities[participant_key] = {
-                    day_name: [] for day_name in day_keys
-                }
-
-            logged_activities[participant_key][day_key].append(
-                {
-                    "activity_code": activity.activity_code,
-                    "timeline": timeline.name,
-                    "start_minutes": activity.start_minutes,
-                    "end_minutes": activity.end_minutes,
-                }
-            )
 
         activity_configs_for_study: Dict = {}
         if blob_by_lang:
@@ -5621,13 +5610,9 @@ async def export_runtime_studies_config(
                         "outbound_url": external_task.url,
                         "confirmation_type": external_task.confirmation_type,
                         "task_level": external_task.task_level,
-                        "outbound_tokens": _clean_export_outbound_tokens(
-                            external_task.config.get("outbound_tokens")
-                            if isinstance(external_task.config, dict)
-                            and isinstance(
-                                external_task.config.get("outbound_tokens"), list
-                            )
-                            else []
+                        "outbound_tokens": _export_outbound_token_groups(
+                            external_task,
+                            open_study=study.allow_unlisted_participants,
                         ),
                         "callback_token_name": (
                             external_task.config.get("callback_token_name")

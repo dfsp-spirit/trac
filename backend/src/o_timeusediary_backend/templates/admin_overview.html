@@ -202,19 +202,31 @@
         {% if is_super_admin %}
         <div class="study-section">
             <div class="study-header">
-                <h2>Runtime config export</h2>
-                <p>Download the current server runtime studies configuration for all studies, including participants, logged activities, and activities configuration definitions.</p>
-                <p>This file allows you to reproduce the current server state on a different server or environment.</p>
+                <h2>Study configuration export</h2>
+                <p>
+                    Download the <strong>study setup</strong> of all studies: settings, texts, day labels,
+                    activities definitions, who is enrolled (participant ids, or a proxy study's
+                    parent/child roster) and external task definitions. It is meant for setting up the
+                    same studies on another server or keeping a copy of the configuration.
+                </p>
+                <p class="export-warning">
+                    This is <strong>not a backup of your research data</strong>. The file contains no
+                    logged activities, no participant progress (consent, instructions, submitted or
+                    skipped diaries), no browser identification, no messages and
+                    <strong>no external task tokens</strong>. Use a study's activity and participant
+                    exports for data, and its token tools for credentials. Restoring it creates fresh
+                    studies with no answers.
+                </p>
                 <div class="actions">
                     <a href="{{ request.scope.root_path }}/api/admin/export/studies-runtime-config"
                               download="studies_config_{{ current_time.strftime('%Y-%m-%d') }}.json"
                        class="export-btn">
-                        Download server runtime config (all studies)
+                        Download study configuration (all studies, JSON)
                     </a>
                     <a href="{{ request.scope.root_path }}/api/admin/export/studies-runtime-config?mode=split_zip"
                               download="studies_config_{{ current_time.strftime('%Y-%m-%d') }}.zip"
                        class="export-btn">
-                        Download runtime config ZIP (all studies, split files)
+                        Download study configuration (all studies, ZIP)
                     </a>
                 </div>
             </div>
@@ -222,8 +234,13 @@
         {% else %}
         <div class="study-section">
             <div class="study-header">
-                <h2>Runtime config export</h2>
-                <p>Runtime config backups for a single study are available on that study's detail page.</p>
+                <h2>Study configuration export</h2>
+                <p>
+                    A download of one study's <strong>setup</strong> (settings, texts, day labels,
+                    activities definition, enrolment and external task definitions) is on its
+                    detail page. It contains no logged activities, no participant progress and no
+                    task tokens; use the study's data exports for those.
+                </p>
             </div>
         </div>
         {% endif %}
