@@ -23,8 +23,8 @@
             <label class="studies-field">
                 <span class="studies-field-label">Search</span>
                 <input type="search" data-study-search-input value="{{ search_term }}"
-                       placeholder="Name, short name or owner"
-                       aria-label="Search studies by name, short name or owner">
+                       placeholder="Name, short name, owner or mode"
+                       aria-label="Search studies by name, short name, owner or report mode">
             </label>
             <label class="studies-field">
                 <span class="studies-field-label">Status</span>
@@ -51,11 +51,12 @@
                             <tr>
                                 <th>Name</th>
                                 <th>Short</th>
+                                <th>Mode</th>
                                 <th class="col-md-hide">Owners</th>
                                 <th class="num">Participants</th>
                                 <th class="num">Activities</th>
                                 <th class="col-md-hide num">Ext. Tasks</th>
-                                <th>Type</th>
+                                <th>Access</th>
                                 <th class="col-md-hide">Period</th>
                                 <th>Status</th>
                                 <th>Actions</th>
@@ -67,12 +68,20 @@
                                 data-study-name="{{ sd.study.name }}"
                                 data-study-short="{{ sd.study.name_short }}"
                                 data-study-owners="{{ (sd.study.owner_usernames or [])|join(' ') }}"
-                                data-study-status="{{ sd.status_tokens }}">
+                                data-study-status="{{ sd.status_tokens }}"
+                                data-study-mode="{{ sd.study.report_mode }}">
                                 <td>
                                     <strong>{{ sd.study.name }}</strong>
                                     {% if sd.study.is_paused %}<span class="badge-paused">PAUSED</span>{% endif %}
                                 </td>
                                 <td><span class="badge badge-study">{{ sd.study.name_short }}</span></td>
+                                <td class="text-sm">
+                                    {% if sd.study.report_mode == "proxy" %}
+                                    <span class="badge badge-warn" title="A proxy (for example a parent) fills in one questionnaire per child">Proxy</span>
+                                    {% else %}
+                                    <span class="muted" title="Participants fill in their own diary">Self-report</span>
+                                    {% endif %}
+                                </td>
                                 <td class="col-md-hide text-sm">
                                     {% if sd.study.owner_usernames %}{{ sd.study.owner_usernames|join(', ') }}{% else %}<span class="muted">—</span>{% endif %}
                                 </td>

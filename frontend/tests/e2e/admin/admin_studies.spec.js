@@ -43,6 +43,15 @@ test('Studies page searches and filters without reloading', async ({ page }) => 
   test.skip((await rows.count()) === 0, 'No studies seeded for the admin e2e run.');
   await expect(rows.first()).toBeVisible();
 
+  // Report mode is a small column of its own: Proxy or Self.
+  await expect(page.locator('th', { hasText: 'Mode' })).toBeVisible();
+  const modes = await rows.evaluateAll((items) =>
+    items.map((item) => item.dataset.studyMode)
+  );
+  expect(modes.every((mode) => mode === 'self' || mode === 'proxy')).toBe(true);
+  const firstMode = await rows.first().locator('td').nth(2).innerText();
+  expect(['Self-report', 'Proxy']).toContain(firstMode.trim());
+
   const search = page.locator('[data-study-search-input]');
   await search.fill('default');
   await expect(page.locator('[data-study-short="default"]')).toBeVisible();

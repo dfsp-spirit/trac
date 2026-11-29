@@ -25,6 +25,7 @@
                 row.dataset.studyName || '',
                 row.dataset.studyShort || '',
                 row.dataset.studyOwners || '',
+                row.dataset.studyMode || '',
             ]
                 .join(' ')
                 .toLowerCase();
