@@ -6,8 +6,11 @@ shows up as one failing row instead of a redirect that only breaks in production
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
+from o_timeusediary_backend import stages
 from o_timeusediary_backend.stages import (
     DONE_COMPLETED,
     DONE_NOCONSENT,
@@ -169,3 +172,87 @@ def test_a_normal_submission_still_satisfies_diary_before_tasks():
 def test_every_stage_is_a_stable_string(stage):
     """The client routes on these strings, so they are part of the contract."""
     assert isinstance(stage, str) and stage.islower()
+
+
+def _proxy_family(*children):
+    return SimpleNamespace(
+        credential_participant_id="parent-1",
+        parent=SimpleNamespace(consent_given=None, instructions_completed=False),
+        children=list(children),
+    )
+
+
+def _proxy_child(*, submitted: bool, skipped: bool = False):
+    return SimpleNamespace(
+        study_submitted_at=object() if submitted else None,
+        skipped_at=object() if skipped else None,
+    )
+
+
+def _patch_family_db(monkeypatch, *, pending: int):
+    """Make `stage_for_family` testable without a database."""
+    monkeypatch.setattr(
+        stages,
+        "study_availability",
+        lambda *_, **__: SimpleNamespace(available=True, reason=None),
+    )
+    monkeypatch.setattr(stages, "localized_study_text", lambda *_, **__: None)
+    seen: list[str] = []
+
+    def fake_pending(session, study, participant_id):
+        seen.append(participant_id)
+        return pending
+
+    monkeypatch.setattr(stages, "pending_external_task_count", fake_pending)
+    return seen
+
+
+def test_stage_for_family_waits_for_every_child_before_tasks(monkeypatch):
+    seen = _patch_family_db(monkeypatch, pending=1)
+    study = SimpleNamespace(
+        require_consent=False,
+        require_diary_before_external_tasks=False,
+    )
+    family = _proxy_family(
+        _proxy_child(submitted=True),
+        _proxy_child(submitted=False),
+    )
+
+    placement = stages.stage_for_family(None, study, family, "en")
+
+    assert placement.stage == STAGE_DIARY
+    assert seen == ["parent-1"]
+
+
+def test_stage_for_family_counts_pending_tasks_on_the_parent(monkeypatch):
+    seen = _patch_family_db(monkeypatch, pending=1)
+    study = SimpleNamespace(
+        require_consent=False,
+        require_diary_before_external_tasks=False,
+    )
+    family = _proxy_family(
+        _proxy_child(submitted=True),
+        _proxy_child(submitted=True),
+    )
+
+    placement = stages.stage_for_family(None, study, family, "en")
+
+    assert placement.stage == STAGE_TASKS
+    assert seen == ["parent-1"]
+
+
+def test_stage_for_family_closes_tasks_for_a_fully_skipped_family(monkeypatch):
+    _patch_family_db(monkeypatch, pending=1)
+    study = SimpleNamespace(
+        require_consent=False,
+        require_diary_before_external_tasks=True,
+    )
+    family = _proxy_family(
+        _proxy_child(submitted=True, skipped=True),
+        _proxy_child(submitted=True, skipped=True),
+    )
+
+    placement = stages.stage_for_family(None, study, family, "en")
+
+    assert placement.stage == STAGE_DONE
+    assert placement.done_reason == DONE_SKIPPED

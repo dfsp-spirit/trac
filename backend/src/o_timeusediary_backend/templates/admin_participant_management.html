@@ -7,7 +7,13 @@
 {% block content %}
         <div class="header">
             <h1>Participant Management</h1>
-            <p>Add or remove participants for a study, and assign task tokens.</p>
+            <p>
+                {% if selected_study_is_proxy %}
+                Import the parent/child roster for a proxy study, inspect families and manage task tokens.
+                {% else %}
+                Add or remove participants for a study, and assign task tokens.
+                {% endif %}
+            </p>
             <div class="header-info">
                 <div>
                     <strong>Admin:</strong> {{ current_admin }}
@@ -26,7 +32,9 @@
                     {% for study in studies %}
                     <option value="{{ study.name_short }}" {% if selected_study and selected_study.name_short == study.name_short %}selected{% endif %}>
                         {{ study.name_short }} - {{ study.name }}
-                        {% if study.allow_unlisted_participants %}
+                        {% if study.report_mode == 'proxy' %}
+                            (proxy: {{ study.participant_count }} participants)
+                        {% elif study.allow_unlisted_participants %}
                             (open: {{ study.participant_count }} participants)
                         {% else %}
                             (closed: {{ study.participant_count }} participants)
@@ -155,14 +163,25 @@
                             {% endif %}
                         </td>
                         <td class="nowrap">
+                            {% if not selected_study_is_proxy or participant.is_proxy_parent %}
                             &middot;
                             <a href="{{ participant.study_join_url }}" target="_blank" rel="noopener noreferrer" title="Open this study in the frontend as this participant">Join</a>
+                            {% else %}
+                            <span class="muted" title="Children do not sign in; their parent fills in this questionnaire.">via parent</span>
+                            {% endif %}
                         </td>
                         {% for key in selected_study_external_task_keys %}
                         <td>{{ participant.tokens.get(key, '-') }}</td>
                         {% endfor %}
                         <td>
+                            {% if selected_study_is_proxy and participant.is_proxy_parent and participant.child_count %}
+                            <button type="button" class="btn-danger" disabled
+                                    title="This parent still has children. Remove the children first or re-import the roster to change the family.">
+                                Parent of {{ participant.child_count }} child{{ '' if participant.child_count == 1 else 'ren' }}
+                            </button>
+                            {% else %}
                             <button type="button" class="btn-danger" onclick="removeParticipant('{{ participant.id }}')">Remove user</button>
+                            {% endif %}
                         </td>
                     </tr>
                     {% endfor %}
@@ -199,6 +218,7 @@
             {% endif %}
         </div>
 
+        {% if not selected_study_is_proxy %}
         <div class="card">
             <h2>Add participants to study {{ selected_study.name_short }}</h2>
             <textarea id="participantIds" rows="6" placeholder="participant_001,participant_002,participant_003"></textarea>
@@ -209,20 +229,38 @@
                 <div id="addStatus" class="status"></div>
             </div>
         </div>
+        {% else %}
+        <div class="hint">
+            Proxy studies add parents and children only through the parent/child roster upload below.
+        </div>
+        {% endif %}
 
         <div class="card">
-            <h2>Upload participants for study {{ selected_study.name_short }}</h2>
+            <h2>{% if selected_study_is_proxy %}Upload proxy roster{% else %}Upload participants{% endif %} for study {{ selected_study.name_short }}</h2>
+            {% if selected_study_is_proxy %}
             <div class="hint mb-xs">
-                Upload a CSV or TSV file. The first line must be a header; the <code>pid</code> column is used,
-                and the optional <code>display_name</code> column becomes the label shown to that participant
-                (for example a child's name). Every other column is ignored.
+                Upload the parent/child roster as a CSV or TSV file. The first line must be a header with the
+                required columns <code>parent_id</code>, <code>subject_id</code>,
+                <code>subject_name_encrypted</code> and <code>latest_possible_submission_at_encrypted</code>.
+                One row per child; rows with the same <code>parent_id</code> form one family, and a parent may
+                not also appear as a child. The name and deadline must already be encrypted with this
+                deployment's <code>TUD_FIELD_ENCRYPTION_KEYS</code>. Extra columns are ignored and reported.
+                Re-uploading a corrected file updates names and links; children missing from the file are
+                unlinked, not deleted. {{ participant_id_rule_text }}
+            </div>
+            {% else %}
+            <div class="hint mb-xs">
+                Upload a CSV or TSV file. The first line must be a header with a required <code>pid</code>
+                column and an optional <code>display_name</code> column (the label shown to that participant,
+                for example a child's name). Every other column is ignored and reported.
                 {{ participant_id_rule_text }} {{ display_name_rule_text }}
             </div>
+            {% endif %}
             <input type="file" id="participantsFile" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" />
             <div class="hint" id="participantsFileHint">No file selected.</div>
             <div class="actions">
-                <button id="validateParticipantsFileBtn" class="btn-secondary" type="button" disabled>Validate file</button>
-                <button id="uploadParticipantsBtn" class="btn-primary" type="button" disabled>Add participants from file</button>
+                <button id="validateParticipantsFileBtn" class="btn-secondary" type="button" disabled>{% if selected_study_is_proxy %}Validate roster{% else %}Validate file{% endif %}</button>
+                <button id="uploadParticipantsBtn" class="btn-primary" type="button" disabled>{% if selected_study_is_proxy %}Import roster{% else %}Add participants from file{% endif %}</button>
                 <div id="uploadParticipantsStatus" class="status"></div>
             </div>
         </div>
@@ -232,9 +270,14 @@
 
         {% if not selected_study_is_open %}
         <div class="card">
-            <h2>Add participants and task tokens to study {{ selected_study.name_short }}</h2>
+            <h2>{% if selected_study_is_proxy %}Assign task tokens to existing proxy parents{% else %}Add participants and task tokens to study {{ selected_study.name_short }}{% endif %}</h2>
             <div class="hint mb-xs">
+                {% if selected_study_is_proxy %}
                 Upload a CSV with header row containing a <code>pid</code> column and one column per external task labeled with the task_key (column order does not matter).
+                The <code>pid</code> must already exist in the proxy roster and must be a <strong>parent</strong>; children do not sign in and cannot hold a token.
+                {% else %}
+                Upload a CSV with header row containing a <code>pid</code> column and one column per external task labeled with the task_key (column order does not matter).
+                {% endif %}
             </div>
             {% if selected_study_external_task_keys|length > 0 %}
             <div class="mb-xs">
@@ -247,7 +290,7 @@
             <div class="hint" id="tokensCsvHint">No file selected.</div>
             <div class="actions">
                 <button id="validateTokensBtn" class="btn-secondary" type="button" disabled>Validate CSV</button>
-                <button id="uploadTokensBtn" class="btn-primary" type="button" disabled>Add users and task tokens</button>
+                <button id="uploadTokensBtn" class="btn-primary" type="button" disabled>{% if selected_study_is_proxy %}Assign tokens{% else %}Add users and task tokens{% endif %}</button>
                 <div id="tokensStatus" class="status"></div>
             </div>
             {% else %}
@@ -284,18 +327,22 @@
 
         {% if selected_study and not selected_study_is_open %}
         <div class="card">
-            <h2>Export participants and assigned tokens for study {{ selected_study.name_short }}</h2>
+            <h2>{% if selected_study_is_proxy %}Export parents and assigned tokens{% else %}Export participants and assigned tokens{% endif %} for study {{ selected_study.name_short }}</h2>
             {% if selected_study_external_task_keys|length > 0 %}
             <div class="hint mb-md">
             Typically external service providers generate tokens and you import them into our system. This section is useful when an external service provider asks us to provide the tokens.
             </div>
             <div class="hint mb-md">
+                {% if selected_study_is_proxy %}
+                In a proxy study, external tasks belong to the parent: there is one set of task tokens per parent, and children never hold tokens. Generate or export tokens for parents only.
+                {% else %}
                 Generate random tokens for participants that are missing external-task assignments,
                 then download them as a table (CSV or TSV, with <code>pid</code> column) to share with external service operators.
                 Generated tokens are 20-character alphanumeric strings.
+                {% endif %}
             </div>
             <div class="actions actions--flush">
-                <button id="generateTokensBtn" class="btn-primary" type="button">Generate missing assigned tokens</button>
+                <button id="generateTokensBtn" class="btn-primary" type="button">{% if selected_study_is_proxy %}Generate missing tokens for parents{% else %}Generate missing assigned tokens{% endif %}</button>
                 <button id="exportCsvBtn" class="btn-secondary" type="button">Export assigned tokens CSV</button>
                 <button id="exportTsvBtn" class="btn-secondary" type="button">Export assigned tokens TSV</button>
                 <div id="exportStatus" class="status"></div>
@@ -382,6 +429,9 @@
         <div class="card">
             <h2>Delete users (and their tokens) for study {{ selected_study.name_short }}</h2>
             <div class="hint mb-xs">Remove participants from this study and delete ALL their assigned external-task tokens at once.<br /><b>WARNING: Deletions are irreversible. The participant exists only in this study, so removing them here also removes their study association.</b></div>
+            {% if selected_study_is_proxy %}
+            <div class="hint mb-xs">Parents that still have children cannot be removed here either; remove the children first or re-import the roster.</div>
+            {% endif %}
             <div class="mt-xs">
                 <textarea id="deleteUsersInput" rows="6" placeholder="Participant IDs separated by comma, newline, semicolon, or spaces"></textarea>
                 <div class="hint">Accepts comma, semicolon, newline, or space separated values.</div>
@@ -456,6 +506,7 @@
         // authoritative, this only saves a round trip.
         const PARTICIPANT_ID_RE = new RegExp(`^(?:{{ participant_id_pattern }})$`);
         const PARTICIPANT_ID_RULE = {{ participant_id_rule_text|tojson }};
+        const IS_PROXY_STUDY = {{ selected_study_is_proxy|tojson }};
 
         function firstInvalidParticipantId(ids) {
             const invalid = ids.find(id => !PARTICIPANT_ID_RE.test(id));
@@ -886,14 +937,26 @@
             function describeResult(body, dryRun) {
                 const s = body.summary || {};
                 const c = body.columns || {};
-                const imported = (s.assigned || 0) + (s.already_assigned || 0);
                 const ignored = c.ignored_count
                     ? `${c.ignored_count} (${(c.ignored || []).join(', ')})`
                     : 'none';
+                const warnings = (body.warnings || []).length
+                    ? ` Warnings: ${body.warnings.join(' ')}`
+                    : '';
+                const columns = `Columns used: ${(c.used || []).join(', ') || '-'}; ignored: ${ignored}.`;
+
+                if (IS_PROXY_STUDY) {
+                    return `${dryRun ? 'Roster is valid' : 'Imported'}: ${s.families || 0} families, `
+                        + `${s.parents_created || 0} parents created, ${s.children_created || 0} children created, `
+                        + `${s.children_updated || 0} updated, ${s.children_unlinked || 0} unlinked. `
+                        + `Rows in file: ${s.rows_in_file || 0}. ${columns}${warnings}`;
+                }
+
+                const imported = (s.assigned || 0) + (s.already_assigned || 0);
                 return `${dryRun ? 'File is valid' : 'Imported'}: ${imported} participants `
                     + `(${s.assigned || 0} new, ${s.already_assigned || 0} already assigned). `
                     + `Rows in file: ${s.rows_in_file || 0}; duplicates in file: ${s.duplicates_in_file || 0}. `
-                    + `Columns used: ${(c.used || []).join(', ') || '-'}; ignored: ${ignored}.`;
+                    + `${columns}`;
             }
 
             fileInput.addEventListener('change', () => {
@@ -975,7 +1038,9 @@
                         }
 
                         const s = body.summary || {};
-                        statusEl.textContent = `Generated ${s.tokens_generated} assigned tokens (${s.tokens_skipped_existing} participants already had tokens)`;
+                        statusEl.textContent = IS_PROXY_STUDY
+                            ? `Generated ${s.tokens_generated} parent tokens (${s.tokens_skipped_existing} parents already had tokens)`
+                            : `Generated ${s.tokens_generated} assigned tokens (${s.tokens_skipped_existing} participants already had tokens)`;
                         statusEl.style.color = 'var(--ok)';
 
                         // Reload the page to show tokens in the participant table

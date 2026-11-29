@@ -38,6 +38,10 @@ async def test_admin_participant_management_page_and_actions_work():
         )
         assert selected_page.status_code == 200
         assert f"Participants in study {study_name_short}" in selected_page.text
+        # A self-report study keeps the one-by-one box and documents pid/display_name.
+        assert "Add participants to study" in selected_page.text
+        assert "Upload participants for study" in selected_page.text
+        assert "optional <code>display_name</code>" in selected_page.text
 
         assign_response = await client.post(
             f"{BASE_URL}/api/admin/studies/{study_name_short}/assign-participants",

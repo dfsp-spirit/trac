@@ -73,6 +73,70 @@ def test_a_skipped_diary_counts_as_missing_for_the_requirement(monkeypatch):
     assert is_locked is True
 
 
+def _family_child(*, submitted: bool, skipped: bool = False):
+    return SimpleNamespace(
+        study_submitted_at=object() if submitted else None,
+        skipped_at=object() if skipped else None,
+    )
+
+
+def test_family_gate_stays_locked_until_every_child_finishes():
+    study = SimpleNamespace(require_diary_before_external_tasks=True)
+    family = SimpleNamespace(
+        children=[
+            _family_child(submitted=True),
+            _family_child(submitted=False),
+        ]
+    )
+
+    assert api._is_external_tasks_locked_for_family(study, family) is True
+
+
+def test_family_gate_opens_when_every_child_finished():
+    study = SimpleNamespace(require_diary_before_external_tasks=True)
+    family = SimpleNamespace(
+        children=[
+            _family_child(submitted=True),
+            _family_child(submitted=True),
+        ]
+    )
+
+    assert api._is_external_tasks_locked_for_family(study, family) is False
+
+
+def test_family_gate_stays_locked_when_every_child_skipped():
+    """Skipping closes a child's diary without filling it (D41)."""
+    study = SimpleNamespace(require_diary_before_external_tasks=True)
+    family = SimpleNamespace(
+        children=[
+            _family_child(submitted=True, skipped=True),
+            _family_child(submitted=True, skipped=True),
+        ]
+    )
+
+    assert api._is_external_tasks_locked_for_family(study, family) is True
+
+
+def test_family_gate_accepts_a_mixed_family_as_completed():
+    """A family that handed in at least one diary did fill in data."""
+    study = SimpleNamespace(require_diary_before_external_tasks=True)
+    family = SimpleNamespace(
+        children=[
+            _family_child(submitted=True),
+            _family_child(submitted=True, skipped=True),
+        ]
+    )
+
+    assert api._is_external_tasks_locked_for_family(study, family) is False
+
+
+def test_family_gate_is_off_when_the_study_does_not_require_the_diary():
+    study = SimpleNamespace(require_diary_before_external_tasks=False)
+    family = SimpleNamespace(children=[_family_child(submitted=False)])
+
+    assert api._is_external_tasks_locked_for_family(study, family) is False
+
+
 def test_expected_return_url_template_fills_known_study_and_task(monkeypatch):
     monkeypatch.setenv("TUD_FRONTEND_URL", "https://frontend.example.org/report/")
 
@@ -111,9 +175,7 @@ def test_build_frontend_study_join_url_omits_pid_for_open_study_link(monkeypatch
 
     url = api._build_frontend_study_join_url(study_name_short="adult_pilot_de")
 
-    assert (
-        url == "https://frontend.example.org/report/index.html?study=adult_pilot_de"
-    )
+    assert url == "https://frontend.example.org/report/index.html?study=adult_pilot_de"
 
 
 def test_expected_return_url_template_carries_the_hmac_placeholder(monkeypatch):
@@ -134,7 +196,10 @@ def test_expected_return_url_template_carries_the_hmac_placeholder(monkeypatch):
 def test_locked_reason_names_the_gate_and_never_a_finished_task():
     reason = api._external_task_locked_reason
 
-    assert reason(is_confirmed=False, can_launch=True, locked_by_diary_requirement=False) is None
+    assert (
+        reason(is_confirmed=False, can_launch=True, locked_by_diary_requirement=False)
+        is None
+    )
     assert (
         reason(is_confirmed=False, can_launch=False, locked_by_diary_requirement=False)
         == "task_level"
@@ -143,4 +208,7 @@ def test_locked_reason_names_the_gate_and_never_a_finished_task():
         reason(is_confirmed=False, can_launch=False, locked_by_diary_requirement=True)
         == "diary"
     )
-    assert reason(is_confirmed=True, can_launch=False, locked_by_diary_requirement=False) is None
+    assert (
+        reason(is_confirmed=True, can_launch=False, locked_by_diary_requirement=False)
+        is None
+    )

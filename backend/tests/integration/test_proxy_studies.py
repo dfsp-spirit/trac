@@ -8,6 +8,8 @@ roster upload is the only way a proxy study gets participants, so using it is
 part of what is under test.
 """
 
+import csv
+import io
 import json
 import os
 import uuid
@@ -52,35 +54,58 @@ def _activities_payload() -> dict:
     }
 
 
-def _study_config(name_short: str) -> dict:
+def _external_task() -> dict:
+    """One callback task with no tokens yet: a proxy roster supplies the pids."""
     return {
-        "studies": [
-            {
-                "name": f"Proxy {name_short}",
-                "name_short": name_short,
-                "report_mode": "proxy",
-                "allow_unlisted_participants": False,
-                "is_listed_publicly": False,
-                "allow_skip_timeuse": True,
-                "default_language": "en",
-                "supported_languages": ["en"],
-                "day_labels": [
-                    {
-                        "name": "day1",
-                        "display_order": 0,
-                        "display_names": {"en": "Day 1"},
-                    }
-                ],
-                "study_participant_ids": [],
-                "activities_json_data": {"en": _activities_payload()},
-                "data_collection_start": "2024-01-01T00:00:00Z",
-                "data_collection_end": "2030-12-31T23:59:59Z",
-            }
-        ]
+        "task_key": "survey",
+        "task_level": 1,
+        "name": {"en": "Fill in the survey"},
+        "description": {"en": "One short survey."},
+        "confirmation_type": "callback",
+        "outbound_tokens": [{"name": "survey_token", "by_participant": {}}],
+        "outbound_url": "https://example.org/s?token={survey_token}",
     }
 
 
-async def _create_proxy_study(client: httpx.AsyncClient) -> str:
+def _study_config(
+    name_short: str,
+    *,
+    require_diary_before_external_tasks: bool = False,
+    external_tasks: list[dict] | None = None,
+) -> dict:
+    study = {
+        "name": f"Proxy {name_short}",
+        "name_short": name_short,
+        "report_mode": "proxy",
+        "allow_unlisted_participants": False,
+        "is_listed_publicly": False,
+        "allow_skip_timeuse": True,
+        "default_language": "en",
+        "supported_languages": ["en"],
+        "day_labels": [
+            {
+                "name": "day1",
+                "display_order": 0,
+                "display_names": {"en": "Day 1"},
+            }
+        ],
+        "study_participant_ids": [],
+        "activities_json_data": {"en": _activities_payload()},
+        "data_collection_start": "2024-01-01T00:00:00Z",
+        "data_collection_end": "2030-12-31T23:59:59Z",
+        "require_diary_before_external_tasks": require_diary_before_external_tasks,
+    }
+    if external_tasks is not None:
+        study["external_tasks"] = external_tasks
+    return {"studies": [study]}
+
+
+async def _create_proxy_study(
+    client: httpx.AsyncClient,
+    *,
+    require_diary_before_external_tasks: bool = False,
+    external_tasks: list[dict] | None = None,
+) -> str:
     name_short = f"it_proxy_{uuid.uuid4().hex[:8]}"
     response = await client.post(
         f"{BASE_URL}/api/admin/studies/create-from-files",
@@ -89,7 +114,13 @@ async def _create_proxy_study(client: httpx.AsyncClient) -> str:
         files={
             "studies_config_file": (
                 "studies_config.json",
-                json.dumps(_study_config(name_short)).encode("utf-8"),
+                json.dumps(
+                    _study_config(
+                        name_short,
+                        require_diary_before_external_tasks=require_diary_before_external_tasks,
+                        external_tasks=external_tasks,
+                    )
+                ).encode("utf-8"),
                 "application/json",
             )
         },
@@ -161,6 +192,54 @@ async def _fill_one_day(client: httpx.AsyncClient, study: str, parent: str) -> N
 
 def _deadline() -> str:
     return (datetime.now(UTC) + timedelta(days=30)).isoformat()
+
+
+async def _finish_family(
+    client: httpx.AsyncClient, study: str, parent: str = "p1", *, children: int
+) -> httpx.Response:
+    """Submit one filled day for each child, in roster order."""
+    response: httpx.Response | None = None
+    for _ in range(children):
+        await _fill_one_day(client, study, parent)
+        response = await client.post(
+            f"{BASE_URL}/api/studies/{study}/participants/{parent}/diary/submit"
+        )
+        assert response.status_code == 200, response.text
+    assert response is not None
+    return response
+
+
+async def _import_tokens(
+    client: httpx.AsyncClient,
+    study: str,
+    task_key: str,
+    tokens: dict[str, str],
+) -> httpx.Response:
+    body = "pid," + task_key + "\n"
+    body += "\n".join(f"{pid},{token}" for pid, token in tokens.items()) + "\n"
+    return await client.post(
+        f"{BASE_URL}/api/admin/studies/{study}/import-external-tokens",
+        auth=ADMIN_AUTH,
+        files={"file": ("tokens.csv", body.encode("utf-8"), "text/csv")},
+    )
+
+
+async def _export_token_rows(
+    client: httpx.AsyncClient, study: str
+) -> dict[str, dict[str, str]]:
+    response = await client.get(
+        f"{BASE_URL}/api/admin/studies/{study}/export-tokens",
+        params={"format": "csv"},
+        auth=ADMIN_AUTH,
+    )
+    assert response.status_code == 200, response.text
+    return {row["pid"]: row for row in csv.DictReader(io.StringIO(response.text))}
+
+
+def _only_task(payload: dict) -> dict:
+    tasks = payload.get("external_tasks") or []
+    assert len(tasks) == 1, tasks
+    return tasks[0]
 
 
 @pytest.mark.asyncio
@@ -363,3 +442,334 @@ async def test_encryption_diagnostics_report_a_readable_key():
         assert body["status"] == "ok"
         assert body["failed"] == 0
         assert "Ada" not in response.text
+
+
+@pytest.mark.asyncio
+async def test_participant_management_marks_parents_and_uses_the_roster_help():
+    async with httpx.AsyncClient() as client:
+        study = await _create_proxy_study(client)
+        upload = await _upload_roster(
+            client,
+            study,
+            _roster("p1", [("c1", "Ada"), ("c2", "Bo")], _deadline()),
+        )
+        assert upload.status_code == 200, upload.text
+
+        page = await client.get(
+            f"{BASE_URL}/admin/participant-management",
+            params={"study_name_short": study},
+            auth=ADMIN_AUTH,
+        )
+        assert page.status_code == 200, page.text
+        body = page.text
+
+        # No one-by-one box; the roster is the only route in.
+        assert "Add participants to study" not in body
+        assert "Upload proxy roster" in body
+        assert "parent_id" in body
+        assert "subject_name_encrypted" in body
+        assert "latest_possible_submission_at_encrypted" in body
+
+        # Only the parent gets a join button; children say "via parent".
+        assert f"index.html?study={study}&amp;pid=p1" in body
+        assert f"index.html?study={study}&amp;pid=c1" not in body
+        assert "via parent" in body
+        # The child's decrypted name is shown, not just the id.
+        assert "Ada" in body
+
+
+@pytest.mark.asyncio
+async def test_proxy_studies_refuse_one_by_one_participant_adds():
+    async with httpx.AsyncClient() as client:
+        study = await _create_proxy_study(client)
+
+        assigned = await client.post(
+            f"{BASE_URL}/api/admin/studies/{study}/assign-participants",
+            json={"participant_ids": ["p1"]},
+            auth=ADMIN_AUTH,
+        )
+        assert assigned.status_code == 400, assigned.text
+        assert "roster" in assigned.json()["detail"].lower()
+
+        # A self-report roster uploaded to a proxy study is refused for the
+        # missing required column, not silently half-imported.
+        wrong_format = await client.post(
+            f"{BASE_URL}/api/admin/studies/{study}/import-participants",
+            files={"file": ("self.csv", b"pid,display_name\np1,Ada\n", "text/csv")},
+            auth=ADMIN_AUTH,
+        )
+        assert wrong_format.status_code == 400, wrong_format.text
+        assert "parent_id" in wrong_format.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_removing_a_proxy_parent_is_refused_until_the_children_are_gone():
+    """The schema has no cascade; the API turns that into a clear 409, not a 500."""
+    async with httpx.AsyncClient() as client:
+        study = await _create_proxy_study(client)
+        upload = await _upload_roster(
+            client,
+            study,
+            _roster("p1", [("c1", "Ada"), ("c2", "Bo")], _deadline()),
+        )
+        assert upload.status_code == 200, upload.text
+
+        page = await client.get(
+            f"{BASE_URL}/admin/participant-management",
+            params={"study_name_short": study},
+            auth=ADMIN_AUTH,
+        )
+        assert page.status_code == 200, page.text
+        # The parent's Remove button is replaced by the reason; children keep it.
+        assert "Parent of 2 children" in page.text
+        assert "Remove user" in page.text
+
+        single = await client.delete(
+            f"{BASE_URL}/api/admin/studies/{study}/participants/p1",
+            auth=ADMIN_AUTH,
+        )
+        assert single.status_code == 409, single.text
+        assert "parent of 2 children" in single.json()["detail"].lower()
+
+        bulk = await client.post(
+            f"{BASE_URL}/api/admin/studies/{study}/delete-participants",
+            json={"participant_ids": ["p1"]},
+            auth=ADMIN_AUTH,
+        )
+        assert bulk.status_code == 409, bulk.text
+        assert "cannot remove parents" in bulk.json()["detail"].lower()
+
+        # Removing the children first is allowed; then the parent has no
+        # dependents and can go too.
+        for child in ("c1", "c2"):
+            response = await client.delete(
+                f"{BASE_URL}/api/admin/studies/{study}/participants/{child}",
+                auth=ADMIN_AUTH,
+            )
+            assert response.status_code == 200, response.text
+
+        parent = await client.delete(
+            f"{BASE_URL}/api/admin/studies/{study}/participants/p1",
+            auth=ADMIN_AUTH,
+        )
+        assert parent.status_code == 200, parent.text
+
+
+@pytest.mark.asyncio
+async def test_proxy_external_tasks_belong_to_the_parent():
+    async with httpx.AsyncClient() as client:
+        study = await _create_proxy_study(client, external_tasks=[_external_task()])
+        await _upload_roster(
+            client,
+            study,
+            _roster("p1", [("c1", "Ada"), ("c2", "Bo")], _deadline()),
+        )
+        imported = await _import_tokens(client, study, "survey", {"p1": "tok-1"})
+        assert imported.status_code == 200, imported.text
+        assert imported.json()["summary"]["assignments_created"] == 1
+
+        finished = await _finish_family(client, study, children=2)
+        assert finished.json()["stage"] == "tasks", finished.text
+
+        payload = (await _study_config_payload(client, study, "p1")).json()
+        assert payload["stage"] == "tasks"
+        task = _only_task(payload)
+        assert task["task_key"] == "survey"
+        assert task["assigned_token"] == "tok-1"
+        assert task["locked_reason"] is None
+        # The launch URL belongs to the parent, never to the active child.
+        assert (
+            "/participants/p1/external-tasks/survey/launch" in task["continuation_url"]
+        )
+        assert "/participants/c1/" not in task["continuation_url"]
+        assert "/participants/c2/" not in task["continuation_url"]
+
+        # A child id still cannot read the task list.
+        child_view = await _study_config_payload(client, study, "c1")
+        assert child_view.status_code == 403, child_view.text
+
+        launch = await client.get(
+            BASE_SCHEME + task["continuation_url"],
+            follow_redirects=False,
+        )
+        assert launch.status_code == 307, launch.text
+        assert launch.headers["location"].startswith(
+            "https://example.org/s?token=tok-1"
+        )
+
+        confirm = await client.post(
+            f"{BASE_URL}/api/studies/{study}/participants/p1/external-tasks/confirm",
+            json={"task_key": "survey", "assigned_token": "tok-1"},
+        )
+        assert confirm.status_code == 200, confirm.text
+        assert confirm.json()["is_confirmed"] is True
+
+        after = (await _study_config_payload(client, study, "p1")).json()
+        assert after["stage"] == "done"
+        assert _only_task(after)["is_confirmed"] is True
+
+        # The admin token tools explain that parents own the tasks.
+        page = await client.get(
+            f"{BASE_URL}/admin/participant-management",
+            params={"study_name_short": study},
+            auth=ADMIN_AUTH,
+        )
+        assert page.status_code == 200, page.text
+        assert "Generate missing tokens for parents" in page.text
+        assert "one set of task tokens per parent" in page.text
+
+
+@pytest.mark.asyncio
+async def test_proxy_diary_requirement_gates_tasks_until_every_child_finishes():
+    async with httpx.AsyncClient() as client:
+        study = await _create_proxy_study(
+            client,
+            require_diary_before_external_tasks=True,
+            external_tasks=[_external_task()],
+        )
+        await _upload_roster(
+            client,
+            study,
+            _roster("p1", [("c1", "Ada"), ("c2", "Bo")], _deadline()),
+        )
+        await _import_tokens(client, study, "survey", {"p1": "tok-1"})
+
+        payload = (await _study_config_payload(client, study, "p1")).json()
+        assert payload["stage"] == "diary"
+        task = _only_task(payload)
+        assert task["locked_reason"] == "diary"
+        assert task["continuation_url"] == ""
+
+        # Neither path may open the task while any child is unfinished.
+        confirm = await client.post(
+            f"{BASE_URL}/api/studies/{study}/participants/p1/external-tasks/confirm",
+            json={"task_key": "survey", "assigned_token": "tok-1"},
+        )
+        assert confirm.status_code == 409, confirm.text
+        launch = await client.get(
+            f"{BASE_URL}/api/studies/{study}/participants/p1/external-tasks/survey/launch",
+            params={"assigned_token": "tok-1"},
+            follow_redirects=False,
+        )
+        assert launch.status_code == 409, launch.text
+
+        # One finished child is not enough: the family is still working.
+        await _fill_one_day(client, study, "p1")
+        first = await client.post(
+            f"{BASE_URL}/api/studies/{study}/participants/p1/diary/submit"
+        )
+        assert first.status_code == 200, first.text
+        assert first.json()["stage"] == "diary"
+        confirm = await client.post(
+            f"{BASE_URL}/api/studies/{study}/participants/p1/external-tasks/confirm",
+            json={"task_key": "survey", "assigned_token": "tok-1"},
+        )
+        assert confirm.status_code == 409, confirm.text
+
+        # The last child unlocks the parent's task.
+        await _fill_one_day(client, study, "p1")
+        last = await client.post(
+            f"{BASE_URL}/api/studies/{study}/participants/p1/diary/submit"
+        )
+        assert last.status_code == 200, last.text
+        assert last.json()["stage"] == "tasks"
+
+        payload = (await _study_config_payload(client, study, "p1")).json()
+        task = _only_task(payload)
+        assert task["locked_reason"] is None
+        assert task["continuation_url"]
+
+        confirm = await client.post(
+            f"{BASE_URL}/api/studies/{study}/participants/p1/external-tasks/confirm",
+            json={"task_key": "survey", "assigned_token": "tok-1"},
+        )
+        assert confirm.status_code == 200, confirm.text
+
+
+@pytest.mark.asyncio
+async def test_a_fully_skipped_proxy_family_keeps_tasks_locked():
+    async with httpx.AsyncClient() as client:
+        study = await _create_proxy_study(
+            client,
+            require_diary_before_external_tasks=True,
+            external_tasks=[_external_task()],
+        )
+        await _upload_roster(client, study, _roster("p1", [("c1", "Ada")], _deadline()))
+        await _import_tokens(client, study, "survey", {"p1": "tok-1"})
+
+        skipped = await client.post(
+            f"{BASE_URL}/api/studies/{study}/participants/p1/diary/skip",
+            json={"reason_code": "no_time_and_effort"},
+        )
+        assert skipped.status_code == 200, skipped.text
+        assert skipped.json()["stage"] == "done"
+
+        payload = (await _study_config_payload(client, study, "p1")).json()
+        assert payload["stage"] == "done"
+        assert payload["done_reason"] == "skipped"
+        task = _only_task(payload)
+        assert task["locked_reason"] == "diary"
+        assert task["continuation_url"] == ""
+
+        confirm = await client.post(
+            f"{BASE_URL}/api/studies/{study}/participants/p1/external-tasks/confirm",
+            json={"task_key": "survey", "assigned_token": "tok-1"},
+        )
+        assert confirm.status_code == 409, confirm.text
+        launch = await client.get(
+            f"{BASE_URL}/api/studies/{study}/participants/p1/external-tasks/survey/launch",
+            params={"assigned_token": "tok-1"},
+            follow_redirects=False,
+        )
+        assert launch.status_code == 409, launch.text
+
+
+@pytest.mark.asyncio
+async def test_generate_tokens_only_targets_proxy_parents():
+    async with httpx.AsyncClient() as client:
+        study = await _create_proxy_study(client, external_tasks=[_external_task()])
+        await _upload_roster(
+            client,
+            study,
+            _roster("p1", [("c1", "Ada"), ("c2", "Bo")], _deadline()),
+        )
+
+        generated = await client.post(
+            f"{BASE_URL}/api/admin/studies/{study}/generate-tokens",
+            auth=ADMIN_AUTH,
+        )
+        assert generated.status_code == 200, generated.text
+        summary = generated.json()["summary"]
+        assert summary["participants_in_study"] == 1
+        assert summary["tokens_generated"] == 1
+
+        rows = await _export_token_rows(client, study)
+        assert set(rows) == {"p1"}
+        assert rows["p1"]["survey"]
+
+        finished = await _finish_family(client, study, children=2)
+        assert finished.json()["stage"] == "tasks"
+        payload = (await _study_config_payload(client, study, "p1")).json()
+        task = _only_task(payload)
+        assert task["assigned_token"] == rows["p1"]["survey"]
+
+
+@pytest.mark.asyncio
+async def test_reseed_refuses_a_proxy_child():
+    async with httpx.AsyncClient() as client:
+        study = await _create_proxy_study(client, external_tasks=[_external_task()])
+        await _upload_roster(client, study, _roster("p1", [("c1", "Ada")], _deadline()))
+
+        refused = await client.post(
+            f"{BASE_URL}/api/admin/studies/{study}/participants/c1/external-tasks/reseed",
+            auth=ADMIN_AUTH,
+        )
+        assert refused.status_code == 400, refused.text
+        assert "child" in refused.json()["detail"].lower()
+
+        allowed = await client.post(
+            f"{BASE_URL}/api/admin/studies/{study}/participants/p1/external-tasks/reseed",
+            auth=ADMIN_AUTH,
+        )
+        assert allowed.status_code == 200, allowed.text
+        assert allowed.json()["assignment_count"] == 0

@@ -176,6 +176,7 @@ from .display_names import (
     validate_participant_display_names,
 )
 from .proxy_families import (
+    ProxyFamily,
     ProxyResolutionError,
     children_by_parent,
     family_finished,
@@ -184,6 +185,10 @@ from .proxy_families import (
     roles_for,
 )
 from .proxy_roster import (
+    DEADLINE_COLUMN,
+    NAME_COLUMN,
+    PARENT_COLUMN,
+    SUBJECT_COLUMN,
     ProxyRosterError,
     apply_proxy_roster,
     parse_proxy_roster,
@@ -630,6 +635,7 @@ def _get_participant_external_tasks(
     participant_id: Optional[str],
     selected_language: Optional[str],
     study_days_count: int,
+    family: Optional[ProxyFamily] = None,
 ) -> List["ParticipantExternalTaskResponse"]:
     if not participant_id:
         return []
@@ -652,11 +658,12 @@ def _get_participant_external_tasks(
     ).all()
 
     unlock_by_task_id = _build_participant_external_task_unlock_map(assigned_rows)
-    locked_by_diary_requirement = _is_external_tasks_locked_by_diary_requirement(
+    locked_by_diary_requirement = _external_tasks_are_locked(
         session=session,
         study=study,
         participant_id=participant_id,
         study_days_count=study_days_count,
+        family=family,
     )
 
     # For open studies with token pools, also include tasks the participant
@@ -1018,6 +1025,47 @@ def _is_external_tasks_locked_by_diary_requirement(
         return True
 
     return not _is_participant_study_complete(
+        session=session,
+        study=study,
+        participant_id=participant_id,
+        study_days_count=study_days_count,
+    )
+
+
+def _is_external_tasks_locked_for_family(
+    study: Study,
+    family: ProxyFamily,
+) -> bool:
+    """The family-level "diary before tasks" rule of a proxy study.
+
+    The parent has no diary of their own: the requirement is about the children
+    whose questionnaires the parent fills in. Tasks stay locked until every child
+    is finished, and a family that finished by skipping everything stays locked.
+    These are the same two facts ``stages.stage_for_family`` passes to
+    ``resolve_placement``, so the stage and the task links cannot disagree.
+    """
+    if not study.require_diary_before_external_tasks:
+        return False
+    if not all(child.study_submitted_at is not None for child in family.children):
+        return True
+    return stages.family_skipped(family)
+
+
+def _external_tasks_are_locked(
+    session: Session,
+    study: Study,
+    participant_id: Optional[str],
+    study_days_count: int,
+    family: Optional[ProxyFamily] = None,
+) -> bool:
+    """The gate used by study-config, task launch and task confirmation.
+
+    A proxy study is gated on the family; a self-report study on the one
+    participant row that owns the diary.
+    """
+    if family is not None:
+        return _is_external_tasks_locked_for_family(study, family)
+    return _is_external_tasks_locked_by_diary_requirement(
         session=session,
         study=study,
         participant_id=participant_id,
@@ -5782,10 +5830,12 @@ async def admin_participant_management(
                 "name": study.name,
                 "name_short": study.name_short,
                 "allow_unlisted_participants": study.allow_unlisted_participants,
+                "report_mode": study.report_mode,
                 "participant_count": participant_count,
             }
         )
     selected_study = None
+    selected_study_is_proxy = False
     current_participants = []
     selected_study_requires_consent = False
 
@@ -5811,6 +5861,7 @@ async def admin_participant_management(
         # Study scope is carried in a query parameter here, so it is checked explicitly.
         ensure_can_access_study(identity, selected_study)
 
+        selected_study_is_proxy = is_proxy_study(selected_study)
         selected_study_requires_consent = bool(selected_study.require_consent)
 
         participant_filters = [StudyParticipant.study_id == selected_study.id]
@@ -5940,6 +5991,23 @@ async def admin_participant_management(
             ).all():
                 activity_counts_by_participant[participant_id] = activity_count
 
+        # How many children each visible parent owns, so the table can explain
+        # why a parent's Remove button is unavailable. One grouped query.
+        child_counts_by_parent = {}
+        if selected_study_is_proxy and page_participant_ids:
+            for parent_id, child_count in session.exec(
+                select(
+                    StudyParticipant.proxy_participant_id,
+                    func.count(StudyParticipant.id),
+                )
+                .where(
+                    StudyParticipant.study_id == selected_study.id,
+                    StudyParticipant.proxy_participant_id.in_(page_participant_ids),
+                )
+                .group_by(StudyParticipant.proxy_participant_id)
+            ).all():
+                child_counts_by_parent[parent_id] = child_count
+
         study_day_labels = session.exec(
             select(DayLabel).where(DayLabel.study_id == selected_study.id)
         ).all()
@@ -5961,7 +6029,12 @@ async def admin_participant_management(
             current_participants.append(
                 {
                     "id": participant_id,
-                    "display_name": association.display_name,
+                    # Decrypts a proxy child's name; plaintext falls through.
+                    "display_name": resolve_display_name(association),
+                    # In a proxy study the parent's row has no proxy link; the
+                    # children point at it. Only parents can use a join link.
+                    "is_proxy_parent": association.proxy_participant_id is None,
+                    "child_count": child_counts_by_parent.get(participant_id, 0),
                     # The per-study join date; participants have no server-wide
                     # record any more.
                     "created_at": association.created_at,
@@ -5995,6 +6068,7 @@ async def admin_participant_management(
         "current_admin": current_admin,
         "studies": studies_for_dropdown,
         "selected_study": selected_study,
+        "selected_study_is_proxy": selected_study_is_proxy,
         "selected_study_requires_consent": selected_study_requires_consent,
         "selected_study_external_task_keys": [],
         "selected_study_external_task_count": 0,
@@ -6118,6 +6192,7 @@ async def import_external_task_tokens(
 
     # Preload mappings
     tasks_by_key = {t.task_key: t for t in external_tasks}
+    proxy_study = is_proxy_study(study)
 
     for lineno, row in enumerate(reader, start=2):
         pid = (row.get("pid") or "").strip()
@@ -6130,7 +6205,10 @@ async def import_external_task_tokens(
             errors.append(f"Line {lineno}: {error.detail}")
             continue
 
-        # ensure study association exists
+        # Ensure the study association exists. In a proxy study the roster is
+        # the only way rows (and parent/child links) are created, and only the
+        # parent signs in, so a token import may neither create nor target a
+        # child row.
         assoc = session.exec(
             select(StudyParticipant).where(
                 StudyParticipant.study_id == study.id,
@@ -6138,8 +6216,20 @@ async def import_external_task_tokens(
             )
         ).first()
         if assoc:
+            if proxy_study and assoc.proxy_participant_id is not None:
+                errors.append(
+                    f"Line {lineno}: '{pid}' is a child in this proxy study; "
+                    "assign tokens to the parent instead."
+                )
+                continue
             participants_already_assigned += 1
         else:
+            if proxy_study:
+                errors.append(
+                    f"Line {lineno}: participant '{pid}' is not in the proxy "
+                    "roster; import the roster before assigning tokens."
+                )
+                continue
             session.add(StudyParticipant(study_id=study.id, participant_id=pid))
             participants_assigned += 1
 
@@ -6342,12 +6432,13 @@ async def generate_external_task_tokens(
     current_admin: str = Depends(verify_admin),
     session: Session = Depends(get_session),
 ):
-    """Generate random tokens for all participants missing external-task assignments.
+    """Generate random tokens for all task owners missing an assignment.
 
-    For each external task in the study, iterates over all study participants in
-    order and generates a new unique token for each participant that does not yet
-    have an assignment for that task. Tokens are appended to the task's token pool
-    and individual assignment records are created.
+    For each external task in the study, iterates over the token-owning
+    participants in order and generates a new unique token for each one that does
+    not yet have an assignment for that task. A proxy study has one task set per
+    parent, so children are never included. Tokens are appended to the task's
+    token pool and individual assignment records are created.
     """
     study = session.exec(
         select(Study).where(Study.name_short == study_name_short)
@@ -6370,13 +6461,17 @@ async def generate_external_task_tokens(
 
     # Note: select(StudyParticipant.participant_id) returns scalar values
     # (strings), not Row objects. Iterating directly yields participant_id strings.
+    # A proxy study has one task set per parent: children never hold tokens.
+    participant_query = select(StudyParticipant.participant_id).where(
+        StudyParticipant.study_id == study.id
+    )
+    if is_proxy_study(study):
+        participant_query = participant_query.where(
+            StudyParticipant.proxy_participant_id.is_(None)
+        )
     participant_ids_in_order = list(
         dict.fromkeys(
-            session.exec(
-                select(StudyParticipant.participant_id)
-                .where(StudyParticipant.study_id == study.id)
-                .order_by(StudyParticipant.id)
-            ).all()
+            session.exec(participant_query.order_by(StudyParticipant.id)).all()
         )
     )
 
@@ -6696,7 +6791,8 @@ async def export_tokens(
 
     For studies with external tasks: returns a table with header `pid` and one
     column per external task (labeled by task_key). For studies without external
-    tasks: returns a single-column table with just `pid`.
+    tasks: returns a single-column table with just `pid`. A proxy study exports
+    its parents, because children never hold a task set of their own.
 
     @param study_name_short Short name of the study to export.
     @param format Delimited-text format, `csv` (default) or `tsv`.
@@ -6718,10 +6814,15 @@ async def export_tokens(
     ).all()
     task_keys = [t.task_key for t in external_tasks]
 
+    participants_query = select(StudyParticipant).where(
+        StudyParticipant.study_id == study.id
+    )
+    if is_proxy_study(study):
+        participants_query = participants_query.where(
+            StudyParticipant.proxy_participant_id.is_(None)
+        )
     participants = session.exec(
-        select(StudyParticipant)
-        .where(StudyParticipant.study_id == study.id)
-        .order_by(StudyParticipant.id)
+        participants_query.order_by(StudyParticipant.id)
     ).all()
 
     # Build token lookup: (task_key, participant_id) -> token
@@ -7614,6 +7715,18 @@ async def assign_participants_to_study(
             status_code=404, detail=f"Study '{study_name_short}' not found"
         )
 
+    # A proxy study's participants are parents and children, and the only place
+    # that link can come from is the roster file. Allowing the generic assign
+    # endpoint would create parentless "children" that no family can submit.
+    if is_proxy_study(study):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Proxy studies add participants through the parent/child roster "
+                "upload, not one by one."
+            ),
+        )
+
     try:
         normalized_ids = normalize_participant_ids(payload.participant_ids)
     except InvalidParticipantIdError as error:
@@ -7698,6 +7811,21 @@ async def _import_proxy_roster(
     except (DelimitedUploadError, ProxyRosterError) as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
+    # Extra columns are ignored for every roster type; report them so a
+    # spreadsheet error is visible instead of silently carrying a stray column.
+    used_headers = [
+        find_header(parsed.headers, PARENT_COLUMN),
+        find_header(parsed.headers, SUBJECT_COLUMN),
+        find_header(parsed.headers, NAME_COLUMN),
+        find_header(parsed.headers, DEADLINE_COLUMN),
+    ]
+    used_lower = {header.strip().lower() for header in used_headers}
+    ignored_columns = [
+        header
+        for header in parsed.headers
+        if header.strip().lower() not in used_lower
+    ]
+
     summary = apply_proxy_roster(session, study, families, dry_run=dry_run)
     if not dry_run:
         session.commit()
@@ -7719,6 +7847,11 @@ async def _import_proxy_roster(
         "format": parsed.format,
         "report_mode": study.report_mode,
         "summary": {**summary, "rows_in_file": len(parsed.rows)},
+        "columns": {
+            "used": used_headers,
+            "ignored": ignored_columns,
+            "ignored_count": len(ignored_columns),
+        },
         "warnings": warnings,
         "errors": [],
     }
@@ -7905,6 +8038,31 @@ async def remove_participant_from_study(
             detail=f"Participant '{participant_id}' is not assigned to study '{study_name_short}'",
         )
 
+    # A parent's children point at it through the composite foreign key. The
+    # schema deliberately has no ON DELETE action: deleting the parent would
+    # either cascade (losing children) or leave them unreachable. Refuse with a
+    # clear message instead of letting the database raise a 500.
+    if is_proxy_study(study) and association.proxy_participant_id is None:
+        child_count = (
+            session.exec(
+                select(func.count(StudyParticipant.id)).where(
+                    StudyParticipant.study_id == study.id,
+                    StudyParticipant.proxy_participant_id == participant_id,
+                )
+            ).first()
+            or 0
+        )
+        if child_count:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"'{participant_id}' is a parent of {child_count} child"
+                    f"{'' if child_count == 1 else 'ren'} in this proxy study. "
+                    "Remove the children first or re-import the roster; removing "
+                    "the parent alone would leave the children unreachable."
+                ),
+            )
+
     # Delete any external task assignments for this participant scoped to the study
     external_task_ids = session.exec(
         select(StudyExternalTask.id).where(StudyExternalTask.study_id == study.id)
@@ -7978,6 +8136,34 @@ async def delete_multiple_participants_from_study(
 
     found_pids = [a.participant_id for a in associations]
     not_found_pids = [pid for pid in pids if pid not in found_pids]
+
+    # Same rule as the single-participant endpoint: a parent with children
+    # cannot be removed, because the schema has no cascade and orphaning the
+    # children would make them unreachable.
+    if is_proxy_study(study) and found_pids:
+        blocked_parents = session.exec(
+            select(
+                StudyParticipant.proxy_participant_id,
+                func.count(StudyParticipant.id),
+            )
+            .where(
+                StudyParticipant.study_id == study.id,
+                StudyParticipant.proxy_participant_id.in_(found_pids),
+            )
+            .group_by(StudyParticipant.proxy_participant_id)
+        ).all()
+        if blocked_parents:
+            blocked = ", ".join(
+                f"'{parent_id}' ({count} child{'' if count == 1 else 'ren'})"
+                for parent_id, count in blocked_parents
+            )
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "Cannot remove parents that still have children: "
+                    f"{blocked}. Remove the children first or re-import the roster."
+                ),
+            )
 
     deleted_assignments = 0
     if found_pids:
@@ -8133,6 +8319,52 @@ async def reset_participant_study_data(
     }
 
 
+def _ensure_external_task_assignments_for_participant(
+    session: Session, study: Study, participant_id: str
+) -> int:
+    """Give one participant an assignment for each task with an unclaimed token.
+
+    The proxy equivalent of `ensure_external_task_assignments`: it touches only
+    the requested parent, so a partially imported token pool or a newly added
+    parent cannot renumber another parent's assignment.
+    """
+    tasks = session.exec(
+        select(StudyExternalTask)
+        .where(StudyExternalTask.study_id == study.id)
+        .order_by(StudyExternalTask.task_key)
+    ).all()
+    created = 0
+    for task in tasks:
+        existing = session.exec(
+            select(StudyExternalTaskAssignment).where(
+                StudyExternalTaskAssignment.external_task_id == task.id,
+                StudyExternalTaskAssignment.participant_id == participant_id,
+            )
+        ).first()
+        if existing:
+            continue
+        claimed_tokens = set(
+            session.exec(
+                select(StudyExternalTaskAssignment.assigned_token).where(
+                    StudyExternalTaskAssignment.external_task_id == task.id
+                )
+            ).all()
+        )
+        available = [t for t in (task.tokens or []) if t not in claimed_tokens]
+        if not available:
+            continue
+        session.add(
+            StudyExternalTaskAssignment(
+                external_task_id=task.id,
+                participant_id=participant_id,
+                assigned_token=available[0],
+                assignment_order=len(claimed_tokens),
+            )
+        )
+        created += 1
+    return created
+
+
 @app.post(
     "/api/admin/studies/{study_name_short}/participants/{participant_id}/external-tasks/reseed"
 )
@@ -8157,16 +8389,32 @@ async def reseed_external_tasks_for_participant(
             status_code=404,
             detail=f"Participant '{participant_id}' is not assigned to study '{study_name_short}'",
         )
+    if is_proxy_study(study) and association.proxy_participant_id is not None:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Participant '{participant_id}' is a child in this proxy study; "
+                "external tasks belong to the parent."
+            ),
+        )
 
-    # Reconcile assignments using the full study participant order to keep
-    # token-to-participant mapping stable and avoid token uniqueness collisions.
-    ordered_participant_ids = session.exec(
-        select(StudyParticipant.participant_id)
-        .where(StudyParticipant.study_id == study.id)
-        .order_by(StudyParticipant.id)
-    ).all()
-
-    ensure_external_task_assignments(session, study, list(ordered_participant_ids))
+    if is_proxy_study(study):
+        # A parent owns the task set; reconcile only this parent so a partial
+        # token pool cannot renumber another parent's assignment.
+        _ensure_external_task_assignments_for_participant(
+            session, study, participant_id
+        )
+    else:
+        # Self-report: reconcile using the full participant order to keep the
+        # token-to-participant mapping stable.
+        ordered_participant_ids = session.exec(
+            select(StudyParticipant.participant_id)
+            .where(StudyParticipant.study_id == study.id)
+            .order_by(StudyParticipant.id)
+        ).all()
+        ensure_external_task_assignments(
+            session, study, list(ordered_participant_ids)
+        )
     session.commit()
 
     external_task_ids = session.exec(
@@ -10501,7 +10749,12 @@ def get_study_config(
         except ProxyResolutionError as error:
             raise proxy_denied(str(error)) from error
     state = family.parent if family is not None else credential
-    subject_id = family.subject.participant_id if family is not None else participant_id
+    # External tasks belong to the person who signs in and follows the links:
+    # the parent in a proxy study, the participant otherwise. The subject/child
+    # never holds a task set of its own.
+    external_task_owner_id = (
+        family.credential_participant_id if family is not None else participant_id
+    )
 
     # The study-wide check above cannot see the family deadline; this one can, so
     # a closed family gets the same 403 a closed study does.
@@ -10633,7 +10886,12 @@ def get_study_config(
     )
 
     participant_external_tasks = _get_participant_external_tasks(
-        session, study, subject_id, selected_language, len(day_labels)
+        session,
+        study,
+        external_task_owner_id,
+        selected_language,
+        len(day_labels),
+        family=family,
     )
     all_external_tasks_confirmed = bool(participant_external_tasks) and all(
         external_task.is_confirmed for external_task in participant_external_tasks
@@ -10779,6 +11037,7 @@ def confirm_external_task_callback(
     participant_id: str,
     payload: ConfirmExternalTaskCallbackPayload,
     session: Session = Depends(get_session),
+    context: ParticipantContext = Depends(get_participant_context),
     participant_session: Optional[ParticipantSessionContext] = Depends(
         require_participant_session
     ),
@@ -10805,11 +11064,12 @@ def confirm_external_task_callback(
     day_labels = session.exec(
         select(DayLabel).where(DayLabel.study_id == study.id)
     ).all()
-    if _is_external_tasks_locked_by_diary_requirement(
+    if _external_tasks_are_locked(
         session=session,
         study=study,
         participant_id=participant_id,
         study_days_count=len(day_labels),
+        family=context.family,
     ):
         raise HTTPException(
             status_code=409,
@@ -10894,6 +11154,7 @@ def launch_external_task(
     task_key: str,
     assigned_token: str = Query(""),
     session: Session = Depends(get_session),
+    context: ParticipantContext = Depends(get_participant_context),
     participant_session: Optional[ParticipantSessionContext] = Depends(
         require_participant_session
     ),
@@ -10955,11 +11216,12 @@ def launch_external_task(
     day_labels = session.exec(
         select(DayLabel).where(DayLabel.study_id == study.id)
     ).all()
-    if _is_external_tasks_locked_by_diary_requirement(
+    if _external_tasks_are_locked(
         session=session,
         study=study,
         participant_id=participant_id,
         study_days_count=len(day_labels),
+        family=context.family,
     ):
         log_launch(False, "diary_not_completed")
         raise HTTPException(

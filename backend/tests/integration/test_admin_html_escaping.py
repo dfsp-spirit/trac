@@ -115,7 +115,7 @@ async def test_unknown_study_page_escapes_name_from_url():
 
     _require_authenticated(response, ADMIN_AUTH)
     assert response.status_code == 404
-    assert "Back to overview" in response.text
+    assert "Back to studies" in response.text
 
     escaped = html_lib.escape(XSS_PAYLOAD)
     assert "<img" not in response.text, "payload reflected as raw HTML"

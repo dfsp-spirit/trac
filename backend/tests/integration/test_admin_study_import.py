@@ -597,15 +597,14 @@ async def test_admin_export_external_tasks_roundtrip(created_studies_for_cleanup
             }
         ]
 
-        admin_page_response = await client.get(
-            f"{BASE_URL}/admin",
+        studies_page_response = await client.get(
+            f"{BASE_URL}/admin/studies",
             auth=ADMIN_AUTH,
         )
-        assert admin_page_response.status_code == 200
-        # Overview page should show the study name and external task count
-        assert study_name_short in admin_page_response.text
-        assert "Ext. Tasks" in admin_page_response.text
-        assert "2" in admin_page_response.text  # external task count column
+        assert studies_page_response.status_code == 200
+        # The studies page shows the study name and its external task count.
+        assert study_name_short in studies_page_response.text
+        assert "Ext. Tasks" in studies_page_response.text
 
         # Detailed external task info is on the study detail page
         detail_response = await client.get(
