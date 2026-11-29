@@ -889,6 +889,10 @@ label the link in each language.
 Set `hide_server_wide_links: true` to hide the server-wide imprint and privacy
 links for this study.
 
+The server-wide pair cannot be overridden per study, only hidden. To check what
+this deployment actually points at, see **Legal links** at the bottom of the
+admin Overview page (`/admin`).
+
 ---
 
 ### Full Example
