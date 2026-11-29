@@ -101,6 +101,12 @@
   `db downgrade`. The Alembic CLI cannot be used directly either, because
   `alembic.ini` ships no URL - the URL is injected from `TUD_DATABASE_URL` in
   `database._alembic_config()`.
+- A new **column on a table that already existed at 0003** also belongs in
+  `COLUMNS_ADDED_AFTER_0003` in `tests/migrations/test_forward_only.py`. The
+  pre-Alembic adoption test builds the current schema with `create_all()` and
+  then drops everything later revisions added; an unlisted column survives, and
+  the `ADD COLUMN` that re-adds it fails with "already exists". Tables added
+  later go in `TABLES_ADDED_AFTER_0003` (see the banner section).
 
 ## Banner messages (migration 0022)
 - `server_message` holds the single server-wide banner and has **no
