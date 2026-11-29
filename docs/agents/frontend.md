@@ -434,6 +434,32 @@
   only content is the previous night's tail shows a block but owns no rows, and
   telling that participant "this day has no entries" contradicts the screen.
 
+## Proxy studies: between children
+- The server stage stays `diary` when one child is submitted and the next one is
+  active. The client shows a **full between-children page**, not a dialog or a
+  notice: the parent is moving to a new questionnaire and the previous one is
+  already submitted and locked. `domain/proxyHandoff.js` decides (next child
+  exists, `finished_count >= 1`, `active.has_entries === false`, child not
+  handled in this tab); `ui/proxyHandoff.js` renders it with the same page frame
+  as consent/instructions.
+- The page names the finished child and the next child, says the previous diary
+  can no longer be changed, and offers **"Copy entries from <child>"** or
+  **"Start with an empty diary"**. The copy source is the server's
+  `proxy.copy_source` (last finished sibling with entries); `previous_child` is
+  named even when there is nothing to copy. Copying calls
+  `POST /template-copy` and refreshes the diary; a failed copy keeps the choice
+  on the page.
+- The stage machine sets `diaryMounted = false` when the active subject changes
+  and waits for the page's choice before `onEnterDiary({ reset: true })`. Without
+  that, the next child's name sat above the previous child's read-only entries.
+- Copying is a study setting (`allow_template_copy`, default on). The page text
+  is `study_text_proxy_handoff` (placeholders `{previous_child}`,
+  `{next_child}`) with localized `diary.proxyHandoff.*` defaults.
+- Tests: `tests/unit/proxy-handoff.test.js` for the condition,
+  `tests/components/proxyhandoff.spec.js` for the page states and
+  `tests/components/stagehandoff.spec.js` for the "do not mount the next diary
+  before the choice" ordering.
+
 ## Toast placement
 - Above 1200px the toast keeps the panel's width and stays tied to the panel it
   reports on (D28), but it sits one gap *left* of the panel's column instead of in

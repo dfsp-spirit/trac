@@ -545,11 +545,22 @@
       "sending": "Wird übersprungen…",
       "failed": "Das Tagebuch konnte nicht übersprungen werden. Bitte versuchen Sie es erneut."
     },
-    "templateCopy": {
-      "title": "Vorherigen Fragebogen übernehmen?",
-      "text": "Du kannst diesen Fragebogen mit den Einträgen des vorherigen Kindes beginnen und sie danach ändern.",
-      "copy": "Vorherige Einträge übernehmen",
-      "blank": "Mit leerem Tagebuch beginnen"
+    "proxyHandoff": {
+      "title": "Weiter: {{name}}",
+      "titleFallback": "Nächstes Kind",
+      "progress": "{{finished}} von {{total}} Kindern abgeschlossen",
+      "previousChild": "das vorherige Kind",
+      "nextChild": "das nächste Kind",
+      "defaultText": "Danke – das Tagebuch für {{previous_child}} ist abgeschlossen. Jetzt füllst du das Tagebuch für {{next_child}} aus.\n\nDu kannst die Einträge von {{previous_child}} übernehmen und vor dem Absenden anpassen – oder mit einem leeren Tagebuch beginnen. Durch das Übernehmen wird das Tagebuch für {{next_child}} nicht abgesendet; du prüfst es vor dem Absenden.",
+      "defaultTextNoCopy": "Danke – das Tagebuch für {{previous_child}} ist abgeschlossen. Jetzt füllst du das Tagebuch für {{next_child}} aus. Beginne mit einem leeren Tagebuch für {{next_child}}.",
+      "copy": "Einträge von {{name}} übernehmen",
+      "copying": "Wird übernommen…",
+      "blank": "Mit leerem Tagebuch beginnen",
+      "start": "Tagebuch für {{name}} beginnen",
+      "copyDisabled": "Das Übernehmen des vorherigen Tagebuchs ist für diese Studie nicht verfügbar.",
+      "noEntries": "Im Tagebuch für {{previous_child}} gibt es keine Einträge zum Übernehmen.",
+      "copyFailedTitle": "Einträge konnten nicht übernommen werden",
+      "copyFailedText": "Bitte versuche es erneut oder beginne mit einem leeren Tagebuch."
     }
   }
 }

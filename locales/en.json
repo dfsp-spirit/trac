@@ -545,11 +545,22 @@
       "sending": "Skipping…",
       "failed": "Could not skip the diary. Please try again."
     },
-    "templateCopy": {
-      "title": "Copy the previous questionnaire?",
-      "text": "You can start this questionnaire with the entries of the previous child and change them afterwards.",
-      "copy": "Copy previous entries",
-      "blank": "Start with an empty diary"
+    "proxyHandoff": {
+      "title": "Next: {{name}}",
+      "titleFallback": "Next child",
+      "progress": "{{finished}} of {{total}} children completed",
+      "previousChild": "the previous child",
+      "nextChild": "the next child",
+      "defaultText": "Thank you — the diary for {{previous_child}} is complete. You are now filling in the diary for {{next_child}}.\n\nYou can copy the entries from {{previous_child}} and change them before submitting, or start with an empty diary. Copying does not submit the diary for {{next_child}}; you will review it before submitting.",
+      "defaultTextNoCopy": "Thank you — the diary for {{previous_child}} is complete. You are now filling in the diary for {{next_child}}. Start with an empty diary for {{next_child}}.",
+      "copy": "Copy entries from {{name}}",
+      "copying": "Copying…",
+      "blank": "Start with an empty diary",
+      "start": "Start the diary for {{name}}",
+      "copyDisabled": "Copying the previous diary is not available for this study.",
+      "noEntries": "There are no entries to copy from the diary for {{previous_child}}.",
+      "copyFailedTitle": "Could not copy the entries",
+      "copyFailedText": "Please try again, or start with an empty diary."
     }
   }
 }
