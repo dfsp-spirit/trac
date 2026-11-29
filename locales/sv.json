@@ -326,11 +326,13 @@
       "unavailableTitle": "Studien är inte tillgänglig just nu",
       "unavailableText": "Den är pausad eller tar inte längre emot data. Kontakta forskargruppen om du hade väntat dig att delta.",
       "unavailablePausedTitle": "Studien är pausad just nu",
-      "unavailablePausedText": "Försök igen senare med din inbjudningslänk.",
+      "unavailablePausedText": "Försök igen senare med din inbjudningslänk. Uppgifter du redan har sparat finns kvar.",
       "unavailableNotStartedTitle": "Datainsamlingen har inte börjat än",
       "unavailableNotStartedText": "Den börjar den {{date}}. Kom tillbaka med din inbjudningslänk då.",
       "unavailableEndedTitle": "Datainsamlingen är avslutad",
-      "unavailableEndedText": "Insamlingsperioden avslutades den {{date}}. Kontakta forskargruppen om du har frågor.",
+      "unavailableEndedText": "Insamlingsperioden avslutades den {{date}}. Uppgifter du redan har sparat finns kvar. Kontakta forskargruppen om du har frågor.",
+      "unavailableDeadlineTitle": "Inlämningsfristen har passerat",
+      "unavailableDeadlineText": "Inlämningsfristen för den här studien har passerat. Uppgifter du redan har sparat finns kvar, men inga fler ändringar kan sparas.",
       "failedTitle": "Det gick inte",
       "failedText": "Kontrollera din anslutning och försök igen.",
       "cookiesRequiredTitle": "Cookies krävs",
@@ -504,6 +506,22 @@
       "unavailable": {
         "title": "Studien är inte tillgänglig",
         "text": "Försök igen senare."
+      },
+      "unavailablePaused": {
+        "title": "Studien är pausad",
+        "text": "Studien är pausad just nu, så din senaste ändring sparades inte. Uppgifter du redan har sparat finns kvar. Försök igen senare med din inbjudningslänk."
+      },
+      "unavailableNotStarted": {
+        "title": "Datainsamlingen har inte börjat än",
+        "text": "Studien samlar inte in data än, så din senaste ändring sparades inte. Kom tillbaka med din inbjudningslänk när den börjar."
+      },
+      "unavailableEnded": {
+        "title": "Datainsamlingen är avslutad",
+        "text": "Insamlingsperioden är avslutad, så din senaste ändring sparades inte. Uppgifter du redan har sparat finns kvar. Kontakta forskargruppen om du har frågor."
+      },
+      "deadline": {
+        "title": "Tidsfristen har passerat",
+        "text": "Inlämningsfristen för den här studien har passerat, så din senaste ändring sparades inte. Uppgifter du redan har sparat finns kvar, men inga fler ändringar kan sparas."
       }
     },
     "skip": {

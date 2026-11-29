@@ -326,11 +326,13 @@
       "unavailableTitle": "This study is not available right now",
       "unavailableText": "It is either paused or no longer collecting. Please contact the research team if you expected to take part.",
       "unavailablePausedTitle": "This study is paused right now",
-      "unavailablePausedText": "Please try again later using your invitation link.",
+      "unavailablePausedText": "Please try again later using your invitation link. Entries you already saved are kept.",
       "unavailableNotStartedTitle": "Data collection has not started yet",
       "unavailableNotStartedText": "It begins on {{date}}. Please come back with your invitation link then.",
       "unavailableEndedTitle": "Data collection has ended",
-      "unavailableEndedText": "The collection period ended on {{date}}. Please contact the research team if you have questions.",
+      "unavailableEndedText": "The collection period ended on {{date}}. Entries you already saved are kept. Please contact the research team if you have questions.",
+      "unavailableDeadlineTitle": "The submission deadline has passed",
+      "unavailableDeadlineText": "The submission deadline for this study has passed. Entries you already saved are kept, but no further changes can be saved.",
       "failedTitle": "That did not work",
       "failedText": "Please check your connection and try again.",
       "cookiesRequiredTitle": "Cookies required",
@@ -504,6 +506,22 @@
       "unavailable": {
         "title": "Study unavailable",
         "text": "Please try again later."
+      },
+      "unavailablePaused": {
+        "title": "Study paused",
+        "text": "The study is paused right now, so your last change was not saved. Entries you already saved are kept. Please come back later using your invitation link."
+      },
+      "unavailableNotStarted": {
+        "title": "Data collection has not started yet",
+        "text": "The study is not collecting yet, so your last change was not saved. Please come back with your invitation link when it starts."
+      },
+      "unavailableEnded": {
+        "title": "Data collection has ended",
+        "text": "The collection period has ended, so your last change was not saved. Entries you already saved are kept. Please contact the research team if you have questions."
+      },
+      "deadline": {
+        "title": "Deadline passed",
+        "text": "The submission deadline for this study has passed, so your last change was not saved. Entries you already saved are kept, but no further changes can be saved."
       }
     },
     "skip": {

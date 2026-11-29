@@ -202,6 +202,13 @@ export function createPanelController({
     },
 
     refresh: () => panel?.refresh(),
+
+    /** Close the mobile dialog after a stage change; the desktop host is hidden
+     *  with the shell, but a top-layer dialog would stay over the new page. */
+    closeDialogs() {
+      if (dialogHost?.open) dialogHost.close();
+    },
+
     openAt,
     openHere,
     openFromEvent,
