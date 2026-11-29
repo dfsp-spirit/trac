@@ -176,7 +176,7 @@
                         <td>
                             {% if selected_study_is_proxy and participant.is_proxy_parent and participant.child_count %}
                             <button type="button" class="btn-danger" disabled
-                                    title="This parent still has children. Remove the children first or re-import the roster to change the family.">
+                                    title="This parent still has children. In the Danger zone, select the parent together with all of its children to remove the family.">
                                 Parent of {{ participant.child_count }} child{{ '' if participant.child_count == 1 else 'ren' }}
                             </button>
                             {% else %}
@@ -383,6 +383,9 @@
         <div class="card">
             <h2>Delete task tokens (keep users) for study {{ selected_study.name_short }}</h2>
             <div class="hint mb-xs">Delete external-task tokens for the selected study and task. Both assigned tokens and unassigned pool tokens are supported.<br /><b>WARNING: Deletions are irreversible, and without a token, you may not be able to link a user to their external task data on the remote system.</b></div>
+            {% if selected_study_is_proxy %}
+            <div class="hint mb-xs">In a proxy study, task tokens belong to parents. Child pids have no tokens of their own.</div>
+            {% endif %}
             {% if selected_study_external_task_keys|length > 0 %}
             <div class="actions actions--flush mb-xs">
                 <label style="min-width:80px;">Task</label>
@@ -395,7 +398,7 @@
 
             <div class="actions actions--flush">
                 {% if not selected_study_is_open %}
-                <label><input type="radio" name="deleteMode" value="by_pid" checked /> By user (pid)</label>
+                <label><input type="radio" name="deleteMode" value="by_pid" checked /> By participant (pid)</label>
                 {% endif %}
                 <label><input type="radio" name="deleteMode" value="by_token" {% if selected_study_is_open %}checked{% endif %} /> By token</label>
             </div>
@@ -430,10 +433,10 @@
             <h2>Delete users (and their tokens) for study {{ selected_study.name_short }}</h2>
             <div class="hint mb-xs">Remove participants from this study and delete ALL their assigned external-task tokens at once.<br /><b>WARNING: Deletions are irreversible. The participant exists only in this study, so removing them here also removes their study association.</b></div>
             {% if selected_study_is_proxy %}
-            <div class="hint mb-xs">Parents that still have children cannot be removed here either; remove the children first or re-import the roster.</div>
+            <div class="hint mb-xs">In a proxy study, select a parent together with all of its children to remove the family. A parent with an unselected child is refused, so the child is never orphaned.</div>
             {% endif %}
             <div class="mt-xs">
-                <textarea id="deleteUsersInput" rows="6" placeholder="Participant IDs separated by comma, newline, semicolon, or spaces"></textarea>
+                <textarea id="deleteUsersInput" rows="6" placeholder="{% if selected_study_is_proxy %}Parent and child participant IDs separated by comma, newline, semicolon, or spaces{% else %}Participant IDs separated by comma, newline, semicolon, or spaces{% endif %}"></textarea>
                 <div class="hint">Accepts comma, semicolon, newline, or space separated values.</div>
             </div>
             <div class="actions">
@@ -447,6 +450,9 @@
             <h2>Mass delete all tokens (keep users) for study {{ selected_study.name_short }}</h2>
             {% if selected_study_external_task_keys|length > 0 %}
             <div class="hint mb-xs">Delete ALL tokens at once across all tasks for this study. Respective counts are shown on the buttons.</div>
+            {% if selected_study_is_proxy %}
+            <div class="hint mb-xs">In a proxy study, assigned tokens belong to parents; children have none.</div>
+            {% endif %}
             <div class="actions actions--flush">
                 {% if not selected_study_is_open %}
                 <button id="massDeleteAssignedBtn" class="btn-danger" type="button"

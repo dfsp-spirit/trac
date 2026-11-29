@@ -477,6 +477,11 @@ async def test_participant_management_marks_parents_and_uses_the_roster_help():
         # The child's decrypted name is shown, not just the id.
         assert "Ada" in body
 
+        # The danger zone explains who owns task tokens and how to remove a
+        # whole family without orphaning a child.
+        assert "task tokens belong to parents" in body
+        assert "select a parent together with all of its children" in body
+
 
 @pytest.mark.asyncio
 async def test_proxy_studies_refuse_one_by_one_participant_adds():
@@ -537,7 +542,9 @@ async def test_removing_a_proxy_parent_is_refused_until_the_children_are_gone():
             auth=ADMIN_AUTH,
         )
         assert bulk.status_code == 409, bulk.text
-        assert "cannot remove parents" in bulk.json()["detail"].lower()
+        detail = bulk.json()["detail"]
+        assert "unselected children" in detail.lower()
+        assert "c1" in detail and "c2" in detail
 
         # Removing the children first is allowed; then the parent has no
         # dependents and can go too.
@@ -553,6 +560,53 @@ async def test_removing_a_proxy_parent_is_refused_until_the_children_are_gone():
             auth=ADMIN_AUTH,
         )
         assert parent.status_code == 200, parent.text
+
+
+@pytest.mark.asyncio
+async def test_a_proxy_family_can_be_deleted_in_one_bulk_request():
+    """Selecting a parent and all its children removes the family atomically."""
+    async with httpx.AsyncClient() as client:
+        study = await _create_proxy_study(client)
+        await _upload_roster(
+            client,
+            study,
+            _roster("p1", [("c1", "Ada"), ("c2", "Bo")], _deadline()),
+        )
+
+        # A parent with one unselected child is refused and nothing is deleted.
+        refused = await client.post(
+            f"{BASE_URL}/api/admin/studies/{study}/delete-participants",
+            json={"participant_ids": ["p1", "c1"]},
+            auth=ADMIN_AUTH,
+        )
+        assert refused.status_code == 409, refused.text
+        assert "c2" in refused.json()["detail"]
+
+        still_there = await client.get(
+            f"{BASE_URL}/api/admin/export/{study}/participants",
+            params={"format": "json"},
+            auth=ADMIN_AUTH,
+        )
+        assert still_there.status_code == 200, still_there.text
+        assert len(still_there.json()["data"]) == 3
+
+        # Children go before the parent, so the self-referential FK never
+        # rejects the parent in the same request.
+        deleted = await client.post(
+            f"{BASE_URL}/api/admin/studies/{study}/delete-participants",
+            json={"participant_ids": ["p1", "c1", "c2"]},
+            auth=ADMIN_AUTH,
+        )
+        assert deleted.status_code == 200, deleted.text
+        assert deleted.json()["deleted_participants"] == 3
+
+        gone = await client.get(
+            f"{BASE_URL}/api/admin/export/{study}/participants",
+            params={"format": "json"},
+            auth=ADMIN_AUTH,
+        )
+        assert gone.status_code == 404, gone.text
+        assert "No participants found" in gone.json()["detail"]
 
 
 @pytest.mark.asyncio

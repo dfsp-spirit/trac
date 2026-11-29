@@ -8058,8 +8058,9 @@ async def remove_participant_from_study(
                 detail=(
                     f"'{participant_id}' is a parent of {child_count} child"
                     f"{'' if child_count == 1 else 'ren'} in this proxy study. "
-                    "Remove the children first or re-import the roster; removing "
-                    "the parent alone would leave the children unreachable."
+                    "Remove the children first, or delete the parent together "
+                    "with all of its children in one bulk request; removing the "
+                    "parent alone would leave the children unreachable."
                 ),
             )
 
@@ -8137,31 +8138,35 @@ async def delete_multiple_participants_from_study(
     found_pids = [a.participant_id for a in associations]
     not_found_pids = [pid for pid in pids if pid not in found_pids]
 
-    # Same rule as the single-participant endpoint: a parent with children
-    # cannot be removed, because the schema has no cascade and orphaning the
-    # children would make them unreachable.
+    # The schema has no cascade, so a parent may only go when every child is
+    # selected too. A parent left with an unselected child would orphan it.
     if is_proxy_study(study) and found_pids:
-        blocked_parents = session.exec(
+        selected = set(found_pids)
+        child_rows = session.exec(
             select(
                 StudyParticipant.proxy_participant_id,
-                func.count(StudyParticipant.id),
-            )
-            .where(
+                StudyParticipant.participant_id,
+            ).where(
                 StudyParticipant.study_id == study.id,
                 StudyParticipant.proxy_participant_id.in_(found_pids),
             )
-            .group_by(StudyParticipant.proxy_participant_id)
         ).all()
-        if blocked_parents:
-            blocked = ", ".join(
-                f"'{parent_id}' ({count} child{'' if count == 1 else 'ren'})"
-                for parent_id, count in blocked_parents
+        unselected_children: dict[str, list[str]] = {}
+        for parent_id, child_id in child_rows:
+            if parent_id is None or child_id in selected:
+                continue
+            unselected_children.setdefault(parent_id, []).append(child_id)
+        if unselected_children:
+            blocked = "; ".join(
+                f"'{parent_id}' (unselected children: {', '.join(children)})"
+                for parent_id, children in unselected_children.items()
             )
             raise HTTPException(
                 status_code=409,
                 detail=(
-                    "Cannot remove parents that still have children: "
-                    f"{blocked}. Remove the children first or re-import the roster."
+                    "Cannot remove a parent while it still has unselected "
+                    f"children: {blocked}. Select the children too, or remove "
+                    "them first."
                 ),
             )
 
@@ -8184,8 +8189,24 @@ async def delete_multiple_participants_from_study(
                 or 0
             )
 
-        for a in associations:
-            session.delete(a)
+        # Delete children before parents: the self-referential FK would
+        # otherwise reject a parent whose selected children are still there.
+        children = [
+            association
+            for association in associations
+            if association.proxy_participant_id is not None
+        ]
+        parents = [
+            association
+            for association in associations
+            if association.proxy_participant_id is None
+        ]
+        for association in children:
+            session.delete(association)
+        if children:
+            session.flush()
+        for association in parents:
+            session.delete(association)
         delete_participant_sessions(session, study.id, found_pids)
 
     session.commit()

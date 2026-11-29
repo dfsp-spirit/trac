@@ -338,10 +338,12 @@ table shows "via parent" for children. Child names are decrypted with
 `display_names.participant_display_name`, the same reader as the exports.
 
 **Removing a parent.** The self-referential FK has no `ON DELETE` action on
-purpose, so deleting a parent with children is refused (HTTP 409) rather than
+purpose, so deleting a parent on its own is refused (HTTP 409) rather than
 cascading or orphaning; the table replaces its Remove button with "Parent of N
-children". Remove the children first, or re-import the roster to change the
-family. The bulk delete endpoint applies the same rule before deleting anything.
+children". The bulk delete endpoint can remove a parent together with all of its
+children in one request (it deletes the children first), and refuses a parent
+with an unselected child, listing the missing ids. Otherwise remove the children
+first, or re-import the roster to change the family.
 
 **Two identities per request.** The id in the URL is the *credential* (the
 parent); the row the diary belongs to is the *subject* (the active child). The
