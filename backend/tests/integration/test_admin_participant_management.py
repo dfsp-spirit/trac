@@ -42,6 +42,15 @@ async def test_admin_participant_management_page_and_actions_work():
         assert "Add participants to study" in selected_page.text
         assert "Upload participants for study" in selected_page.text
         assert "optional <code>display_name</code>" in selected_page.text
+        # The study type is stated on the page itself, between the study picker
+        # and the tabs - the dropdown label is too small to rely on.
+        assert "This is a <strong>self-report study</strong>" in selected_page.text
+        note = selected_page.text.index('class="study-mode-note"')
+        assert (
+            selected_page.text.index('id="loadParticipantsBtn"')
+            < note
+            < selected_page.text.index('id="pm-participants"')
+        )
 
         assign_response = await client.post(
             f"{BASE_URL}/api/admin/studies/{study_name_short}/assign-participants",

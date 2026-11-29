@@ -44,6 +44,17 @@
                 </select>
                 <button id="loadParticipantsBtn" class="btn-primary" type="button">Load participants</button>
             </div>
+            {% if selected_study %}
+            <p class="study-mode-note">
+                {% if selected_study_is_proxy %}
+                <span class="badge badge-warn">Proxy</span>
+                This is a <strong>proxy study</strong>: one parent fills in one questionnaire per child, and parents and children are added by a roster upload.
+                {% else %}
+                <span class="badge badge-study">Self-report</span>
+                This is a <strong>self-report study</strong>: every participant fills in their own diary.
+                {% endif %}
+            </p>
+            {% endif %}
         </div>
 
         {% if selected_study %}

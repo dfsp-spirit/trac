@@ -911,6 +911,11 @@ textarea {
 
 /* ── Participant table toolbar, filter and pager ────────────────────────── */
 
+.study-mode-note {
+    margin: 0.9rem 0 0;
+    font-size: 14px;
+}
+
 .participant-toolbar {
     display: flex;
     gap: 0.75rem;

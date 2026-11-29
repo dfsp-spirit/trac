@@ -479,6 +479,14 @@ async def test_participant_management_marks_parents_and_uses_the_roster_help():
         assert "subject_name_encrypted" in body
         assert "latest_possible_submission_at_encrypted" in body
 
+        # The page states that this is a proxy study, between the study picker
+        # and the tabs; the dropdown label alone is easy to miss.
+        assert "This is a <strong>proxy study</strong>" in body
+        note = body.index('class="study-mode-note"')
+        assert body.index('id="loadParticipantsBtn"') < note
+        assert note < body.index('id="pm-participants"')
+        assert "This is a <strong>self-report study</strong>" not in body
+
         # Only the parent gets a join button; children say "via parent".
         assert f"index.html?study={study}&amp;pid=p1" in body
         assert f"index.html?study={study}&amp;pid=c1" not in body
