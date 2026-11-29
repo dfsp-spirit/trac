@@ -113,7 +113,12 @@ STUDY_TEXT_FIELD_SPECS: tuple[StudyTextFieldSpec, ...] = (
         label="Inactivity page text",
         group="Inactivity page",
         format="plain",
-        help_text="Shown on the timeout page after inactivity. Plain text; line breaks are preserved.",
+        help_text=(
+            "Replaces the whole default timeout message (including the invitation "
+            "hint below it), so say how to get back to the study. Plain text; line "
+            "breaks are preserved. An open study has no personal invitation link - "
+            "consider leaving the inactivity timeout off for it."
+        ),
     ),
 )
 

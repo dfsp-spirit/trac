@@ -486,7 +486,7 @@ Rules worth knowing:
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `inactivity_timeout_minutes` | integer | No | Minutes of user inactivity before the server-side participant session ends. **Default: `0` (off) for every study, open or closed.** Set a positive number to enable it. |
-| `inactivity_page_custom_text` | `{lang: text}` | No | Optional localized message shown on the timeout page. It is displayed as plain text, and must be present for every supported language when configured. |
+| `inactivity_page_custom_text` | `{lang: text}` | No | Optional localized message shown on the timeout page. It **replaces the whole default message** (including the built-in "open your invitation link again" hint), so include whatever the participant should do next. Plain text; must be present for every supported language when configured. |
 
 > **Cookies are required when the timeout is enabled.** With
 > `inactivity_timeout_minutes > 0`, the participant app keeps a server-side
@@ -495,6 +495,13 @@ Rules worth knowing:
 > study configured this way; the app shows a "Cookies required" message instead
 > of the diary. Leave the setting at `0` unless you need the timeout and are
 > confident that your participants can use cookies.
+>
+> **Do not enable the timeout for an open study.** An open study has no personal
+> invitation link: the app assigns a random id when a participant arrives. After
+> a timeout that participant cannot reopen the same questionnaire, so they start
+> over and the unfinished diary stays in the data. The admin overview lists this
+> combination under **Needs attention**. If you must use both, explain in
+> `inactivity_page_custom_text` how the participant gets back to the study.
 
 The timeout is a privacy/UX guard, not a login: the invitation link remains the
 credential. Reopening the invitation link starts a new session. The app shows a
@@ -557,7 +564,7 @@ participant's session after a period of no user interaction. The default is
 | Field | Type | Description |
 |---|---|---|
 | `inactivity_timeout_minutes` | integer | Minutes of inactivity after which the server-side session ends. `0` (the default) disables it. |
-| `inactivity_page_custom_text` | object | Optional localized message object (e.g. `{ "en": "...", "de": "..." }`) shown as plain text on the timeout page. |
+| `inactivity_page_custom_text` | object | Optional localized message object (e.g. `{ "en": "...", "de": "..." }`) shown as plain text on the timeout page. It replaces the default message and its invitation hint, so state what the participant should do next. |
 
 > **Warning: the timeout requires cookies.** When `inactivity_timeout_minutes`
 > is greater than `0`, the app creates a server-side session and stores its
@@ -565,6 +572,12 @@ participant's session after a period of no user interaction. The default is
 > requests without that cookie. Participants who have disabled cookies cannot
 > use the study. Only enable the timeout if this is acceptable for your study
 > population.
+>
+> **Warning: open studies cannot recover from a timeout.** An open study has no
+> personal invitation link, so a timed-out participant cannot resume - they
+> start over and the unfinished diary remains. Keep `inactivity_timeout_minutes`
+> at `0` for open studies; the admin overview flags the combination under
+> *Needs attention*.
 
 Example configuration:
 

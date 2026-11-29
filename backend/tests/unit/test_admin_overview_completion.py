@@ -80,7 +80,13 @@ def test_a_single_completion_day_still_has_a_zero_baseline():
 def _study(name_short: str, *, paused: bool = False) -> object:
     from types import SimpleNamespace
 
-    return SimpleNamespace(name=name_short.upper(), name_short=name_short, is_paused=paused)
+    return SimpleNamespace(
+        name=name_short.upper(),
+        name_short=name_short,
+        is_paused=paused,
+        allow_unlisted_participants=False,
+        inactivity_timeout_minutes=0,
+    )
 
 
 def test_attention_prefers_paused_and_reports_the_actionable_reasons():

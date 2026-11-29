@@ -56,3 +56,49 @@ def test_a_malformed_key_reports_the_configuration_error(monkeypatch):
 
     assert detail is not None
     assert "empty entry at position 1" in detail
+
+
+def _attention_row(
+    *,
+    open_study: bool = False,
+    timeout_minutes: int = 0,
+    paused: bool = False,
+    ended: bool = False,
+    days_until_end: int | None = None,
+) -> dict:
+    study = SimpleNamespace(
+        allow_unlisted_participants=open_study,
+        inactivity_timeout_minutes=timeout_minutes,
+        is_paused=paused,
+    )
+    return {
+        "study": study,
+        "is_ended": ended,
+        "is_open": ended,
+        "is_actively_collecting": days_until_end is not None,
+        "days_until_end": days_until_end,
+    }
+
+
+def test_timeout_on_an_open_study_is_flagged():
+    items = api._build_study_attention([_attention_row(open_study=True, timeout_minutes=20)])
+
+    assert [item["kind"] for item in items] == ["timeout"]
+    assert items[0]["label"] == "Timeout on open study"
+    assert "Set the inactivity timeout to 0" in items[0]["detail"]
+
+
+def test_a_timeout_on_a_closed_study_is_not_flagged():
+    assert api._build_study_attention([_attention_row(timeout_minutes=20)]) == []
+
+
+def test_an_open_study_without_a_timeout_is_not_flagged():
+    assert api._build_study_attention([_attention_row(open_study=True)]) == []
+
+
+def test_the_timeout_warning_accompanies_a_collection_state_reason():
+    items = api._build_study_attention(
+        [_attention_row(open_study=True, timeout_minutes=20, paused=True)]
+    )
+
+    assert [item["kind"] for item in items] == ["timeout", "paused"]

@@ -355,3 +355,50 @@ async def test_runtime_settings_can_toggle_template_copy():
         assert exported["allow_template_copy"] is False
 
         await _delete_study(client, name_short)
+
+
+def _attention_section(html: str) -> str:
+    """The rendered "needs attention" list, without the rest of the dashboard.
+
+    The seeded fixture studies may legitimately raise the same warning, so a
+    page-wide substring check cannot prove that *this* study was listed.
+    """
+    start = html.index('class="attention-list"')
+    return html[start : html.index("</ul>", start)]
+
+
+@pytest.mark.asyncio
+async def test_overview_warns_about_a_timeout_in_an_open_study():
+    """Open participation has no invitation link to reopen after a timeout."""
+    name_short = f"it_runtime_open_timeout_{uuid.uuid4().hex[:8]}"
+
+    async with httpx.AsyncClient() as client:
+        # `_study_payload` is an open study with the timeout off.
+        await _import_study(client, _study_payload(name_short))
+        url = f"{BASE_URL}/api/admin/studies/{name_short}/runtime-settings"
+
+        on = await client.patch(
+            url,
+            json={"inactivity_timeout_minutes": 10},
+            auth=ADMIN_AUTH,
+        )
+        assert on.status_code == 200, on.text
+
+        page = await client.get(f"{BASE_URL}/admin", auth=ADMIN_AUTH)
+        assert page.status_code == 200, page.text
+        attention = _attention_section(page.text)
+        assert "Timeout on open study" in attention
+        assert "Set the inactivity timeout to 0" in attention
+        assert f"/admin/study/{name_short}" in attention
+
+        off = await client.patch(
+            url,
+            json={"inactivity_timeout_minutes": 0},
+            auth=ADMIN_AUTH,
+        )
+        assert off.status_code == 200, off.text
+
+        page = await client.get(f"{BASE_URL}/admin", auth=ADMIN_AUTH)
+        assert f"/admin/study/{name_short}" not in _attention_section(page.text)
+
+        await _delete_study(client, name_short)

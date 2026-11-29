@@ -40,7 +40,9 @@
   `inactivity_page_custom_text` as `text`). The page is a separate entry point
   (`js/timeout-main.js`), has no shell and no API bootstrap, receives no study or
   participant identifier, and contains no invitation link. It renders the custom
-  text as plain text via `textContent`.
+  text as plain text via `textContent`, and hides the built-in invitation hint
+  when a custom text exists: the study's message is the whole message, and
+  showing both repeated the same instruction.
 - The server is the authority. A `401` with `session.required`,
   `session.expired` or `session.invalid` calls `chrome.expireSession()` through
   the `onSessionExpired` API hook, so a direct request or a cookie cleared in

@@ -21,6 +21,13 @@ export function mountTimeoutPage({ root, params, translator, language }) {
 
   const customText = params.get('text');
   const body = root.querySelector('[data-timeout-body]');
-  if (customText && body) body.textContent = customText;
+  const hint = root.querySelector('.t-timeout__hint');
+  if (customText && body) {
+    body.textContent = customText;
+    // The study's text is the complete message. Keeping the built-in
+    // "open your invitation link again" line under it made studies that
+    // mention the invitation repeat themselves.
+    if (hint instanceof HTMLElement) hint.hidden = true;
+  }
   return { language };
 }

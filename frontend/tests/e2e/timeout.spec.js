@@ -28,6 +28,9 @@ test('shows a static note and redirects after the configured inactivity period',
   await expect(page.locator('[data-timeout-body]')).toContainText(
     'Ihre Sitzung wurde beendet, weil Sie zu lange inaktiv waren.'
   );
+  // The study's own text replaces the default invitation hint; showing both
+  // repeated the same instruction.
+  await expect(page.locator('.t-timeout__hint')).toBeHidden();
 
   const url = new URL(page.url());
   expect(url.searchParams.get('study')).toBeNull();
@@ -71,6 +74,7 @@ test('the timeout page is standalone and contains no invitation link', async ({
   await expect(page.locator('[data-timeout-body]')).toContainText(
     'You were inactive for a while'
   );
+  await expect(page.locator('.t-timeout__hint')).toBeVisible();
   await expect(page.locator('a')).toHaveCount(0);
 });
 

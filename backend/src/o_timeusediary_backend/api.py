@@ -1909,13 +1909,33 @@ def _build_study_attention(
 ) -> List[Dict[str, Any]]:
     """The few studies that may need a decision on the dashboard.
 
-    One reason per study, so a paused study whose window also ended is listed
-    once. A study with no participants is not an alert: newly created studies
-    are expected to be empty for a while.
+    The collection-state reasons are exclusive: a paused study whose window also
+    ended is listed once. A study with no participants is not an alert: newly
+    created studies are expected to be empty for a while.
+
+    The inactivity-timeout warning is independent and may accompany a state
+    reason: a paused study that also mixes a timeout with open participation
+    still needs that setting fixed before it reopens.
     """
     items: List[Dict[str, Any]] = []
     for row in studies_data:
         study = row["study"]
+        if study.allow_unlisted_participants and study.inactivity_timeout_minutes > 0:
+            # An open study has no personal invitation link to reopen: the
+            # participant gets a throwaway id on arrival. After a timeout they
+            # cannot resume, so they start over and the abandoned diary stays.
+            items.append(
+                {
+                    "study": study,
+                    "kind": "timeout",
+                    "label": "Timeout on open study",
+                    "detail": (
+                        "Participants of an open study have no invitation link to "
+                        "reopen, so a timeout makes them start over and leaves the "
+                        "unfinished diary in the data. Set the inactivity timeout to 0."
+                    ),
+                }
+            )
         if study.is_paused:
             items.append(
                 {
