@@ -149,6 +149,12 @@ session; with the default 0 they behave exactly as before.
 - **Not authentication:** the invitation link remains the credential. Reopening
   it starts a new session; the timeout protects an idle tab and rejects direct
   API use after inactivity. It does not prove who is at the keyboard.
+- **Open studies:** `allow_unlisted_participants` + a timeout greater than 0 is
+  a trap - an open study hands out a throwaway id, so there is no invitation
+  link to reopen and the participant must start over while the unfinished diary
+  stays. `_build_study_attention` reports it as `kind: "timeout"` on the
+  overview ("Timeout on open study", suggesting 0) and may accompany a
+  collection-state reason. The default stays 0 (off) for every study.
 
 ## Admin runtime settings
 
