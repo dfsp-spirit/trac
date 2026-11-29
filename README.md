@@ -336,9 +336,11 @@ https://your.domain.example.com/tud_backend/admin
 
 Because the admin interface is part of the backend application, it must be exposed through the same reverse-proxy setup as the API. As with the rest of the backend, it should only be made available over HTTPS.
 
+The admin area has two entry pages: **Overview** is the dashboard (statistics, the server message, the completion chart, studies that need attention, recent activities and super-admin tools), and **Studies** (`/admin/studies`) is the full study list with search, a status filter and direct links to each study's details, participants, texts, message and UX signals. The overview's stat cards link to both pages.
+
 Each study detail page has a **Texts** page for editing the localized study description, `study_text_*` fields, and inactivity-page text in every supported language. The editor uses the same completeness rules as the config parser: a text that is configured must be present in all supported languages. See `README_CREATE_STUDY.md` for the field semantics.
 
-Super admins also see a server-wide cumulative **Finished participants over time** chart at the top of the overview. It counts closed diaries (submitted or skipped) from participant submission timestamps; it does not scan the activities table.
+The **Finished participants over time** chart shows one cumulative line per study plus the total. It counts closed diaries (submitted or skipped) from participant submission timestamps and joins them to their study in one query; it does not scan the activities table. Super admins see all studies, scientists see their own studies. The server-message editor on the overview is folded away while the message is off and opens automatically while it is active.
 
 
 #### 6.1 Study ownership and scientist accounts

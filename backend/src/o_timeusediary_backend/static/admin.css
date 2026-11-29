@@ -1782,3 +1782,219 @@ textarea {
     line-height: 1;
     cursor: pointer;
 }
+
+/* ── Overview dashboard and Studies page ────────────────────────────────── */
+
+.stat-card--link {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.stat-card--link:hover,
+.stat-card--link:focus-visible {
+    border-color: var(--border-strong);
+    box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.12);
+}
+
+.stat-card--link:hover .stat-value,
+.stat-card--link:focus-visible .stat-value {
+    color: #4f46e5;
+}
+
+/* The server message is a <details> card: collapsed when off, open when live. */
+.message-editor > summary {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    list-style: none;
+    cursor: pointer;
+}
+
+.message-editor > summary::-webkit-details-marker {
+    display: none;
+}
+
+.message-editor > summary::after {
+    content: '';
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-left: 0.25rem;
+    border-right: 2px solid var(--muted);
+    border-bottom: 2px solid var(--muted);
+    transform: rotate(45deg);
+    transition: transform 0.15s ease;
+}
+
+.message-editor[open] > summary::after {
+    transform: rotate(-135deg);
+}
+
+.message-editor[open] > summary {
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.message-editor-title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+
+.message-state {
+    margin-left: auto;
+    padding: 0.1rem 0.55rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface-100);
+    color: var(--muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.message-state--on {
+    color: var(--ok);
+    border-color: currentColor;
+}
+
+.message-editor-body {
+    margin-top: 0.75rem;
+}
+
+/* Dashboard "needs attention" list. */
+.attention-list {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.attention-item {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+}
+
+.attention-item--paused {
+    border-left: 3px solid var(--warn);
+}
+
+.attention-item--ended {
+    border-left: 3px solid var(--danger-strong);
+}
+
+.attention-item--ending {
+    border-left: 3px solid #4f46e5;
+}
+
+.attention-study {
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.attention-study:hover {
+    text-decoration: underline;
+}
+
+.attention-badge {
+    padding: 0.1rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface-100);
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* Studies page: search, status filter and row actions. */
+.studies-toolbar {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+}
+
+.studies-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.studies-field-label {
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.studies-field input,
+.studies-field select {
+    min-width: 14rem;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+}
+
+.studies-field input[type='search'] {
+    min-width: 18rem;
+}
+
+.studies-count {
+    margin-left: auto;
+    color: var(--muted);
+    font-size: 0.8125rem;
+}
+
+.study-row-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.65rem;
+}
+
+.study-action-link {
+    color: var(--muted);
+    font-size: 0.8125rem;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.study-action-link:hover,
+.study-action-link:focus-visible {
+    color: var(--text);
+    text-decoration: underline;
+}
+
+@media (max-width: 720px) {
+    .studies-count {
+        margin-left: 0;
+    }
+
+    .studies-field input,
+    .studies-field select {
+        min-width: 0;
+        width: 100%;
+    }
+
+    .studies-field input[type='search'] {
+        min-width: 0;
+    }
+}

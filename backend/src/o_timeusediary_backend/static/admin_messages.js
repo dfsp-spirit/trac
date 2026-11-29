@@ -19,6 +19,7 @@
     const studyNameShort = form.dataset.studyNameShort || '';
     const activeEl = form.querySelector('[data-message-active]');
     const statusEl = form.querySelector('#messageStatus');
+    const stateEl = form.querySelector('[data-message-state]');
     const saveBtn = form.querySelector('#messageSaveBtn');
     const audienceEls = Array.from(form.querySelectorAll('[data-message-audience]'));
     const languageEls = Array.from(form.querySelectorAll('[data-message-language]'));
@@ -53,6 +54,26 @@
         return chosen[0];
     }
 
+    /** Keep the collapsed summary's badge in step with the saved state. */
+    function updateStateBadge(saved) {
+        if (!stateEl) {
+            return;
+        }
+        const active = Boolean(saved.is_active);
+        stateEl.classList.toggle('message-state--on', active);
+        if (!active) {
+            stateEl.textContent = 'Off';
+            return;
+        }
+        let audience = ' · participants';
+        if (saved.audience === 'both') {
+            audience = ' · participants + scientists';
+        } else if (saved.audience === 'admins') {
+            audience = ' · scientists';
+        }
+        stateEl.textContent = `Active${audience}`;
+    }
+
     async function save() {
         const text = collectText();
         const isActive = Boolean(activeEl && activeEl.checked);
@@ -85,6 +106,7 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload),
             });
+            updateStateBadge(saved);
             setStatus(
                 saved.is_active
                     ? 'Saved. The message is live now.'

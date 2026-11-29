@@ -69,6 +69,10 @@ test.describe('banner messages', () => {
 
     await admin.page.goto(ADMIN_BASE);
     const form = admin.page.locator('[data-message-form="server"]');
+    // Folded while off, so the rare editor does not cost half a screen.
+    await expect(form).toHaveJSProperty('open', false);
+    await form.locator('summary').click();
+    await expect(form).toHaveJSProperty('open', true);
     await form.locator('[data-message-language="en"]').fill(first);
     await form.locator('[data-message-audience="participants"]').check();
     await form.locator('[data-message-audience="admins"]').check();
@@ -89,6 +93,8 @@ test.describe('banner messages', () => {
 
     // Editing the text produces a new message, so the dismissal no longer applies.
     await admin.page.reload();
+    // An active message is rendered unfolded.
+    await expect(form).toHaveJSProperty('open', true);
     await form.locator('[data-message-language="en"]').fill(second);
     await form.locator('#messageSaveBtn').click();
     await expect(form.locator('#messageStatus')).toContainText('live');

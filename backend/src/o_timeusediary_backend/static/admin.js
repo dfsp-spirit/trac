@@ -242,6 +242,183 @@
     };
 
     /**
+     * Cumulative completions with one line per study plus the total.
+     *
+     * Separate from `drawCompletionChart` on purpose: the study detail charts
+     * keep their filled two-series look, while a multi-study chart needs thin
+     * lines, a palette and a legend. The data is already aggregated by the
+     * server from one participant query, so this only draws.
+     */
+    window.drawCompletionSeriesChart = function drawCompletionSeriesChart(
+        canvasId,
+        dates,
+        totalSeries,
+        studies
+    ) {
+        const canvas = document.getElementById(canvasId);
+        if (!canvas || !dates || dates.length < 2) return;
+
+        const cssWidth = canvas.getBoundingClientRect().width || canvas.width;
+        const cssHeight = canvas.getBoundingClientRect().height || canvas.height;
+        const ctx = canvas.getContext('2d');
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = cssWidth * dpr;
+        canvas.height = cssHeight * dpr;
+        ctx.scale(dpr, dpr);
+        const w = cssWidth;
+        const h = cssHeight;
+        const pad = { top: 30, right: 30, bottom: 55, left: 55 };
+        const plotW = w - pad.left - pad.right;
+        const plotH = h - pad.top - pad.bottom;
+
+        const series = Array.isArray(studies) ? studies : [];
+        const values = Array.isArray(totalSeries) ? [...totalSeries] : [];
+        for (const study of series) {
+            if (Array.isArray(study.cumulative)) values.push(...study.cumulative);
+        }
+        const maxVal = Math.max(...values, 1);
+        const xCount = dates.length;
+        const totalDays =
+            (new Date(dates[dates.length - 1]) - new Date(dates[0])) /
+            (1000 * 60 * 60 * 24);
+        const xStep = totalDays > 0 ? plotW / totalDays : plotW;
+        const yScale = plotH / Math.max(maxVal, 1);
+
+        function xPos(i) {
+            const dayOffset =
+                (new Date(dates[i]) - new Date(dates[0])) /
+                (1000 * 60 * 60 * 24);
+            return pad.left + dayOffset * xStep;
+        }
+        function yPos(v) {
+            return pad.top + plotH - v * yScale;
+        }
+
+        ctx.clearRect(0, 0, w, h);
+
+        ctx.strokeStyle = 'rgba(28,28,28,0.08)';
+        ctx.lineWidth = 1;
+        const yTicks = 5;
+        for (let i = 0; i <= yTicks; i++) {
+            const v = Math.round((maxVal / yTicks) * i);
+            const y = yPos(v);
+            ctx.beginPath();
+            ctx.moveTo(pad.left, y);
+            ctx.lineTo(w - pad.right, y);
+            ctx.stroke();
+            ctx.fillStyle = 'var(--muted, #6b7280)';
+            ctx.font = '11px sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText(String(v), pad.left - 8, y + 4);
+        }
+
+        ctx.save();
+        ctx.translate(14, pad.top + plotH / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillStyle = 'var(--muted, #6b7280)';
+        ctx.font = '12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Participants', 0, 0);
+        ctx.restore();
+
+        const xLabelCount = Math.min(8, xCount);
+        const xStepLabels = Math.max(1, Math.floor(xCount / xLabelCount));
+        for (let i = 0; i < xCount; i += xStepLabels) {
+            const x = xPos(i);
+            ctx.fillStyle = 'var(--muted, #6b7280)';
+            ctx.font = '10px sans-serif';
+            ctx.textAlign = 'center';
+            const parts = dates[i].split('-');
+            ctx.fillText(parts[1] + '/' + parts[2], x, pad.top + plotH + 16);
+        }
+        ctx.fillText('Date', pad.left + plotW / 2, h - 5);
+
+        const palette = [
+            '#0ea5e9',
+            '#059669',
+            '#d97706',
+            '#dc2626',
+            '#7c3aed',
+            '#db2777',
+            '#0891b2',
+            '#65a30d',
+            '#ea580c',
+            '#9333ea',
+            '#475569',
+            '#b45309',
+        ];
+
+        function drawLine(data, colour, width) {
+            if (!Array.isArray(data) || data.length < 2) return;
+            ctx.strokeStyle = colour;
+            ctx.lineWidth = width;
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            for (let i = 0; i < data.length; i++) {
+                const x = xPos(i);
+                const y = yPos(data[i]);
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+        }
+
+        const legend = document.getElementById('serverCompletionLegend');
+        if (legend) legend.replaceChildren();
+
+        // Per-study lines first, total last so it stays on top.
+        series.forEach((study, index) => {
+            const colour = palette[index % palette.length];
+            drawLine(study.cumulative, colour, 1.6);
+            if (!legend) return;
+            const item = document.createElement('span');
+            const swatch = document.createElement('span');
+            swatch.className = 'legend-swatch';
+            swatch.style.backgroundColor = colour;
+            item.append(
+                swatch,
+                document.createTextNode(
+                    `${study.name_short} (${study.total_finished})`
+                )
+            );
+            item.title = study.name || study.name_short;
+            legend.append(item);
+        });
+        drawLine(totalSeries, '#4f46e5', 3);
+
+        if (legend) {
+            const item = document.createElement('span');
+            const swatch = document.createElement('span');
+            swatch.className = 'legend-swatch legend-swatch--primary';
+            item.append(
+                swatch,
+                document.createTextNode(canvas.dataset.totalLabel || 'All studies')
+            );
+            legend.prepend(item);
+        }
+
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const todayIdx = dates.findIndex((d) => d >= todayStr);
+        if (todayIdx >= 0 && todayIdx < dates.length) {
+            const x = xPos(todayIdx);
+            ctx.strokeStyle = 'rgba(220,38,38,0.5)';
+            ctx.setLineDash([4, 3]);
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(x, pad.top);
+            ctx.lineTo(x, pad.top + plotH);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = 'rgba(220,38,38,0.7)';
+            ctx.font = '10px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('Today', x, pad.top - 8);
+        }
+
+        canvas.dataset.drawn = 'true';
+    };
+
+    /**
      * The server-wide message, shown as a dismissible banner on every admin page.
      *
      * Deliberately client-side: one fetch and one DOM node keep this out of the

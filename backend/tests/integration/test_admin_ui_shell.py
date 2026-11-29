@@ -26,6 +26,7 @@ ADMIN_AUTH = (settings.admin_username, settings.admin_password)
 
 ADMIN_PAGES = [
     "/admin",
+    "/admin/studies",
     "/admin/study/default",
     "/admin/study/default/texts",
     "/admin/participant-management",
@@ -53,6 +54,7 @@ async def test_admin_page_uses_the_shared_shell(page_path):
     # Shared navigation: the same entries on every page.
     for label in (
         "Overview",
+        "Studies",
         "Participant Management",
         "File Validation",
         "UX Signals",
@@ -119,7 +121,7 @@ async def test_admin_static_assets_are_served():
 
 @pytest.mark.asyncio
 async def test_overview_has_the_server_wide_completion_section():
-    """Super admins get a server-wide finished-participant chart or its empty state."""
+    """Super admins get the all-studies finished-participant chart or its empty state."""
     async with httpx.AsyncClient(timeout=60.0) as client:
         response = await client.get(f"{BASE_URL}/admin", auth=ADMIN_AUTH)
 

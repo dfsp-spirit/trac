@@ -1,0 +1,133 @@
+{% extends "admin_base.html" %}
+{% from "partials/admin_nav.html" import admin_nav with context %}
+
+{% block title %}Studies · TRAC{% endblock %}
+{% block nav %}{{ admin_nav('studies') }}{% endblock %}
+
+{% block content %}
+        <div class="header">
+            <h1>Studies</h1>
+            <p>
+                {% if is_super_admin %}All studies on this TRAC deployment.
+                {% else %}The studies you manage or were granted access to.{% endif %}
+                Open a study to see its details, participants, texts, message or UX signals.
+            </p>
+            <div class="header-info">
+                <div><strong>Admin:</strong> {{ current_admin }}</div>
+                <div><strong>Studies:</strong> {{ total_studies }} ({{ active_studies_count }} active)</div>
+            </div>
+        </div>
+
+        {% if studies_data %}
+        <div class="studies-toolbar">
+            <label class="studies-field">
+                <span class="studies-field-label">Search</span>
+                <input type="search" data-study-search-input value="{{ search_term }}"
+                       placeholder="Name, short name or owner"
+                       aria-label="Search studies by name, short name or owner">
+            </label>
+            <label class="studies-field">
+                <span class="studies-field-label">Status</span>
+                <select data-study-status-filter>
+                    <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All</option>
+                    <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active</option>
+                    <option value="paused" {% if status_filter == 'paused' %}selected{% endif %}>Paused</option>
+                    <option value="open" {% if status_filter == 'open' %}selected{% endif %}>Open for everyone</option>
+                    <option value="closed" {% if status_filter == 'closed' %}selected{% endif %}>Invitation only</option>
+                    <option value="ended" {% if status_filter == 'ended' %}selected{% endif %}>Window ended</option>
+                    <option value="not_started" {% if status_filter == 'not_started' %}selected{% endif %}>Not started</option>
+                </select>
+            </label>
+            <span class="studies-count" id="studiesFilterCount" role="status" aria-live="polite">
+                {{ total_studies }} studies
+            </span>
+        </div>
+
+        <div class="study-section">
+            <div class="tab-content">
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Short</th>
+                                <th class="col-md-hide">Owners</th>
+                                <th class="num">Participants</th>
+                                <th class="num">Activities</th>
+                                <th class="col-md-hide num">Ext. Tasks</th>
+                                <th>Type</th>
+                                <th class="col-md-hide">Period</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for sd in studies_data %}
+                            <tr data-study-row
+                                data-study-name="{{ sd.study.name }}"
+                                data-study-short="{{ sd.study.name_short }}"
+                                data-study-owners="{{ (sd.study.owner_usernames or [])|join(' ') }}"
+                                data-study-status="{{ sd.status_tokens }}">
+                                <td>
+                                    <strong>{{ sd.study.name }}</strong>
+                                    {% if sd.study.is_paused %}<span class="badge-paused">PAUSED</span>{% endif %}
+                                </td>
+                                <td><span class="badge badge-study">{{ sd.study.name_short }}</span></td>
+                                <td class="col-md-hide text-sm">
+                                    {% if sd.study.owner_usernames %}{{ sd.study.owner_usernames|join(', ') }}{% else %}<span class="muted">—</span>{% endif %}
+                                </td>
+                                <td class="num">{{ sd.participant_count }}</td>
+                                <td class="num">{{ sd.activity_count }}</td>
+                                <td class="col-md-hide num">{{ sd.external_task_count }}</td>
+                                <td>
+                                    {% if sd.is_open %}
+                                    <span class="text-ok">Open</span>
+                                    {% else %}
+                                    <span class="muted">Closed</span>
+                                    {% endif %}
+                                </td>
+                                <td class="col-md-hide text-sm">
+                                    {{ sd.study.data_collection_start.strftime('%Y-%m-%d') }}<br>
+                                    <span class="muted">→</span> {{ sd.study.data_collection_end.strftime('%Y-%m-%d') }}
+                                </td>
+                                <td>
+                                    {% if sd.is_actively_collecting %}
+                                    <span class="text-ok">Active</span>
+                                    {% else %}
+                                    <span class="muted">Inactive</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="study-row-actions">
+                                        <a href="{{ request.scope.root_path }}/admin/study/{{ sd.study.name_short|urlencode }}"
+                                           class="page-btn btn-sm">Details</a>
+                                        <a class="study-action-link"
+                                           href="{{ request.scope.root_path }}/admin/participant-management?study_name_short={{ sd.study.name_short|urlencode }}">Participants</a>
+                                        <a class="study-action-link"
+                                           href="{{ request.scope.root_path }}/admin/study/{{ sd.study.name_short|urlencode }}/texts">Texts</a>
+                                        <a class="study-action-link"
+                                           href="{{ request.scope.root_path }}/admin/study/{{ sd.study.name_short|urlencode }}/message">Message</a>
+                                        <a class="study-action-link"
+                                           href="{{ request.scope.root_path }}/admin/ux-signals?study_name_short={{ sd.study.name_short|urlencode }}">UX Signals</a>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="empty-state" id="studiesNoResults" hidden>
+                    <p>No studies match the current search and status filter.</p>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <p>{% if is_super_admin %}No studies exist on this deployment yet.{% else %}You do not manage any studies yet.{% endif %}</p>
+        </div>
+        {% endif %}
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ request.scope.root_path }}/static/admin_studies.js"></script>
+{% endblock %}

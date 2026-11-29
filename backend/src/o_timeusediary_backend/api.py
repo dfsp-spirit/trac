@@ -1656,29 +1656,37 @@ def get_study_activities_config(
         )
 
 
-def _build_server_completion_progress(
-    completion_rows: Sequence[Tuple[datetime, Optional[datetime]]],
+def _build_completion_progress(
+    completion_rows: Sequence[Tuple[str, str, datetime, Optional[datetime]]],
     *,
     today: datetime,
 ) -> Dict[str, Any]:
-    """Build the server-wide cumulative finished-participant series.
+    """Build cumulative finished-participant series, overall and per study.
 
-    ``completion_rows`` are ``(study_submitted_at, skipped_at)`` pairs. A skipped
-    diary also sets ``study_submitted_at`` (that is what closes the study for
-    that participant), so the cumulative line counts both submitted and skipped
-    diaries and reports the split separately.
+    ``completion_rows`` are ``(name_short, name, study_submitted_at, skipped_at)``.
+    A skipped diary also sets ``study_submitted_at`` (that is what closes the
+    study for that participant), so the cumulative lines count both submitted
+    and skipped diaries and report the split separately.
 
-    This is deliberately participant-row work, not activity-row work: the
-    overview chart must not scan the activities table.
+    The per-study series share one date axis, so the caller can draw the total
+    and one line per study without a second query. This is deliberately
+    participant-row work, not activity-row work: the overview chart must not scan
+    the activities table.
     """
     counts_by_day: Dict[date, int] = {}
+    counts_by_study: Dict[Tuple[str, str], Dict[date, int]] = {}
+    totals_by_study: Dict[Tuple[str, str], int] = {}
     skipped_total = 0
 
-    for submitted_at, skipped_at in completion_rows:
+    for name_short, name, submitted_at, skipped_at in completion_rows:
         if submitted_at is None:
             continue
         day = _to_utc_naive(submitted_at).date()
         counts_by_day[day] = counts_by_day.get(day, 0) + 1
+        key = (name_short, name)
+        per_study = counts_by_study.setdefault(key, {})
+        per_study[day] = per_study.get(day, 0) + 1
+        totals_by_study[key] = totals_by_study.get(key, 0) + 1
         if skipped_at is not None:
             skipped_total += 1
 
@@ -1690,22 +1698,45 @@ def _build_server_completion_progress(
             "total_finished": 0,
             "total_submitted": 0,
             "total_skipped": 0,
+            "studies": [],
         }
 
     end_date = max(max(counts_by_day), _to_utc_naive(today).date())
     # One zero point before the first completion gives the line a baseline and
     # keeps a single-day series drawable (the canvas needs at least two points).
     start_date = min(counts_by_day) - timedelta(days=1)
+    days = [
+        start_date + timedelta(days=offset)
+        for offset in range((end_date - start_date).days + 1)
+    ]
 
-    dates: List[str] = []
+    dates: List[str] = [day.isoformat() for day in days]
     cumulative: List[int] = []
     running_total = 0
-    day_count = (end_date - start_date).days + 1
-    for offset in range(day_count):
-        day = start_date + timedelta(days=offset)
+    for day in days:
         running_total += counts_by_day.get(day, 0)
-        dates.append(day.isoformat())
         cumulative.append(running_total)
+
+    # Busiest studies first: with many studies the legend stays useful, and a
+    # study with no finished participants is not drawn at all.
+    study_series: List[Dict[str, Any]] = []
+    for (name_short, name), total in sorted(
+        totals_by_study.items(), key=lambda item: (-item[1], item[0][0])
+    ):
+        per_study = counts_by_study[(name_short, name)]
+        running_study = 0
+        series: List[int] = []
+        for day in days:
+            running_study += per_study.get(day, 0)
+            series.append(running_study)
+        study_series.append(
+            {
+                "name_short": name_short,
+                "name": name,
+                "cumulative": series,
+                "total_finished": total,
+            }
+        )
 
     return {
         "has_data": True,
@@ -1714,7 +1745,165 @@ def _build_server_completion_progress(
         "total_finished": running_total,
         "total_submitted": running_total - skipped_total,
         "total_skipped": skipped_total,
+        "studies": study_series,
     }
+
+
+def _build_studies_data(
+    session: Session,
+    studies: Sequence[Study],
+    *,
+    now_utc_naive: Optional[datetime],
+    include_counts: bool = True,
+) -> List[Dict[str, Any]]:
+    """Per-study counters and status flags shared by both admin pages.
+
+    The overview uses this for its statistics and "needs attention" block, and
+    the Studies page renders the same rows, so the two pages cannot disagree.
+    The overview passes ``include_counts=False``: it shows aggregate totals, not
+    per-study counts, and the four count queries per study are not free.
+    """
+    studies_data: List[Dict[str, Any]] = []
+    for study in studies:
+        if include_counts:
+            participant_count = (
+                session.exec(
+                    select(func.count(StudyParticipant.id)).where(
+                        StudyParticipant.study_id == study.id
+                    )
+                ).first()
+                or 0
+            )
+            activity_count = (
+                session.exec(
+                    select(func.count(Activity.id)).where(Activity.study_id == study.id)
+                ).first()
+                or 0
+            )
+            external_task_count = (
+                session.exec(
+                    select(func.count(StudyExternalTask.id)).where(
+                        StudyExternalTask.study_id == study.id
+                    )
+                ).first()
+                or 0
+            )
+            external_task_assignment_count = (
+                session.exec(
+                    select(func.count(StudyExternalTaskAssignment.id))
+                    .join(
+                        StudyExternalTask,
+                        StudyExternalTask.id
+                        == StudyExternalTaskAssignment.external_task_id,
+                    )
+                    .where(StudyExternalTask.study_id == study.id)
+                ).first()
+                or 0
+            )
+        else:
+            participant_count = 0
+            activity_count = 0
+            external_task_count = 0
+            external_task_assignment_count = 0
+
+        is_ended = False
+        is_not_started = False
+        days_until_end: Optional[int] = None
+        try:
+            start_naive = _to_utc_naive(study.data_collection_start)
+            end_naive = _to_utc_naive(study.data_collection_end)
+            study_is_collecting = (
+                now_utc_naive is not None
+                and start_naive <= now_utc_naive <= end_naive
+                and not study.is_paused
+            )
+            if now_utc_naive is not None:
+                is_ended = now_utc_naive > end_naive
+                is_not_started = now_utc_naive < start_naive
+                days_until_end = (end_naive.date() - now_utc_naive.date()).days
+        except TypeError:
+            study_is_collecting = False
+
+        status_tokens = []
+        if study.is_paused:
+            status_tokens.append("paused")
+        if study_is_collecting:
+            status_tokens.append("active")
+        status_tokens.append(
+            "open" if study.allow_unlisted_participants else "closed"
+        )
+        if is_ended:
+            status_tokens.append("ended")
+        if is_not_started:
+            status_tokens.append("not_started")
+
+        studies_data.append(
+            {
+                "study": study,
+                "description_text": _resolve_description(study),
+                "participant_count": participant_count,
+                "activity_count": activity_count,
+                "external_task_count": external_task_count,
+                "external_task_assignment_count": external_task_assignment_count,
+                "is_actively_collecting": study_is_collecting,
+                "is_open": bool(study.allow_unlisted_participants),
+                "is_ended": is_ended,
+                "is_not_started": is_not_started,
+                "days_until_end": days_until_end,
+                "status_tokens": " ".join(status_tokens),
+            }
+        )
+    return studies_data
+
+
+def _build_study_attention(
+    studies_data: Sequence[Dict[str, Any]],
+) -> List[Dict[str, Any]]:
+    """The few studies that may need a decision on the dashboard.
+
+    One reason per study, so a paused study whose window also ended is listed
+    once. A study with no participants is not an alert: newly created studies
+    are expected to be empty for a while.
+    """
+    items: List[Dict[str, Any]] = []
+    for row in studies_data:
+        study = row["study"]
+        if study.is_paused:
+            items.append(
+                {
+                    "study": study,
+                    "kind": "paused",
+                    "label": "Paused",
+                    "detail": "Collection is paused.",
+                }
+            )
+        elif row.get("is_ended") and row.get("is_open"):
+            items.append(
+                {
+                    "study": study,
+                    "kind": "ended",
+                    "label": "Window ended",
+                    "detail": "Still open after its collection window ended.",
+                }
+            )
+        elif (
+            row.get("is_actively_collecting")
+            and row.get("days_until_end") is not None
+            and 0 <= row["days_until_end"] <= 7
+        ):
+            days = row["days_until_end"]
+            label = "Ends today" if days == 0 else (
+                f"Ends in {days} day" if days == 1 else f"Ends in {days} days"
+            )
+            items.append(
+                {
+                    "study": study,
+                    "kind": "ending",
+                    "label": label,
+                    "detail": "Collection window closes soon.",
+                }
+            )
+    return items
 
 
 @app.get("/admin", name="Admin Overview Page", response_class=HTMLResponse)
@@ -1725,15 +1914,16 @@ async def admin_overview(
     session: Session = Depends(get_session),
 ):
     """
-    Admin overview page showing database contents.
-    Shows studies, participants, timelines, and activities.
-    Scientists only see the studies they have access to, which also scopes the
-    aggregate statistics and the recent-activity list on the page.
+    Admin dashboard: statistics, server message, cumulative completion chart,
+    studies that need attention, recent activities and the super-admin tools.
+    The full study list lives on ``/admin/studies``. Scientists only see the
+    studies they have access to, which also scopes the statistics, chart and
+    recent-activity list on the page.
     @param request FastAPI request object for template rendering.
     @param identity Authenticated admin identity (role + study scope).
     @param current_admin Authenticated admin username from Basic Auth dependency.
     @param session Database session dependency.
-    @returns An HTML admin overview page with studies, participants, timelines, and activities.
+    @returns An HTML dashboard for this admin's studies.
     """
 
     logger.info(f"Admin '{current_admin}' accessed the admin overview page.")
@@ -1743,8 +1933,7 @@ async def admin_overview(
     all_studies = session.exec(select(Study).order_by(Study.created_at.desc())).all()
     studies = [study for study in all_studies if identity.can_access_study(study)]
 
-    # Lightweight overview: build minimal study data for the table
-    studies_data = []
+    accessible_study_ids = [study.id for study in studies]
 
     now_utc = _coerce_utc_aware(utc_now())
     try:
@@ -1752,95 +1941,44 @@ async def admin_overview(
     except TypeError:
         now_utc_naive = None
 
-    # Server-wide completion chart, super admins only. This reads one row per
-    # participant (submission timestamps), not the activities table.
-    server_completion_progress = None
-    if identity.is_super_admin:
+    # Cumulative completion chart: one row per finished participant, joined to
+    # the study it belongs to. Scientists see only the studies they manage.
+    completion_progress = None
+    completion_statement = (
+        select(
+            Study.name_short,
+            Study.name,
+            StudyParticipant.study_submitted_at,
+            StudyParticipant.skipped_at,
+        )
+        .join(Study, Study.id == StudyParticipant.study_id)
+        .where(StudyParticipant.study_submitted_at.is_not(None))
+    )
+    if not identity.is_super_admin:
+        completion_statement = completion_statement.where(
+            StudyParticipant.study_id.in_(accessible_study_ids)
+        )
+    if identity.is_super_admin or accessible_study_ids:
         try:
-            completion_rows = session.exec(
-                select(
-                    StudyParticipant.study_submitted_at,
-                    StudyParticipant.skipped_at,
-                ).where(StudyParticipant.study_submitted_at.is_not(None))
-            ).all()
+            completion_rows = session.exec(completion_statement).all()
         except TypeError as exc:
             logger.warning(
-                "Skipping server-wide completion chart due to datetime mismatch: %s",
-                exc,
+                "Skipping completion chart due to datetime mismatch: %s", exc
             )
             completion_rows = []
-        server_completion_progress = _build_server_completion_progress(
+        completion_progress = _build_completion_progress(
             completion_rows, today=now_utc
         )
 
-    for study in studies:
-        # Aggregate counts (cheap)
-        participant_count = (
-            session.exec(
-                select(func.count(StudyParticipant.id)).where(
-                    StudyParticipant.study_id == study.id
-                )
-            ).first()
-            or 0
-        )
-        activity_count = (
-            session.exec(
-                select(func.count(Activity.id)).where(Activity.study_id == study.id)
-            ).first()
-            or 0
-        )
-        external_task_count = (
-            session.exec(
-                select(func.count(StudyExternalTask.id)).where(
-                    StudyExternalTask.study_id == study.id
-                )
-            ).first()
-            or 0
-        )
-        external_task_assignment_count = (
-            session.exec(
-                select(func.count(StudyExternalTaskAssignment.id))
-                .join(
-                    StudyExternalTask,
-                    StudyExternalTask.id
-                    == StudyExternalTaskAssignment.external_task_id,
-                )
-                .where(StudyExternalTask.study_id == study.id)
-            ).first()
-            or 0
-        )
-
-        try:
-            study_is_collecting = (
-                now_utc_naive is not None
-                and _to_utc_naive(study.data_collection_start)
-                <= now_utc_naive
-                <= _to_utc_naive(study.data_collection_end)
-                and not study.is_paused
-            )
-        except TypeError:
-            study_is_collecting = False
-
-        description_text = _resolve_description(study)
-
-        studies_data.append(
-            {
-                "study": study,
-                "description_text": description_text,
-                "participant_count": participant_count,
-                "activity_count": activity_count,
-                "external_task_count": external_task_count,
-                "external_task_assignment_count": external_task_assignment_count,
-                "is_actively_collecting": study_is_collecting,
-                "is_open": bool(study.allow_unlisted_participants),
-            }
-        )
+    studies_data = _build_studies_data(
+        session, studies, now_utc_naive=now_utc_naive, include_counts=False
+    )
+    attention_items = _build_study_attention(studies_data)
 
     # Get statistics, scoped to the studies the caller may access.
     # Participant counts are per study: a participant belongs to a study, and the
     # same id in two studies is two enrolments, not one person.
     total_studies = len(studies)
-    accessible_study_ids = [study.id for study in studies]
     if identity.is_super_admin:
         total_participants = (
             session.exec(select(func.count(StudyParticipant.id))).first() or 0
@@ -1951,7 +2089,6 @@ async def admin_overview(
     context_dict = {
         "request": request,
         "current_admin": current_admin,
-        "studies_data": studies_data,
         "total_studies": total_studies,
         "active_studies_count": sum(
             1 for s in studies_data if s["is_actively_collecting"]
@@ -1959,7 +2096,8 @@ async def admin_overview(
         "total_participants": total_participants,
         "total_activities_all": total_activities_all,
         "recent_activities": enriched_recent_activities,
-        "server_completion_progress": server_completion_progress,
+        "completion_progress": completion_progress,
+        "attention_items": attention_items,
         "admin_directory": admin_directory,
         "is_super_admin": identity.is_super_admin,
         "current_admin_role": identity.role,
@@ -1970,6 +2108,70 @@ async def admin_overview(
     template = templates.get_template("admin_overview.html")
     html_content = template.render(context_dict)
     return HTMLResponse(content=html_content)
+
+
+#: Values accepted by the Studies page's status filter. Unknown values fall
+#: back to "all" instead of erroring: the filter is a convenience, not a rule.
+STUDY_STATUS_FILTERS = (
+    "all",
+    "active",
+    "paused",
+    "open",
+    "closed",
+    "ended",
+    "not_started",
+)
+
+
+@app.get("/admin/studies", name="Admin Studies Page", response_class=HTMLResponse)
+async def admin_studies(
+    request: Request,
+    identity: AdminIdentity = Depends(require_admin_identity),
+    current_admin: str = Depends(verify_admin),
+    session: Session = Depends(get_session),
+):
+    """Browse and manage studies.
+
+    The overview is a dashboard; this page is the canonical study list, scoped to
+    the caller's studies like every other admin page.
+    """
+    logger.info(f"Admin '{current_admin}' accessed the admin studies page.")
+    audit_admin_action(current_admin, "opened admin studies page")
+
+    all_studies = session.exec(select(Study).order_by(Study.created_at.desc())).all()
+    studies = [study for study in all_studies if identity.can_access_study(study)]
+
+    now_utc = _coerce_utc_aware(utc_now())
+    try:
+        now_utc_naive = _to_utc_naive(now_utc)
+    except TypeError:
+        now_utc_naive = None
+
+    studies_data = _build_studies_data(
+        session, studies, now_utc_naive=now_utc_naive
+    )
+
+    status_filter = (request.query_params.get("status") or "all").strip().lower()
+    if status_filter not in STUDY_STATUS_FILTERS:
+        status_filter = "all"
+    search_term = (request.query_params.get("q") or "").strip()
+
+    context_dict = {
+        "request": request,
+        "current_admin": current_admin,
+        "current_admin_role": identity.role,
+        "is_super_admin": identity.is_super_admin,
+        "studies_data": studies_data,
+        "total_studies": len(studies_data),
+        "active_studies_count": sum(
+            1 for s in studies_data if s["is_actively_collecting"]
+        ),
+        "status_filter": status_filter,
+        "search_term": search_term,
+        "current_time": utc_now(),
+    }
+    template = templates.get_template("admin_studies.html")
+    return HTMLResponse(content=template.render(context_dict))
 
 
 @app.get(
@@ -2001,7 +2203,7 @@ async def admin_study_detail(
         return HTMLResponse(
             content=(
                 f"<html><body><h1>Study '{safe_name}' not found</h1>"
-                f"<a href='{safe_root_path}/admin'>Back to overview</a>"
+                f"<a href='{safe_root_path}/admin/studies'>Back to studies</a>"
                 "</body></html>"
             ),
             status_code=404,
@@ -2500,7 +2702,7 @@ async def admin_study_texts(
         return HTMLResponse(
             content=(
                 f"<html><body><h1>Study '{safe_name}' not found</h1>"
-                f"<a href='{safe_root_path}/admin'>Back to overview</a>"
+                f"<a href='{safe_root_path}/admin/studies'>Back to studies</a>"
                 "</body></html>"
             ),
             status_code=404,
@@ -2555,7 +2757,7 @@ async def admin_study_message(
         return HTMLResponse(
             content=(
                 f"<html><body><h1>Study '{safe_name}' not found</h1>"
-                f"<a href='{safe_root_path}/admin'>Back to overview</a>"
+                f"<a href='{safe_root_path}/admin/studies'>Back to studies</a>"
                 "</body></html>"
             ),
             status_code=404,

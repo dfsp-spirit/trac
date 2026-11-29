@@ -298,22 +298,30 @@ def test_participant_management_page_is_scoped(scoped_studies):
 
 
 @requires_two_scientists
-def test_admin_overview_lists_only_accessible_studies(scoped_studies):
+def test_admin_studies_page_lists_only_accessible_studies(scoped_studies):
     study_a = scoped_studies["study_a"]
     study_b = scoped_studies["study_b"]
 
     with httpx.Client(timeout=60.0) as client:
-        scientist_overview = client.get(f"{BASE_URL}/admin", auth=SCIENTIST_A_AUTH)
-        _require_authenticated(scientist_overview, SCIENTIST_A_AUTH)
-        assert scientist_overview.status_code == 200
-        body = scientist_overview.text
+        scientist_studies = client.get(
+            f"{BASE_URL}/admin/studies", auth=SCIENTIST_A_AUTH
+        )
+        _require_authenticated(scientist_studies, SCIENTIST_A_AUTH)
+        assert scientist_studies.status_code == 200
+        body = scientist_studies.text
         assert study_a in body
         assert study_b not in body
 
-        admin_overview = client.get(f"{BASE_URL}/admin", auth=ADMIN_AUTH)
-        assert admin_overview.status_code == 200
-        assert study_a in admin_overview.text
-        assert study_b in admin_overview.text
+        admin_studies = client.get(f"{BASE_URL}/admin/studies", auth=ADMIN_AUTH)
+        assert admin_studies.status_code == 200
+        assert study_a in admin_studies.text
+        assert study_b in admin_studies.text
+
+        # The dashboard must not leak a foreign study either, even though the
+        # study list no longer lives there.
+        scientist_overview = client.get(f"{BASE_URL}/admin", auth=SCIENTIST_A_AUTH)
+        assert scientist_overview.status_code == 200
+        assert study_b not in scientist_overview.text
 
 
 @requires_two_scientists
@@ -702,17 +710,19 @@ def test_env_granted_study_is_accessible_without_ownership(scoped_studies):
 
 
 @requires_two_scientists
-def test_overview_completion_chart_is_super_admin_only(scoped_studies):
-    """The server-wide completion chart is rendered for super admins only."""
+def test_overview_completion_chart_is_scoped_to_the_caller(scoped_studies):
+    """Scientists get the chart for their studies; super admins get all of them."""
     with httpx.Client(timeout=60.0) as client:
         scientist_response = client.get(f"{BASE_URL}/admin", auth=SCIENTIST_A_AUTH)
         _require_authenticated(scientist_response, SCIENTIST_A_AUTH)
         assert scientist_response.status_code == 200
-        assert "Finished participants over time" not in scientist_response.text
+        assert "Finished participants over time" in scientist_response.text
+        assert "across your studies" in scientist_response.text
 
         admin_response = client.get(f"{BASE_URL}/admin", auth=ADMIN_AUTH)
         assert admin_response.status_code == 200
         assert "Finished participants over time" in admin_response.text
+        assert "across all studies" in admin_response.text
 
 
 @requires_two_scientists

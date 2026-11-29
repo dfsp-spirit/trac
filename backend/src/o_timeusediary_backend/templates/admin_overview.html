@@ -7,7 +7,7 @@
 {% block content %}
         <div class="header">
             <h1>Admin Overview</h1>
-            <p>Studies, participants, exports and tools for this TRAC deployment.</p>
+            <p>Statistics, messages, activity and tools for this TRAC deployment. Browse all studies on the <a href="{{ request.scope.root_path }}/admin/studies">Studies</a> page.</p>
             <div class="header-info">
                 <div>
                     <strong>Admin:</strong> {{ current_admin }}
@@ -19,97 +19,128 @@
         </div>
 
         <div class="stats-grid">
-            <div class="stat-card">
+            <a class="stat-card stat-card--link" href="{{ request.scope.root_path }}/admin/studies">
                 <div class="stat-value">{{ total_studies }}</div>
                 <div class="stat-label">Studies</div>
-            </div>
-            <div class="stat-card">
+            </a>
+            <a class="stat-card stat-card--link" href="{{ request.scope.root_path }}/admin/participant-management">
                 <div class="stat-value">{{ total_participants }}</div>
                 <div class="stat-label">Participant enrolments</div>
-            </div>
-            <div class="stat-card">
+            </a>
+            <a class="stat-card stat-card--link" href="#recent-activities">
                 <div class="stat-value">{{ total_activities_all }}</div>
                 <div class="stat-label">Activities logged</div>
-            </div>
-            <div class="stat-card">
+            </a>
+            <a class="stat-card stat-card--link" href="{{ request.scope.root_path }}/admin/studies?status=active">
                 <div class="stat-value">{{ active_studies_count }}</div>
                 <div class="stat-label">Active studies</div>
-            </div>
+            </a>
         </div>
 
         {% if is_super_admin %}
-        <!-- Server message (super admins only): one banner for the deployment. -->
-        <div class="card message-editor" data-message-form="server">
-            <h2>Server message</h2>
-            <p class="hint">
-                One optional banner for this deployment: maintenance windows, outages, anything
-                participants or scientists should read before they start. Leave a language empty
-                to fall back to another one you filled in. Readers who dismiss the banner see it
-                again once the text or the switch changes.
-            </p>
+        <!-- Server message (super admins only): one banner for the deployment.
+             Folded when it is off so a rare editor does not cost half a screen. -->
+        <details class="card message-editor" data-message-form="server"
+                 {% if server_message and server_message.is_active %}open{% endif %}>
+            <summary class="message-editor-summary">
+                <span class="message-editor-title" role="heading" aria-level="2">Server message</span>
+                <span class="message-state{% if server_message and server_message.is_active %} message-state--on{% endif %}"
+                      data-message-state>{% if server_message and server_message.is_active %}Active{% if server_message.audience == 'both' %} · participants + scientists{% elif server_message.audience == 'admins' %} · scientists{% else %} · participants{% endif %}{% else %}Off{% endif %}</span>
+            </summary>
+            <div class="message-editor-body">
+                <p class="hint">
+                    One optional banner for this deployment: maintenance windows, outages, anything
+                    participants or scientists should read before they start. Leave a language empty
+                    to fall back to another one you filled in. Readers who dismiss the banner see it
+                    again once the text or the switch changes.
+                </p>
 
-            <label class="message-switch">
-                <input type="checkbox" data-message-active
-                       {% if server_message and server_message.is_active %}checked{% endif %}>
-                Show this message
-            </label>
+                <label class="message-switch">
+                    <input type="checkbox" data-message-active
+                           {% if server_message and server_message.is_active %}checked{% endif %}>
+                    Show this message
+                </label>
 
-            <div class="message-audiences">
-                <span class="message-audiences-label">Audience</span>
-                <label>
-                    <input type="checkbox" data-message-audience="participants"
-                           {% if not server_message or server_message.audience in ('participants', 'both') %}checked{% endif %}>
-                    Study participants
-                </label>
-                <label>
-                    <input type="checkbox" data-message-audience="admins"
-                           {% if server_message and server_message.audience in ('admins', 'both') %}checked{% endif %}>
-                    Scientists in this admin panel
-                </label>
+                <div class="message-audiences">
+                    <span class="message-audiences-label">Audience</span>
+                    <label>
+                        <input type="checkbox" data-message-audience="participants"
+                               {% if not server_message or server_message.audience in ('participants', 'both') %}checked{% endif %}>
+                        Study participants
+                    </label>
+                    <label>
+                        <input type="checkbox" data-message-audience="admins"
+                               {% if server_message and server_message.audience in ('admins', 'both') %}checked{% endif %}>
+                        Scientists in this admin panel
+                    </label>
+                </div>
+
+                <div class="message-languages">
+                    {% for language in server_message_languages %}
+                    <label class="message-language">
+                        <span class="message-language-label">{{ language }}</span>
+                        <textarea rows="3" data-message-language="{{ language }}"
+                                  placeholder="Message in {{ language }} (optional)">{% if server_message %}{{ (server_message.text or {}).get(language, '') }}{% endif %}</textarea>
+                    </label>
+                    {% endfor %}
+                </div>
+
+                <div class="message-actions">
+                    <button type="button" class="btn-primary" id="messageSaveBtn">Save message</button>
+                    <span class="status" id="messageStatus" role="status" aria-live="polite"></span>
+                </div>
             </div>
+        </details>
+        {% endif %}
 
-            <div class="message-languages">
-                {% for language in server_message_languages %}
-                <label class="message-language">
-                    <span class="message-language-label">{{ language }}</span>
-                    <textarea rows="3" data-message-language="{{ language }}"
-                              placeholder="Message in {{ language }} (optional)">{% if server_message %}{{ (server_message.text or {}).get(language, '') }}{% endif %}</textarea>
-                </label>
-                {% endfor %}
+        {% if attention_items %}
+        <div class="study-section">
+            <div class="study-header">
+                <h2>Needs attention</h2>
+                <p>Studies that are paused, close within a week, or stayed open past their collection window.</p>
             </div>
-
-            <div class="message-actions">
-                <button type="button" class="btn-primary" id="messageSaveBtn">Save message</button>
-                <span class="status" id="messageStatus" role="status" aria-live="polite"></span>
+            <div class="tab-content">
+                <ul class="attention-list">
+                    {% for item in attention_items %}
+                    <li class="attention-item attention-item--{{ item.kind }}">
+                        <a class="attention-study"
+                           href="{{ request.scope.root_path }}/admin/study/{{ item.study.name_short|urlencode }}">{{ item.study.name }}</a>
+                        <span class="attention-badge">{{ item.label }}</span>
+                        <span class="muted">{{ item.detail }}</span>
+                    </li>
+                    {% endfor %}
+                </ul>
             </div>
         </div>
         {% endif %}
 
-        {% if server_completion_progress %}
-        <!-- Server-wide completion (super admins only) -->
+        {% if completion_progress %}
+        <!-- Cumulative completion (only the studies the caller may see). One
+             query over participant submission timestamps; no activity scan. -->
         <div class="study-section">
             <div class="study-header">
                 <h2>Finished participants over time</h2>
                 <p>
-                    Server-wide cumulative count of participants whose diary is closed, by submission
-                    date. A skipped diary is finished too, so the line includes skipped diaries.
+                    Cumulative count of participants whose diary is closed, by submission date.
+                    A skipped diary is finished too. One line per study with finished participants,
+                    plus the total {% if is_super_admin %}across all studies{% else %}across your studies{% endif %}.
                 </p>
             </div>
             <div class="tab-content">
-                {% if server_completion_progress.has_data %}
+                {% if completion_progress.has_data %}
                 <div class="chart-wrap">
                     <p class="section-note">
-                        {{ server_completion_progress.total_finished }} finished
-                        ({{ server_completion_progress.total_submitted }} submitted,
-                        {{ server_completion_progress.total_skipped }} skipped).
+                        {{ completion_progress.total_finished }} finished
+                        ({{ completion_progress.total_submitted }} submitted,
+                        {{ completion_progress.total_skipped }} skipped).
                     </p>
                     <div style="position: relative;">
-                        <canvas id="serverCompletionChart" width="750" height="400" class="chart-canvas"></canvas>
-                        <script id="server-completion-data" type="application/json">{{ {"dates": server_completion_progress.dates, "cumulative": server_completion_progress.cumulative} | tojson }}</script>
+                        <canvas id="serverCompletionChart" width="750" height="400" class="chart-canvas"
+                                role="img" aria-label="Cumulative finished participants over time by study"
+                                data-total-label="{% if is_super_admin %}All studies{% else %}All your studies{% endif %}"></canvas>
+                        <script id="server-completion-data" type="application/json">{{ {"dates": completion_progress.dates, "cumulative": completion_progress.cumulative, "studies": completion_progress.studies} | tojson }}</script>
                     </div>
-                    <div class="chart-legend">
-                        <span><span class="legend-swatch legend-swatch--primary"></span> Finished participants (submitted or skipped)</span>
-                    </div>
+                    <div class="chart-legend" id="serverCompletionLegend"></div>
                 </div>
                 {% else %}
                 <div class="empty-state"><p>No finished participants yet.</p></div>
@@ -118,76 +149,8 @@
         </div>
         {% endif %}
 
-        <!-- Studies Table -->
-        <div class="study-section">
-            <div class="study-header">
-                <h2>Studies overview</h2>
-                <p>Click <strong>Details</strong> to view full study information including participants, timelines, activities, and configuration.</p>
-            </div>
-            <div class="tab-content">
-                <div class="table-container">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Name</th>
-                                <th>Short</th>
-                                <th class="col-md-hide">Owners</th>
-                                <th class="num">Participants</th>
-                                <th class="num">Activities</th>
-                                <th class="col-md-hide num">Ext. Tasks</th>
-                                <th>Type</th>
-                                <th class="col-md-hide">Period</th>
-                                <th>Status</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for sd in studies_data %}
-                            <tr>
-                                <td>
-                                    <strong>{{ sd.study.name }}</strong>
-                                    {% if sd.study.is_paused %}<span class="badge-paused">PAUSED</span>{% endif %}
-                                </td>
-                                <td><span class="badge badge-study">{{ sd.study.name_short }}</span></td>
-                                <td class="col-md-hide text-sm">
-                                    {% if sd.study.owner_usernames %}{{ sd.study.owner_usernames|join(', ') }}{% else %}<span class="muted">—</span>{% endif %}
-                                </td>
-                                <td class="num">{{ sd.participant_count }}</td>
-                                <td class="num">{{ sd.activity_count }}</td>
-                                <td class="col-md-hide num">{{ sd.external_task_count }}</td>
-                                <td>
-                                    {% if sd.is_open %}
-                                    <span class="text-ok">Open</span>
-                                    {% else %}
-                                    <span class="muted">Closed</span>
-                                    {% endif %}
-                                </td>
-                                <td class="col-md-hide text-sm">
-                                    {{ sd.study.data_collection_start.strftime('%Y-%m-%d') }}<br>
-                                    <span class="muted">→</span> {{ sd.study.data_collection_end.strftime('%Y-%m-%d') }}
-                                </td>
-                                <td>
-                                    {% if sd.is_actively_collecting %}
-                                    <span class="text-ok">Active</span>
-                                    {% else %}
-                                    <span class="muted">Inactive</span>
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    <a href="{{ request.scope.root_path }}/admin/study/{{ sd.study.name_short }}" class="page-btn btn-sm">
-                                        Details
-                                    </a>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-
         <!-- Recent Activities Section -->
-        <div class="study-section">
+        <div class="study-section" id="recent-activities">
             <div class="study-header">
                 <h2>Recent activities ({% if is_super_admin %}across all studies{% else %}across your studies{% endif %})</h2>
                 <p>These are the most recent {{ recent_activities|length }} out of total {{ total_activities_all }} activities recorded {% if is_super_admin %}across all studies{% else %}across the studies you have access to{% endif %}. See the Activities tab of each study to see only results specific to that study.</p>
@@ -340,318 +303,23 @@
         </div>
         {% endif %}
 
-    <div id="deleteStudyModal" class="danger-modal" role="dialog" aria-modal="true" aria-labelledby="deleteStudyModalTitle">
-        <div class="danger-modal-card">
-            <h2 id="deleteStudyModalTitle" class="danger-modal-title">Danger</h2>
-            <p class="danger-modal-warning">This is the nuclear option: deleting a study will remove everything connected to it and cannot be undone.</p>
-            <p class="danger-modal-hint" id="deleteStudyModalTarget"></p>
-            <p class="danger-modal-hint">To confirm, type the study <strong>name_short</strong> exactly (case-sensitive):</p>
-            <input id="deleteStudyConfirmInput" class="danger-modal-input" type="text" autocomplete="off" spellcheck="false" placeholder="Type name_short to confirm">
-            <div class="danger-modal-actions">
-                <button type="button" class="secondary-btn" onclick="closeDeleteStudyModal()">Cancel</button>
-                <button type="button" id="deleteStudyConfirmBtn" class="danger-btn" disabled>Delete permanently</button>
-            </div>
-            <div id="deleteStudyModalStatus" class="danger-modal-status"></div>
-        </div>
-    </div>
 {% endblock %}
 
 {% block scripts %}
     <script src="{{ request.scope.root_path }}/static/admin_messages.js"></script>
     <script>
-        const ADMIN_ROOT_PATH = "{{ request.scope.root_path }}";
-        const deleteStudyModal = document.getElementById('deleteStudyModal');
-        const deleteStudyModalTarget = document.getElementById('deleteStudyModalTarget');
-        const deleteStudyConfirmInput = document.getElementById('deleteStudyConfirmInput');
-        const deleteStudyConfirmBtn = document.getElementById('deleteStudyConfirmBtn');
-        const deleteStudyModalStatus = document.getElementById('deleteStudyModalStatus');
-        const deleteStudyModalTitle = document.getElementById('deleteStudyModalTitle');
-        let deleteStudyContext = null;
-
-        function setDeleteModalStatus(message, statusClass = '') {
-            if (!deleteStudyModalStatus) {
-                return;
-            }
-            deleteStudyModalStatus.textContent = message || '';
-            deleteStudyModalStatus.className = `danger-modal-status ${statusClass}`.trim();
-        }
-
-        function openDeleteStudyModal(studyId, studyNameShort, studyName) {
-            if (!deleteStudyModal || !deleteStudyConfirmInput || !deleteStudyConfirmBtn) {
-                return;
-            }
-
-            deleteStudyContext = {
-                studyId: String(studyId),
-                studyNameShort: String(studyNameShort),
-                studyName: String(studyName || ''),
-            };
-
-            if (deleteStudyModalTarget) {
-                deleteStudyModalTarget.innerHTML =
-                    `Target study: <strong>${deleteStudyContext.studyName}</strong> (<code>${deleteStudyContext.studyNameShort}</code>)`;
-            }
-
-            if (deleteStudyModalTitle) {
-                deleteStudyModalTitle.textContent = 'Danger';
-            }
-
-            deleteStudyConfirmInput.value = '';
-            deleteStudyConfirmBtn.disabled = true;
-            setDeleteModalStatus('Type the exact name_short to enable permanent deletion.');
-            deleteStudyModal.classList.add('open');
-            deleteStudyConfirmInput.focus();
-        }
-
-        function closeDeleteStudyModal() {
-            if (!deleteStudyModal || !deleteStudyConfirmInput || !deleteStudyConfirmBtn) {
-                return;
-            }
-            deleteStudyModal.classList.remove('open');
-            deleteStudyConfirmInput.value = '';
-            deleteStudyConfirmBtn.disabled = true;
-            setDeleteModalStatus('');
-            deleteStudyContext = null;
-        }
-
-        function updateDeleteConfirmState() {
-            if (!deleteStudyContext || !deleteStudyConfirmInput || !deleteStudyConfirmBtn) {
-                return;
-            }
-
-            const typed = deleteStudyConfirmInput.value;
-            const matches = typed === deleteStudyContext.studyNameShort;
-            deleteStudyConfirmBtn.disabled = !matches;
-
-            if (!typed) {
-                setDeleteModalStatus('Type the exact name_short to enable permanent deletion.');
-                return;
-            }
-            if (!matches) {
-                setDeleteModalStatus('Typed value does not match the required name_short.', 'error');
-                return;
-            }
-            setDeleteModalStatus('Name confirmed. You can now delete permanently.', 'ok');
-        }
-
-        async function deleteStudyFromModal() {
-            if (!deleteStudyContext || !deleteStudyConfirmBtn || !deleteStudyConfirmInput) {
-                return;
-            }
-
-            if (deleteStudyConfirmInput.value !== deleteStudyContext.studyNameShort) {
-                setDeleteModalStatus('Typed value does not match the required name_short.', 'error');
-                deleteStudyConfirmBtn.disabled = true;
-                return;
-            }
-
-            deleteStudyConfirmBtn.disabled = true;
-            deleteStudyConfirmBtn.textContent = 'Deleting...';
-            setDeleteModalStatus('Deleting study and related data...', '');
-
-            try {
-                const response = await fetch(
-                    `${ADMIN_ROOT_PATH}/api/admin/studies/${encodeURIComponent(deleteStudyContext.studyNameShort)}`,
-                    { method: 'DELETE' }
-                );
-
-                const payload = await response.json().catch(() => ({}));
-                if (!response.ok) {
-                    const detail = payload.detail || 'Failed to delete study.';
-                    setDeleteModalStatus(detail, 'error');
-                    deleteStudyConfirmBtn.textContent = 'Delete permanently';
-                    updateDeleteConfirmState();
-                    return;
-                }
-
-                setDeleteModalStatus('Study deleted successfully. Reloading...', 'ok');
-                setTimeout(() => {
-                    window.location.reload();
-                }, 700);
-            } catch (error) {
-                setDeleteModalStatus(`Request failed: ${error.message}`, 'error');
-                deleteStudyConfirmBtn.textContent = 'Delete permanently';
-                updateDeleteConfirmState();
-            }
-        }
-
-        function formatDateUtc(dateObj) {
-            return dateObj.toISOString().slice(0, 10);
-        }
-
-        function showWindowStatus(studyId, message, isError = false) {
-            const statusEl = document.getElementById(`window-status-${studyId}`);
-            if (!statusEl) {
-                return;
-            }
-            statusEl.textContent = message;
-            statusEl.style.color = isError ? '#b42318' : '#0f5132';
-        }
-
-        async function saveStudyCollectionWindow(studyNameShort, studyId) {
-            const startInput = document.getElementById(`window-start-${studyId}`);
-            const endInput = document.getElementById(`window-end-${studyId}`);
-            if (!startInput || !endInput) {
-                return;
-            }
-
-            const startDate = startInput.value;
-            const endDate = endInput.value;
-
-            if (!startDate || !endDate) {
-                showWindowStatus(studyId, 'Start and end date are required.', true);
-                return;
-            }
-
-            if (startDate >= endDate) {
-                showWindowStatus(studyId, 'Start date must be earlier than end date.', true);
-                return;
-            }
-
-            const payload = {
-                data_collection_start: `${startDate}T00:00:00Z`,
-                data_collection_end: `${endDate}T23:59:59Z`
-            };
-
-            try {
-                const response = await fetch(
-                    `${ADMIN_ROOT_PATH}/api/admin/studies/${encodeURIComponent(studyNameShort)}/collection-window`,
-                    {
-                        method: 'PATCH',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(payload)
-                    }
-                );
-
-                if (!response.ok) {
-                    const errorPayload = await response.json().catch(() => ({}));
-                    const detail = errorPayload.detail || 'Failed to update collection window.';
-                    showWindowStatus(studyId, detail, true);
-                    return;
-                }
-
-                showWindowStatus(studyId, 'Collection window updated. Reloading…');
-                setTimeout(() => {
-                    window.location.reload();
-                }, 700);
-            } catch (error) {
-                showWindowStatus(studyId, `Request failed: ${error.message}`, true);
-            }
-        }
-
-        async function setPauseState(studyNameShort, studyId, pause) {
-            const action = pause ? 'pause' : 'unpause';
-            const label = pause ? 'Pausing' : 'Unpausing';
-            showWindowStatus(studyId, `${label} study…`);
-            try {
-                const response = await fetch(
-                    `${ADMIN_ROOT_PATH}/api/admin/studies/${encodeURIComponent(studyNameShort)}/${action}`,
-                    { method: 'PATCH' }
-                );
-                if (!response.ok) {
-                    const errorPayload = await response.json().catch(() => ({}));
-                    showWindowStatus(studyId, errorPayload.detail || `Failed to ${action} study.`, true);
-                    return;
-                }
-                showWindowStatus(studyId, `Study ${action}d. Reloading…`);
-                setTimeout(() => { window.location.reload(); }, 700);
-            } catch (error) {
-                showWindowStatus(studyId, `Request failed: ${error.message}`, true);
-            }
-        }
-
-        function updateAdminViewState(studyId, tabId) {
-            const url = new URL(window.location.href);
-            if (studyId) {
-                url.searchParams.set('admin_study_id', String(studyId));
-            }
-            if (tabId) {
-                url.searchParams.set('admin_tab', String(tabId));
-            }
-            window.history.replaceState({}, '', url.toString());
-        }
-
-        function onCfgLanguageChange(selectEl, queryParamName, studyId, tabId) {
-            const url = new URL(window.location.href);
-            url.searchParams.set(queryParamName, selectEl.value);
-            if (studyId) {
-                url.searchParams.set('admin_study_id', String(studyId));
-                url.hash = `study-section-${studyId}`;
-            }
-            if (tabId) {
-                url.searchParams.set('admin_tab', String(tabId));
-            }
-            window.location.href = url.toString();
-        }
-
-        document.addEventListener('DOMContentLoaded', () => {
-            document.querySelectorAll('.open-delete-study-btn').forEach((button) => {
-                button.addEventListener('click', () => {
-                    openDeleteStudyModal(
-                        button.dataset.studyId,
-                        button.dataset.studyNameShort,
-                        button.dataset.studyName
-                    );
-                });
-            });
-
-            if (deleteStudyConfirmInput) {
-                deleteStudyConfirmInput.addEventListener('input', updateDeleteConfirmState);
-            }
-
-            if (deleteStudyConfirmBtn) {
-                deleteStudyConfirmBtn.addEventListener('click', deleteStudyFromModal);
-            }
-
-            if (deleteStudyModal) {
-                deleteStudyModal.addEventListener('click', (event) => {
-                    if (event.target === deleteStudyModal) {
-                        closeDeleteStudyModal();
-                    }
-                });
-            }
-
-            document.addEventListener('keydown', (event) => {
-                if (event.key === 'Escape' && deleteStudyModal && deleteStudyModal.classList.contains('open')) {
-                    closeDeleteStudyModal();
-                }
-            });
-
-            const url = new URL(window.location.href);
-            const requestedStudyId = url.searchParams.get('admin_study_id');
-            const requestedTabId = url.searchParams.get('admin_tab');
-
-            if (requestedStudyId && requestedTabId) {
-                const section = document.getElementById(`study-section-${requestedStudyId}`);
-                if (section) {
-                    const tabButton = section.querySelector(`.tab[onclick*=\"'${requestedTabId}'\"]`);
-                    if (tabButton) {
-                        switchTab(requestedTabId, tabButton);
-                    }
-
-                    section.scrollIntoView({ behavior: 'auto', block: 'start' });
-                }
-            } else if (window.location.hash) {
-                const target = document.querySelector(window.location.hash);
-                if (target) {
-                    target.scrollIntoView({ behavior: 'auto', block: 'start' });
-                }
-            }
-        });
-
-        {% if server_completion_progress and server_completion_progress.has_data %}
+        {% if completion_progress and completion_progress.has_data %}
         document.addEventListener('DOMContentLoaded', () => {
             const dataScript = document.getElementById('server-completion-data');
             if (!dataScript) {
                 return;
             }
             const data = JSON.parse(dataScript.textContent);
-            drawCompletionChart(
+            drawCompletionSeriesChart(
                 'serverCompletionChart',
                 data.dates,
                 data.cumulative,
-                [],
-                false
+                data.studies || []
             );
         });
         {% endif %}

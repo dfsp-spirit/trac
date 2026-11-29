@@ -7,6 +7,7 @@ again - a leftover "maintenance" banner would follow the next test run around.
 
 import json
 import os
+import re
 import uuid
 from pathlib import Path
 
@@ -287,3 +288,34 @@ def test_scientists_can_only_edit_their_own_study_message(message_studies):
             auth=SCIENTIST_A_AUTH,
         )
         assert foreign.status_code == 403
+
+
+def test_overview_server_message_is_collapsed_when_off_and_open_when_live(
+    clean_server_message,
+):
+    """A rare editor is folded away until it is active (or the admin opens it)."""
+    client = clean_server_message
+
+    off = client.get(f"{BASE_URL}/admin", auth=ADMIN_AUTH)
+    assert off.status_code == 200, off.text
+    off_tag = re.search(r'<details[^>]*data-message-form="server"[^>]*>', off.text)
+    assert off_tag is not None
+    assert not re.search(r"\bopen\b", off_tag.group(0))
+    assert "data-message-state" in off.text
+
+    active = client.put(
+        f"{BASE_URL}/api/admin/messages/server",
+        json={
+            "text": {"en": "Maintenance tonight"},
+            "audience": "participants",
+            "is_active": True,
+        },
+        auth=ADMIN_AUTH,
+    )
+    assert active.status_code == 200, active.text
+
+    live = client.get(f"{BASE_URL}/admin", auth=ADMIN_AUTH)
+    assert live.status_code == 200, live.text
+    live_tag = re.search(r'<details[^>]*data-message-form="server"[^>]*>', live.text)
+    assert live_tag is not None
+    assert re.search(r"\bopen\b", live_tag.group(0))

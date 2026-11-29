@@ -1,11 +1,13 @@
 {# Shared admin navigation. Call from a page with the active page id:
-   admin_nav('overview'|'participants'|'file-validation'|'ux-signals'|'tools'|'study'|'texts'|'message', study)
+   admin_nav('overview'|'studies'|'participants'|'file-validation'|'ux-signals'|'tools'|'study'|'texts'|'message', study)
    Pass `study` to add the per-study second row, which keeps the same study one
    click away on every page that knows which study is open. #}
 {% macro admin_nav(active, study=None) -%}
 <nav class="admin-nav">
     <a class="admin-nav-link{% if active == 'overview' %} active{% endif %}"
        href="{{ request.scope.root_path }}/admin">Overview</a>
+    <a class="admin-nav-link{% if active == 'studies' %} active{% endif %}"
+       href="{{ request.scope.root_path }}/admin/studies">Studies</a>
     <a class="admin-nav-link{% if active == 'participants' %} active{% endif %}"
        href="{{ request.scope.root_path }}/admin/participant-management">Participant Management</a>
     <a class="admin-nav-link{% if active == 'file-validation' %} active{% endif %}"
