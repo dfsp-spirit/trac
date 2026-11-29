@@ -45,6 +45,13 @@
   `session.expired` or `session.invalid` calls `chrome.expireSession()` through
   the `onSessionExpired` API hook, so a direct request or a cookie cleared in
   another tab still ends the app.
+- A write refused because the study is not collecting answers `403
+  study_unavailable` with `detail.reason` (`paused`, `not_started` or `ended`).
+  The `onStudyUnavailable` API hook re-reads the stage, so the participant lands
+  on the reason-specific unavailable page instead of a diary that keeps
+  rejecting saves (the mobile panel dialog is closed first). `ui/messages.js`
+  maps the same reason to the in-form notice, and a proxy family's
+  `deadline_passed` has its own text.
 - The timeout is a privacy guard, not authentication: reopening the invitation
   link starts a new session. Cookies are required; with `0` none are used.
 - `ui/sessionLifecycle.js` keeps all DOM and timer access; `data/request.js` owns

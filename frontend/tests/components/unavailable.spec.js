@@ -45,6 +45,28 @@ test.describe('unavailable view', () => {
     expect(text).toContain('2025');
   });
 
+  test('names a passed proxy-family deadline', async ({ page }) => {
+    await page.goto('unavailable.html?reason=deadline_passed');
+
+    await expect(page.locator('.t-page__title')).toHaveText(
+      'Die Abgabefrist ist überschritten'
+    );
+    await expect(page.locator('.t-notice')).toContainText(
+      'Bereits gespeicherte Angaben bleiben erhalten'
+    );
+  });
+
+  test('reassures that already-saved entries are kept when collection stops', async ({
+    page,
+  }) => {
+    for (const reason of ['paused', 'ended', 'deadline_passed']) {
+      await page.goto(`unavailable.html?reason=${reason}`);
+      await expect(page.locator('.t-notice')).toContainText(
+        'Bereits gespeicherte Angaben bleiben erhalten'
+      );
+    }
+  });
+
   test('falls back to the generic sentence without a reason', async ({ page }) => {
     for (const reason of ['', 'unknown']) {
       await page.goto(`unavailable.html?reason=${reason}`);

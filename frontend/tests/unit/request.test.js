@@ -58,6 +58,49 @@ test('an unrelated 401 does not redirect the participant', async () => {
   )();
 });
 
+test('a refused write reports why the study is unavailable', async () => {
+  await withFetch(
+    new Response(
+      JSON.stringify({
+        detail: { code: 'study_unavailable', message: 'closed', reason: 'paused' },
+      }),
+      { status: 403, headers: { 'Content-Type': 'application/json' } }
+    ),
+    async () => {
+      const seen = [];
+      const request = createRequest('/api', 'p1', {
+        onStudyUnavailable: (info) => seen.push(info),
+        onError: () => assert.fail('a coded 403 is not a generic API error'),
+      });
+      await assert.rejects(
+        request('/api/studies/s/participants/p1/activities', { method: 'POST' }),
+        (error) => error instanceof ApiError && error.code === 'study_unavailable'
+      );
+      assert.deepEqual(seen, [{ code: 'study_unavailable', reason: 'paused' }]);
+    }
+  )();
+});
+
+test('a GET study-config 403 does not trigger the unavailable hook', async () => {
+  await withFetch(
+    new Response(JSON.stringify({ detail: { code: 'study_unavailable', reason: 'paused' } }), {
+      status: 403,
+      headers: { 'Content-Type': 'application/json' },
+    }),
+    async () => {
+      const seen = [];
+      const request = createRequest('/api', 'p1', {
+        onStudyUnavailable: (info) => seen.push(info),
+      });
+      await assert.rejects(
+        request('/api/studies/s/study-config'),
+        (error) => error instanceof ApiError && error.code === 'study_unavailable'
+      );
+      assert.deepEqual(seen, [], 'reacting to the bootstrap request would loop');
+    }
+  )();
+});
+
 test('session requests send cookies', async () => {
   await withFetch(
     new Response(JSON.stringify({ active: true }), {

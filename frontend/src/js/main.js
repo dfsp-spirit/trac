@@ -92,8 +92,8 @@ export function mount({ root, params }) {
   const templateCopy = mountTemplateCopy(noticesHost, store, t, signals, () => api, () => actions);
   const api = studyName && participantId
     ? createApi(config.apiBaseUrl, studyName, participantId, {
-        onError: (info) => signals.track('api.error', info),
-        onSessionExpired: () => chrome.expireSession(),
+        onError: (info) => signals.track('api.error', info), onSessionExpired: () => chrome.expireSession(),
+        onStudyUnavailable: () => { panels.closeDialogs(); void stageMachine.refresh().catch(() => {}); },
       })
     : null;
 

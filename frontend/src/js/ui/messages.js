@@ -23,14 +23,34 @@ export const codes = {
   'form.chooseOption': 'diary.error.needsOption',
   'form.needsText': 'diary.error.needsText',
   'study_already_submitted': 'diary.error.submitted',
+  'deadline_passed': 'diary.error.deadline',
   study_unavailable: 'diary.error.unavailable',
 };
 
 /**
+ * A refused write while the study is not collecting says why. The 403 carries
+ * `detail.reason`, and "paused" and "closed" are different news to someone who
+ * was halfway through an entry.
+ *
+ * @type {Record<string, string>}
+ */
+const unavailableByReason = {
+  paused: 'diary.error.unavailablePaused',
+  not_started: 'diary.error.unavailableNotStarted',
+  ended: 'diary.error.unavailableEnded',
+};
+
+/**
  * @param {string | null | undefined} code
+ * @param {Record<string, unknown>} [meta] The server's `detail`, when it has one.
  * @returns {string} Translation key prefix; callers append `.title` / `.text`.
  */
-export function keyFor(code) {
+export function keyFor(code, meta = {}) {
+  if (code === 'study_unavailable') {
+    const reason = meta && typeof meta === 'object' ? meta.reason : null;
+    const byReason = typeof reason === 'string' ? unavailableByReason[reason] : null;
+    if (byReason) return byReason;
+  }
   return (code && codes[code]) || 'diary.error.generic';
 }
 
@@ -43,7 +63,7 @@ export function keyFor(code) {
  * @returns {{ title: string, text: string }}
  */
 export function describeError(t, code, meta = {}) {
-  const key = keyFor(code);
+  const key = keyFor(code, meta);
   return {
     title: t(`${key}.title`),
     text: t(`${key}.text`, /** @type {Record<string, string | number>} */ (meta)),

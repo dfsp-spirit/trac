@@ -16,6 +16,7 @@ export { ApiError } from './request.js';
  * @param {{
  *   onError?: (info: { method: string, route: string, status: number, code?: string | null }) => void,
  *   onSessionExpired?: (info: { code: string }) => void,
+ *   onStudyUnavailable?: (info: { code: string, reason: string | null }) => void,
  * }} [hooks] `onError` sees the failures a participant cannot do anything about
  *   (5xx, network, an unmapped 4xx). A 4xx with a machine code is a rule the UI
  *   explains inline, so it is reported as a refusal instead - see
@@ -25,13 +26,14 @@ export function createApi(
   baseUrl,
   studyName,
   participantId,
-  { onError, onSessionExpired } = {}
+  { onError, onSessionExpired, onStudyUnavailable } = {}
 ) {
   const studyRoot = `${baseUrl}/studies/${encodeURIComponent(studyName)}`;
   const diaryRoot = `${studyRoot}/participants/${encodeURIComponent(participantId)}`;
   const request = createRequest(baseUrl, participantId, {
     onError,
     onSessionExpired,
+    onStudyUnavailable,
   });
 
   return {
