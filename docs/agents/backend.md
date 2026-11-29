@@ -23,7 +23,7 @@
 - **Study texts:** `study_texts.py` owns the editable text registry (`STUDY_TEXT_FIELD_SPECS`), the per-language completeness rules, canonicalization of the legacy string `description`, and the content-hash revision used by the admin editor. The CLI parser (`CfgFileStudy`), the admin upload/import path (`_validate_import_study_payload`) and the text PATCH endpoint must all call `validate_study_text_values`; do not add a fourth text policy. The editor is the **Texts** page per study (`templates/admin_study_texts.html` + `static/admin_study_texts.js`), and its field list comes from `study_text_specs_payload()`. The CLI and editor keep `require_complete_translations=True`; the admin upload/create helpers pass `False` because they also restore exports of legacy rows with partial maps. In that mode missing translations become `text_warnings` (surfaced as `text_translation_warning`) instead of errors.
 - **Runtime config export:** treat the runtime-config export as a backup contract, including its outer envelope (`{studies_config, activities, ...}`). The admin file-validation upload accepts that envelope and unwraps it; the inner `studies_config` is the bare importable shape. `tests/integration/test_admin_export_import_roundtrip.py::test_runtime_export_is_lossless_for_every_backup_field` exports, imports with only `name`/`name_short` changed, exports again and asserts full equality. When adding a backup-relevant `Study` field, add it to `export_runtime_studies_config` and to that kitchen-sink test. `owner_usernames`, ids/timestamps and recorded participant data are intentionally excluded.
 - **Study `name_short`:** `study_names.py` is the only place that defines the technical study identifier (`[a-z0-9_]{2,50}`, trimmed). It is enforced in `CfgFileStudy` (CLI/config), in `_validate_import_study_payload` (which normalizes the payload in place, covering `import-config` and the file-validation create flow) and in `rename_study` via `api_deps/study_identity.py`. Do not re-derive it: the admin rename form and the file-validation clash resolver render the same rule text and pattern from this module. Note it is *not* the pid rule - pids allow `-` and mixed case, study names must not, so a value that is a valid pid can still be an invalid `name_short`. The file-validation flow accepts `study_name_short_override`; it is applied after the uploaded study is selected and overrides only `name_short`, so the rest of the file remains authoritative.
-- **Roster upload:** `POST /api/admin/studies/{s}/import-participants` reads a CSV/TSV file, uses only the `pid` column (case-insensitive header match; other columns are reported as ignored) and rejects the whole file when one id is invalid. `tabular_files.parse_delimited_upload` detects tab/semicolon/comma from the header line, tolerates a UTF-8 BOM and CRLF, and is the place to extend if another delimited format appears. Assignment itself goes through `apply_participant_assignment`, shared with `assign-participants`, so counts cannot drift between paste and upload; `dry_run=true` reports the counts without writing.
+- **Roster upload:** `POST /api/admin/studies/{s}/import-participants` reads a CSV/TSV file, uses only the `pid` column (case-insensitive header match; other columns are reported as ignored) and rejects the whole file when one id is invalid. `tabular_files.parse_delimited_upload` detects tab/semicolon/comma from the header line, tolerates a UTF-8 BOM and CRLF, and is the place to extend if another delimited format appears. Assignment itself goes through `apply_participant_assignment`, shared with `assign-participants`, so counts cannot drift between paste and upload; `dry_run=true` reports the counts without writing. For a proxy study the endpoint switches to the long-format parent/child roster (below); `assign-participants` is refused there because the parent/child link can only come from the file, and the external-token importer may only target existing parent rows.
 - **Download formats:** every admin table download takes `?format=csv` (default) or `?format=tsv`, typed as `ExportFormat` so FastAPI rejects anything else and documents the values. `tabular_export()` owns the dialect: delimiter, media type (`text/csv` / `text/tab-separated-values`), filename extension and the `X-Export-Schema-Version` header. Add a format to `EXPORT_DIALECTS` rather than branching on it at a call site, and never hard-code `text/csv` or a `.csv` filename in a route.
 - **Participant page pagination:** `/admin/participant-management` pages in SQL. `q` becomes a LIKE-escaped `ilike` on the participant id, `page`/`per_page` become `LIMIT`/`OFFSET`, an out-of-range `page` clamps to the last page, and the order is `COALESCE(last activity, created_at) DESC, participant_id` so the most recently active rows come first and pages never overlap or skip tied rows. External-task assignments, participant records, activity counts and min-coverage day counts are loaded only for the visible page - in a fixed number of queries, never one per row (`_get_days_meeting_min_coverage_bulk`). The table also carries the per-participant join links (`?pid=...`) into the frontend.
 - **One participant roster:** this table is the only per-participant view. The study detail page shows aggregate counters (total / in progress / submitted / skipped / consent denied) plus a link here; it must not grow a second roster or a second copy of the join links.
@@ -328,6 +328,21 @@ A study has a `report_mode`: `self` (the participant fills in their own diary) o
 closed and gets its participants from the KI's long-format roster upload, which
 is the only writer of the parent/child link.
 
+**Participant management.** The one-by-one "Add participants" box is hidden for
+proxy studies. The roster upload card shows the required long-format columns
+(`parent_id`, `subject_id`, `subject_name_encrypted`,
+`latest_possible_submission_at_encrypted`), reports extra columns as ignored,
+and `assign-participants` refuses the study. Only parent rows get a join link:
+a child id is not a credential (`roles_for` / `proxy_participant_id`), so the
+table shows "via parent" for children. Child names are decrypted with
+`display_names.participant_display_name`, the same reader as the exports.
+
+**Removing a parent.** The self-referential FK has no `ON DELETE` action on
+purpose, so deleting a parent with children is refused (HTTP 409) rather than
+cascading or orphaning; the table replaces its Remove button with "Parent of N
+children". Remove the children first, or re-import the roster to change the
+family. The bulk delete endpoint applies the same rule before deleting anything.
+
 **Two identities per request.** The id in the URL is the *credential* (the
 parent); the row the diary belongs to is the *subject* (the active child). The
 server derives the subject from the roster and the children's completion state -
@@ -345,6 +360,18 @@ in `study-config` and `activities-config`. A child's id is refused everywhere
 **Sequence.** A family is finished when every child has `study_submitted_at`
 (submitted or skipped). `stages.stage_for_family` turns that into the parent's
 stage, so no new stage value and no new client route exists.
+
+**External tasks.** Tasks belong to the parent, not to a child: `study-config`,
+launch and confirm use the parent's `study_external_task_assignments`, so there
+is one task set per parent. `_is_external_tasks_locked_for_family` applies the
+`require_diary_before_external_tasks` rule to the family - tasks open once every
+child is finished, and a family that skipped everything stays locked, exactly
+as `stage_for_family` decides. The admin token importer, generator, export and
+reseed paths filter to parent rows (`proxy_participant_id IS NULL`), so a child
+can never receive an assignment. A proxy study is always closed and cannot
+declare `study_participant_ids`, so a task in the study file has an empty
+`by_participant` group; import or generate the parent tokens after the roster
+upload.
 
 **Deadline.** `proxy_deadline_at` on the parent row narrows the study window:
 `study_availability(study, family=...)` returns `deadline_passed`, and

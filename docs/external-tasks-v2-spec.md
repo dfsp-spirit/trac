@@ -200,6 +200,11 @@ Template:
 HMAC:
 - `hmac_secret_reference` (optional string) must reference a key that exists in `TUD_EXTERNAL_TASK_HMAC_SECRETS`.
 
+Proxy studies:
+- A proxy study is filled in by a parent, so its tasks belong to the parent. One task set per parent, never one per child.
+- A proxy study is always closed and cannot declare `study_participant_ids`. Its task config therefore uses an empty `by_participant` group; import or generate the parent tokens after the roster upload.
+- `require_diary_before_external_tasks` is family-level: tasks open once every child has finished, and a family that skipped everything keeps them locked.
+
 ## 7. Implementation Guidance
 
 Because app is not in production yet:
