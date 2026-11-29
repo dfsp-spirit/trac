@@ -1954,6 +1954,28 @@ def _build_study_attention(
     return items
 
 
+def _encryption_attention_detail(studies: Sequence["Study"]) -> Optional[str]:
+    """The dashboard warning for a missing field-encryption key, or None.
+
+    Only proxy studies need the key, so a deployment without one is not warned
+    about a setting it never uses. An *absent* key is allowed by
+    ``settings.validate_field_encryption_keys``; a value that is present but
+    unusable is normally caught at startup, and this also covers a process that
+    was started with a different environment.
+    """
+    if not any(is_proxy_study(study) for study in studies):
+        return None
+    try:
+        if configured_keys():
+            return None
+    except EncryptionConfigError as error:
+        return f"{error} Encrypted child names cannot be stored or read."
+    return (
+        "No field-encryption key is set (TUD_FIELD_ENCRYPTION_KEYS). Proxy "
+        "rosters cannot be imported and encrypted child names cannot be read."
+    )
+
+
 @app.get("/admin", name="Admin Overview Page", response_class=HTMLResponse)
 async def admin_overview(
     request: Request,
@@ -2022,6 +2044,7 @@ async def admin_overview(
         session, studies, now_utc_naive=now_utc_naive, include_counts=False
     )
     attention_items = _build_study_attention(studies_data)
+    encryption_attention = _encryption_attention_detail(studies)
 
     # Get statistics, scoped to the studies the caller may access.
     # Participant counts are per study: a participant belongs to a study, and the
@@ -2146,6 +2169,12 @@ async def admin_overview(
         "recent_activities": enriched_recent_activities,
         "completion_progress": completion_progress,
         "attention_items": attention_items,
+        "encryption_attention": encryption_attention,
+        # Server-wide legal pages; a study can only hide them, not override them.
+        "legal_links": {
+            "imprint_url": settings.imprint_url,
+            "privacy_url": settings.privacy_url,
+        },
         "admin_directory": admin_directory,
         "is_super_admin": identity.is_super_admin,
         "current_admin_role": identity.role,

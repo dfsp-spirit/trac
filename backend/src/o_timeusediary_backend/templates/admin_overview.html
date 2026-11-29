@@ -93,11 +93,11 @@
         </details>
         {% endif %}
 
-        {% if attention_items %}
+        {% if attention_items or encryption_attention %}
         <div class="study-section">
             <div class="study-header">
                 <h2>Needs attention</h2>
-                <p>Studies that are paused, close within a week, or stayed open past their collection window.</p>
+                <p>Studies that are paused, close within a week, or stayed open past their collection window{% if encryption_attention %}, and deployment settings that need a fix{% endif %}.</p>
             </div>
             <div class="tab-content">
                 <ul class="attention-list">
@@ -109,6 +109,14 @@
                         <span class="muted">{{ item.detail }}</span>
                     </li>
                     {% endfor %}
+                    {% if encryption_attention %}
+                    <li class="attention-item attention-item--config">
+                        <strong>Field encryption is not configured</strong>
+                        <span class="attention-badge">Server</span>
+                        <span class="muted">{{ encryption_attention }}</span>
+                        <a class="attention-study" href="{{ request.scope.root_path }}/admin/tools">Open Tools</a>
+                    </li>
+                    {% endif %}
                 </ul>
             </div>
         </div>
@@ -302,6 +310,40 @@
             </div>
         </div>
         {% endif %}
+
+        <!-- Server-wide legal pages. A study can only hide them, not override
+             them, so they belong to the deployment, not to a study page. -->
+        <div class="study-section">
+            <div class="study-header">
+                <h2>Legal links</h2>
+                <p>
+                    One pair for this whole deployment: every study's footer links to these pages
+                    unless the study hides them (a study can also add footer links of its own).
+                    Set them with <code>TUD_IMPRINT_URL</code> and <code>TUD_PRIVACY_URL</code> in
+                    the server environment; changing them needs a restart.
+                </p>
+            </div>
+            <div class="tab-content">
+                <ul class="legal-links">
+                    <li>
+                        <strong>Imprint</strong>
+                        {% if legal_links.imprint_url %}
+                        <a href="{{ legal_links.imprint_url }}" target="_blank" rel="noopener">{{ legal_links.imprint_url }}</a>
+                        {% else %}
+                        <span class="muted">not configured</span>
+                        {% endif %}
+                    </li>
+                    <li>
+                        <strong>Data protection</strong>
+                        {% if legal_links.privacy_url %}
+                        <a href="{{ legal_links.privacy_url }}" target="_blank" rel="noopener">{{ legal_links.privacy_url }}</a>
+                        {% else %}
+                        <span class="muted">not configured</span>
+                        {% endif %}
+                    </li>
+                </ul>
+            </div>
+        </div>
 
 {% endblock %}
 

@@ -136,6 +136,27 @@ async def test_overview_has_the_server_wide_completion_section():
 
 
 @pytest.mark.asyncio
+async def test_overview_shows_the_server_wide_legal_links():
+    """The legal pages are deployment-wide, so every role sees them on the overview."""
+    accounts = [ADMIN_AUTH]
+    if settings.scientists:
+        first = settings.scientists[0]
+        accounts.append((first["name"], first["password"]))
+
+    async with httpx.AsyncClient(timeout=60.0) as client:
+        for auth in accounts:
+            response = await client.get(f"{BASE_URL}/admin", auth=auth)
+            assert response.status_code == 200, response.text
+            body = response.text
+            assert "Legal links" in body
+            assert "TUD_IMPRINT_URL" in body
+            assert "TUD_PRIVACY_URL" in body
+            # The CI settings configure both; they are rendered as real links.
+            assert "aesthetics.mpg.de/en/imprint.html" in body
+            assert "aesthetics.mpg.de/en/data-protection-information.html" in body
+
+
+@pytest.mark.asyncio
 async def test_file_validation_page_has_a_single_create_flow():
     """The old modes 3 and 4 are merged: one upload, auto-detection, then review."""
     async with httpx.AsyncClient(timeout=60.0) as client:

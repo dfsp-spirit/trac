@@ -1900,6 +1900,22 @@ textarea {
     border-left: 3px solid #4f46e5;
 }
 
+.attention-item--config {
+    border-left: 3px solid var(--danger-strong);
+}
+
+.legal-links {
+    display: grid;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.legal-links a {
+    margin-left: 0.5rem;
+}
+
 .attention-study {
     color: var(--text);
     font-weight: 600;
