@@ -4,6 +4,8 @@ Status: draft for review, 2026-11-27. Not yet started.
 Progress: **A–J done, K partially** — implemented 2026-11-27. Verified: 657 unit tests, 283 integration tests (including the §7 acceptance scenarios), 29 migration tests, 383 frontend unit tests plus architecture and typecheck. Not verified: the copy offer in a real browser.
 Derived from [proxy_studies.md](./proxy_studies.md) — the decision record (decisions 1–25). That file says *what* and *why*; this one says *in what order*, *which files*, and *how it is tested*.
 
+> **Superseded in part (2026-11-30).** Decisions 26–37 changed two things this plan treats as settled: the roster file now arrives in **plain text** and we encrypt (so phases A/F's decrypt-then-re-encrypt step and the `tud roster encrypt` helper go away), and every participant gains an **alias plus an external id** with a per-study `participant_id_policy`. The phase log below stays as the record of what was built on 2026-11-27; the work items for the change live in §2b, §6, §7 and §7a of [proxy_studies.md](./proxy_studies.md), not here.
+
 Phases A–K are independently shippable and each ends green. A, B and C can run in parallel; D depends on B; E–I depend on D; J depends on E; K is last.
 
 ---
@@ -344,7 +346,7 @@ Follow the existing pattern ([test_admin_participant_import.py](../../backend/te
 
 ## 9. Risks
 
-- **Crypto format** (decision record §9.13): `decode_incoming` is the only blocked code; A–C do not touch it.
+- ~~**Crypto format** (decision record §9.13)~~ — closed 2026-11-30: the roster arrives in plain text, so `decode_incoming` disappears rather than being specified. See §2b of the decision record.
 - **Identity split** (Phase D) touches every participant endpoint. It is the highest-risk phase; land it with the acceptance tests in §7.1–2 before anything else builds on it.
 - **Self-referential FK** makes participant deletion stricter than today (`DELETE .../participants/{pid}` and `delete-participants`). Decide refuse-vs-unlink in Phase H, not later.
 - **`derive_only`** means a parent row can never satisfy `submitted = true` in SQL; every consumer of that field must go through the derivation (§5), or it will silently disagree.

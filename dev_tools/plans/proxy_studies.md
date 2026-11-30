@@ -1,7 +1,7 @@
 # Proxy Studies (Parent–Child) — Plan Notes
 
-Status: draft, decisions recorded through 2026-11-27. Not yet an implementation plan.
-Source: [dfsp-spirit/trac#142](https://github.com/dfsp-spirit/trac/issues/142) — issue body plus the comments of 2026-11-25 (meeting decisions, technical plan), 2026-11-26 and 2026-11-27.
+Status: draft, decisions recorded through 2026-11-30. Not yet an implementation plan.
+Source: [dfsp-spirit/trac#142](https://github.com/dfsp-spirit/trac/issues/142) — issue body plus the comments of 2026-11-25 (meeting decisions, technical plan), 2026-11-26 and 2026-11-27; [#165](https://github.com/dfsp-spirit/trac/issues/165) and [#168](https://github.com/dfsp-spirit/trac/issues/168) with their 2026-11-30 updates (encryption, participant identity).
 This file records the decisions taken so far and the clarifications from the 2026-11-26 and 2026-11-27 reviews, so the issue can be rewritten in one pass later.
 
 Related existing docs: [Testing & environment](../../docs/agents/testing.md), [Backend agents](../../docs/agents/backend.md), [Database agents](../../docs/agents/database.md), [External tasks v2 spec](external-tasks-v2.md) (house style for this kind of document).
@@ -63,13 +63,79 @@ A parent fills out the diary for two children, so the app must know *who a given
 16. **The deadline is a hard stop**: no write is accepted after it, not even on a questionnaire in progress, and that includes **submit and skip**. A family that filled everything but did not submit in time is reported as not submitted; the data that exists stays in `activities` and is not reinterpreted (`submitted = false`).
 17. **Finishing definition:** a child is *finished* when its row has `study_submitted_at` — set by submitting **or** by skipping. A skip in a proxy study applies to **every still-unfinished child at once** (the parent abandons the study, not one twin); children already submitted stay submitted, so "fill child 1, then skip" yields child 1 `submitted` and child 2 `skipped`, and the researcher excludes it in analysis.
 18. **The template copy is unmarked**: one server-side action, no provenance column. Accepted consequence, to be documented for the researchers: a questionnaire seeded from a sibling is not independent data, and nothing in the export says so.
-19. **Child names are encrypted at rest**, per the KI's requirement. They are not searched, not re-exported and not shown in the participants endpoint; the pid remains the only identity our app needs. `display_name` ("For: Tim") is the child's first name and exists only so a parent does not mix up the twins.
+19. **Child names are encrypted at rest**, per the KI's requirement. They are not searched, not re-exported and not shown in the participants endpoint; the pid remains the only identity our app needs (since 2026-11-30 that pid is the app key — under `alias` policy the random alias, not the institute's id: decision 29). `display_name` ("For: Tim") is the child's first name and exists only so a parent does not mix up the twins.
 20. **One shared key**: the KI operates the server and holds the key, so file decryption and at-rest encryption use the same secret. First key encrypts, all keys decrypt (§7.3).
 21. **The runtime-config backup carries ciphertext**, so a restore needs the same key set. The key itself is never in the backup.
-22. **The admin UI shows pids only** for proxy participants — no decrypted names, so the name column is hidden and search runs on ids.
+22. **The admin UI shows pids only** for proxy participants — no decrypted names, so the name column is hidden and search runs on ids. (2026-11-30: "pids" means both identities where there are two — the alias the app uses and the institute's id a human recognises, §7a; looking up by the institute's id is a POST, decision 34.)
 23. **One end text for the family**: thank them for taking part, with no commentary on which child was filled, skipped or missed. Proxy studies therefore do not use `study_text_end_skipped`.
 24. **An encryption health check in the admin interface is required**, not optional: the KI operates the server and must be able to verify the key after a change, a restore or a redeploy, before any parent notices (§7.6).
 25. **No silent degradation when the key fails.** Showing a child's pid instead of the name does not help a parent tell twins apart, so the app must surface the problem rather than quietly serve a page without the name.
+
+### 2b. Decisions taken 2026-11-30
+
+Encryption and participant identity, from the meeting updates in
+[#165](https://github.com/dfsp-spirit/trac/issues/165) and
+[#168](https://github.com/dfsp-spirit/trac/issues/168).
+
+26. **The roster arrives in plain text and we encrypt.** The KI does not encrypt
+    the file. Its columns are `parent_id, subject_id, subject_name,
+    latest_possible_submission_at` (§6); the name is validated with
+    `display_names.validate_display_name` and *then* sealed for storage. The
+    "foreign envelope" seam (`decode_incoming`) and the `tud roster encrypt` CLI
+    helper are dropped: there is no foreign envelope any more. This also closes
+    §9.13 — the crypto-format email is no longer on the critical path.
+27. **The deadline is encrypted at rest.** `study_participants` carries
+    `proxy_deadline_at_encrypted` on the parent row instead of a plain
+    timestamp (§7.1). Correction to the earlier reasoning: the deadline is
+    **never compared in SQL** — it is read in `diary_access.family_deadline`
+    and serialised in one admin payload — so the cost is one decrypt per request
+    that needs it, not a query rewrite.
+28. **Ciphertext is bound to its owner (AAD).** `encrypt_text(value, *, aad=None)`.
+    The AAD is the row's `participant_id`, i.e. the app key. A token copied from
+    one participant row to another then fails to decrypt instead of silently
+    showing another child's name. The AAD itself is never stored in the token.
+29. **Every participant has two identities.** `participant_id` stays the app key
+    — the URL token, the DB key, what logs and error messages carry. The new
+    `external_participant_id` holds the institute's own id when one was
+    supplied: unique per study, nullable, because participants we generate for
+    open studies have none.
+30. **A per-study `participant_id_policy`, values `alias` (default) and
+    `as_supplied`.** Not a boolean: a boolean named like `use_alias_ids: false`
+    reads as "no ids", and a third mode is conceivable. `alias` generates a
+    random 25-character alias for **every** supplied id — self-report subject,
+    proxy parent and proxy child — and stores the supplied id as the external
+    id. `as_supplied` writes the supplied id into both columns and generates
+    nothing, which is what an integration needs when it *reconstructs* URLs from
+    its own ids (the external-task round trip in the internal pilot: the
+    recruiting system tells both servers the same id and builds the return URL
+    itself).
+31. **A deployment default, `TUD_DEFAULT_PARTICIPANT_ID_POLICY`**, which new
+    studies inherit, so a deployment that always wants aliases sets one variable.
+32. **The policy is immutable once a participant exists**, unless an explicit
+    admin action is designed later. Flipping it invalidates every mailed link
+    and, under `alias`, orphans AAD-bound ciphertext (28).
+33. **Open studies always use an alias**, whatever the policy says: there is no
+    supplied id to use instead.
+34. **A URL never carries the external id.** The invitation-link download
+    carries both identities side by side — one column with the institute's id,
+    one with the link, and the link contains only the alias (§7a). Looking a
+    participant up by institute id in the admin interface is a **POST** form, so
+    the id does not land in a URL, the browser history or an access log.
+35. **One link per proxy family, for the parent.** Children never get a link
+    (confirms decision 5). Their aliases exist so that anything child-related
+    that ever needs a token has one ready, without exposing an id.
+36. **The export column set is fixed; the values may coincide.**
+    `participant_id` is always the app key (the alias under `alias` policy) and
+    `external_participant_id` is the supplied id. Under `as_supplied` the two
+    are equal. A CSV whose columns depend on a study setting would break every
+    analysis script, and the pinned export-column test exists to prevent that.
+37. **The participant-id rule constrains URL tokens only.** Under `alias` the
+    institute's id is stored as an external id and validated loosely (trimmed,
+    non-empty, ≤ 255 characters, no control characters, unique per study), so
+    ids with characters that would be unsafe in a URL are accepted. Under
+    `as_supplied` the supplied id *is* the URL token and
+    [participant_ids.py](../../backend/src/o_timeusediary_backend/participant_ids.py)
+    applies in full.
 
 ## 3. Data model (current design)
 
@@ -81,9 +147,10 @@ A parent fills out the diary for two children, so the app must know *who a given
 
 There is no global `users` table and there will not be one: identity is study-scoped. The target is `study_participants` (unique on `(study_id, participant_id)`, see [models.py](../../backend/src/o_timeusediary_backend/models.py)).
 
-New data per participant (deadline placement open, see §9.7):
-- the child's name — encrypted at rest (decision 19), never searched, exported or listed,
-- the latest possible submission time — one value per family, therefore on the parent row. The KI's *file* column is encrypted; at rest it should be a plain `DateTime(timezone=True)`, because decision 16 turns it into a comparison on every write (§9.7).
+New data per participant:
+- the child's name — encrypted at rest (decision 19), never searched, exported or listed; the roster column is plain text since 2026-11-30 (26),
+- the latest possible submission time — one value per family, therefore on the parent row, encrypted at rest since 2026-11-30 (27, §7.1). Decision 16 makes it a hard stop; the earlier note that this needs it in plaintext was wrong, the value is never compared in SQL,
+- the two identities (29, §7a): `participant_id` is the app key and the URL token; `external_participant_id` is the institute's id when they supplied one,
 - on the child row: the parent link (§3.3). No order column: "first unfinished child" (§0) sorts by insertion order (`study_participants.id`), which is file order on a fresh import and stays stable across reloads and re-uploads.
 
 ### 3.3 Parent → child relation: **1:n** (confirmed by KI, 2026-11-27)
@@ -127,37 +194,43 @@ The participants endpoint (`/api/admin/participants`) shows this role; a parent 
 
 Reuse the existing roster upload, `POST /api/admin/studies/{study_name_short}/import-participants` in [api.py](../../backend/src/o_timeusediary_backend/api.py) — it already parses CSV/TSV via [tabular_files.py](../../backend/src/o_timeusediary_backend/tabular_files.py), validates ids through [participant_ids.py](../../backend/src/o_timeusediary_backend/participant_ids.py), upserts `display_name`, fails the whole file on any bad row, and supports `dry_run`.
 
-New columns — **long format, one row per child** (confirmed by KI, 2026-11-27):
+New columns — **long format, one row per child** (confirmed by KI, 2026-11-27;
+**revised 2026-11-30: the file is plain text and we encrypt**, decision 26):
 
 | Column | Type | Notes |
 | --- | --- | --- |
 | `parent_id` | string | Must also be a valid participant id. Repeated on every row of the same family. |
 | `subject_id` | string | The child's participant id. Exactly one per row; N rows per parent. |
-| `subject_name_encrypted` | string | The child's first name, encrypted in the file and at rest (§7). |
-| `latest_possible_submission_at_encrypted` | string | Decrypts to an ISO 8601 instant with explicit UTC offset. Repeated per family row — all rows of one parent must decrypt to the **same** value, and it is stored **once**, on the parent row. |
+| `subject_name` | string | The child's first name, **in plain text in the file**. Validated with `display_names.validate_display_name` and then sealed for storage, so there is one name rule and no plaintext name reaches the database. |
+| `latest_possible_submission_at` | string | An ISO 8601 instant with explicit UTC offset, **in plain text in the file**, then sealed for storage (§7.1). Repeated per family row — all rows of one parent must carry the **same** value, and it is stored **once**, on the parent row. |
 
 Consequences of the long format: the unit of a row is a child, not a family, so the import groups rows by `parent_id`; the parent row is created once per group; the row order of the file becomes the questionnaire order through insertion order (§3.2), with no extra column; and the deadline is a family-level value that the file repeats.
 
 Validation rules (all whole-file errors, like the existing roster):
 
-- ids follow the shared participant-id rule;
+- ids are the institute's ids: under `alias` policy they are validated loosely and stored as `external_participant_id` (decision 37), under `as_supplied` the shared participant-id rule applies in full;
 - a child id must appear exactly once in the file, and no id may be both a parent and a child (in any row), nor its own parent;
 - every row of one `parent_id` must carry the **same** deadline; a differing value is an error rather than a last-wins;
-- decrypted deadline must parse as ISO 8601 **with offset** (`Z` or `±HH:MM`); a value without an offset is read as UTC (app-wide convention, same rule as `data_collection_start/end` in [studies_config.py](../../backend/src/o_timeusediary_backend/parsers/studies_config.py));
+- the deadline must parse as ISO 8601 **with offset** (`Z` or `±HH:MM`); a value without an offset is read as UTC (app-wide convention, same rule as `data_collection_start/end` in [studies_config.py](../../backend/src/o_timeusediary_backend/parsers/studies_config.py));
 - deadline must be **≤ the study's `data_collection_end`** and (recommended) **≥ `data_collection_start`**;
 - a deadline already in the past is a warning, not a silent success.
 
-Idempotency: re-uploading updates names/deadline (like the current `display_name` upsert). Open: what a re-upload that *removes* a child does — unlink only, or also delete that child's activity rows (§9.6).
+Idempotency: re-uploading matches rows on `external_participant_id`, so an existing participant keeps their alias (§7a.4), and updates names/deadline (like the current `display_name` upsert). Open: what a re-upload that *removes* a child does — unlink only, or also delete that child's activity rows (§9.6).
 
 ## 7. Encryption
 
-Decided 2026-11-27 (decisions 19–22, 24–25). The KI operates the server and holds the key, so this is one shared secret, not a secret of ours. The **cipher format is not settled yet** — the KI may encrypt with a non-Python library, so the envelope has to be written down (§7.3, §9.13).
+Decided 2026-11-27 (decisions 19–22, 24–25), **revised 2026-11-30** (26–28): the
+file arrives in plain text, we encrypt with our own envelope, and the ciphertext
+is bound to its owner. The key is still the KI's — they operate the server and
+are the data controller — but the format is now entirely ours, so the
+"foreign producer" constraint behind §7.3 and §9.13 no longer applies.
 
 ### 7.1 What is encrypted
 
 - **The child's name, at rest.** Column `study_participants.subject_name_encrypted`, `String(512)`. A typical name yields 105 (AES-GCM) to 165 (Fernet) characters, but the bound has to cover the worst case: the name rule allows 50 *code points*, and 50 four-byte UTF-8 characters are 200 bytes, which seals to ~304 base64 characters. `String(255)` would fail on a valid name; `display_name`'s `String(64)` cannot hold a token at all. `display_name` stays the plaintext slot for self-report studies.
-- **The child's name, in the KI's roster file.** Decrypted on import, validated with `display_names.validate_display_name`, re-encrypted for storage. So there is exactly one name rule, and the roster cannot introduce a name the app would reject.
-- **The deadline, in the roster file** — decrypted on import and stored as a plain `DateTime(timezone=True)` on the parent row. It is not encrypted at rest: decision 16 makes it a comparison on every write, and a timestamp does not identify a person.
+- **The child's name, on the way in** — plain text in the roster file since 2026-11-30 (26), validated with `display_names.validate_display_name` and sealed before it is stored. So there is exactly one name rule, and the roster cannot introduce a name the app would reject.
+- **The deadline, at rest** — `proxy_deadline_at_encrypted` on the parent row (27). The earlier justification for keeping it plain ("a comparison on every write") does not hold in the code: the value is never compared in SQL, only read in `diary_access.family_deadline` and serialised in one admin payload, so the cost is one decrypt per request that needs it.
+- **Bound to its owner** — every token carries the row's `participant_id` as associated data (28), so moving ciphertext between participants fails to decrypt rather than silently showing another child's name.
 - **Nothing else.** Encrypted values are never searched, sorted, joined, exported or listed.
 
 ### 7.2 How a column says it is encrypted
@@ -166,7 +239,8 @@ Convention over framework: **a column whose name ends in `_encrypted` holds a ci
 
 ```
 ENCRYPTED_SUFFIX = "_encrypted"
-encrypt_text(value) / decrypt_text(token) / is_encrypted_field(name) / mask(value)
+encrypt_text(value, *, aad=None) / decrypt_text(token, *, aad=None)
+is_encrypted_field(name) / mask(value) / probe(...)
 ```
 
 The module is the only place that knows the format, so settling the KI's format later is a change to one file, not to the model or the import.
@@ -187,7 +261,7 @@ Called by the study-config payload, the admin views and the runtime-config backu
 - Configured like the other server secrets ([.env.example](../../backend/.env.example), [settings.py](../../backend/src/o_timeusediary_backend/settings.py)). Never in the DB, in study config, in logs or in the audit log; an import failure must not echo a decrypted value or a token.
 - **Startup validates the format only** (key present, right length, decodable) — the app must stay API-only at startup and not touch the DB. A missing or malformed key is a clear startup error, not a 500 later.
 - **Rotation needs no extra machinery if the envelope carries no key id**: decrypting tries each configured key in turn (with one or two keys the cost is nil). If the KI's format turns out to be raw AES-GCM without any key identifier, that trial decryption is the mechanism; Fernet brings it for free. A prepended version byte is worth asking for either way.
-- **The envelope must be specified byte-for-byte**, because the producer may not be Python (§9.13). It has to fix: base64 or base64url and padding, nonce length and call site (12 bytes, random per value), tag length and whether it is appended, any associated data, raw key encoding (hex/base64, 32 bytes), and a version prefix so a later format change is detectable rather than corrupting.
+- **The envelope is specified byte-for-byte** in `encrypted_fields.py`, and since 2026-11-30 it has a single producer (us), so the specification is a code contract rather than a negotiation: `v1.` + base64url of `nonce (12 bytes, random per value) || ciphertext || tag`, with the owner's `participant_id` as associated data and no key identifier (rotation tries each configured key).
 - A decryption failure maps to a fixed message and logs the participant id only — never the token, never the plaintext.
 - The key lives **outside** the database backup. The runtime-config backup carries ciphertext (decision 21), so a restore needs the same key — document that pairing.
 
@@ -216,7 +290,89 @@ A wrong or missing key must be found **before** a parent hits it, not by a paren
 - It is what an admin runs after a key change, a restore or a redeploy. No stored state, no background job.
 - **No silent fallback**: showing the bare pid instead of the name does not help a parent tell twins apart, so a key problem must surface as an error and an admin warning, not as a degraded page that quietly removes the only thing distinguishing the two questionnaires. The exact status code/message is still open (§9.14).
 
-Implementation note: `cryptography` is not yet a dependency of [pyproject.toml](../../backend/pyproject.toml).
+Implementation note: `cryptography` has been a runtime dependency of [pyproject.toml](../../backend/pyproject.toml) since the proxy work landed.
+
+## 7a. Participant identity: the alias and the external id (2026-11-30)
+
+Decided in 29–37. The KI's requirement is absolute: **their ids must never appear
+in a URL**, not even to the participant herself. The app is nonetheless a
+general-purpose product, and other deployments legitimately expect the id they
+assigned to be the id they see. Both are true, so the identity is split and the
+choice becomes a per-study policy.
+
+### 7a.1 The two identities
+
+| Column | Meaning | Appears in |
+| --- | --- | --- |
+| `participant_id` | the **app key** — random 25 characters under `alias` policy, the supplied id under `as_supplied` | URLs, API paths, server logs, error messages, every operational row (`activities`, `sessions`, `messages`, `ux_events`, `proxy_participant_id`), AAD binding |
+| `external_participant_id` | the **institute's own id**, when one was supplied; `NULL` for participants we generate | exports, the invitation-link file, the admin view behind auth |
+
+The invariant worth memorising: **`participant_id` is what a URL may contain;
+`external_participant_id` is what a human recognises.** Code must use the second
+name for the second meaning — the same rule that `search_terms` now enforces for
+the activity `label`.
+
+### 7a.2 Where each one goes
+
+| Surface | `alias` | `as_supplied` |
+| --- | --- | --- |
+| `?pid=` in the participant's link | alias | supplied id |
+| API paths/queries from the browser | alias | supplied id |
+| Server logs, error messages, audit log | alias | supplied id |
+| External-task launch/return URL | alias | supplied id (today's behaviour) |
+| DB rows (diary, session, messages, ux events, family link) | alias | supplied id |
+| Invitation-link CSV | `external_id, invitation_link` | same columns, ids equal |
+| Analysis exports and the extraction API | `participant_id` + `external_participant_id` | same two columns, values equal |
+| Admin search by institute id | server-side POST lookup | n/a |
+
+### 7a.3 Why `alias` is the default
+
+Today a closed study authorises on the URL token alone, so a participant id like
+`john` lets anyone enumerate `?pid=anna`, `?pid=bernd` and read or edit those
+diaries. Pseudonyms by default close that hole instead of adding one; a
+deployment whose integrations depend on the supplied id makes a visible,
+explicit choice to keep it. The `as_supplied` mode should therefore surface the
+risk where an operator will see it — the admin attention list already has a
+mechanism — when a participant id is short or low-entropy.
+
+### 7a.4 Guards that make the setting safe
+
+- **Immutable once a participant exists** (32).
+- **Open studies ignore it** (33).
+- **Re-upload matches on `external_participant_id`** and keeps the existing
+  alias, so a second roster upload neither orphans AAD-bound ciphertext (28) nor
+  invalidates links already mailed out.
+- **Import is the only place that assigns an identity.** Everything downstream —
+  exports, links, admin, session keys — reads whichever value the column holds
+  and needs no policy branch.
+- **Both modes are tested**, and the export column set is asserted once for
+  both (36).
+- **The alias is not derived from anything.** It is random, stored, and never
+  recomputed, so restoring a database backup restores the links with it — no key,
+  no salt, no configuration involved (this is what rules out the encrypted-alias
+  option in 7a.5).
+
+### 7a.5 Considered and rejected
+
+- **An encrypted alias** (the first suggestion in #168). It makes every URL
+  depend on the key set, breaks on rotation and needs the key to restore a
+  backup, to buy nothing: the alias has to be *stable and opaque*, not
+  *reversible*. A random value is strictly better (30, and #168's own note).
+- **One identity everywhere (the status quo for self-report studies).** Simplest,
+  but violates the KI's requirement outright and keeps guessable links.
+- **Dual resolution**: accept either the alias or the external id in
+  `/participants/{id}/…`. It would let an external system keep using its own id
+  in a return URL under `alias` policy, but it doubles the identity space,
+  needs a resolution order, and quietly re-admits the institute's id into URLs.
+  The explicit per-study policy is easier to explain in a runbook.
+- **Analysis exports staying pseudonymous, with a separate mapping export.** It
+  would keep an emailed analysis file unlinkable, but adds a join to every
+  analysis and a second artifact to guard. Rejected in favour of the fixed
+  two-column shape (36). Accepted consequence: an analysis export is
+  re-identifiable, which is acceptable because the recipient is the data
+  controller.
+- **Conditional export columns** (external id only under `alias`). Rejected: a
+  shape that changes with a study setting is the worst option for scripts.
 
 ## 8. Enforcement and security requirements
 
@@ -231,17 +387,30 @@ Implementation note: `cryptography` is not yet a dependency of [pyproject.toml](
 1. ~~**How to store an encrypted name**~~ — decided 2026-11-27 (§7): explicit `subject_name_encrypted` column, `_encrypted` suffix convention, one crypto module, one resolver, CI-enforced; no silent fallback when the key fails (25).
 2. ~~**1:n vs n:m**~~ — KI confirmed **1:n**: one parent per child.
 3. ~~**End text for a mixed family**~~ — decided 2026-11-27 (23): thank the family once, no details, no skipped variant.
-4. ~~**Wide vs. long CSV**~~ — KI confirmed **long format** (`parent_id, subject_id, subject_name_encrypted, deadline`), one row per child. The model must therefore support N children, not two named slots; the import groups rows by `parent_id`.
+4. ~~**Wide vs. long CSV**~~ — KI confirmed **long format** (`parent_id, subject_id, subject_name, latest_possible_submission_at` since 2026-11-30, decision 26), one row per child. The model must therefore support N children, not two named slots; the import groups rows by `parent_id`.
 5. ~~**"Unfinished child"**~~ — resolved 2026-11-27 by decision 17: finished means `study_submitted_at` is set, by submit or by skip; a skip closes every unfinished child.
 6. **Re-upload that removes a child**: unlink vs. delete that child's research data.
-7. **Where the deadline lives** — one value per family, so the **parent row** is the natural home (recommended); a copy on each child row can drift. Remaining: does the deadline also block family-level actions (consent, instructions, the template copy), and is it editable in the admin UI after import?
+7. ~~**Where the deadline lives**~~ — the **parent row**, one value per family (decided 2026-11-27, implemented), stored encrypted since 2026-11-30 (27). Remaining: does the deadline also block family-level actions (consent, instructions, the template copy), and is it editable in the admin UI after import?
 8. **Client behaviour at the deadline**: the hard stop is decided (16); still open are the error code, the localized message, and whether the family sees a distinct "deadline passed" page instead of the generic study-ended one.
 9. **`response_type` in the science CSV**: derived from `allows_proxy` (cheap, cannot drift) vs. recorded at submission time (audit-proof). Leaning derived.
 10. **Does the deadline replace or narrow the study's collection window?** Both exist, so the effective end is the earlier of the two. Still to state: which check runs first in `study_availability` (a family deadline is more specific than "the study is over" and should probably win for the message), and whether the client needs a separate unavailable reason for it.
 11. **Study-text placeholders**: `{display_name}` already works. Do we need additional placeholders (e.g. a per-child label on the day view), or is `{display_name}` enough for v1?
 12. ~~**Template copy**~~ — decided 2026-11-27 (18): one server-side action, copies the previous child's whole questionnaire, **no marker**. Open sub-question only: is it offered exclusively when the target child's diary is still empty, and is it a one-time offer or repeatable until the parent saves something of their own?
-13. **Crypto format contract with the KI** — open, waiting for their reply email. Current state: we proposed **AES-GCM**, and the KI does not necessarily encrypt from Python, so the envelope has to be pinned down independently of any library: encoding, nonce and tag placement, key encoding, and a version prefix (§7.3). This is the one item that blocks the roster importer; everything else about the crypto is decided.
+13. ~~**Crypto format contract with the KI**~~ — **closed 2026-11-30** (26): the file arrives in plain text, so there is no foreign producer and no format to agree on. The envelope is ours (§7.3). This unblocks the roster importer, which the earlier plan had waiting on that email.
 14. ~~**Missing or wrong key at runtime**~~ — decided 2026-11-27 (25): no silent fallback; the admin check (24, §7.6) is the defence. Remaining detail only: the exact status code and message the participant sees.
+15. ~~**Does the KI accept "one link per family, for the parent"?**~~ — yes
+    (35, and consistent with 5). Follow-up that is not a design question: the
+    onboarding instructions have to say it explicitly, because a per-child link
+    is what a naive reading suggests.
+16. **Which column name do their files use for the institute id?** The code calls
+    it `external_participant_id` (37) because the app is general-purpose and must
+    not name one institute. In their upload and download files the header can be
+    theirs — the plan is to accept `external_id`, `ki_id` and their preferred
+    spelling as header aliases, and to emit one documented name on export.
+17. **What happens to `tud roster encrypt` and any already-sealed roster?** The
+    command loses its purpose (26). The proxy demo data and
+    `studies_config_proxy_demo.json` under `backend/testdata/proxy/` are
+    currently written in the sealed form and have to be regenerated as plaintext.
 
 ## 10. Out of scope for now
 
@@ -252,6 +421,6 @@ Implementation note: `cryptography` is not yet a dependency of [pyproject.toml](
 
 ## 11. Housekeeping
 
-- Next Alembic revision is `0025`; forward-only migration tests live in `backend/tests/migrations/` ([test_backend_migrations.sh](../../test_backend_migrations.sh)).
+- Next Alembic revision is `0029`; forward-only migration tests live in `backend/tests/migrations/` ([test_backend_migrations.sh](../../test_backend_migrations.sh)). The 1.0 baseline is currently `0028` and moves again when 26–29 land, since they add a column and change how an existing one is interpreted — both must be in the released schema, because after 1.0 the additive-only rule makes them awkward.
 - The issue body should be rewritten once §9 is resolved (Problem / Decision / Data model / Non-goals / Open questions), replacing the `users`/`responses` vocabulary with `study_participants`/`activities`. That rewrite should also close sub-issues [#163](https://github.com/dfsp-spirit/trac/issues/163)–[#166](https://github.com/dfsp-spirit/trac/issues/166) or fold them into the new text: they still use the dropped `users`-table vocabulary.
-- Still open: §9.13 (crypto format, waiting for the KI's email) and the remaining detail items in §9.
+- Still open: §9.16–17 (file header names, the fate of the old sealed test data), the onboarding wording follow-up in §9.15, and the remaining detail items in §9.
