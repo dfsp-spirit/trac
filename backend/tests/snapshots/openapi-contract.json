@@ -1001,6 +1001,20 @@
         }
       }
     },
+    "/api/ready": {
+      "get": {
+        "operation_id": "readiness_check_api_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "503": {
+            "description": "The API cannot reach the database"
+          }
+        }
+      }
+    },
     "/api/studies/{study_name_short}/activities-config": {
       "get": {
         "operation_id": "get_study_activities_config_api_studies__study_name_short__activities_config_get",

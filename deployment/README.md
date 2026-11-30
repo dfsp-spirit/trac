@@ -245,7 +245,14 @@ curl -sI https://<host>/report/js/main.js | grep -iE 'strict-transport|content-s
 curl -sI https://<host>/tud_backend/api/health | grep -i strict-transport
 # The API is reachable and the prefix is preserved
 curl -s https://<host>/tud_backend/api/health
+# Readiness, which must fail with 503 while the database is down
+curl -s -o /dev/null -w '%{http_code}\n' https://<host>/tud_backend/api/ready
 ```
+
+Use `/tud_backend/api/health` for a liveness check (process only, never fails
+because of the database) and `/tud_backend/api/ready` for anything that should
+take the instance out of service (it answers `503` when PostgreSQL is
+unreachable).
 
 The frontend's own deployment check does the rest, including that the app finds
 its locale files where it is mounted:

@@ -9,7 +9,7 @@ runs it for the lifetime of the study.
 
 | Surface | Stability |
 |---|---|
-| **Participant API** — `/api/studies/{study}/participants/{pid}/…`, `/api/health`, `/api/listed_public_studies`, `/api/messages`, `/api/studies/{study}/activities-config`, `/api/studies/{study}/study-config` | Public. The participant frontend is one client of it; nothing else may break it between releases. |
+| **Participant API** — `/api/studies/{study}/participants/{pid}/…`, `/api/health`, `/api/ready`, `/api/listed_public_studies`, `/api/messages`, `/api/studies/{study}/activities-config`, `/api/studies/{study}/study-config` | Public. The participant frontend is one client of it; nothing else may break it between releases. |
 | **Admin API** — `/api/admin/…` (JSON), including the extraction endpoints | Public. Used by scripts and by the backup/extraction integration. |
 | **Admin HTML pages** — `/admin/…` | Not a contract. Rendered for humans; markup, class names and form field names change freely. Script against the JSON API. |
 | **Generated docs** — `/docs`, `/openapi.json` | Generated from the running backend, so they always describe that instance. |
@@ -92,10 +92,29 @@ failure there is a breaking change for every existing analysis script: extend th
 pinned list in the same commit that adds a column, and reconsider the schema
 version if anything had to be renamed.
 
+## Delimited-text downloads
+
+Two audiences read the same CSV writer, and they need different bytes:
+
+- **Admin downloads** (activity export, participant export, token and invitation
+  lists) are opened in a spreadsheet. They start with a UTF-8 byte order mark so
+  Excel detects the encoding; without it Excel guesses the system code page and
+  renders `Draußen` as `DrauÃŸen`. They use `,` as the delimiter, which is what R,
+  pandas and the international convention expect; a German Excel needs
+  *Data → Text to Columns* once, or use the `tsv` variant where it is offered.
+- **The extraction API** (`GET /api/admin/activities` and friends with
+  `format=csv`) is read by a script, so it carries **no** BOM: Python's
+  `csv.DictReader(open(..., encoding="utf-8"))` would otherwise see the mark as
+  part of the first column name.
+
+Column order in these files is stable (fields are sorted by name), so positional
+readers keep working, and the export schema version travels in a response header
+because a comment line would break both `csv.reader` and Excel.
+
 ## Version identity
 
-The version reported by `/api/health`, by the API document, and by the
-participant app must be the same number. `backend/tests/unit/test_version_consistency.py`
+The version reported by `/api/health` and `/api/ready`, by the API document, and
+by the participant app must be the same number. `backend/tests/unit/test_version_consistency.py`
 enforces the two hand-maintained copies and, when the release is tagged, the tag
 itself.
 

@@ -205,7 +205,7 @@ async def test_invitation_links_point_at_the_frontend(
     assert response.headers["content-disposition"].startswith("attachment;")
     assert "no-store" in response.headers.get("cache-control", "")
 
-    rows = list(csv.reader(io.StringIO(response.text)))
+    rows = list(csv.reader(io.StringIO(response.content.decode("utf-8-sig"))))
     assert rows[0] == ["pid", "invitation_link"]
     assert [row[0] for row in rows[1:]] == sorted(participant_ids)
     assert rows[1][1] == (
@@ -244,13 +244,15 @@ async def test_invitation_links_can_be_downloaded_as_tsv(
     )
     assert "no-store" in response.headers.get("cache-control", "")
 
-    rows = list(csv.reader(io.StringIO(response.text), delimiter="\t"))
+    # The file is BOM-prefixed so Excel detects UTF-8; decode past the mark.
+    text = response.content.decode("utf-8-sig")
+    rows = list(csv.reader(io.StringIO(text), delimiter="\t"))
     assert rows[0] == ["pid", "invitation_link"]
     assert [row[0] for row in rows[1:]] == sorted(participant_ids)
     assert rows[1][1] == (
         f"{settings.frontend_url}/index.html?study={study_short}&pid=invite_a"
     )
-    assert "\t" in response.text.splitlines()[0]
+    assert "\t" in text.splitlines()[0]
 
 
 @pytest.mark.asyncio
@@ -301,7 +303,7 @@ async def test_invitation_links_with_no_participants_is_an_empty_file(
 
     _require_authenticated(response)
     assert response.status_code == 200, response.text
-    assert response.text.strip() == "pid,invitation_link"
+    assert response.content.decode("utf-8-sig").strip() == "pid,invitation_link"
 
 
 @pytest.mark.asyncio

@@ -26,6 +26,11 @@ BASE_URL = f"{BASE_SCHEME}/" + settings.rootpath.strip("/")
 ADMIN_AUTH = (settings.admin_username, settings.admin_password)
 
 
+def _downloaded_text(response) -> str:
+    """Admin downloads are BOM-prefixed for Excel; decode past the mark."""
+    return response.content.decode("utf-8-sig")
+
+
 def _activities_payload() -> dict:
     return {
         "general": {"app_name": "TRAC", "version": "1.0", "language": "en"},
@@ -242,7 +247,7 @@ async def _export_token_rows(
         auth=ADMIN_AUTH,
     )
     assert response.status_code == 200, response.text
-    return {row["pid"]: row for row in csv.DictReader(io.StringIO(response.text))}
+    return {row["pid"]: row for row in csv.DictReader(io.StringIO(_downloaded_text(response)))}
 
 
 def _only_task(payload: dict) -> dict:

@@ -1,0 +1,106 @@
+"""The two probes a deployment monitor uses, and what each one promises.
+
+`/api/health` answers for the process alone, so it stays cheap and keeps
+answering while the database is down; `/api/ready` answers for the whole
+service and must therefore fail loudly. Getting that split wrong produces a
+monitor that either reports a dead database as healthy or restarts a perfectly
+good process because its database blipped.
+"""
+
+import httpx
+import pytest
+from sqlalchemy import exc as sa_exc
+
+from o_timeusediary_backend import __version__ as backend_version
+from o_timeusediary_backend import api
+
+
+class _UnreachableSession:
+    """Stands in for a session whose connection attempt failed."""
+
+    def exec(self, *args, **kwargs):
+        raise sa_exc.OperationalError(
+            "SELECT 1", {}, Exception("could not connect to server")
+        )
+
+
+class _RecordingSession:
+    def __init__(self):
+        self.statements = []
+
+    def exec(self, statement, *args, **kwargs):
+        self.statements.append(str(statement))
+        return _OneRow()
+
+
+class _OneRow:
+    def one(self):
+        return (1,)
+
+
+async def _get(path, session=None):
+    overrides = {}
+    if session is not None:
+        overrides[api.get_session] = lambda: session
+    api.app.dependency_overrides.update(overrides)
+    try:
+        transport = httpx.ASGITransport(app=api.app)
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://testserver"
+        ) as client:
+            return await client.get(path)
+    finally:
+        api.app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_health_reports_the_version_without_touching_the_database():
+    """A liveness probe must not inherit a dependency's outage."""
+    session = _RecordingSession()
+
+    response = await _get("/api/health", session=session)
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "healthy", "tud_version": backend_version}
+    assert session.statements == [], "the liveness probe queried the database"
+
+
+@pytest.mark.asyncio
+async def test_health_with_a_broken_database_still_answers():
+    """Deleting the session override proves the route does not need one."""
+    response = await _get("/api/health", session=_UnreachableSession())
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "healthy"
+
+
+@pytest.mark.asyncio
+async def test_ready_succeeds_when_the_database_answers():
+    response = await _get("/api/ready", session=_RecordingSession())
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "ready",
+        "database": "reachable",
+        "tud_version": backend_version,
+    }
+
+
+@pytest.mark.asyncio
+async def test_ready_fails_with_503_when_the_database_is_unreachable():
+    response = await _get("/api/ready", session=_UnreachableSession())
+
+    assert response.status_code == 503
+    payload = response.json()
+    assert payload["status"] == "not_ready"
+    assert payload["database"] == "unreachable"
+    # Driver messages can echo the connect string, so only the type is logged.
+    assert "could not connect" not in response.text
+
+
+@pytest.mark.asyncio
+async def test_neither_probe_reports_study_counts():
+    """Both are unauthenticated, so neither may describe the deployment."""
+    for path in ("/api/health", "/api/ready"):
+        payload = (await _get(path, session=_RecordingSession())).json()
+        assert not {"all_studies_count", "open_studies_count"} & set(payload)

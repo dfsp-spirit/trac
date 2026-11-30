@@ -14,6 +14,11 @@ BASE_URL = f"{BASE_SCHEME}/" + settings.rootpath.strip("/")
 ADMIN_AUTH = (settings.admin_username, settings.admin_password)
 
 
+def _downloaded_text(response) -> str:
+    """Admin downloads are BOM-prefixed for Excel; decode past the mark."""
+    return response.content.decode("utf-8-sig")
+
+
 @pytest.mark.asyncio
 async def test_admin_participant_management_page_and_actions_work():
     study_name_short = "default"
@@ -286,7 +291,7 @@ async def test_admin_export_tokens_can_be_downloaded_as_tsv():
         in response.headers["content-disposition"]
     )
 
-    rows = list(csv.reader(StringIO(response.text), delimiter="\t"))
+    rows = list(csv.reader(StringIO(_downloaded_text(response)), delimiter="\t"))
     header = rows[0]
     assert header[0] == "pid"
     assert "depression_survey" in header
@@ -308,7 +313,7 @@ async def test_admin_export_tokens_no_external_tasks():
             auth=ADMIN_AUTH,
         )
         assert csv_resp.status_code == 200
-        text = csv_resp.text
+        text = _downloaded_text(csv_resp)
         lines = text.strip().split("\n")
         header = lines[0].strip()
         # Only pid column, no task columns
@@ -361,7 +366,7 @@ async def test_pool_tokens_import_csv_adds_tokens():
             auth=ADMIN_AUTH,
         )
         assert export_resp.status_code == 200
-        csv_text = export_resp.text
+        csv_text = _downloaded_text(export_resp)
         assert new_token_dep in csv_text
         assert new_token_pay in csv_text
 
@@ -467,7 +472,7 @@ async def test_pool_tokens_generate_and_export():
         )
         assert pre_export.status_code == 200
         pre_tokens: set[tuple[str, str]] = set()
-        for line in pre_export.text.strip().split("\n")[1:]:
+        for line in _downloaded_text(pre_export).strip().split("\n")[1:]:
             cols = line.split(",")
             if len(cols) >= 2:
                 d = cols[0].strip()
@@ -493,7 +498,7 @@ async def test_pool_tokens_generate_and_export():
         )
         assert export_resp.status_code == 200
         assert export_resp.headers["content-type"].startswith("text/csv")
-        csv_text = export_resp.text
+        csv_text = _downloaded_text(export_resp)
 
         # Header should have task keys only (no pid)
         header = csv_text.strip().split("\n")[0]
@@ -534,7 +539,7 @@ async def test_pool_tokens_export_has_no_pid_column():
             auth=ADMIN_AUTH,
         )
         assert export_resp.status_code == 200
-        csv_text = export_resp.text
+        csv_text = _downloaded_text(export_resp)
         lines = csv_text.strip().split("\n")
         header = lines[0].strip().split(",")
         assert "pid" not in [h.strip().lower() for h in header]

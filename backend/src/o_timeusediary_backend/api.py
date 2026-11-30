@@ -138,7 +138,7 @@ from .api_deps.available_activities import (
     get_study_activities_config_model,
 )
 from fastapi.responses import HTMLResponse
-from sqlalchemy import false, func, update, exc as sa_exc
+from sqlalchemy import false, func, text, update, exc as sa_exc
 from sqlalchemy import and_ as sa_and_, or_ as sa_or_
 from io import StringIO, BytesIO
 from pydantic import BaseModel, Field, field_validator, model_validator, ConfigDict
@@ -244,6 +244,11 @@ EXPORT_DIALECTS: Dict[str, Tuple[str, str, str]] = {
     "csv": (",", "text/csv", "csv"),
     "tsv": ("\t", "text/tab-separated-values", "tsv"),
 }
+
+# The byte order mark as a character: UTF-8 encoding turns it into EF BB BF.
+# Excel looks for those three leading bytes to pick UTF-8 instead of the system
+# code page, which is what makes umlauts survive a double-click on Windows.
+UTF8_BOM = "\ufeff"
 
 
 def audit_admin_action(admin_username: str, action_text: str) -> None:
@@ -1639,20 +1644,49 @@ def root():
 
 
 @app.get("/api/health")
-def health_check(session: Session = Depends(get_session)):
-    """Health check endpoint to verify that the API is running and can connect to the database.
+def health_check():
+    """Liveness probe: the process is up and serving requests.
+
+    Deliberately touches nothing else. A monitor calls this frequently, so it
+    must stay cheap and must not fail because a dependency is unwell; use
+    `/api/ready` for that. It is unauthenticated and therefore reports no
+    counts, names or configuration.
+
+    @returns A JSON object containing the health status and backend version.
+    """
+    return {"status": "healthy", "tud_version": tud_version}
+
+
+@app.get(
+    "/api/ready",
+    responses={503: {"description": "The API cannot reach the database"}},
+)
+def readiness_check(session: Session = Depends(get_session)):
+    """Readiness probe: the API can actually serve, which means it reaches the database.
+
+    Answers 503 while the database is unreachable so a load balancer or uptime
+    monitor sees the failure instead of a cheerful 200.
 
     @param session Database session dependency.
-    @returns A JSON object containing health status, study counters, and backend version.
+    @returns A JSON object with the readiness status, database reachability and
+        backend version; 503 when the database cannot be queried.
     """
-    all_studies = session.exec(select(Study)).all()
-    open_studies = session.exec(
-        select(Study).where(Study.allow_unlisted_participants)
-    ).all()
+    try:
+        session.exec(text("SELECT 1")).one()
+    except sa_exc.SQLAlchemyError as error:
+        # Type only, never the message: driver errors can echo connect strings.
+        logger.warning("Readiness probe failed: %s", type(error).__name__)
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "not_ready",
+                "database": "unreachable",
+                "tud_version": tud_version,
+            },
+        )
     return {
-        "status": "healthy",
-        "all_studies_count": len(all_studies),
-        "open_studies_count": len(open_studies),
+        "status": "ready",
+        "database": "reachable",
         "tud_version": tud_version,
     }
 
@@ -6958,6 +6992,7 @@ async def export_tokens(
         rows,
         filename_base=f"{study_name_short}_participants_tokens",
         format=format,
+        utf8_bom=True,
     )
 
 
@@ -7036,6 +7071,7 @@ async def export_participant_invitation_links(
         format=format,
         # The pid links are participant credentials; never let them be cached.
         no_store=True,
+        utf8_bom=True,
     )
 
 
@@ -7176,6 +7212,7 @@ async def export_pool_tokens(
         rows,
         filename_base=f"{study_name_short}_pool_tokens",
         format=format,
+        utf8_bom=True,
     )
 
 
@@ -9324,7 +9361,7 @@ async def export_study_activities(
     if format.lower() == "json":
         return export_json(export_data, filename)
     else:
-        return export_csv(export_data, filename)
+        return export_csv(export_data, filename, utf8_bom=True)
 
 
 @app.get("/api/admin/export/{study_name_short}/participants")
@@ -9545,7 +9582,7 @@ async def export_study_participants(
     if format.lower() == "json":
         return export_json(export_data, filename)
     else:
-        return export_csv(export_data, filename)
+        return export_csv(export_data, filename, utf8_bom=True)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -10450,6 +10487,7 @@ def tabular_export(
     format: ExportFormat = "csv",
     write_header: bool = True,
     no_store: bool = False,
+    utf8_bom: bool = False,
 ) -> Response:
     """Render a table as a CSV or TSV download.
 
@@ -10467,6 +10505,11 @@ def tabular_export(
     @param write_header When false, nothing but data rows is written.
     @param no_store Mark the response as never cacheable, for credentials such
         as participant invitation links.
+    @param utf8_bom Prefix the file with a UTF-8 byte order mark. Off for
+        machine readers, which would see the mark as part of the first column
+        name; on for downloads a human opens in a spreadsheet, since Excel
+        otherwise guesses the system encoding (cp1252 on a German Windows) and
+        renders every umlaut as mojibake.
     @returns A download response in the requested format.
     """
     delimiter, media_type, extension = EXPORT_DIALECTS[format]
@@ -10477,7 +10520,11 @@ def tabular_export(
         writer.writerow(header)
     writer.writerows(rows)
 
-    response = Response(content=output.getvalue(), media_type=media_type)
+    content = output.getvalue()
+    if utf8_bom:
+        content = UTF8_BOM + content
+
+    response = Response(content=content, media_type=media_type)
     response.headers["Content-Disposition"] = (
         f'attachment; filename="{filename_base}.{extension}"'
     )
@@ -10492,7 +10539,12 @@ def tabular_export(
     return response
 
 
-def export_csv(data: list, filename: str, allow_empty: bool = False) -> Response:
+def export_csv(
+    data: list,
+    filename: str,
+    allow_empty: bool = False,
+    utf8_bom: bool = False,
+) -> Response:
     """
     Export data as CSV with proper headers. Used in admin interface.
     @param data: List of records to export
@@ -10500,6 +10552,9 @@ def export_csv(data: list, filename: str, allow_empty: bool = False) -> Response
     @param allow_empty: When true, an empty result is a valid outcome (an empty
         file) instead of a 404. Used by the extraction endpoints, where "nothing
         to copy yet" must not look like a request failure.
+    @param utf8_bom: Mark the file as UTF-8 for spreadsheet programs. Set for
+        admin downloads a human opens in Excel, left off for the extraction API,
+        whose reader is a script.
     @return A Response object containing the CSV data with appropriate headers for file download.
     """
     if not data and not allow_empty:
@@ -10520,6 +10575,7 @@ def export_csv(data: list, filename: str, allow_empty: bool = False) -> Response
         filename_base=filename,
         format="csv",
         write_header=bool(data),
+        utf8_bom=utf8_bom,
     )
 
 

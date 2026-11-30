@@ -146,8 +146,17 @@ async def test_public_endpoints_are_available_with_expected_structure():
         health_response = await client.get(f"{BASE_URL}/api/health")
         assert health_response.status_code == 200
         health_data = health_response.json()
-        for key in ["status", "all_studies_count", "open_studies_count", "tud_version"]:
+        for key in ["status", "tud_version"]:
             assert key in health_data
+        # Unauthenticated, so it must not report anything about the deployment.
+        assert not {"all_studies_count", "open_studies_count"} & set(health_data)
+
+        ready_response = await client.get(f"{BASE_URL}/api/ready")
+        assert ready_response.status_code == 200
+        ready_data = ready_response.json()
+        assert ready_data["status"] == "ready"
+        assert ready_data["database"] == "reachable"
+        assert "tud_version" in ready_data
 
         docs_redirect_response = await client.get(
             f"{BASE_URL}/api/docs", follow_redirects=False

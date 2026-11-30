@@ -128,7 +128,6 @@ EXTRACTION_ACTIVITY_COLUMNS = [
 ]
 
 
-
 def _minimal_activities_payload() -> dict:
     return {
         "general": {"app_name": "TRAC", "version": "1.0", "language": "en"},
@@ -218,7 +217,8 @@ async def _study_with_one_activity(client: httpx.AsyncClient):
 
 
 def _header_line(text: str, delimiter: str) -> list:
-    return text.splitlines()[0].split(delimiter)
+    # Admin downloads carry a UTF-8 BOM so Excel detects the encoding.
+    return text.lstrip("\ufeff").splitlines()[0].split(delimiter)
 
 
 @pytest.mark.asyncio
@@ -231,6 +231,10 @@ async def test_the_activity_export_keeps_its_columns():
                 auth=ADMIN_AUTH,
             )
             assert csv_response.status_code == 200, csv_response.text
+            assert csv_response.text.startswith("\ufeff"), (
+                "the activity export is opened in Excel; without a UTF-8 BOM "
+                "Excel guesses the system code page and mangles every umlaut"
+            )
             columns = _header_line(csv_response.text, ",")
             assert columns == ACTIVITIES_EXPORT_COLUMNS, (
                 "the activity export header changed; adding a column is fine "
@@ -264,6 +268,7 @@ async def test_the_participant_export_keeps_its_columns():
                 auth=ADMIN_AUTH,
             )
             assert response.status_code == 200, response.text
+            assert response.text.startswith("\ufeff")
             assert _header_line(response.text, ",") == PARTICIPANT_EXPORT_COLUMNS
         finally:
             await client.delete(
@@ -286,6 +291,21 @@ async def test_the_extraction_api_keeps_its_columns():
             payload = response.json()
             assert payload["data"], payload
             assert sorted(payload["data"][0].keys()) == EXTRACTION_ACTIVITY_COLUMNS
+
+            csv_response = await client.get(
+                f"{BASE_URL}/api/admin/activities",
+                params={
+                    "study": study_name_short,
+                    "participant": "p1",
+                    "format": "csv",
+                },
+                auth=ADMIN_AUTH,
+            )
+            assert csv_response.status_code == 200, csv_response.text
+            assert not csv_response.text.startswith("\ufeff"), (
+                "the extraction API is read by a script, which would see the "
+                "BOM as part of the first column name"
+            )
         finally:
             await client.delete(
                 f"{BASE_URL}/api/admin/studies/{study_name_short}", auth=ADMIN_AUTH

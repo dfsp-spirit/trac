@@ -20,7 +20,9 @@ from o_timeusediary_backend.formats import (
 
 def _rows(response):
     delimiter = "\t" if response.media_type == "text/tab-separated-values" else ","
-    return list(csv.reader(io.StringIO(response.body.decode()), delimiter=delimiter))
+    return list(
+        csv.reader(io.StringIO(response.body.decode("utf-8-sig")), delimiter=delimiter)
+    )
 
 
 @pytest.mark.parametrize(
@@ -72,6 +74,38 @@ def test_tabular_export_can_mark_a_response_non_cacheable():
     )
 
     assert response.headers["cache-control"] == "no-store"
+
+
+def test_tabular_export_marks_a_spreadsheet_download_as_utf8():
+    """Excel reads a BOM-less UTF-8 file as the system code page."""
+    response = tabular_export(
+        ["name"],
+        [["Gehen: Draußen mit anderen"]],
+        filename_base="study",
+        utf8_bom=True,
+    )
+
+    assert response.body.startswith(b"\xef\xbb\xbf")
+    assert _rows(response) == [["name"], ["Gehen: Draußen mit anderen"]]
+
+
+def test_tabular_export_leaves_a_machine_read_file_without_a_bom():
+    response = tabular_export(
+        ["name"],
+        [["Gehen: Draußen mit anderen"]],
+        filename_base="study",
+    )
+
+    assert not response.body.startswith(b"\xef\xbb\xbf")
+    assert response.body.startswith(b"name\r\n")
+    # The umlaut is UTF-8 encoded; only the missing BOM leaves Excel guessing.
+    assert b"Drau\xc3\x9fen" in response.body
+
+
+def test_export_csv_forwards_the_bom_request():
+    response = export_csv([{"pid": "invite_a"}], "study", utf8_bom=True)
+
+    assert response.body.startswith(b"\xef\xbb\xbfpid")
 
 
 def test_tabular_export_can_omit_the_header_row():
