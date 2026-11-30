@@ -16,7 +16,7 @@
 - **Mobile layout:** the portal is desktop-first but has to stay usable on a phone, so all phone rules live in the single `@media (max-width: 768px)` block in `admin.css`. Use `class="table-container"` around every `<table>` (it owns the horizontal scroll and its edge shadow; a bare table inside `.study-section` is clipped by its `overflow: hidden`), `class="col-md-hide"` on `th`/`td` pairs for columns that only matter on a desktop (the value must remain reachable on the corresponding detail page), and `class="table-sticky-first"` when the first column identifies the row. Do not shrink form fields with inline `min-width`; give them a class and drop the minimum in the mobile block, because inline styles win over the stylesheet.
 - **Strict CSP, no inline handlers or styles:** admin pages must stay free of
   `onclick=`-style attributes and `style="..."` attributes, and every inline
-  `<script>` block must carry `nonce="{{ request.state.csp_nonce }}"`. The app
+  `<script>` block must carry `nonce="{% raw %}{{ request.state.csp_nonce }}{% endraw %}"`. The app
   sets the policy for those pages itself (`api.add_csp_nonce`, `ADMIN_CSP`) and
   nginx deliberately sends none for `/admin`, so one policy exists and it
   carries the nonce. Wire page behaviour in the page's nonced script block or in
