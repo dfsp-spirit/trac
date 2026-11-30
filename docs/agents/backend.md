@@ -1,7 +1,7 @@
 # Backend Agent Documentation
 
 ## Tech Stack & Runtime
-- FastAPI backend under `backend/src/o_timeusediary_backend/`.
+- FastAPI backend under `backend/src/trac_timeuse/`.
 - Project tooling managed via `uv` in `backend/pyproject.toml`.
 - Typical local test command base: `cd backend && uv run pytest`.
 
@@ -10,7 +10,7 @@
 - `root_path` assumptions must stay consistent with deployment config.
 
 ## Admin & Security
-- Admin portal templates are under `backend/src/o_timeusediary_backend/templates/`.
+- Admin portal templates are under `backend/src/trac_timeuse/templates/`.
 - **One layout, one stylesheet, one script:** every admin page does {% raw %}`{% extends "admin_base.html" %}`{% endraw %} and sets {% raw %}`{% block nav %}{{ admin_nav('<page-id>', study) }}{% endblock %}`{% endraw %} from `templates/partials/admin_nav.html`. Styling lives in `static/admin.css` and shared JS helpers (`switchTab`, `adminFetch`, `setStatus`, `copyToClipboard`) in `static/admin.js`; both are mounted at `/static`. Pages must not carry their own `<style>` block - add the rule to `admin.css` behind a page-specific class instead, so the admin area keeps one look. `tests/integration/test_admin_ui_shell.py` enforces this.
 - **Shared brand layer:** `static/tokens.css` is a generated copy of `frontend/src/styles/tokens.css` (colour, type, spacing, radii, shadows) and is loaded before `admin.css`, so the portal and the participant app read as one product. Never edit the backend copy: change the source and run `npm run sync:admin-tokens` in `frontend/`; `tests/unit/admin_tokens_sync.test.js` fails on drift. Component styles and the semantic status colours stay in `admin.css`, which maps its legacy names (`--surface`, `--text`, `--muted`, `--border`) onto the tokens. Use `.text-ok` / `.text-warn` / `.text-danger` instead of inline colours, and `class="num"` on numeric `th`/`td` so counts align.
 - **Mobile layout:** the portal is desktop-first but has to stay usable on a phone, so all phone rules live in the single `@media (max-width: 768px)` block in `admin.css`. Use `class="table-container"` around every `<table>` (it owns the horizontal scroll and its edge shadow; a bare table inside `.study-section` is clipped by its `overflow: hidden`), `class="col-md-hide"` on `th`/`td` pairs for columns that only matter on a desktop (the value must remain reachable on the corresponding detail page), and `class="table-sticky-first"` when the first column identifies the row. Do not shrink form fields with inline `min-width`; give them a class and drop the minimum in the mobile block, because inline styles win over the stylesheet.
@@ -86,7 +86,7 @@ browser history or access log.
 
 ## Participant diary API (incremental)
 
-`backend/src/o_timeusediary_backend/api_diary.py` is the participant-facing write
+`backend/src/trac_timeuse/api_diary.py` is the participant-facing write
 path. It replaces "delete the whole day, insert a snapshot" with one row per
 activity, addressed by `client_uuid`.
 

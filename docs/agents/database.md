@@ -2,7 +2,7 @@
 
 ## Stack
 - PostgreSQL persistence layer.
-- SQLModel/SQLAlchemy ORM models in `backend/src/o_timeusediary_backend/models.py`.
+- SQLModel/SQLAlchemy ORM models in `backend/src/trac_timeuse/models.py`.
 - Schema helper scripts in `database/`.
 
 ## Backend portability (the DBMS matrix must stay green)
