@@ -54,7 +54,7 @@ and commit the snapshot with the code change — that diff is the review.
 ## Format versions
 
 Three independent formats carry a schema version (details and the reading policy
-live in `backend/src/o_timeusediary_backend/formats.py`):
+live in `backend/src/trac_timeuse/formats.py`):
 
 | Format | Constant | Where it appears |
 |---|---|---|

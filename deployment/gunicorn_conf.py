@@ -2,7 +2,7 @@
 #
 # To run the server with this configuration, use the command:
 #
-#     gunicorn -c /path/to/app/gunicorn_conf.py o_timeusediary_backend.api:app
+#     gunicorn -c /path/to/app/gunicorn_conf.py trac_timeuse.api:app
 #
 
 import multiprocessing

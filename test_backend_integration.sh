@@ -125,7 +125,7 @@ fi
 echo "Starting a throwaway backend on ${BASE_URL}..."
 TUD_DATABASE_URL="${TEST_DATABASE_URL}" \
     TUD_FIELD_ENCRYPTION_KEYS="${FIELD_ENCRYPTION_KEYS}" \
-    uv run uvicorn o_timeusediary_backend.api:app \
+    uv run uvicorn trac_timeuse.api:app \
     --host 127.0.0.1 --port "${PORT}" --log-level warning &
 BACKEND_PID=$!
 

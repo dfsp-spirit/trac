@@ -9,7 +9,7 @@ that goes nowhere.
 
 import pytest
 
-from o_timeusediary_backend.settings import TUDBackendSettings
+from trac_timeuse.settings import TUDBackendSettings
 
 
 def test_unset_values_mean_no_links(monkeypatch):

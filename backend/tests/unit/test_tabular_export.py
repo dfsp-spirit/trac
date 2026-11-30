@@ -11,8 +11,8 @@ import io
 import pytest
 from fastapi import HTTPException
 
-from o_timeusediary_backend.api import EXPORT_DIALECTS, export_csv, tabular_export
-from o_timeusediary_backend.formats import (
+from trac_timeuse.api import EXPORT_DIALECTS, export_csv, tabular_export
+from trac_timeuse.formats import (
     EXPORT_SCHEMA_VERSION,
     EXPORT_SCHEMA_VERSION_HEADER,
 )

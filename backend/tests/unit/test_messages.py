@@ -10,7 +10,7 @@ os.environ.setdefault("TUD_ALLOWED_ORIGINS", '["http://localhost:3000"]')
 
 import pytest
 
-from o_timeusediary_backend.messages import (
+from trac_timeuse.messages import (
     AUDIENCE_BOTH,
     AUDIENCE_PARTICIPANTS,
     MESSAGE_TEXT_MAX_LENGTH,
@@ -27,7 +27,7 @@ from o_timeusediary_backend.messages import (
     save_study_message,
     server_message_languages,
 )
-from o_timeusediary_backend.models import Study, StudyActivityConfigBlob
+from trac_timeuse.models import Study, StudyActivityConfigBlob
 
 
 @pytest.fixture

@@ -3,7 +3,7 @@
 import json
 from datetime import date, datetime, timedelta, timezone
 
-from o_timeusediary_backend import ux_signals as us
+from trac_timeuse import ux_signals as us
 
 NOW = datetime(2026, 11, 5, 12, 0, tzinfo=timezone.utc)
 

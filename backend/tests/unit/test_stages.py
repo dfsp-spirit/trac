@@ -10,8 +10,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from o_timeusediary_backend import stages
-from o_timeusediary_backend.stages import (
+from trac_timeuse import stages
+from trac_timeuse.stages import (
     DONE_COMPLETED,
     DONE_NOCONSENT,
     DONE_SKIPPED,

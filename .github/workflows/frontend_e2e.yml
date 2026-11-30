@@ -138,7 +138,7 @@ jobs:
           # The fixtures live in the two configs: closed studies with fixed
           # participant ids for each stage, plus the open pilot study.
           uv run tud studies import --config studies_config.json --config studies_config_new.json
-          uv run uvicorn o_timeusediary_backend.api:app --host 127.0.0.1 --port 8000 > /tmp/backend.log 2>&1 &
+          uv run uvicorn trac_timeuse.api:app --host 127.0.0.1 --port 8000 > /tmp/backend.log 2>&1 &
           backend_pid=$!
 
           sleep 5

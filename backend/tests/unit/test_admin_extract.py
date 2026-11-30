@@ -27,9 +27,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel
 
-from o_timeusediary_backend import api
-from o_timeusediary_backend.api_deps.admin_auth import AdminIdentity, ROLE_SUPER_ADMIN
-from o_timeusediary_backend.models import (
+from trac_timeuse import api
+from trac_timeuse.api_deps.admin_auth import AdminIdentity, ROLE_SUPER_ADMIN
+from trac_timeuse.models import (
     Activity,
     DayLabel,
     Study,

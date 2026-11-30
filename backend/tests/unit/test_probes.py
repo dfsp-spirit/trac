@@ -11,8 +11,8 @@ import httpx
 import pytest
 from sqlalchemy import exc as sa_exc
 
-from o_timeusediary_backend import __version__ as backend_version
-from o_timeusediary_backend import api
+from trac_timeuse import __version__ as backend_version
+from trac_timeuse import api
 
 
 class _UnreachableSession:

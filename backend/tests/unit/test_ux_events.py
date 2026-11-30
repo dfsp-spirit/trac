@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from o_timeusediary_backend import ux_events as ux
+from trac_timeuse import ux_events as ux
 
 
 NOW = datetime(2026, 11, 5, 12, 0, tzinfo=timezone.utc)

@@ -10,22 +10,22 @@ from sqlmodel import Session, SQLModel, create_engine, select
 os.environ.setdefault("TUD_DATABASE_URL", "sqlite:///:memory:")
 os.environ.setdefault("TUD_ALLOWED_ORIGINS", '["http://localhost:3000"]')
 
-from o_timeusediary_backend import encrypted_fields as ef  # noqa: E402
-from o_timeusediary_backend.models import (  # noqa: E402
+from trac_timeuse import encrypted_fields as ef  # noqa: E402
+from trac_timeuse.models import (  # noqa: E402
     REPORT_MODE_PROXY,
     Study,
     StudyParticipant,
 )
-from o_timeusediary_backend.participant_ids import (  # noqa: E402
+from trac_timeuse.participant_ids import (  # noqa: E402
     PARTICIPANT_ID_POLICY_ALIAS,
     PARTICIPANT_ID_POLICY_AS_SUPPLIED,
 )
-from o_timeusediary_backend.proxy_roster import (  # noqa: E402
+from trac_timeuse.proxy_roster import (  # noqa: E402
     ProxyRosterError,
     apply_proxy_roster,
     parse_proxy_roster,
 )
-from o_timeusediary_backend.tabular_files import (  # noqa: E402
+from trac_timeuse.tabular_files import (  # noqa: E402
     DelimitedUploadError,
     ParsedDelimitedFile,
 )
@@ -394,7 +394,7 @@ async def test_a_missing_key_is_reported_to_the_admin_as_a_503(monkeypatch, sess
     """
     import httpx
 
-    from o_timeusediary_backend import api
+    from trac_timeuse import api
 
     monkeypatch.delenv(ef.KEY_ENV)
     study = _study(session)

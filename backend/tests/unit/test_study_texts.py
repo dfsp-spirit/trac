@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from o_timeusediary_backend.study_texts import (
+from trac_timeuse.study_texts import (
     STUDY_TEXT_FIELD_NAMES,
     canonical_study_text_values,
     missing_consent_languages,

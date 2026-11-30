@@ -34,7 +34,7 @@ def _set_default_env() -> None:
 def generate_docs(output_dir: Path) -> None:
     _set_default_env()
 
-    from o_timeusediary_backend.api import app
+    from trac_timeuse.api import app
 
     output_dir.mkdir(parents=True, exist_ok=True)
 

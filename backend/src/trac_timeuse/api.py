@@ -143,7 +143,7 @@ from sqlalchemy import false, func, text, update, exc as sa_exc
 from sqlalchemy import and_ as sa_and_, or_ as sa_or_
 from io import StringIO, BytesIO
 from pydantic import BaseModel, Field, field_validator, model_validator, ConfigDict
-import o_timeusediary_backend
+import trac_timeuse
 
 from .api_deps.admin_auth import (
     AdminIdentity,
@@ -1359,7 +1359,7 @@ static_dir = Path(__file__).parent / "static"
 # get version from __init__.py
 
 
-tud_version = o_timeusediary_backend.__version__
+tud_version = trac_timeuse.__version__
 
 
 @asynccontextmanager

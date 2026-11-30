@@ -35,7 +35,7 @@ Consequences worth keeping in mind while reading the rest of this document:
 - The parent is a **credential, not a respondent**: the parent row carries the link and the family, never a diary of its own (decision 3 in §2).
 - "Unfinished child" (step 2 and 4) is the definition the whole flow hangs on; it must have exactly one meaning, shared by the server, the stage machine and the admin views (§9.5).
 - Because children are sequenced, the two questionnaires must not overlap in time, so one family deadline is enough (§9.7) and the children can share the study's day labels and catalogue unchanged.
-- Copying a whole questionnaire is a *participant-level* action; the existing copy feature ([copyDay.js](../../frontend/src/js/ui/copyDay.js), `POST .../day-copies` in [api_diary.py](../../backend/src/o_timeusediary_backend/api_diary.py)) copies days *within* one participant and cannot be reused as-is.
+- Copying a whole questionnaire is a *participant-level* action; the existing copy feature ([copyDay.js](../../frontend/src/js/ui/copyDay.js), `POST .../day-copies` in [api_diary.py](../../backend/src/trac_timeuse/api_diary.py)) copies days *within* one participant and cannot be reused as-is.
 
 ---
 
@@ -43,7 +43,7 @@ Consequences worth keeping in mind while reading the rest of this document:
 
 A parent fills out the diary for two children, so the app must know *who a given diary belongs to*, and the parent must be able to work on two separate questionnaires without the client being able to choose identities.
 
-**Why it cannot be done client-side** (the actual justification for the feature): today the participant id *is* the credential. It is carried in the invitation link and used directly as the request identity (see [participant_ids.py](../../backend/src/o_timeusediary_backend/participant_ids.py) and [participant_context.py](../../backend/src/o_timeusediary_backend/api_deps/participant_context.py)). A client that may send a child's id can read and write that child's diary. The parent→child relation therefore has to be **server-side state**; the subject of a write is resolved on the server, never taken from the request.
+**Why it cannot be done client-side** (the actual justification for the feature): today the participant id *is* the credential. It is carried in the invitation link and used directly as the request identity (see [participant_ids.py](../../backend/src/trac_timeuse/participant_ids.py) and [participant_context.py](../../backend/src/trac_timeuse/api_deps/participant_context.py)). A client that may send a child's id can read and write that child's diary. The parent→child relation therefore has to be **server-side state**; the subject of a write is resolved on the server, never taken from the request.
 
 ## 2. Decisions taken (meeting 2026-11-25, refined 2026-11-26)
 
@@ -146,7 +146,7 @@ Encryption and participant identity, from the meeting updates in
     non-empty, ≤ 255 characters, no control characters, unique per study), so
     ids with characters that would be unsafe in a URL are accepted. Under
     `as_supplied` the supplied id *is* the URL token and
-    [participant_ids.py](../../backend/src/o_timeusediary_backend/participant_ids.py)
+    [participant_ids.py](../../backend/src/trac_timeuse/participant_ids.py)
     applies in full.
 
 ## 3. Data model (current design)
@@ -157,7 +157,7 @@ Encryption and participant identity, from the meeting updates in
 
 ### 3.2 Participants
 
-There is no global `users` table and there will not be one: identity is study-scoped. The target is `study_participants` (unique on `(study_id, participant_id)`, see [models.py](../../backend/src/o_timeusediary_backend/models.py)).
+There is no global `users` table and there will not be one: identity is study-scoped. The target is `study_participants` (unique on `(study_id, participant_id)`, see [models.py](../../backend/src/trac_timeuse/models.py)).
 
 New data per participant:
 - the child's name — encrypted at rest (decision 19), never searched, exported or listed; the roster column is plain text since 2026-11-30 (26),
@@ -204,7 +204,7 @@ The participants endpoint (`/api/admin/participants`) shows this role; a parent 
 
 ## 6. Roster import
 
-Reuse the existing roster upload, `POST /api/admin/studies/{study_name_short}/import-participants` in [api.py](../../backend/src/o_timeusediary_backend/api.py) — it already parses CSV/TSV via [tabular_files.py](../../backend/src/o_timeusediary_backend/tabular_files.py), validates ids through [participant_ids.py](../../backend/src/o_timeusediary_backend/participant_ids.py), upserts `display_name`, fails the whole file on any bad row, and supports `dry_run`.
+Reuse the existing roster upload, `POST /api/admin/studies/{study_name_short}/import-participants` in [api.py](../../backend/src/trac_timeuse/api.py) — it already parses CSV/TSV via [tabular_files.py](../../backend/src/trac_timeuse/tabular_files.py), validates ids through [participant_ids.py](../../backend/src/trac_timeuse/participant_ids.py), upserts `display_name`, fails the whole file on any bad row, and supports `dry_run`.
 
 New columns — **long format, one row per child** (confirmed by KI, 2026-11-27;
 **revised 2026-11-30: the file is plain text and we encrypt**, decision 26):
@@ -223,7 +223,7 @@ Validation rules (all whole-file errors, like the existing roster):
 - ids are the supplied ids: under `alias` policy they are validated loosely and stored as `supplied_participant_id` (decision 37), under `as_supplied` the shared participant-id rule applies in full;
 - a child id must appear exactly once in the file, and no id may be both a parent and a child (in any row), nor its own parent;
 - every row of one `parent_id` must carry the **same** deadline; a differing value is an error rather than a last-wins;
-- the deadline must parse as ISO 8601 **with offset** (`Z` or `±HH:MM`); a value without an offset is read as UTC (app-wide convention, same rule as `data_collection_start/end` in [studies_config.py](../../backend/src/o_timeusediary_backend/parsers/studies_config.py));
+- the deadline must parse as ISO 8601 **with offset** (`Z` or `±HH:MM`); a value without an offset is read as UTC (app-wide convention, same rule as `data_collection_start/end` in [studies_config.py](../../backend/src/trac_timeuse/parsers/studies_config.py));
 - deadline must be **≤ the study's `data_collection_end`** and (recommended) **≥ `data_collection_start`**;
 - a deadline already in the past is a warning, not a silent success.
 
@@ -247,7 +247,7 @@ are the data controller — but the format is now entirely ours, so the
 
 ### 7.2 How a column says it is encrypted
 
-Convention over framework: **a column whose name ends in `_encrypted` holds a ciphertext token in the envelope of §7.3, and no other column does.** One small module owns the rule ([`encrypted_fields.py`](../../backend/src/o_timeusediary_backend/encrypted_fields.py)):
+Convention over framework: **a column whose name ends in `_encrypted` holds a ciphertext token in the envelope of §7.3, and no other column does.** One small module owns the rule ([`encrypted_fields.py`](../../backend/src/trac_timeuse/encrypted_fields.py)):
 
 ```
 ENCRYPTED_SUFFIX = "_encrypted"
@@ -270,7 +270,7 @@ Called by the study-config payload, the admin views and the runtime-config backu
 ### 7.3 Key
 
 - One shared secret, `TUD_FIELD_ENCRYPTION_KEYS`, comma-separated: **the first key encrypts, all keys decrypt**. The KI's key is the only entry, which also means the KI can decrypt their own data (§7.5).
-- Configured like the other server secrets ([.env.example](../../backend/.env.example), [settings.py](../../backend/src/o_timeusediary_backend/settings.py)). Never in the DB, in study config, in logs or in the audit log; an import failure must not echo a decrypted value or a token.
+- Configured like the other server secrets ([.env.example](../../backend/.env.example), [settings.py](../../backend/src/trac_timeuse/settings.py)). Never in the DB, in study config, in logs or in the audit log; an import failure must not echo a decrypted value or a token.
 - **Startup validates the format only** (key present, right length, decodable) — the app must stay API-only at startup and not touch the DB. A missing or malformed key is a clear startup error, not a 500 later.
 - **Rotation needs no extra machinery if the envelope carries no key id**: decrypting tries each configured key in turn (with one or two keys the cost is nil). If the KI's format turns out to be raw AES-GCM without any key identifier, that trial decryption is the mechanism; Fernet brings it for free. A prepended version byte is worth asking for either way.
 - **The envelope is specified byte-for-byte** in `encrypted_fields.py`, and since 2026-11-30 it has a single producer (us), so the specification is a code contract rather than a negotiation: `v1.` + base64url of `nonce (12 bytes, random per value) || ciphertext || tag`, with the owner's `participant_id` as associated data and no key identifier (rotation tries each configured key).
@@ -284,7 +284,7 @@ CI enforces both directions, which is what makes the convention worth having:
 - every `*_encrypted` column is `String(n >= 64)` and appears in no Pydantic response model and no export header;
 - the list of columns that *must* be encrypted is explicit, so a future plaintext `child_name` fails;
 - after an import, a raw `SELECT` of the column does not contain the name;
-- the admin participant search ([api.py](../../backend/src/o_timeusediary_backend/api.py)) does not add an `ilike` on an encrypted column, which would silently match nothing.
+- the admin participant search ([api.py](../../backend/src/trac_timeuse/api.py)) does not add an `ilike` on an encrypted column, which would silently match nothing.
 
 ### 7.5 Consequences of one shared key
 
@@ -297,7 +297,7 @@ CI enforces both directions, which is what makes the convention worth having:
 
 A wrong or missing key must be found **before** a parent hits it, not by a parent. Because the fallback is useless to them (see below), the check is the primary defence, not a nicety.
 
-- **A diagnostics check in the admin interface** — a section on [admin_tools.html](../../backend/src/o_timeusediary_backend/templates/admin_tools.html), backed by a super-admin endpoint: how many keys are configured (count only, never values), how many sampled `subject_name_encrypted` rows decrypted, how many failed, and which participant ids failed.
+- **A diagnostics check in the admin interface** — a section on [admin_tools.html](../../backend/src/trac_timeuse/templates/admin_tools.html), backed by a super-admin endpoint: how many keys are configured (count only, never values), how many sampled `subject_name_encrypted` rows decrypted, how many failed, and which participant ids failed.
 - It samples a bounded number of rows (e.g. 20 across studies) and never prints a name or a token. It never raises on a decryption failure; it reports counts and the ids.
 - It is what an admin runs after a key change, a restore or a redeploy. No stored state, no background job.
 - **No silent fallback**: showing the bare pid instead of the name does not help a parent tell twins apart, so a key problem must surface as an error and an admin warning, not as a degraded page that quietly removes the only thing distinguishing the two questionnaires. The exact status code/message is still open (§9.14).
@@ -397,8 +397,8 @@ the default is the only chance a study gets to be safe by accident.
 1. **Subjects cannot act as respondents.** Every place that resolves a participant id must refuse a participant that is a subject in a proxy study — for reads and writes. That is **three** places, not one: `get_participant_context` (the diary and session routers, and through `require_participant_session` also consent, instructions, client-info, skip, submit and the external-task confirm/launch endpoints), plus the two bootstrap endpoints that authorize inline from a `participant_id` **query parameter** and never touch the dependency — `GET .../study-config` (which also returns `participant_display_name`) and `GET .../activities-config`. Acceptance criterion: *a request carrying a child's participant id can neither read nor write that child's diary* — including its name via study-config.
 2. **The subject of a write is server-side state.** The client never sends "which child": the server derives the active subject from the parent's link plus the children's completion state (§0). Credential and data identity are deliberately separate — the credentialed participant is the parent, the owner of the diary rows is the child — and so is the write target: diary data goes to the child row, family state (consent, instructions, deadline) to the parent row, and the participant session is keyed by the **credential** so it does not flip when the sequence advances.
 3. **Children get no invitation link.** Necessary but not sufficient on its own — point 1 is the enforcement.
-4. **Proxy studies are never open**: `allow_unlisted_participants = false` and `is_listed_publicly = false` must be validated at config-import time, not merely defaulted, since an unlisted id currently creates a stand-in participant context in [participant_context.py](../../backend/src/o_timeusediary_backend/api_deps/participant_context.py).
-5. **Deadline is enforced server-side**: saves after the deadline are **rejected** (not accepted-and-flagged). The check belongs next to the existing collection-window check and must use the same UTC-normalizing helpers (`coerce_utc_aware`, `to_utc_naive` in [utils.py](../../backend/src/o_timeusediary_backend/utils.py)).
+4. **Proxy studies are never open**: `allow_unlisted_participants = false` and `is_listed_publicly = false` must be validated at config-import time, not merely defaulted, since an unlisted id currently creates a stand-in participant context in [participant_context.py](../../backend/src/trac_timeuse/api_deps/participant_context.py).
+5. **Deadline is enforced server-side**: saves after the deadline are **rejected** (not accepted-and-flagged). The check belongs next to the existing collection-window check and must use the same UTC-normalizing helpers (`coerce_utc_aware`, `to_utc_naive` in [utils.py](../../backend/src/trac_timeuse/utils.py)).
 
 ## 9. Open questions for the next discussion
 

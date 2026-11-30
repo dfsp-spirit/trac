@@ -24,5 +24,5 @@ python3 -m http.server 3000
 
 # in another terminal from the repo root, run the backend (start uvicorn):
 cd backend
-uv run uvicorn o_timeusediary_backend.api:app --host 127.0.0.1 --port 8000
+uv run uvicorn trac_timeuse.api:app --host 127.0.0.1 --port 8000
 ```

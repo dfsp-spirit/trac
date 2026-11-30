@@ -1,7 +1,7 @@
 """One version number, three files.
 
 The backend version appears in four places a user or a script may read: the
-package (`o_timeusediary_backend.__version__`), the participant frontend
+package (`trac_timeuse.__version__`), the participant frontend
 (`APP_VERSION`), the API document (`info.version`, generated from the package)
 and the release itself (a git tag, and `CITATION.cff` when it is filled in).
 
@@ -27,7 +27,7 @@ CITATION_CFF = REPO_ROOT / "CITATION.cff"
 
 
 def _backend_version() -> str:
-    from o_timeusediary_backend import __version__
+    from trac_timeuse import __version__
 
     return __version__
 
@@ -42,7 +42,7 @@ def _frontend_version() -> str:
 def test_backend_and_frontend_versions_match():
     assert _frontend_version() == _backend_version(), (
         "frontend/src/js/domain/appInfo.js and "
-        "backend/src/o_timeusediary_backend/__init__.py disagree; a release "
+        "backend/src/trac_timeuse/__init__.py disagree; a release "
         "bumps both (see README_DEVELOPMENT.md, 'How to make a Release')"
     )
 
@@ -55,7 +55,7 @@ def test_the_version_looks_like_a_release():
 
 
 def test_the_api_document_reports_the_package_version():
-    from o_timeusediary_backend.api import app
+    from trac_timeuse.api import app
 
     assert app.openapi()["info"]["version"] == _backend_version()
 

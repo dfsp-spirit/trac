@@ -131,10 +131,10 @@ uv run tud studies import --config studies_config.json
 uv run tud studies import --config studies_config_a.json --config studies_config_b.json
 
 # 2) Start backend (development)
-uv run gunicorn --reload -c ../deployment/gunicorn_conf.dev.py o_timeusediary_backend.api:app
+uv run gunicorn --reload -c ../deployment/gunicorn_conf.dev.py trac_timeuse.api:app
 
 # 3) Start backend (production-style)
-uv run gunicorn -c ../deployment/gunicorn_conf.py o_timeusediary_backend.api:app
+uv run gunicorn -c ../deployment/gunicorn_conf.py trac_timeuse.api:app
 ```
 
 Schema management is migration-first: run `uv run tud db upgrade` explicitly during deployment/startup scripts.

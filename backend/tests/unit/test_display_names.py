@@ -2,14 +2,14 @@
 
 import pytest
 
-from o_timeusediary_backend.display_names import (
+from trac_timeuse.display_names import (
     DISPLAY_NAME_MAX_LENGTH,
     InvalidDisplayNameError,
     is_valid_display_name,
     normalize_display_name,
     validate_display_name,
 )
-from o_timeusediary_backend.utils import substitute_study_text_placeholders
+from trac_timeuse.utils import substitute_study_text_placeholders
 
 
 @pytest.mark.parametrize(

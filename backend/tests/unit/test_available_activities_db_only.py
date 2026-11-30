@@ -10,10 +10,10 @@ os.environ.setdefault("TUD_ALLOWED_ORIGINS", '["http://localhost:3000"]')
 os.environ.setdefault("TUD_API_ADMIN_USERNAME", "admin")
 os.environ.setdefault("TUD_API_ADMIN_PASSWORD", "admin")
 
-from o_timeusediary_backend.api_deps.available_activities import (
+from trac_timeuse.api_deps.available_activities import (
     get_study_activities_config_model,
 )
-from o_timeusediary_backend.models import Study, StudyActivityConfigBlob
+from trac_timeuse.models import Study, StudyActivityConfigBlob
 
 
 def _activities_payload(language: str) -> dict:

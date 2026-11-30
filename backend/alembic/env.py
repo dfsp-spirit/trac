@@ -14,7 +14,7 @@ SRC_PATH = BACKEND_ROOT / "src"
 if SRC_PATH.exists() and str(SRC_PATH) not in sys.path:
     sys.path.insert(0, str(SRC_PATH))
 
-from o_timeusediary_backend import models  # noqa: F401
+from trac_timeuse import models  # noqa: F401
 
 config = context.config
 

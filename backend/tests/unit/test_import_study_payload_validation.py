@@ -8,17 +8,17 @@ from pydantic import ValidationError
 os.environ.setdefault("TUD_DATABASE_URL", "sqlite:///:memory:")
 os.environ.setdefault("TUD_ALLOWED_ORIGINS", '["http://localhost:3000"]')
 
-from o_timeusediary_backend.api import (
+from trac_timeuse.api import (
     ImportStudiesConfigStudy,
     _build_external_task_continuation_url,
     _extract_study_from_studies_config_for_validation,
     _validate_import_study_payload,
 )
-from o_timeusediary_backend.models import StudyExternalTask
-from o_timeusediary_backend.parsers.studies_config import (
+from trac_timeuse.models import StudyExternalTask
+from trac_timeuse.parsers.studies_config import (
     get_external_task_effective_config,
 )
-from o_timeusediary_backend.settings import settings
+from trac_timeuse.settings import settings
 
 
 def _minimal_activities_payload(codes):

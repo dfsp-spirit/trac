@@ -10,7 +10,7 @@ import httpx
 import pytest
 import pytest_asyncio
 
-from o_timeusediary_backend.settings import settings
+from trac_timeuse.settings import settings
 
 
 BASE_SCHEME = os.getenv("TUD_BASE_SCHEME", "http://localhost:3000")

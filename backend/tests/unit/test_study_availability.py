@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
-from o_timeusediary_backend.api_deps.diary_access import (
+from trac_timeuse.api_deps.diary_access import (
     UNAVAILABLE_ENDED,
     UNAVAILABLE_NOT_STARTED,
     UNAVAILABLE_PAUSED,

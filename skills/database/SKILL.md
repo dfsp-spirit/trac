@@ -12,7 +12,7 @@ Use this skill for database model, migration, schema-script, and seed-configurat
 
 ## Required Workflow
 1. Identify impacted artifacts: model definitions, Alembic migration files, create/drop scripts, and JSON seed/config files.
-2. Preserve compatibility between `backend/src/o_timeusediary_backend/models.py` and migration/script artifacts. A model change and its migration belong in the same commit; CI fails on the drift (`alembic check`).
+2. Preserve compatibility between `backend/src/trac_timeuse/models.py` and migration/script artifacts. A model change and its migration belong in the same commit; CI fails on the drift (`alembic check`).
 3. Write migrations forward-only and additively (see README, "Database schema policy"): add columns as nullable or with a server default, migrate data in its own step, and never drop or rename a column in the same release that stops using it. `downgrade()` is not a supported operation - do not spend effort on it.
 4. When editing study/activity JSON, treat existing `name_short` studies as non-migrating records unless explicit migration/admin actions are requested.
 5. Avoid destructive schema assumptions unless explicitly approved.

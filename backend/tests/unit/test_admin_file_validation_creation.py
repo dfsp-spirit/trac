@@ -12,17 +12,17 @@ from sqlmodel import SQLModel, Session, create_engine, select
 os.environ.setdefault("TUD_DATABASE_URL", "sqlite:///:memory:")
 os.environ.setdefault("TUD_ALLOWED_ORIGINS", '["http://localhost:3000"]')
 
-from o_timeusediary_backend.api import (
+from trac_timeuse.api import (
     create_study_from_validated_uploads,
     validate_files_in_memory,
 )
-from o_timeusediary_backend.api_deps.admin_auth import (
+from trac_timeuse.api_deps.admin_auth import (
     ROLE_SCIENTIST,
     ROLE_SUPER_ADMIN,
     AdminIdentity,
 )
-from o_timeusediary_backend.formats import STUDIES_CONFIG_SCHEMA_VERSION
-from o_timeusediary_backend.models import Study
+from trac_timeuse.formats import STUDIES_CONFIG_SCHEMA_VERSION
+from trac_timeuse.models import Study
 from fastapi import UploadFile
 
 

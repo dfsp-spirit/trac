@@ -3,11 +3,11 @@
 # This configuration mirrors the production setup for local development testing.
 # To run the server with this configuration, use the command:
 #
-#     gunicorn -c deployment/gunicorn_conf.dev.py o_timeusediary_backend.api:app
+#     gunicorn -c deployment/gunicorn_conf.dev.py trac_timeuse.api:app
 #
 # For auto-reload during development (requires watchdog), add the --reload flag:
 #
-#     gunicorn --reload -c deployment/gunicorn_conf.dev.py o_timeusediary_backend.api:app
+#     gunicorn --reload -c deployment/gunicorn_conf.dev.py trac_timeuse.api:app
 #
 # To install watchdog: uv pip install watchdog
 #

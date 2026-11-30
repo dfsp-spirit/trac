@@ -5,7 +5,7 @@ os.environ.setdefault("TUD_ALLOWED_ORIGINS", '["http://localhost:3000"]')
 os.environ.setdefault("TUD_API_ADMIN_USERNAME", "admin")
 os.environ.setdefault("TUD_API_ADMIN_PASSWORD", "admin")
 
-from o_timeusediary_backend import database
+from trac_timeuse import database
 
 
 def test_initialize_db_schema_uses_alembic_upgrade(monkeypatch):

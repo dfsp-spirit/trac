@@ -15,12 +15,12 @@ import pytest
 os.environ.setdefault("TUD_DATABASE_URL", "sqlite:///:memory:")
 os.environ.setdefault("TUD_ALLOWED_ORIGINS", '["http://localhost:3000"]')
 
-from o_timeusediary_backend import encrypted_fields as ef  # noqa: E402
-from o_timeusediary_backend.api_deps.diary_access import (  # noqa: E402
+from trac_timeuse import encrypted_fields as ef  # noqa: E402
+from trac_timeuse.api_deps.diary_access import (  # noqa: E402
     family_deadline,
 )
-from o_timeusediary_backend.models import StudyParticipant  # noqa: E402
-from o_timeusediary_backend.proxy_families import ProxyFamily  # noqa: E402
+from trac_timeuse.models import StudyParticipant  # noqa: E402
+from trac_timeuse.proxy_families import ProxyFamily  # noqa: E402
 
 TEST_KEY = "dHJhYy11bml0LXRlc3Qta2V5LTMyYnl0ZXMtcGFkISE="
 OTHER_KEY = "b3RoZXItdW5pdC10ZXN0LWtleS0zMmJ5dGVzISEhISE="

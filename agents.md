@@ -25,7 +25,7 @@ While we use postgres as DBMS, we strive not to tie our app to this DBMS.
 
 ### 3. Database Agent
 - **Domain**: PostgreSQL Schema, Alembic Migrations, Explicit Study Import, and Data Models.
-- **Key Files**: `database/` (Creation/Drop scripts), `backend/src/o_timeusediary_backend/models.py`
+- **Key Files**: `database/` (Creation/Drop scripts), `backend/src/trac_timeuse/models.py`
 - **Operational Skill**: [Database Skill](skills/database/SKILL.md)
 - **Documentation**: [Database Agent Documentation](docs/agents/database.md)
 - **Scope**: Structures SQLModel databases and migration lifecycle. Manages explicit JSON ingestion (`backend/studies_config.json`, `backend/activities_*.json`) via CLI/admin workflows, and database lifecycle constraints.

@@ -11,8 +11,8 @@ import base64
 
 import pytest
 
-from o_timeusediary_backend import encrypted_fields as ef
-from o_timeusediary_backend.settings import TUDBackendSettings
+from trac_timeuse import encrypted_fields as ef
+from trac_timeuse.settings import TUDBackendSettings
 
 #: 32 bytes; keep in sync with the test value in backend/.env.example.
 TEST_KEY = "dHJhYy11bml0LXRlc3Qta2V5LTMyYnl0ZXMtcGFkISE="

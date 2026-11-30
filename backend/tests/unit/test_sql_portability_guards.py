@@ -16,7 +16,7 @@ import re
 from pathlib import Path
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
-SRC = BACKEND_ROOT / "src" / "o_timeusediary_backend"
+SRC = BACKEND_ROOT / "src" / "trac_timeuse"
 
 BOOLEAN_IS = re.compile(r"\.is_\(\s*(?:True|False)\s*\)")
 

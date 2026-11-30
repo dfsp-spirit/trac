@@ -160,8 +160,8 @@ def reset(test_url: str) -> None:
     os.environ["TUD_DATABASE_URL"] = test_url
     os.environ["TUD_DATABASE_NAME"] = _database_name(test_url)
 
-    import o_timeusediary_backend.models  # noqa: F401 - registers the tables
-    from o_timeusediary_backend import cli, database
+    import trac_timeuse.models  # noqa: F401 - registers the tables
+    from trac_timeuse import cli, database
     from sqlmodel import SQLModel
 
     if cli.main(["db", "upgrade"]) != 0:

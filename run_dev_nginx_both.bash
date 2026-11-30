@@ -182,7 +182,7 @@ fi
 ## Start the FastAPI backend in the foreground
 # note that --reload requires the python package 'watchdog' to be installed, which is included in the dev dependencies.
 
-cd "$CURRENT_DIR/backend/" && uv run gunicorn --reload -c ../deployment/gunicorn_conf.dev.py o_timeusediary_backend.api:app || { echo -e " Failed to start FastAPI backend"; exit 1; }
+cd "$CURRENT_DIR/backend/" && uv run gunicorn --reload -c ../deployment/gunicorn_conf.dev.py trac_timeuse.api:app || { echo -e " Failed to start FastAPI backend"; exit 1; }
 restore_tracked_configs
 
 

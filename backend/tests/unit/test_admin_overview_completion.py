@@ -8,7 +8,7 @@ from datetime import datetime
 os.environ.setdefault("TUD_DATABASE_URL", "sqlite:///:memory:")
 os.environ.setdefault("TUD_ALLOWED_ORIGINS", '["http://localhost:3000"]')
 
-from o_timeusediary_backend.api import _build_completion_progress
+from trac_timeuse.api import _build_completion_progress
 
 
 def test_no_completions_produces_an_empty_series():
@@ -90,7 +90,7 @@ def _study(name_short: str, *, paused: bool = False) -> object:
 
 
 def test_attention_prefers_paused_and_reports_the_actionable_reasons():
-    from o_timeusediary_backend.api import _build_study_attention
+    from trac_timeuse.api import _build_study_attention
 
     rows = [
         {

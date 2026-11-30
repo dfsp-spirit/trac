@@ -4,7 +4,7 @@ import importlib
 import pytest
 from sqlmodel import SQLModel, Session, create_engine, select
 
-from o_timeusediary_backend.models import (
+from trac_timeuse.models import (
     Study,
     StudyActivityConfigBlob,
     StudyAvailableActivity,
@@ -140,7 +140,7 @@ def _write_studies_config_with_embedded_activities(
 @pytest.fixture
 def database_module(monkeypatch, tmp_path):
     monkeypatch.setenv("TUD_DATABASE_URL", f"sqlite:///{tmp_path / 'module_import.db'}")
-    imported_module = importlib.import_module("o_timeusediary_backend.database")
+    imported_module = importlib.import_module("trac_timeuse.database")
     imported_module = importlib.reload(imported_module)
 
     test_engine = create_engine(f"sqlite:///{tmp_path / 'test.db'}")

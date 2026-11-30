@@ -9,8 +9,8 @@ from pydantic import ValidationError
 os.environ.setdefault("TUD_DATABASE_URL", "sqlite:///:memory:")
 os.environ.setdefault("TUD_ALLOWED_ORIGINS", '["http://localhost:3000"]')
 
-from o_timeusediary_backend.parsers.studies_config import CfgFileStudy
-from o_timeusediary_backend.timing import (
+from trac_timeuse.parsers.studies_config import CfgFileStudy
+from trac_timeuse.timing import (
     TIME_STEP_CHOICES,
     validate_timing_settings,
 )

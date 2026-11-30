@@ -145,7 +145,7 @@ def contract_from_spec(spec: dict) -> dict:
 
 def render_contract() -> str:
     """Render the contract summary of the current app as stable JSON."""
-    from o_timeusediary_backend.api import app
+    from trac_timeuse.api import app
 
     return json.dumps(contract_from_spec(app.openapi()), indent=2, sort_keys=True) + "\n"
 

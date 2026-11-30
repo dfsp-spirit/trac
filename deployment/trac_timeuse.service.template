@@ -21,7 +21,7 @@ EnvironmentFile=-/etc/trac/trac.env
 # The admin audit log is written here (TUD_ADMIN_AUDIT_LOG_FILE).
 Environment=TUD_ADMIN_AUDIT_LOG_FILE=/var/log/trac/admin_actions.log
 
-ExecStart=/opt/tud-backend/backend/.venv/bin/gunicorn -c /opt/tud-backend/deployment/gunicorn_conf.py o_timeusediary_backend.api:app
+ExecStart=/opt/tud-backend/backend/.venv/bin/gunicorn -c /opt/tud-backend/deployment/gunicorn_conf.py trac_timeuse.api:app
 
 Restart=always
 RestartSec=10

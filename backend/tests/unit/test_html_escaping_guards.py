@@ -16,7 +16,7 @@ import re
 from pathlib import Path
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
-SRC = BACKEND_ROOT / "src" / "o_timeusediary_backend"
+SRC = BACKEND_ROOT / "src" / "trac_timeuse"
 TEMPLATES = SRC / "templates"
 
 # Direct, single-line HTML built from an f-string: the shape of the reflected

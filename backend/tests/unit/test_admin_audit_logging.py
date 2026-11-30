@@ -1,6 +1,6 @@
 import logging
 
-from o_timeusediary_backend.logging_config import get_admin_audit_logger
+from trac_timeuse.logging_config import get_admin_audit_logger
 
 
 def test_admin_audit_logger_writes_to_dedicated_file(tmp_path, monkeypatch):

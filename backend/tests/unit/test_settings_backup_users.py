@@ -9,7 +9,7 @@ access.
 
 import pytest
 
-from o_timeusediary_backend.settings import TUDBackendSettings
+from trac_timeuse.settings import TUDBackendSettings
 
 
 def _set_admin_env(monkeypatch):

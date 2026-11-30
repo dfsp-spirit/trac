@@ -38,11 +38,11 @@ jobs:
         run: |
           python -m venv /tmp/tud-wheel-venv
           /tmp/tud-wheel-venv/bin/pip install --upgrade pip
-          /tmp/tud-wheel-venv/bin/pip install /tmp/tud-wheelhouse/o_timeusediary_backend-*.whl
+          /tmp/tud-wheel-venv/bin/pip install /tmp/tud-wheelhouse/trac_timeuse-*.whl
 
       - name: Verify import comes from installed wheel
         run: |
-          /tmp/tud-wheel-venv/bin/python -c "import o_timeusediary_backend; p=o_timeusediary_backend.__file__; print(p); assert 'site-packages' in p, p"
+          /tmp/tud-wheel-venv/bin/python -c "import trac_timeuse; p=trac_timeuse.__file__; print(p); assert 'site-packages' in p, p"
 
       - name: Prepare runtime studies and activities files
         run: |
@@ -64,7 +64,7 @@ jobs:
           cd /tmp/tud-wheel-runtime
           /tmp/tud-wheel-venv/bin/tud db upgrade
           /tmp/tud-wheel-venv/bin/tud studies import --config /tmp/tud-wheel-runtime/studies_config.json
-          /tmp/tud-wheel-venv/bin/uvicorn o_timeusediary_backend.api:app --host 127.0.0.1 --port 8010 > /tmp/tud-wheel-backend.log 2>&1 &
+          /tmp/tud-wheel-venv/bin/uvicorn trac_timeuse.api:app --host 127.0.0.1 --port 8010 > /tmp/tud-wheel-backend.log 2>&1 &
 
           timeout 90s bash -c 'until curl -fsS http://127.0.0.1:8010/docs > /dev/null; do sleep 2; done'
 

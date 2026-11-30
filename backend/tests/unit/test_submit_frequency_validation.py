@@ -1,8 +1,8 @@
-from o_timeusediary_backend.api_deps.frequency import (
+from trac_timeuse.api_deps.frequency import (
     allowed_frequency_keys_by_code,
     frequency_key_errors,
 )
-from o_timeusediary_backend.parsers.activities_config import ActivitiesConfig
+from trac_timeuse.parsers.activities_config import ActivitiesConfig
 
 
 def _activities_payload_with_frequency() -> dict:

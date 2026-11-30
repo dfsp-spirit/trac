@@ -42,5 +42,5 @@ repository; the user-facing guides above assume none of it.
 - Every guide is Markdown in this repository and is published from here; there is
   no separate source of truth.
 - Configuration references describe the format as the parser accepts it
-  (`backend/src/o_timeusediary_backend/parsers/`). If a field is accepted only for
+  (`backend/src/trac_timeuse/parsers/`). If a field is accepted only for
   compatibility with older files, the guide says so.

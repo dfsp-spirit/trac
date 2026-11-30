@@ -1,5 +1,5 @@
 from datetime import time
-from o_timeusediary_backend.utils import (
+from trac_timeuse.utils import (
     get_time_for_minutes_from_midnight,
     localized_study_text,
 )

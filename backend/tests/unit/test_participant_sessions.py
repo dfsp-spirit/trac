@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-from o_timeusediary_backend.participant_sessions import (
+from trac_timeuse.participant_sessions import (
     hash_session_token,
     session_is_expired,
 )

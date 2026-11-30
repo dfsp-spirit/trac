@@ -3,7 +3,7 @@ import httpx
 import os
 
 # import settings.py to get BASE_URL from environment variables
-from o_timeusediary_backend.settings import settings
+from trac_timeuse.settings import settings
 
 
 # Get the base URL from environment (default to CI Nginx port)

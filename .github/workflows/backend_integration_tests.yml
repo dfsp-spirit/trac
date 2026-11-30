@@ -63,7 +63,7 @@ jobs:
           uv run tud db upgrade
           uv run tud studies import --config studies_config.json
           # Start in background
-          uv run uvicorn o_timeusediary_backend.api:app --host 127.0.0.1 --port 8000 &
+          uv run uvicorn trac_timeuse.api:app --host 127.0.0.1 --port 8000 &
           # Wait for it to be alive
           timeout 60s bash -c 'until curl -s http://127.0.0.1:8000/docs > /dev/null; do sleep 3; done'
 

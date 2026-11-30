@@ -401,7 +401,7 @@ reason is worse than no gate at all.
 ### How to make a Release
 
 * record changes in `CHANGES` file
-* bump version of backend in `backend/src/o_timeusediary_backend/__init__.py`
+* bump version of backend in `backend/src/trac_timeuse/__init__.py`
 * bump version of frontend in `frontend/src/js/domain/appInfo.js`
 * if the HTTP API changed, regenerate its contract snapshot and commit it with the
   version bump (`TUD_UPDATE_OPENAPI_CONTRACT=1 uv run pytest tests/unit/test_openapi_contract.py`);

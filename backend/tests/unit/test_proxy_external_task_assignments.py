@@ -7,8 +7,8 @@ from datetime import UTC, datetime
 
 from sqlmodel import Session, SQLModel, create_engine, select
 
-from o_timeusediary_backend import api
-from o_timeusediary_backend.models import (
+from trac_timeuse import api
+from trac_timeuse.models import (
     Study,
     StudyExternalTask,
     StudyExternalTaskAssignment,

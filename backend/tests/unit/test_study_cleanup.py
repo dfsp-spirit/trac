@@ -8,7 +8,7 @@ os.environ.setdefault("TUD_ALLOWED_ORIGINS", '["http://localhost:3000"]')
 os.environ.setdefault("TUD_API_ADMIN_USERNAME", "admin")
 os.environ.setdefault("TUD_API_ADMIN_PASSWORD", "admin")
 
-from o_timeusediary_backend.models import (
+from trac_timeuse.models import (
     Activity,
     DayLabel,
     ParticipantSession,
@@ -25,7 +25,7 @@ from o_timeusediary_backend.models import (
     Timeline,
     UxEvent,
 )
-from o_timeusediary_backend.study_cleanup import delete_study_data
+from trac_timeuse.study_cleanup import delete_study_data
 
 # One row per study-scoped table, so "delete one of two studies" leaves exactly
 # one row behind everywhere. Tested on SQLite on purpose: it does not enforce the

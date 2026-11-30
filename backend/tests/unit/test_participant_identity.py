@@ -10,13 +10,13 @@ from sqlmodel import Session, SQLModel, create_engine
 os.environ.setdefault("TUD_DATABASE_URL", "sqlite:///:memory:")
 os.environ.setdefault("TUD_ALLOWED_ORIGINS", '["http://localhost:3000"]')
 
-from o_timeusediary_backend.models import Study, StudyParticipant  # noqa: E402
-from o_timeusediary_backend.participant_identity import (  # noqa: E402
+from trac_timeuse.models import Study, StudyParticipant  # noqa: E402
+from trac_timeuse.participant_identity import (  # noqa: E402
     ParticipantIdentityError,
     ParticipantIdentityMap,
     ensure_policy_can_change,
 )
-from o_timeusediary_backend.participant_ids import (  # noqa: E402
+from trac_timeuse.participant_ids import (  # noqa: E402
     PARTICIPANT_ALIAS_LENGTH,
     PARTICIPANT_ID_POLICY_ALIAS,
     PARTICIPANT_ID_POLICY_AS_SUPPLIED,

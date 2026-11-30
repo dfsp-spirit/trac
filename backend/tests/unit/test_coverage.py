@@ -8,7 +8,7 @@ day it runs into.
 
 from types import SimpleNamespace
 
-from o_timeusediary_backend.coverage import (
+from trac_timeuse.coverage import (
     TimedActivity,
     coverage_by_day_and_timeline,
     day_meets_requirements,

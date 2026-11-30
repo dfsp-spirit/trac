@@ -17,19 +17,19 @@ from sqlmodel import Session, SQLModel, create_engine
 os.environ.setdefault("TUD_DATABASE_URL", "sqlite:///:memory:")
 os.environ.setdefault("TUD_ALLOWED_ORIGINS", '["http://localhost:3000"]')
 
-from o_timeusediary_backend import encrypted_fields as ef  # noqa: E402
-from o_timeusediary_backend.api_deps.participant_context import (  # noqa: E402
+from trac_timeuse import encrypted_fields as ef  # noqa: E402
+from trac_timeuse.api_deps.participant_context import (  # noqa: E402
     CredentialDenied,
     require_credential_link,
 )
-from o_timeusediary_backend.display_names import participant_display_name  # noqa: E402
-from o_timeusediary_backend.models import (  # noqa: E402
+from trac_timeuse.display_names import participant_display_name  # noqa: E402
+from trac_timeuse.models import (  # noqa: E402
     REPORT_MODE_PROXY,
     REPORT_MODE_SELF,
     Study,
     StudyParticipant,
 )
-from o_timeusediary_backend.proxy_families import (  # noqa: E402
+from trac_timeuse.proxy_families import (  # noqa: E402
     ProxyResolutionError,
     family_children,
     is_proxy_study,

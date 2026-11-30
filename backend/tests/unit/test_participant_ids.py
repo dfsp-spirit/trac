@@ -2,7 +2,7 @@
 
 import pytest
 
-from o_timeusediary_backend.participant_ids import (
+from trac_timeuse.participant_ids import (
     PARTICIPANT_ID_MAX_LENGTH,
     InvalidParticipantIdError,
     is_valid_participant_id,
@@ -98,7 +98,7 @@ def test_error_message_summarizes_long_lists():
 
 
 def test_generated_alias_uses_the_full_alphabet_and_fixed_length():
-    from o_timeusediary_backend.participant_ids import (
+    from trac_timeuse.participant_ids import (
         PARTICIPANT_ALIAS_ALPHABET,
         PARTICIPANT_ALIAS_LENGTH,
         generate_participant_alias,
@@ -113,7 +113,7 @@ def test_generated_alias_uses_the_full_alphabet_and_fixed_length():
 
 
 def test_generate_unique_alias_avoids_the_reserved_set():
-    from o_timeusediary_backend.participant_ids import (
+    from trac_timeuse.participant_ids import (
         generate_unique_participant_alias,
     )
 
@@ -124,7 +124,7 @@ def test_generate_unique_alias_avoids_the_reserved_set():
 
 
 def test_supplied_ids_are_loose_under_alias_but_strict_under_as_supplied():
-    from o_timeusediary_backend.participant_ids import (
+    from trac_timeuse.participant_ids import (
         PARTICIPANT_ID_POLICY_ALIAS,
         PARTICIPANT_ID_POLICY_AS_SUPPLIED,
         InvalidSuppliedParticipantIdError,
@@ -144,7 +144,7 @@ def test_supplied_ids_are_loose_under_alias_but_strict_under_as_supplied():
 
 
 def test_supplied_ids_reject_controls_and_overlong_values_under_alias():
-    from o_timeusediary_backend.participant_ids import (
+    from trac_timeuse.participant_ids import (
         PARTICIPANT_ID_POLICY_ALIAS,
         InvalidSuppliedParticipantIdError,
         validate_supplied_participant_id,

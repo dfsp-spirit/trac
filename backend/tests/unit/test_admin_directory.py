@@ -1,6 +1,6 @@
 """Tests for the admin overview's "Admin Users" directory."""
 
-from o_timeusediary_backend.admin_directory import build_admin_directory
+from trac_timeuse.admin_directory import build_admin_directory
 
 
 def _directory(**overrides):

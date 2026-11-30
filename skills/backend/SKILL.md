@@ -4,7 +4,7 @@ Use this skill to implement or modify TRAC backend behavior in FastAPI.
 
 ## Use When
 - The request touches API endpoints, dependencies, admin templates, settings, or backend service logic.
-- The request changes files under `backend/src/o_timeusediary_backend/`.
+- The request changes files under `backend/src/trac_timeuse/`.
 
 ## Do Not Use For
 - Frontend rendering/interaction changes.

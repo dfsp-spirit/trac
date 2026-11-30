@@ -11,7 +11,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.security import HTTPBasicCredentials
 
-from o_timeusediary_backend.api_deps.admin_auth import (
+from trac_timeuse.api_deps.admin_auth import (
     ROLE_BACKUP,
     ROLE_SCIENTIST,
     ROLE_SUPER_ADMIN,
@@ -22,7 +22,7 @@ from o_timeusediary_backend.api_deps.admin_auth import (
     require_extraction_identity,
     resolve_admin_identity,
 )
-from o_timeusediary_backend.models import Study
+from trac_timeuse.models import Study
 
 
 BACKUP_USER_JSON = '[{"name": "backup_bot", "password": "pw_backup"}]'

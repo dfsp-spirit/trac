@@ -7,8 +7,8 @@ os.environ.setdefault("TUD_API_ADMIN_PASSWORD", "admin")
 
 import pytest
 
-from o_timeusediary_backend import api
-from o_timeusediary_backend.settings import TUDBackendSettings
+from trac_timeuse import api
+from trac_timeuse.settings import TUDBackendSettings
 
 
 @pytest.mark.asyncio

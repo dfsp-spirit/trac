@@ -16,13 +16,13 @@ from io import BytesIO
 import httpx
 import pytest
 
-from o_timeusediary_backend.formats import (
+from trac_timeuse.formats import (
     ACTIVITIES_SCHEMA_VERSION,
     EXPORT_SCHEMA_VERSION,
     EXPORT_SCHEMA_VERSION_HEADER,
     STUDIES_CONFIG_SCHEMA_VERSION,
 )
-from o_timeusediary_backend.settings import settings
+from trac_timeuse.settings import settings
 
 BASE_SCHEME = os.getenv("TUD_BASE_SCHEME", "http://localhost:3000")
 BASE_URL = f"{BASE_SCHEME}/" + settings.rootpath.strip("/")

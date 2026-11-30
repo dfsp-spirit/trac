@@ -8,9 +8,9 @@ import httpx
 import pytest
 from sqlmodel import Session, select
 
-from o_timeusediary_backend.database import engine
-from o_timeusediary_backend.models import Study
-from o_timeusediary_backend.settings import settings
+from trac_timeuse.database import engine
+from trac_timeuse.models import Study
+from trac_timeuse.settings import settings
 
 BASE_SCHEME = os.getenv("TUD_BASE_SCHEME", "http://localhost:3000")
 BASE_URL = f"{BASE_SCHEME}/" + settings.rootpath.strip("/")

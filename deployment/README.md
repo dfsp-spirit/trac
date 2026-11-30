@@ -14,7 +14,7 @@ configuration to be included from a package.
 |---|---|
 | `gunicorn_conf.py` | Production backend configuration (workers, timeouts, recycling). |
 | `gunicorn_conf.dev.py` | The same for local development, with `--reload`. |
-| `timeusediary_backend.service.template` | systemd unit for the backend, already hardened. |
+| `trac_timeuse.service.template` | systemd unit for the backend, already hardened. |
 | `nginx/trac-http.conf.example` | `http {}` scope: upstream, rate-limit zones, TLS policy, gzip, logging. |
 | `nginx/trac-site.conf.example` | The `server` blocks: TLS, the app, the API, security headers. |
 
@@ -101,11 +101,11 @@ and unrecoverable if lost), `TUD_EXTERNAL_TASK_HMAC_SECRETS`.
 Install the unit and start it:
 
 ```bash
-sudo cp deployment/timeusediary_backend.service.template \
-        /etc/systemd/system/timeusediary_backend.service
+sudo cp deployment/trac_timeuse.service.template \
+        /etc/systemd/system/trac_timeuse.service
 sudo systemctl daemon-reload
-sudo systemctl enable --now timeusediary_backend
-sudo systemctl status timeusediary_backend
+sudo systemctl enable --now trac_timeuse
+sudo systemctl status trac_timeuse
 ```
 
 The unit expects the checkout at `/opt/tud-backend` and the venv inside it.
@@ -275,7 +275,7 @@ cd /opt/tud-backend
 sudo -u tuduser git fetch && sudo -u tuduser git checkout <tag>
 cd backend && sudo -u tuduser uv sync --no-dev
 sudo -u tuduser .venv/bin/tud db upgrade
-sudo systemctl restart timeusediary_backend
+sudo systemctl restart trac_timeuse
 sudo cp -r ../frontend/src/. /var/www/trac/report/     # frontend, if changed
 ```
 

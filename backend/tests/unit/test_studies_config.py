@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from o_timeusediary_backend.parsers.studies_config import (
+from trac_timeuse.parsers.studies_config import (
     CfgFileStudies,
     load_studies_config,
 )

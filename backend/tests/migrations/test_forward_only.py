@@ -281,7 +281,7 @@ def test_pre_alembic_database_can_be_adopted(scratch_database):
 
     from sqlmodel import SQLModel
 
-    import o_timeusediary_backend.models  # noqa: F401 - registers the tables
+    import trac_timeuse.models  # noqa: F401 - registers the tables
 
     SQLModel.metadata.create_all(scratch_database.engine)
 

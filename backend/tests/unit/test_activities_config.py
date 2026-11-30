@@ -4,8 +4,8 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from o_timeusediary_backend.formats import ACTIVITIES_SCHEMA_VERSION
-from o_timeusediary_backend.parsers.activities_config import (
+from trac_timeuse.formats import ACTIVITIES_SCHEMA_VERSION
+from trac_timeuse.parsers.activities_config import (
     ActivitiesConfig,
     get_activity_codes_by_timeline,
     get_activity_codes_set,

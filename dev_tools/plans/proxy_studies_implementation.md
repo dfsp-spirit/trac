@@ -18,7 +18,7 @@ The answer to "build the rest unencrypted and add the layer later" is **no**, an
 
 **Why not guess the KI's format.** The one genuinely unknown piece is the *incoming file* format, which is theirs. That is a single function behind a version prefix.
 
-**What we build now** — [`encrypted_fields.py`](../../backend/src/o_timeusediary_backend/encrypted_fields.py):
+**What we build now** — [`encrypted_fields.py`](../../backend/src/trac_timeuse/encrypted_fields.py):
 
 ```
 KEY_ENV = "TUD_FIELD_ENCRYPTION_KEYS"      # comma-separated, first encrypts, all decrypt
@@ -42,7 +42,7 @@ mask(value) / is_encrypted_field(name)
 **Files:** `encrypted_fields.py` (new), `settings.py`, `.env.example`, `pyproject.toml`, `tests/unit/test_encrypted_fields.py` (new).
 
 - Add `cryptography` via `uv add cryptography`.
-- `settings.field_encryption_keys: list[bytes]` parsed like `external_task_hmac_secrets` (property, read from the environment), plus a `settings.validate_field_encryption_keys()` called from the `lifespan` in [api.py](../../backend/src/o_timeusediary_backend/api.py), next to `validate_auth_configuration()` — that is the existing fail-fast-at-startup pattern, and it keeps startup DB-free.
+- `settings.field_encryption_keys: list[bytes]` parsed like `external_task_hmac_secrets` (property, read from the environment), plus a `settings.validate_field_encryption_keys()` called from the `lifespan` in [api.py](../../backend/src/trac_timeuse/api.py), next to `validate_auth_configuration()` — that is the existing fail-fast-at-startup pattern, and it keeps startup DB-free.
 - `encrypt_text` / `decrypt_text` / `mask` / `is_encrypted_field` / `decode_incoming` / `probe`, plus `DecryptionError` and `EncryptionConfigError`.
 - `decrypt_text` never includes the token or the plaintext in its message; the caller adds `participant_id` context.
 
@@ -264,7 +264,7 @@ The FK is self-referential, so the migration adds the column first and `create_f
 | `GET /api/admin/export/studies-runtime-config` | `report_mode` + families (ciphertext) |
 | `GET /api/admin/diagnostics/encryption` | new (Phase H) |
 
-Adding columns to exports is additive, so `EXPORT_SCHEMA_VERSION` stays `1` ([formats.py](../../backend/src/o_timeusediary_backend/formats.py): a format that only gains optional fields does not need a bump).
+Adding columns to exports is additive, so `EXPORT_SCHEMA_VERSION` stays `1` ([formats.py](../../backend/src/trac_timeuse/formats.py): a format that only gains optional fields does not need a bump).
 
 ---
 

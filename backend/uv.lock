@@ -509,7 +509,7 @@ wheels = [
 ]
 
 [[package]]
-name = "o-timeusediary-backend"
+name = "trac-timeuse"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },

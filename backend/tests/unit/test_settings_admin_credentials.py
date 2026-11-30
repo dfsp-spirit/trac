@@ -1,6 +1,6 @@
 import pytest
 
-from o_timeusediary_backend.settings import TUDBackendSettings
+from trac_timeuse.settings import TUDBackendSettings
 
 
 def test_admin_single_value_fallback(monkeypatch):

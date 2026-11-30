@@ -2,7 +2,7 @@
 
 import pytest
 
-from o_timeusediary_backend.study_names import (
+from trac_timeuse.study_names import (
     STUDY_NAME_SHORT_MAX_LENGTH,
     InvalidStudyNameShortError,
     is_valid_study_name_short,

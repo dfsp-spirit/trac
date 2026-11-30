@@ -9,8 +9,8 @@ participant export ships as ``client_info_json``.
 import json
 from datetime import datetime, timezone
 
-from o_timeusediary_backend.api import _client_info_export_columns
-from o_timeusediary_backend.models import StudyParticipant
+from trac_timeuse.api import _client_info_export_columns
+from trac_timeuse.models import StudyParticipant
 
 
 CAPTURED_AT = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)

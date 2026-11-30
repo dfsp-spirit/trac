@@ -1,6 +1,6 @@
 """File format schema versions.
 
-Three format families are versioned (see ``o_timeusediary_backend/formats.py``):
+Three format families are versioned (see ``trac_timeuse/formats.py``):
 ``studies_config``, the activities file, and the admin data exports. These tests
 pin the reading policy that all three share:
 
@@ -14,7 +14,7 @@ pin the reading policy that all three share:
 import pytest
 from pydantic import ValidationError
 
-from o_timeusediary_backend.formats import (
+from trac_timeuse.formats import (
     ACTIVITIES_SCHEMA_VERSION,
     EXPORT_SCHEMA_VERSION,
     STUDIES_CONFIG_SCHEMA_VERSION,
@@ -23,8 +23,8 @@ from o_timeusediary_backend.formats import (
     ensure_supported_schema_version,
     read_schema_version,
 )
-from o_timeusediary_backend.parsers.activities_config import ActivitiesConfig
-from o_timeusediary_backend.parsers.studies_config import CfgFileStudies
+from trac_timeuse.parsers.activities_config import ActivitiesConfig
+from trac_timeuse.parsers.studies_config import CfgFileStudies
 
 
 def _minimal_study() -> dict:

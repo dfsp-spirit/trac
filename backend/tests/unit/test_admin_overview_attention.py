@@ -13,8 +13,8 @@ from types import SimpleNamespace
 os.environ.setdefault("TUD_DATABASE_URL", "sqlite:///:memory:")
 os.environ.setdefault("TUD_ALLOWED_ORIGINS", '["http://localhost:3000"]')
 
-from o_timeusediary_backend import api
-from o_timeusediary_backend.encrypted_fields import EncryptionConfigError
+from trac_timeuse import api
+from trac_timeuse.encrypted_fields import EncryptionConfigError
 
 
 def _study(report_mode: str) -> SimpleNamespace:

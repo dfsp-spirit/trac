@@ -22,7 +22,7 @@ export const SOURCE = fileURLToPath(
 );
 export const TARGET = fileURLToPath(
   new URL(
-    '../../backend/src/o_timeusediary_backend/static/tokens.css',
+    '../../backend/src/trac_timeuse/static/tokens.css',
     import.meta.url
   )
 );

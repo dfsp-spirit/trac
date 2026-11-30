@@ -2,7 +2,7 @@
 
 import pytest
 
-from o_timeusediary_backend.tabular_files import (
+from trac_timeuse.tabular_files import (
     DelimitedUploadError,
     find_header,
     parse_delimited_upload,

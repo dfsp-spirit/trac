@@ -10,8 +10,8 @@ os.environ.setdefault("TUD_ALLOWED_ORIGINS", '["http://localhost:3000"]')
 os.environ.setdefault("TUD_API_ADMIN_USERNAME", "admin")
 os.environ.setdefault("TUD_API_ADMIN_PASSWORD", "admin")
 
-from o_timeusediary_backend import cli
-from o_timeusediary_backend.models import (
+from trac_timeuse import cli
+from trac_timeuse.models import (
     REPORT_MODE_PROXY,
     REPORT_MODE_SELF,
     Activity,

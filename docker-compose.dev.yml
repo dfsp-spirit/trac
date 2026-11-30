@@ -21,7 +21,7 @@ services:
     command: >-
       sh -lc "uv sync --dev &&
       uv run gunicorn --reload -c /workspace/dev_tools/docker/gunicorn_conf.docker.py
-      o_timeusediary_backend.api:app"
+      trac_timeuse.api:app"
     depends_on:
       db:
         condition: service_healthy
