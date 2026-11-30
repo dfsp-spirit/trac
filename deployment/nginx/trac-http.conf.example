@@ -1,0 +1,106 @@
+# TRAC -- http{} level settings for a production deployment
+#
+# This file carries everything nginx only accepts at http{} scope: the upstream
+# that points at gunicorn, the rate-limit zones, TLS policy and compression.
+# `trac-site.conf.example` (the server blocks) refers to the names defined here.
+#
+# Install it where your nginx includes http-level fragments, for example:
+#
+#     /etc/nginx/conf.d/trac-http.conf
+#
+# and put `trac-site.conf.example` into `/etc/nginx/sites-available/trac` with a
+# symlink in `sites-enabled/`. See deployment/README.md for the full runbook.
+#
+# Path spelling: URLs use `/tud_backend/` (underscore), which is what every
+# config in this repository and the README use. Do not mix the two spellings; a
+# mismatch shows up as 404s from the app rather than as an nginx error.
+
+upstream tud_backend {
+    # gunicorn binds 127.0.0.1:8000 (deployment/gunicorn_conf.py). Change both
+    # together or neither.
+    server 127.0.0.1:8000;
+    # Keep connections to gunicorn open between requests. Without this nginx
+    # opens a new TCP connection per API call, which shows up as TIME_WAIT
+    # pressure on a busy study day.
+    keepalive 16;
+}
+
+##
+# Rate limiting
+#
+# Both zones key on $binary_remote_addr, i.e. the address nginx sees. Two
+# consequences worth knowing before tuning the numbers:
+#
+#  * Behind a WAF, a load balancer or a CDN, every participant shares that
+#    address and the zone measures the whole site, not one person. Configure
+#    `real_ip` in the server block, or these limits have the wrong shape.
+#  * Participants share addresses without any proxy as well: a classroom, a
+#    family WLAN, a workplace network. A first page load is about 115 requests,
+#    so ten participants behind one NAT are ~1,150 requests from one address.
+#    The bursts below are sized for a handful of people per address and are
+#    explained where they are applied.
+##
+
+# Static participant app: cheap, cacheable files.
+limit_req_zone $binary_remote_addr zone=trac_static:20m rate=80r/s;
+# API: the diary autosaves and the admin pages poll, so one participant stays
+# far below this; a script that scrapes the API does not.
+limit_req_zone $binary_remote_addr zone=trac_api:20m rate=50r/s;
+
+##
+# TLS policy
+##
+#
+# TLS 1.0 and 1.1 are deprecated (RFC 8996) and no supported browser needs them.
+# Certbot's `options-ssl-nginx.conf` sets protocols at server scope and would
+# override this anyway; declaring them here keeps the intent explicit even if
+# that include changes.
+ssl_protocols TLSv1.2 TLSv1.3;
+ssl_prefer_server_ciphers off;
+ssl_session_cache shared:SSL:10m;
+ssl_session_timeout 1d;
+ssl_session_tickets off;
+
+##
+# Compression
+##
+#
+# `gzip on` alone compresses only text/html. The participant app is ~100 ES
+# modules plus CSS and locale JSON, so without these types compression does
+# nothing for the part that matters.
+gzip on;
+gzip_vary on;
+gzip_proxied any;
+gzip_comp_level 6;
+gzip_min_length 512;
+gzip_types
+    text/plain
+    text/css
+    text/xml
+    application/javascript
+    application/json
+    application/xml
+    application/xml+rss
+    image/svg+xml;
+
+##
+# Logging
+##
+#
+# `rt` is total request time, `urt` is time to first byte from upstream. Keeping
+# both makes "the app is slow" and "the server is slow" distinguishable without
+# having to reproduce the problem.
+log_format trac '$remote_addr - $remote_user [$time_local] "$request" '
+                '$status $body_bytes_sent "$http_referer" "$http_user_agent" '
+                'rt=$request_time urt=$upstream_response_time';
+
+##
+# Misc
+##
+server_tokens off;          # do not advertise the nginx version
+charset utf-8;              # German and Swedish texts; the HTML declares it too
+client_max_body_size 10m;   # study/roster imports are POST bodies; nginx defaults to 1m
+client_body_timeout 30s;
+client_header_timeout 15s;
+keepalive_timeout 65s;
+reset_timedout_connection on;

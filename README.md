@@ -27,7 +27,7 @@ All guides are plain Markdown in this repository, and the same pages are publish
 
 | You want to | Read |
 |---|---|
-| **Deploy TRAC** (database, backend, web server, TLS) | [Installation Instructions](#installation-instructions) below |
+| **Deploy TRAC** (database, backend, web server, TLS) | [Installation Instructions](#installation-instructions) below, then the operations runbook in [deployment/README.md](deployment/README.md) |
 | **Design a study** (`studies_config.json`, activities, day labels, external tasks, proxy studies) | [How to Create a Study](README_CREATE_STUDY.md) |
 | **Harden and tune a deployment** (TLS, CORS, compression, caching, rate limits) | [Security](#security) and [Delivery settings](#delivery-settings-compression-http2-caching-rate-limits) below |
 | **Extract collected data into another system** | [Backup and extraction API](docs/backup-api.md) |
@@ -276,6 +276,12 @@ In a typical production setup a single web server (or reverse proxy) handles all
 
 Make sure the proxy passes the correct `X-Forwarded-*` headers so that the backend can construct correct URLs, and configure `TUD_ROOTPATH` and `TUD_ALLOWED_ORIGINS` accordingly.
 
+A complete nginx configuration — TLS, security headers, compression, caching,
+rate limits and a path whitelist — ships in [`deployment/nginx/`](deployment/nginx/),
+together with a systemd unit and an operations runbook in
+[deployment/README.md](deployment/README.md). Start there rather than from an
+empty file; the subsections below explain the settings it contains.
+
 #### Serving the participant frontend
 
 The app is a directory of static files: **copy it, do not build it.** There is no
@@ -339,39 +345,44 @@ delivery time, so three server settings decide how good that price is:
   participants who open the diary more than once, and easy to get wrong — see
   below.
 
-Concretely, the details that decide whether one of these settings does anything:
+**A complete, production-ready nginx configuration ships with this repository**
+in [`deployment/nginx/`](deployment/nginx/) — TLS, compression, caching, rate
+limits, security headers and a whitelist of the only paths that exist. Copy it
+rather than assembling the directives by hand, and read
+[deployment/README.md](deployment/README.md) for the surrounding runbook
+(systemd, the environment file, certbot, verification and updates). The rest of
+this section explains what those settings are for.
+
+Three details decide whether a setting does anything at all:
 
 - `gzip on;` compresses only `text/html` until you add the types, so the
-  application's JavaScript and CSS stay uncompressed:
-  `gzip_types text/css application/javascript application/json;` (plus
-  `gzip_vary on;` if a cache sits in front). Stock nginx has no brotli module, so
-  treat gzip as the realistic option. Caddy (`encode gzip`) and the Apache
-  `deflate` defaults on Debian/Ubuntu usually already cover these types; nginx is
-  the one that silently stops at HTML.
+  application's JavaScript and CSS stay uncompressed. The shipped config has
+  them; if you write your own, the trap is forgetting them. Caddy
+  (`encode gzip`) and the Apache `deflate` defaults on Debian/Ubuntu usually
+  already cover these types.
 - `http2 on;` requires nginx 1.25.1 or newer. On older versions — including the
   1.24 that Ubuntu 24.04 ships — append it to the TLS `listen` line instead:
   `listen 443 ssl http2;`. Where both forms work, prefer `http2 on;`, because
   `certbot --nginx` rewrites `listen` lines and would drop the appended flag.
 - **Caching:** do not serve the frontend with `Cache-Control: no-store`. The
-  example configurations in this repository set
-  `no-cache, no-store, must-revalidate` because they are development servers that
-  must show every edit immediately; copying that line into production makes every
-  page load of every visit re-download the entire app. Because file names are not
-  content-hashed, the safe production value is `no-cache` (the browser
-  revalidates, nginx answers `304 Not Modified` with an empty body once `ETag`
-  matches), or a short `max-age` if you would rather trade a stale-file window
-  after a redeploy for fewer revalidations.
+  development configurations in this repository set that because they must show
+  every edit immediately; copying it into production makes every page load of
+  every visit re-download the entire app. Because file names are not
+  content-hashed, the production value is `no-cache` (the browser revalidates,
+  nginx answers `304 Not Modified` with an empty body once `ETag` matches), or a
+  short `max-age` if you would rather trade a stale-file window after a redeploy
+  for fewer revalidations.
 
 A first visit issues roughly 115 requests: about a hundred ES modules, fourteen
 stylesheets, one locale file. Serving that is trivial for any web server. It only
 matters if you throttle request rate — a WAF or CDN rule at the edge, or nginx
-`limit_req` — so make sure a burst of that size from one client is allowed for
-paths under the frontend. If you do not rate-limit static assets, there is
-nothing to do here.
+`limit_req` — so make sure a burst of that size is allowed for paths under the
+frontend. Note that the limit is per address, and participants share addresses
+in a classroom or a family network; the shipped config explains the arithmetic.
 
 None of these settings changes what the app does, so none of them shows up in the
 tests: verify them against the deployed host, where `<frontend-url>` is the URL
-the participants use:
+the participants use.
 
 ```sh
 curl -sI -H 'Accept-Encoding: gzip' <frontend-url>/js/main.js | grep -i content-encoding
@@ -517,8 +528,8 @@ Because TRAC collects research data from study participants over the internet, y
 - **Use HTTPS** for all traffic. Never run the app over plain HTTP in production.
 - **Set strong, unique passwords** for the database user and the admin interface.
 - **Restrict `TUD_ALLOWED_ORIGINS`** to only the exact origin(s) from which the frontend is served.
-- **Protect the admin interface** — it is served at `<TUD_ROOTPATH>/admin/`. Make sure the admin password is strong and that it is only transmitted over HTTPS.
-- Follow general web-server hardening best practices (secure headers, rate limiting, firewall rules, etc.) appropriate for your server software and environment.
+- **Protect the admin interface** — it is served at `<TUD_ROOTPATH>/admin/`. Make sure the admin password is strong and that it is only transmitted over HTTPS. The shipped nginx template rate-limits it, but on a publicly reachable host also add an IP allow-list or proxy-level authentication in front of it (see [deployment/README.md](deployment/README.md)).
+- **Use the shipped web-server configuration** as the starting point: it sets HTTPS-only TLS policy, `X-Content-Type-Options`, frame and referrer policies, a strict `Content-Security-Policy` for the participant app, `X-Robots-Tag: noindex`, and rate limits that answer `429` instead of `503`. Beyond that, follow your institution's hardening rules for firewall and host configuration.
 
 
 ## Author, License and Citing

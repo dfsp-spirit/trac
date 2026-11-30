@@ -1,0 +1,258 @@
+# Deploying TRAC on a Linux server
+
+This is the operator runbook. It assumes a single Debian/Ubuntu-style host that
+runs PostgreSQL, the Python backend under systemd, and nginx as the only public
+listener. The goal is a deployment an institute's operations team can reason
+about, not the most sophisticated possible architecture.
+
+Everything here is copy-and-adapt. The two nginx files are templates, not
+configuration to be included from a package.
+
+## What is in this directory
+
+| File | Purpose |
+|---|---|
+| `gunicorn_conf.py` | Production backend configuration (workers, timeouts, recycling). |
+| `gunicorn_conf.dev.py` | The same for local development, with `--reload`. |
+| `timeusediary_backend.service.template` | systemd unit for the backend, already hardened. |
+| `nginx/trac-http.conf.example` | `http {}` scope: upstream, rate-limit zones, TLS policy, gzip, logging. |
+| `nginx/trac-site.conf.example` | The `server` blocks: TLS, the app, the API, security headers. |
+
+## Layout used below
+
+```
+/opt/tud-backend/            backend checkout + .venv, owned by tuduser
+/var/www/trac/report/        the participant app (frontend/src copied here)
+/etc/nginx/conf.d/trac-http.conf
+/etc/nginx/sites-available/trac -> sites-enabled/trac
+/etc/trac/trac.env           environment file, mode 0600
+```
+
+The URL layout is:
+
+| URL | Serves |
+|---|---|
+| `https://<host>/report/` | participant app (static files) |
+| `https://<host>/tud_backend/api/…` | REST API |
+| `https://<host>/tud_backend/admin` | admin portal |
+| `https://<host>/tud_backend/docs` | generated API reference |
+
+`/tud_backend/` (underscore) is the path every config and document in this
+repository uses. `TUD_ROOTPATH` must be exactly that prefix, and `proxy_pass`
+must not have a trailing slash, because the prefix has to reach FastAPI
+unchanged. If you prefer a hyphen, change it in all three places at once.
+
+## 1. System packages
+
+```bash
+sudo apt install nginx postgresql python3-venv
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+## 2. Database
+
+Create a role and a database. Give the role no `CREATEDB` and no superuser
+rights:
+
+```bash
+sudo -u postgres psql -c "CREATE ROLE tuduser LOGIN PASSWORD '<strong-password>';"
+sudo -u postgres psql -c "CREATE DATABASE timeusediary_db OWNER tuduser;"
+```
+
+Schema migrations are **not** run at startup. Run them explicitly, and again for
+every release that ships a migration:
+
+```bash
+cd /opt/tud-backend && sudo -u tuduser .venv/bin/tud db upgrade
+```
+
+## 3. Backend
+
+```bash
+sudo useradd --system --home /opt/tud-backend --shell /usr/sbin/nologin tuduser
+sudo mkdir -p /opt/tud-backend && sudo chown tuduser: /opt/tud-backend
+sudo -u tuduser git clone <repository> /opt/tud-backend
+cd /opt/tud-backend/backend && sudo -u tuduser uv sync --no-dev
+```
+
+Configuration lives in an environment file, not in the checkout:
+
+```bash
+sudo install -d -m 750 -o root -g tuduser /etc/trac
+sudo install -m 640 -o root -g tuduser backend/.env.example /etc/trac/trac.env
+sudo editor /etc/trac/trac.env      # see the list below
+```
+
+Set at least:
+
+- `TUD_DATABASE_URL` — the only database setting the backend reads.
+- `TUD_ALLOWED_ORIGINS` — a JSON list, and exactly the origin(s) the app is
+  served from.
+- `TUD_ROOTPATH=/tud_backend`
+- `TUD_FRONTEND_URL=https://<host>/report/` — used for redirects, invitation
+  links and external-task returns, so it must be the URL a participant can open.
+- `TUD_API_ADMIN_USERNAME` / `TUD_API_ADMIN_PASSWORD` — strong, unique.
+- `TUD_IMPRINT_URL` / `TUD_PRIVACY_URL` — the deployment's legal pages.
+
+Optional, and only if the deployment uses them: `TUD_API_SCIENTISTS`,
+`TUD_API_BACKUP_USERS`, `TUD_FIELD_ENCRYPTION_KEYS` (required for proxy studies,
+and unrecoverable if lost), `TUD_EXTERNAL_TASK_HMAC_SECRETS`.
+
+Install the unit and start it:
+
+```bash
+sudo cp deployment/timeusediary_backend.service.template \
+        /etc/systemd/system/timeusediary_backend.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now timeusediary_backend
+sudo systemctl status timeusediary_backend
+```
+
+The unit expects the checkout at `/opt/tud-backend` and the venv inside it.
+Point its `EnvironmentFile` at `/etc/trac/trac.env` if you moved the environment
+out of the checkout.
+
+### Worker count and database connections
+
+`gunicorn_conf.py` runs up to 8 workers. Each worker owns its own connection
+pool, so the number of connections the database must accept is
+`workers × (TUD_DB_POOL_SIZE + TUD_DB_MAX_OVERFLOW)`. The defaults (5 + 2) put
+the ceiling at 56, which fits PostgreSQL's default `max_connections = 100`.
+If you raise either value, raise `max_connections` accordingly, or a busy day
+will show up as intermittent 500s instead of a clear error.
+
+## 4. Frontend
+
+There is no build step: the participant app is a directory of static files.
+
+```bash
+sudo install -d -o root -g root /var/www/trac/report
+sudo cp -r frontend/src/. /var/www/trac/report/
+sudo install -m 644 <your-production-config.js> /var/www/trac/report/js/config.js
+```
+
+`js/config.js` is per deployment: `apiBaseUrl` must be the API as the browser
+sees it (`/tud_backend/api`, no trailing slash). Keep your production copy
+outside the checkout, because the development scripts overwrite that file.
+
+## 5. nginx
+
+```bash
+sudo cp deployment/nginx/trac-http.conf.example /etc/nginx/conf.d/trac-http.conf
+sudo cp deployment/nginx/trac-site.conf.example /etc/nginx/sites-available/trac
+sudo ln -s /etc/nginx/sites-available/trac /etc/nginx/sites-enabled/trac
+sudo editor /etc/nginx/sites-available/trac     # replace every example.org
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+TLS certificates, after the DNS name resolves:
+
+```bash
+sudo apt install certbot python3-certbot-nginx
+sudo certbot --nginx -d <host>
+```
+
+Certbot rewrites the `listen` lines; review them afterwards. On nginx 1.25.1 or
+newer prefer `listen 443 ssl;` plus `http2 on;`, because the flag on the listen
+line can be dropped by a rewrite.
+
+### What the template already does, and why
+
+- **Whitelist routing.** Only `/report/` and `/tud_backend/` are mapped; every
+  other path is a 403, so dotfiles and stray files are unreachable by default.
+- **No SPA fallback.** The app routes in `#/…`, so a missing asset is a real
+  404 rather than a second copy of the app.
+- **Production caching.** `Cache-Control: no-cache` plus ETag: a repeat visit
+  revalidates and gets `304 Not Modified` instead of re-downloading ~150 KB.
+  Do not copy a development server's `no-store` here.
+- **Compression and HTTP/2** on text assets, which is what makes the
+  module-per-file frontend tolerable on a mobile connection.
+- **Rate limiting with 429**, not 503, and generous bursts. Sizing: a first
+  page load is ~115 requests, so the static burst of 400 covers about three
+  people behind one address. A classroom with ten participants on one NAT
+  arrives as ~1,150 requests - raise the burst for that kind of study, or
+  remove the limit from `/report/`.
+- **Security headers**, including a strict `Content-Security-Policy` for the
+  participant app, which needs no inline script or style.
+- **`X-Robots-Tag: noindex`.** Study links are invitations; they should not end
+  up in a search index.
+- **`proxy_read_timeout 130s`**, just above gunicorn's own 120 s, so a slow
+  export fails with the app's message rather than a bare nginx 504.
+
+### Deliberately not enabled
+
+- **HSTS** is commented out. It is a one-way switch that browsers remember for a
+  year; enable it after HTTPS is confirmed working, and only add
+  `includeSubDomains` if every subdomain is HTTPS.
+- **`real_ip`** is commented out. Without it, a CDN or load balancer in front
+  makes all participants share one address in the rate-limit zones.
+
+### Admin portal and API docs
+
+`/tud_backend/admin` is protected only by the app's HTTP Basic Auth, and
+`/tud_backend/docs` is not protected at all. The template rate-limits both, but
+on a publically reachable host you should add one more layer outside this file:
+
+- an IP allow-list (`allow` / `deny` in the admin location),
+- client-certificate or proxy-level authentication, or
+- nginx `auth_basic` in front of `/tud_backend/admin` and `/tud_backend/docs`.
+
+The admin portal also cannot take a strict CSP yet, because its templates use
+inline `<script>` and `onclick` handlers; it gets `'unsafe-inline'` until that is
+cleaned up. The generated API docs load Swagger UI from a CDN, which is why the
+`/tud_backend/` location carries no CSP. If you do not need interactive docs in
+production, disable them and tighten that location.
+
+## 6. Verify
+
+Run these against the deployed host. Each answers a question that cannot be
+answered from the repository.
+
+```bash
+# The app, its compression and its cache policy
+curl -sI -H 'Accept-Encoding: gzip' https://<host>/report/js/main.js | grep -iE 'content-encoding|cache-control|etag'
+curl -sI https://<host>/report/js/nonexistent.js | head -1        # 404, not 200
+# HTTP/2, and a revalidation that must be a 304
+curl -so /dev/null -w '%{http_version}\n' https://<host>/report/index.html
+ETAG=$(curl -sI https://<host>/report/js/main.js | awk -F': ' 'tolower($1)=="etag"{print $2}' | tr -d '\r')
+curl -so /dev/null -w '%{http_code}\n' -H "If-None-Match: $ETAG" https://<host>/report/js/main.js
+# The API is reachable and the prefix is preserved
+curl -s https://<host>/tud_backend/api/health
+```
+
+The frontend's own deployment check does the rest, including that the app finds
+its locale files where it is mounted:
+
+```bash
+cd frontend && PLAYWRIGHT_BASE_URL=https://<host>/report/ npx playwright test tests/e2e/deployment.spec.js
+```
+
+## 7. Backups
+
+Take a `pg_dump` before every release that ships a migration. Migrations are
+forward-only and additive from the 1.0 baseline on, so a rollback means
+redeploying the previous release, which only works while the schema stayed
+additive - or restoring a database backup.
+
+## 8. Updating a deployment
+
+```bash
+cd /opt/tud-backend
+sudo -u tuduser git fetch && sudo -u tuduser git checkout <tag>
+cd backend && sudo -u tuduser uv sync --no-dev
+sudo -u tuduser .venv/bin/tud db upgrade
+sudo systemctl restart timeusediary_backend
+sudo cp -r ../frontend/src/. /var/www/trac/report/     # frontend, if changed
+```
+
+The browser revalidates every file, so a participant with an open tab picks up
+the new version on the next page load; there is no service-worker cache to
+invalidate.
+
+## A note on other web servers
+
+These templates are nginx because that is what the development and CI setups
+use. Apache and Caddy can serve TRAC just as well; the equivalent settings are
+`deflate`/`encode` for compression, `LimitRequestBody` for request size, and the
+same security headers. If your operations team prefers something else, translate
+this file rather than fighting the templates.

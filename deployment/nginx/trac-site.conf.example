@@ -1,0 +1,199 @@
+# TRAC -- server blocks for a production deployment (nginx)
+#
+# Companion to `trac-http.conf.example`, which defines the upstream, the
+# rate-limit zones and the TLS/gzip policy. Install this file as
+# `/etc/nginx/sites-available/trac` and symlink it into `sites-enabled/`.
+# See deployment/README.md for the whole runbook, including certbot.
+#
+# Replace every `example.org` below with your host name - it occurs in the two
+# server_name lines and in the two certificate paths.
+#
+# `add_header` REPLACES every inherited header instead of adding to the list, so
+# each location that sets one repeats the full set. That is why the security
+# headers appear more than once; it is not redundant.
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name example.org;
+
+    # Keep ACME reachable over plain HTTP; everything else goes to HTTPS.
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    # Ubuntu 24.04 ships nginx 1.24, which needs the flag on the listen line.
+    # On nginx >= 1.25.1 prefer `listen 443 ssl;` plus `http2 on;`, because
+    # `certbot --nginx` rewrites listen lines and would drop the flag.
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name example.org;
+
+    # The participant app is `frontend/src/` copied here - no build step.
+    root /var/www/trac;
+    index index.html;
+
+    ssl_certificate     /etc/letsencrypt/live/example.org/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/example.org/privkey.pem;
+    # Certbot writes both files; keeping the include means its renewals keep
+    # working without touching this file again.
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+
+    access_log /var/log/nginx/trac-access.log trac;
+    error_log  /var/log/nginx/trac-error.log warn;
+
+    # Send rejected requests to a distinct file/level so a mis-sized burst is
+    # visible instead of being buried in the access log.
+    limit_req_log_level warn;
+    limit_req_status 429;
+
+    # --- Behind a WAF / load balancer / CDN -------------------------------
+    # Uncomment and set the addresses of *your* proxy tier. Without this the
+    # rate-limit zones see the proxy's address, not the participant's.
+    #
+    # set_real_ip_from 10.0.0.0/8;
+    # real_ip_header X-Forwarded-For;
+    # real_ip_recursive on;
+
+    # --- HSTS -------------------------------------------------------------
+    # Enable only after HTTPS is confirmed working on this host, and be aware
+    # that browsers remember it for a year even if you later switch back to
+    # HTTP. Do not add `includeSubDomains` unless every subdomain is HTTPS.
+    #
+    # add_header Strict-Transport-Security "max-age=31536000" always;
+
+    # --- The participant app ---------------------------------------------
+    # `root` above, so the app must be at <root>/report/ - with the path from
+    # the runbook that is /var/www/trac/report/. `alias` works on nginx 1.24 as
+    # well (tested), if you would rather point at a directory directly.
+    location /report/ {
+
+        # The app routes in `#/...`, so every file it needs exists. A
+        # fallback to index.html would hide a missing asset as a second copy
+        # of the app.
+        try_files $uri $uri/ =404;
+
+        # About 115 requests for a first visit. 400 leaves room for three
+        # people behind one address (a household, a seminar room). Lower it
+        # for a strictly individual study, raise it for classrooms: ten
+        # participants on one NAT arrive as ~1,150 requests.
+        limit_req zone=trac_static burst=400 nodelay;
+
+        # Production caching. Filenames carry no content hash, so the browser
+        # must revalidate: `no-cache` plus nginx's default ETag/Last-Modified
+        # turns a repeat visit into 304s with empty bodies instead of a
+        # re-download of the whole app. Never use `no-store` here - that is a
+        # test-server setting and defeats both the cache and gzip.
+        add_header Cache-Control "no-cache" always;
+
+        # Study links are invitations, not a public site: keep them out of
+        # search engines. Remove only if you intend to publish a listing.
+        add_header X-Robots-Tag "noindex, nofollow" always;
+
+        # Security headers. `add_header` resets inherited headers, so this
+        # block is repeated in the other locations below.
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header Referrer-Policy "same-origin" always;
+        add_header X-XSS-Protection "0" always;
+
+        # The participant app needs no inline script, no inline style, no
+        # eval and no third-party origin - verified against frontend/src, so
+        # this can be strict. `connect-src 'self'` assumes the recommended
+        # same-origin proxy (/tud_backend/api). If you deploy the API on
+        # another origin, add that origin here instead.
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'; object-src 'none'" always;
+    }
+
+    # Matches before `/tud_backend/` (longest prefix wins).
+    location /tud_backend/admin {
+        # The admin portal is server-rendered Jinja with inline <script> blocks
+        # and inline onclick handlers, so a strict policy is not possible yet.
+        # Until that is cleaned up this is the honest maximum - the portal can
+        # read every study, so it is the most valuable XSS target on the host.
+        # Restrict access outside this file if you can (see deployment/README).
+        limit_req zone=trac_api burst=30 nodelay;
+
+        proxy_pass http://tud_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        add_header Cache-Control "no-store" always;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header Referrer-Policy "same-origin" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'; object-src 'none'" always;
+    }
+
+    # --- The API ----------------------------------------------------------
+    # No Content-Security-Policy here on purpose: this prefix also serves the
+    # generated API documentation (`/tud_backend/docs`), whose Swagger UI loads
+    # its CSS and JS from a CDN, so `default-src 'self'` would render a blank
+    # page. If you do not need the interactive docs in production, gate or
+    # disable them and add a strict policy here as well.
+    location /tud_backend/ {
+        # A single participant's diary makes a handful of calls per minute; a
+        # poll target and the autosave stay well under this. Raise the burst
+        # for a classroom: 30 participants behind one address is 30 clients
+        # sharing one zone.
+        limit_req zone=trac_api burst=100 nodelay;
+
+        # No trailing slash: the app is mounted at TUD_ROOTPATH=/tud_backend,
+        # so the prefix must reach FastAPI unchanged. `proxy_pass ... /` would
+        # strip it and every route would 404.
+        proxy_pass http://tud_backend;
+
+        # Keep-alive to the upstream (see the upstream block).
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        # gunicorn's own timeout is 120 s (deployment/gunicorn_conf.py). Give
+        # nginx more so a slow export fails with the app's message instead of
+        # a bare nginx 504.
+        proxy_connect_timeout 10s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 130s;
+
+        # API responses are per-participant and must not be cached anywhere.
+        proxy_buffering off;
+        proxy_cache off;
+
+        add_header Cache-Control "no-store" always;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header Referrer-Policy "same-origin" always;
+    }
+
+    # Browsers request this at the site root regardless of where the app is
+    # mounted. Serving it keeps a 403 out of the log for every visitor.
+    location = /favicon.ico {
+        alias /var/www/trac/favicon/favicon.ico;
+        access_log off;
+        add_header Cache-Control "public, max-age=86400" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+    }
+
+    # Everything else is not ours. A whitelist keeps dotfiles, backups and
+    # anything a later admin drops into the document root unreachable.
+    location / {
+        return 403;
+    }
+}

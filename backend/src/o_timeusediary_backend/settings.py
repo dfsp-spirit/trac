@@ -470,5 +470,21 @@ class TUDBackendSettings:
                 )
         return dict(parsed)
 
+    # --- Database connection pool -------------------------------------------
+    # Sized so that a single backend cannot exhaust PostgreSQL's default
+    # `max_connections = 100`: gunicorn runs up to 8 workers
+    # (deployment/gunicorn_conf.py), and each worker owns one engine, so the
+    # ceiling is workers * (pool_size + max_overflow). 8 * (5 + 2) = 56.
+    # Raising these is fine, but raise the server's max_connections too.
+    @property
+    def db_pool_size(self) -> int:
+        """Persistent connections kept open per worker."""
+        return int(os.getenv("TUD_DB_POOL_SIZE", "5"))
+
+    @property
+    def db_max_overflow(self) -> int:
+        """Extra connections a worker may open above the pool."""
+        return int(os.getenv("TUD_DB_MAX_OVERFLOW", "2"))
+
 
 settings = TUDBackendSettings()

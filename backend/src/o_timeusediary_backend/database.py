@@ -37,7 +37,34 @@ import hashlib
 
 logger = logging.getLogger(__name__)
 
-engine = create_engine(settings.database_url)
+
+def _engine_pool_options(url: str) -> dict:
+    """Connection-pool settings for the configured database.
+
+    The defaults SQLAlchemy picks are fine for a single process and too many for
+    a multi-worker server: with 8 gunicorn workers and the stock
+    `pool_size=5, max_overflow=10`, one deployment can hold 120 connections,
+    which PostgreSQL's default `max_connections = 100` refuses. `pool_pre_ping`
+    makes a connection that died with a database restart fail as one transparent
+    retry instead of one 500 per worker, and `pool_recycle` drops connections
+    older than 30 minutes, before a firewall or a proxy drops them silently.
+
+    SQLite (used by the tests) has its own single-threaded pool type that does
+    not accept these arguments, so it keeps SQLAlchemy's defaults.
+    """
+    if url.startswith("sqlite"):
+        return {}
+    return {
+        "pool_size": settings.db_pool_size,
+        "max_overflow": settings.db_max_overflow,
+        "pool_pre_ping": True,
+        "pool_recycle": 1800,
+    }
+
+
+engine = create_engine(
+    settings.database_url, **_engine_pool_options(settings.database_url)
+)
 
 
 def _backend_root() -> Path:
