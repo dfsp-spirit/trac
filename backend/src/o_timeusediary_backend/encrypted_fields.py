@@ -10,13 +10,20 @@ lives here and nowhere else:
   reader, and the CI guards, tell at a glance that a value is ciphertext.
 * the **envelope** — ``v1.`` followed by base64url of
   ``nonce || ciphertext || tag``, AES-256-GCM with a random 12-byte nonce per
-  value. The version prefix is not decoration: the KI encrypts the roster file
-  with whatever library they like, so ``decode_incoming`` is the one seam where
-  a foreign format is added later without touching a single caller.
+  value. The version prefix is not decoration: it makes a later format change
+  detectable instead of corrupting. Since 2026-11-30 this module has a single
+  producer and consumer (us): the roster arrives in plain text
+  (``dev_tools/plans/proxy_studies.md`` decision 26), so there is no foreign
+  envelope to accommodate and no ``decode_incoming`` seam.
 * the **key** — one or more raw 32-byte keys from
   ``TUD_FIELD_ENCRYPTION_KEYS`` (comma-separated, hex or base64url). The first
   key encrypts, every configured key decrypts, so a rotation needs no
   migration and no downtime.
+* the **owner binding** — every token is encrypted with the participant id of
+  the row it belongs to as associated data (AAD). Ciphertext moved from one
+  participant to another then fails to decrypt instead of quietly showing
+  another child's name. The AAD is not part of the token: it is the row's
+  ``participant_id``, so it travels nowhere and the envelope stays the same size.
 
 Two rules the callers must keep:
 
@@ -109,7 +116,7 @@ def configured_keys() -> List[bytes]:
     return keys
 
 
-def encrypt_text(value: Optional[str]) -> Optional[str]:
+def encrypt_text(value: Optional[str], *, aad: Optional[str] = None) -> Optional[str]:
     """Seal one value for a ``*_encrypted`` column.
 
     ``None``, empty and whitespace-only values mean "nothing to store" and
@@ -122,6 +129,9 @@ def encrypt_text(value: Optional[str]) -> Optional[str]:
     e.g. ``display_names.validate_display_name``.
 
     @param value The plaintext.
+    @param aad The owning row's ``participant_id``. Decryption must supply the
+        same value; anything else fails the authentication tag, which is the
+        point (see the module docstring).
     @returns The token, or None.
     @raises EncryptionConfigError When no key is configured.
     """
@@ -138,14 +148,16 @@ def encrypt_text(value: Optional[str]) -> Optional[str]:
         )
 
     nonce = os.urandom(_NONCE_BYTES)
-    sealed = AESGCM(keys[0]).encrypt(nonce, text.encode("utf-8"), None)
+    sealed = AESGCM(keys[0]).encrypt(nonce, text.encode("utf-8"), _aad_bytes(aad))
     return f"{_ENVELOPE_VERSION}.{_encode_b64(nonce + sealed)}"
 
 
-def decrypt_text(token: Optional[str]) -> Optional[str]:
+def decrypt_text(token: Optional[str], *, aad: Optional[str] = None) -> Optional[str]:
     """Open a token that was produced by :func:`encrypt_text`.
 
     @param token The stored ciphertext.
+    @param aad The owning row's ``participant_id``; must be the value it was
+        sealed with, or the token is reported as unreadable.
     @returns The plaintext, or None for a None/empty token.
     @raises DecryptionError When the token is unreadable with any key.
     @raises EncryptionConfigError When no key is configured at all.
@@ -161,24 +173,7 @@ def decrypt_text(token: Optional[str]) -> Optional[str]:
         raise EncryptionConfigError(
             f"{KEY_ENV} is not configured, so encrypted values cannot be read."
         )
-    return _open(keys, text)
-
-
-def decode_incoming(token: Optional[str]) -> Optional[str]:
-    """Decrypt a value that came from outside (a roster cell), not from our table.
-
-    Today the KI's file uses the same envelope as the database, so this is
-    exactly :func:`decrypt_text`. It is a separate entry point on purpose: the
-    file format is theirs to choose (§7.3 of the plan), and when it differs this
-    function gains a branch on the prefix. The importer, the model and the
-    guards around them stay as they are.
-
-    @param token The ciphertext from the uploaded file.
-    @returns The plaintext, or None for an empty cell.
-    @raises DecryptionError When the token is unreadable.
-    @raises EncryptionConfigError When no key is configured.
-    """
-    return decrypt_text(token)
+    return _open(keys, text, aad)
 
 
 def is_encrypted_field(name: object) -> bool:
@@ -198,14 +193,16 @@ def mask(value: object) -> str:
     return "***" if value else ""
 
 
-def probe(items: Iterable[Tuple[str, Optional[str]]]) -> ProbeResult:
+def probe(items: Iterable[Tuple[str, Optional[str], Optional[str]]]) -> ProbeResult:
     """Try to decrypt a small sample, for the admin health check (§7.6).
 
     Never returns, logs or raises with a token or a plaintext: the result names
-    the rows that failed, which are participant ids.
+    the rows that failed, which are participant ids plus the column, so an
+    operator can tell a name token from a deadline token.
 
-    @param items ``(label, token)`` pairs, e.g. participant id and the sampled
-        ``subject_name_encrypted`` value.
+    @param items ``(label, token, owner)`` triples, e.g.
+        ``("p1:name", token, "p1")`` - the label is for the report, the owner is
+        the AAD the token was sealed with.
     @returns How many were checked, decrypted and failed, plus the failing labels.
     @raises EncryptionConfigError When no key is configured; the caller reports
         that as "not configured" rather than as a data problem.
@@ -218,12 +215,12 @@ def probe(items: Iterable[Tuple[str, Optional[str]]]) -> ProbeResult:
 
     checked = 0
     failed_ids = []
-    for label, token in items:
+    for label, token, owner in items:
         if token is None or not str(token).strip():
             continue
         checked += 1
         try:
-            _open(keys, str(token).strip())
+            _open(keys, str(token).strip(), owner)
         except DecryptionError:
             failed_ids.append(label)
     failed = len(failed_ids)
@@ -235,7 +232,12 @@ def probe(items: Iterable[Tuple[str, Optional[str]]]) -> ProbeResult:
     )
 
 
-def _open(keys: List[bytes], text: str) -> str:
+def _aad_bytes(aad: Optional[str]) -> Optional[bytes]:
+    """The associated data exactly as both sides must produce it."""
+    return None if aad is None else str(aad).encode("utf-8")
+
+
+def _open(keys: List[bytes], text: str, aad: Optional[str] = None) -> str:
     """Decrypt one non-empty token with the first key that fits."""
     version, separator, payload = text.partition(".")
     if not separator or version != _ENVELOPE_VERSION:
@@ -248,7 +250,7 @@ def _open(keys: List[bytes], text: str) -> str:
     nonce, sealed = raw[:_NONCE_BYTES], raw[_NONCE_BYTES:]
     for key in keys:
         try:
-            plaintext = AESGCM(key).decrypt(nonce, sealed, None)
+            plaintext = AESGCM(key).decrypt(nonce, sealed, _aad_bytes(aad))
         except InvalidTag:
             continue
         try:

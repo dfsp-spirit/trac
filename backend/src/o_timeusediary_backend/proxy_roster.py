@@ -5,14 +5,14 @@ either a parent or a child, and the link between them can only come from this
 file (``dev_tools/plans/proxy_studies.md`` §6). The file is long-format, one row
 per child:
 
-    parent_id, subject_id, subject_name_encrypted,
-    latest_possible_submission_at_encrypted
+    parent_id, subject_id, subject_name, latest_possible_submission_at
 
-The names and the deadline arrive **encrypted** with the KI's key; they are
-decrypted here, validated with the app's own rules and the name is re-encrypted
-before it is stored. A row that cannot be decrypted is an error for the whole
-file, never a silently dropped child: the roster is a mailing list, and a missing
-child means a family that cannot finish.
+The names and the deadline arrive **in plain text** (decision 26,
+2026-11-30); this module validates them with the app's own rules and seals them
+for storage, so no plaintext name and no plaintext birth-derived date ever
+reaches the database. A row that fails validation is an error for the whole
+file, never a silently dropped child: the roster is a mailing list, and a
+missing child means a family that cannot finish.
 
 Nothing is deleted by an import. A child that disappears from a new upload is
 unlinked (its link is cleared, its diary stays) and reported, because deleting
@@ -28,7 +28,7 @@ from typing import Dict, List, Optional, Tuple
 from sqlmodel import Session, select
 
 from .display_names import InvalidDisplayNameError, validate_display_name
-from .encrypted_fields import DecryptionError, decode_incoming, encrypt_text
+from .encrypted_fields import DecryptionError, decrypt_text, encrypt_text
 from .models import Study, StudyParticipant
 from .utils import coerce_utc_aware
 from .participant_ids import InvalidParticipantIdError, validate_participant_id
@@ -36,8 +36,8 @@ from .tabular_files import ParsedDelimitedFile, find_header
 
 PARENT_COLUMN = "parent_id"
 SUBJECT_COLUMN = "subject_id"
-NAME_COLUMN = "subject_name_encrypted"
-DEADLINE_COLUMN = "latest_possible_submission_at_encrypted"
+NAME_COLUMN = "subject_name"
+DEADLINE_COLUMN = "latest_possible_submission_at"
 
 #: How many offending lines an error message spells out before summarising.
 MAX_REPORTED_ERRORS = 5
@@ -54,16 +54,20 @@ class ProxyRosterError(ValueError):
 @dataclass(frozen=True)
 class RosterChild:
     participant_id: str
-    #: The child's name, validated, ready to be sealed for storage.
+    #: The child's name, validated. Used for validation and never stored.
     display_name: Optional[str]
-    #: The same name, sealed. Stored as-is; never logged, never exported.
+    #: The same name, sealed with the child's participant id as AAD. Stored
+    #: as-is; never logged, never exported.
     name_encoded: Optional[str]
 
 
 @dataclass(frozen=True)
 class RosterFamily:
     parent_id: str
+    #: The deadline as parsed, for the window checks and the change comparison.
     deadline_at: Optional[datetime]
+    #: The same instant, sealed with the parent's participant id as AAD.
+    deadline_encoded: Optional[str]
     children: List[RosterChild]
 
 
@@ -131,7 +135,7 @@ def parse_proxy_roster(
             RosterChild(
                 participant_id=subject_id,
                 display_name=name,
-                name_encoded=encrypt_text(name) if name else None,
+                name_encoded=(encrypt_text(name, aad=subject_id) if name else None),
             )
         )
 
@@ -155,6 +159,11 @@ def parse_proxy_roster(
             RosterFamily(
                 parent_id=parent_id,
                 deadline_at=deadline,
+                deadline_encoded=(
+                    encrypt_text(deadline.isoformat(), aad=parent_id)
+                    if deadline is not None
+                    else None
+                ),
                 children=family["children"],
             )
         )
@@ -192,11 +201,14 @@ def apply_proxy_roster(
                     StudyParticipant(
                         study_id=study.id,
                         participant_id=family.parent_id,
-                        proxy_deadline_at=family.deadline_at,
+                        proxy_deadline_at_encrypted=family.deadline_encoded,
                     )
                 )
-        elif parent.proxy_deadline_at != family.deadline_at and not dry_run:
-            parent.proxy_deadline_at = family.deadline_at
+        elif _stored_deadline(parent) != family.deadline_at and not dry_run:
+            # Compared on the decrypted instant, not on the token: a re-encrypted
+            # value differs every time, so comparing ciphertext would rewrite the
+            # row on every upload and report a change that did not happen.
+            parent.proxy_deadline_at_encrypted = family.deadline_encoded
             session.add(parent)
 
         kept: set[str] = set()
@@ -261,23 +273,12 @@ def _read_id(
 
 
 def _read_name(raw: str, line_number: int, errors: List[str]) -> Optional[str]:
-    """Decrypt, validate and keep the plaintext; the sealed form is built later."""
+    """Validate the plaintext name; the sealed form is built once the row is known."""
     cell = (raw or "").strip()
     if not cell:
         return None
     try:
-        plaintext = decode_incoming(cell)
-    except DecryptionError:
-        # Never echo the token or anything decrypted from it.
-        errors.append(
-            f"Line {line_number}: the value in '{NAME_COLUMN}' could not be "
-            "decrypted with the configured key."
-        )
-        return None
-    if not plaintext:
-        return None
-    try:
-        return validate_display_name(plaintext, source=f"line {line_number} name")
+        return validate_display_name(cell, source=f"line {line_number} name")
     except InvalidDisplayNameError as error:
         errors.append(f"Line {line_number}: {error}")
         return None
@@ -289,17 +290,7 @@ def _read_deadline(raw: str, line_number: int, errors: List[str]):
     if not cell:
         return None
     try:
-        plaintext = decode_incoming(cell)
-    except DecryptionError:
-        errors.append(
-            f"Line {line_number}: the value in '{DEADLINE_COLUMN}' could not be "
-            "decrypted with the configured key."
-        )
-        return False
-    if not plaintext or not plaintext.strip():
-        return None
-    try:
-        parsed = datetime.fromisoformat(plaintext.strip())
+        parsed = datetime.fromisoformat(cell)
     except ValueError:
         errors.append(
             f"Line {line_number}: the deadline is not an ISO 8601 instant "
@@ -325,6 +316,29 @@ def _check_deadline_window(
         )
     if deadline <= datetime.now(timezone.utc):
         warnings.append(f"Parent '{parent_id}': the deadline is already in the past.")
+
+
+def _stored_deadline(parent: StudyParticipant) -> Optional[datetime]:
+    """The parent's deadline, decrypted, or None when there is none.
+
+    An unreadable token means the stored value cannot be compared, so it is
+    treated as "different" and the upload rewrites it - the next upload is how a
+    lost key is repaired, and refusing to import would block that repair.
+    """
+    token = parent.proxy_deadline_at_encrypted
+    if not token:
+        return None
+    try:
+        plaintext = decrypt_text(token, aad=parent.participant_id)
+    except DecryptionError:
+        return None
+    if not plaintext:
+        return None
+    try:
+        parsed = datetime.fromisoformat(plaintext)
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
 def _participant_row(

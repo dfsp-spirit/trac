@@ -527,12 +527,14 @@ class StudyParticipant(SQLModel, table=True):
     # family's own browser. 512 because 50 code points of 4-byte UTF-8 seal to
     # ~304 characters; 255 would overflow on a valid name.
     subject_name_encrypted: Optional[str] = Field(default=None, sa_type=String(512))
-    # The family's hard deadline, set once per family at roster import from the
-    # KI's encrypted file column, stored once on the parent row. Deliberately a
-    # plain timestamp: a deadline identifies nobody and is compared on every
-    # write, which ciphertext cannot do.
-    proxy_deadline_at: Optional[datetime] = Field(
-        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    # The family's hard deadline, set once per family at roster import, stored
+    # once on the parent row. Sealed since 2026-11-30 (decision 27): the date is
+    # derived from a birth date, so it identifies a child as surely as the name
+    # does. Ciphertext cannot be compared in SQL, which is why the value is never
+    # queried - `diary_access.family_deadline` decrypts it in Python for the one
+    # check per write. Bound to this row's participant_id as AAD.
+    proxy_deadline_at_encrypted: Optional[str] = Field(
+        default=None, sa_type=String(255)
     )
     consent_given: Optional[bool] = Field(default=None)
     consent_decided_at: Optional[datetime] = Field(

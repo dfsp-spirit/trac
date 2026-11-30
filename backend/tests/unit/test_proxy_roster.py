@@ -21,7 +21,10 @@ from o_timeusediary_backend.proxy_roster import (  # noqa: E402
     apply_proxy_roster,
     parse_proxy_roster,
 )
-from o_timeusediary_backend.tabular_files import ParsedDelimitedFile  # noqa: E402
+from o_timeusediary_backend.tabular_files import (  # noqa: E402
+    DelimitedUploadError,
+    ParsedDelimitedFile,
+)
 
 TEST_KEY = "dHJhYy11bml0LXRlc3Qta2V5LTMyYnl0ZXMtcGFkISE="
 # The parametrized cases below seal values at import time, so the key has to
@@ -31,8 +34,8 @@ os.environ.setdefault(ef.KEY_ENV, TEST_KEY)
 HEADERS = [
     "parent_id",
     "subject_id",
-    "subject_name_encrypted",
-    "latest_possible_submission_at_encrypted",
+    "subject_name",
+    "latest_possible_submission_at",
 ]
 
 STUDY_END = datetime(2028, 1, 1, tzinfo=UTC)
@@ -80,13 +83,12 @@ def _roster(*rows: dict) -> ParsedDelimitedFile:
 
 
 def _row(parent: str, subject: str, name: str = "", deadline: str = "") -> dict:
+    """A roster row as the institute sends it: plain text."""
     return {
         "parent_id": parent,
         "subject_id": subject,
-        "subject_name_encrypted": ef.encrypt_text(name) if name else "",
-        "latest_possible_submission_at_encrypted": (
-            ef.encrypt_text(deadline) if deadline else ""
-        ),
+        "subject_name": name,
+        "latest_possible_submission_at": deadline,
     }
 
 
@@ -110,7 +112,7 @@ def test_a_roster_is_grouped_into_families(session):
     assert families[0].deadline_at == datetime(2027, 6, 1, 10, 0, tzinfo=UTC)
 
 
-def test_the_name_is_decrypted_validated_and_sealed_again(session):
+def test_the_name_is_validated_and_sealed_for_storage(session):
     study = _study(session)
     families, _ = parse_proxy_roster(_roster(_row("p", "c", "  Tim  ")), study)
 
@@ -118,7 +120,37 @@ def test_the_name_is_decrypted_validated_and_sealed_again(session):
 
     assert child.display_name == "Tim"
     assert child.name_encoded != "Tim"
-    assert ef.decode_incoming(child.name_encoded) == "Tim"
+    assert ef.decrypt_text(child.name_encoded, aad="c") == "Tim"
+
+
+def test_the_deadline_is_sealed_for_storage_and_bound_to_the_parent(session):
+    study = _study(session)
+    families, _ = parse_proxy_roster(
+        _roster(_row("p", "c", deadline="2027-06-01T12:00:00+02:00")), study
+    )
+
+    family = families[0]
+
+    assert family.deadline_at == datetime(2027, 6, 1, 10, 0, tzinfo=UTC)
+    assert family.deadline_encoded is not None
+    # Bound to the parent row: readable with that id, unreadable with any other.
+    sealed = ef.decrypt_text(family.deadline_encoded, aad="p")
+    assert datetime.fromisoformat(sealed) == family.deadline_at
+    with pytest.raises(ef.DecryptionError):
+        ef.decrypt_text(family.deadline_encoded, aad="someone_else")
+
+
+def test_a_child_name_token_cannot_be_moved_to_another_child(session):
+    """The AAD is what makes a swapped ciphertext fail instead of exposing a name."""
+    study = _study(session)
+    families, _ = parse_proxy_roster(
+        _roster(_row("p", "c1", "Tim"), _row("p", "c2", "Tom")), study
+    )
+
+    first, second = families[0].children
+
+    with pytest.raises(ef.DecryptionError):
+        ef.decrypt_text(first.name_encoded, aad=second.participant_id)
 
 
 def test_a_deadline_without_an_offset_is_utc(session):
@@ -156,19 +188,12 @@ def test_a_deadline_in_the_past_is_a_warning_not_an_error(session):
             "two different deadlines",
         ),
         (
-            [
-                {
-                    "parent_id": "p",
-                    "subject_id": "c",
-                    "subject_name_encrypted": "v1.bm90LWEtdG9rZW4",
-                    "latest_possible_submission_at_encrypted": "",
-                }
-            ],
-            "could not be decrypted",
-        ),
-        (
             [_row("p", "c", deadline="not-a-date")],
             "not an ISO 8601",
+        ),
+        (
+            [_row("p", "c", name="x" * 80)],
+            "longer than 50 characters",
         ),
     ],
 )
@@ -179,22 +204,31 @@ def test_a_bad_file_is_refused_as_a_whole(session, rows, expected):
         parse_proxy_roster(_roster(*rows), study)
 
 
-def test_an_undecryptable_name_does_not_echo_the_token(session):
+def test_a_file_in_the_old_sealed_format_is_refused_by_name(session):
+    """A file that still carries the 2026-11-27 shape must not import silently.
+
+    Ignoring the old columns would import children with no name and no deadline
+    while reporting success, so the missing plaintext columns are an error that
+    names what the file should contain.
+    """
     study = _study(session)
-    token = "v1.bm90LWEtdG9rZW4"
-    parsed = _roster(
-        {
-            "parent_id": "p",
-            "subject_id": "c",
-            "subject_name_encrypted": token,
-            "latest_possible_submission_at_encrypted": "",
-        }
+    parsed = ParsedDelimitedFile(
+        headers=["parent_id", "subject_id", "subject_name_encrypted"],
+        rows=[
+            (
+                2,
+                {
+                    "parent_id": "p",
+                    "subject_id": "c",
+                    "subject_name_encrypted": "v1.bm90LWEtdG9rZW4",
+                },
+            )
+        ],
+        delimiter=",",
     )
 
-    with pytest.raises(ProxyRosterError) as error:
+    with pytest.raises(DelimitedUploadError, match="subject_name"):
         parse_proxy_roster(parsed, study)
-
-    assert token not in str(error.value)
 
 
 # ── applying ───────────────────────────────────────────────────────────────
@@ -226,6 +260,8 @@ def test_applying_creates_parents_children_and_links(session):
     assert rows["c1"].proxy_participant_id == "p"
     assert rows["c1"].display_name is None
     assert rows["c1"].subject_name_encrypted is not None
+    # The deadline lives on the parent row only, never on a child.
+    assert rows["c1"].proxy_deadline_at_encrypted is None
 
 
 def test_re_uploading_updates_the_name(session):
@@ -240,7 +276,7 @@ def test_re_uploading_updates_the_name(session):
 
     assert summary["children_updated"] == 1
     child = _by_id(session, study)["c1"]
-    assert ef.decode_incoming(child.subject_name_encrypted) == "Timo"
+    assert ef.decrypt_text(child.subject_name_encrypted, aad="c1") == "Timo"
 
 
 def test_a_child_leaving_the_file_is_unlinked_but_keeps_its_row(session):
@@ -300,9 +336,9 @@ async def test_a_missing_key_is_reported_to_the_admin_as_a_503(monkeypatch, sess
                     "file": (
                         "roster.csv",
                         (
-                            "parent_id,subject_id,subject_name_encrypted,"
-                            "latest_possible_submission_at_encrypted\n"
-                            "p1,c1,v1.notarealtoken,v1.notarealtoken\n"
+                            "parent_id,subject_id,subject_name,"
+                            "latest_possible_submission_at\n"
+                            "p1,c1,Ada,2027-06-01T12:00:00+02:00\n"
                         ),
                         "text/csv",
                     )

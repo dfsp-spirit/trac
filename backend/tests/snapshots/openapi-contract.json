@@ -1468,7 +1468,7 @@
     "CfgFileProxyFamily": {
       "properties": {
         "children": "array<CfgFileProxyChild>",
-        "deadline_at": "null | string",
+        "deadline_at_encrypted": "null | string",
         "parent_id": "string"
       },
       "required": [

@@ -16,6 +16,7 @@ from fastapi import Depends, HTTPException
 from sqlmodel import Session
 
 from ..database import get_session
+from ..encrypted_fields import decrypt_text
 from ..models import Study, StudyParticipant
 from ..proxy_families import ProxyFamily
 from ..utils import coerce_utc_aware, utc_now
@@ -70,10 +71,25 @@ class Availability(NamedTuple):
 
 
 def family_deadline(family: Optional[ProxyFamily]) -> Optional[datetime]:
-    """The family's hard cut-off, or None when it has none."""
-    if family is None or family.parent.proxy_deadline_at is None:
+    """The family's hard cut-off, or None when it has none.
+
+    The stored value is ciphertext (decision 27), so this decrypts it on every
+    call. That is the whole cost of keeping the birth-derived date unreadable in
+    a dump: one AES-GCM open per request that needs the check.
+
+    @raises encrypted_fields.DecryptionError When the token cannot be read; the
+        app answers 503 rather than silently granting or denying access on an
+        unknown deadline (decision 25).
+    """
+    if family is None:
         return None
-    return coerce_utc_aware(family.parent.proxy_deadline_at)
+    token = family.parent.proxy_deadline_at_encrypted
+    if not token:
+        return None
+    plaintext = decrypt_text(token, aad=family.parent.participant_id)
+    if not plaintext:
+        return None
+    return coerce_utc_aware(datetime.fromisoformat(plaintext))
 
 
 def study_availability(

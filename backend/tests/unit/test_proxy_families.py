@@ -230,7 +230,9 @@ def test_display_name_falls_back_to_the_plaintext_column(session):
 def test_display_name_decrypts_the_child_name(session, monkeypatch):
     monkeypatch.setenv(ef.KEY_ENV, TEST_KEY)
     study, _, children = _family_with_children(session)
-    children[0].subject_name_encrypted = ef.encrypt_text("Tom")
+    children[0].subject_name_encrypted = ef.encrypt_text(
+        "Tom", aad=children[0].participant_id
+    )
     session.add(children[0])
     session.commit()
 

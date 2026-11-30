@@ -18,7 +18,6 @@ from datetime import UTC, datetime, timedelta
 import httpx
 import pytest
 
-from o_timeusediary_backend import encrypted_fields as ef
 from o_timeusediary_backend.settings import settings
 
 BASE_SCHEME = os.getenv("TUD_BASE_SCHEME", "http://localhost:3000")
@@ -144,21 +143,10 @@ async def _create_proxy_study(
 
 
 def _roster(parent: str, children: list[tuple[str, str]], deadline: str) -> bytes:
-    lines = [
-        "parent_id,subject_id,subject_name_encrypted,"
-        "latest_possible_submission_at_encrypted"
-    ]
+    """A roster file as the institute sends it: plain text (decision 26)."""
+    lines = ["parent_id,subject_id,subject_name,latest_possible_submission_at"]
     for child_id, name in children:
-        lines.append(
-            ",".join(
-                [
-                    parent,
-                    child_id,
-                    ef.encrypt_text(name) or "",
-                    ef.encrypt_text(deadline) or "",
-                ]
-            )
-        )
+        lines.append(",".join([parent, child_id, name, deadline]))
     return ("\n".join(lines) + "\n").encode("utf-8")
 
 
@@ -455,6 +443,9 @@ async def test_encryption_diagnostics_report_a_readable_key():
         body = response.json()
         assert body["status"] == "ok"
         assert body["failed"] == 0
+        # Both sealed columns are sampled (name and deadline): a broken deadline
+        # token blocks every write of that family, so it cannot be skipped here.
+        assert body["checked"] >= 2
         assert "Ada" not in response.text
 
 
@@ -990,7 +981,9 @@ async def test_proxy_config_roundtrip_restores_the_family_but_no_answers_or_toke
             assert exported["study_participant_ids"] == []
             family = exported["proxy_roster"][0]
             assert family["parent_id"] == "p1"
-            assert family["deadline_at"]
+            # The deadline travels sealed (decision 27): a plaintext copy in a
+            # file that is copied around would undo encrypting it at rest.
+            assert family["deadline_at_encrypted"].startswith("v1.")
             sealed = [child["subject_name_encrypted"] for child in family["children"]]
             assert [child["participant_id"] for child in family["children"]] == [
                 "c1",

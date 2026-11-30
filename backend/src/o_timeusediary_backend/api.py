@@ -166,6 +166,7 @@ from .api_deps.participant_identity import (
 )
 from .api_deps.study_identity import require_valid_study_name_short
 from .encrypted_fields import (
+    DecryptionError,
     EncryptionConfigError,
     configured_keys,
     probe as probe_encrypted_values,
@@ -545,9 +546,11 @@ def _build_external_task_launch_url(
 def _export_proxy_roster(participants: List[StudyParticipant]) -> List[Dict[str, Any]]:
     """The parent/child structure of one study, as it is stored.
 
-    Sealed names travel as ciphertext on purpose: the backup is only complete
-    together with the key, and a plaintext copy here would undo the reason for
-    encrypting at rest.
+    Sealed names *and* the sealed deadline travel as ciphertext on purpose
+    (decision 21): the backup is only complete together with the key, and a
+    plaintext copy here would undo the reason for encrypting at rest. Both tokens
+    are bound to a participant id that the same payload carries, so a restore
+    keeps them readable without re-encrypting anything.
     """
     grouped = children_by_parent(participants)
     families: List[Dict[str, Any]] = []
@@ -560,11 +563,7 @@ def _export_proxy_roster(participants: List[StudyParticipant]) -> List[Dict[str,
         families.append(
             {
                 "parent_id": participant.participant_id,
-                "deadline_at": (
-                    participant.proxy_deadline_at.isoformat()
-                    if participant.proxy_deadline_at
-                    else None
-                ),
+                "deadline_at_encrypted": participant.proxy_deadline_at_encrypted,
                 "children": [
                     {
                         "participant_id": child.participant_id,
@@ -1559,6 +1558,31 @@ async def encryption_config_exception_handler(
                 "be read or written. Set TUD_FIELD_ENCRYPTION_KEYS to the "
                 "deployment's key and restart the backend. "
                 f"Reason: {exc}"
+            )
+        },
+    )
+
+
+@app.exception_handler(DecryptionError)
+async def decryption_failure_handler(request: Request, exc: DecryptionError):
+    """Answer an unreadable value as 503, never as a degraded page.
+
+    Decision 25: a parent cannot tell twins apart without the name, and no write
+    may be judged against an unknown deadline. The alternative - serving the page
+    without the name, or letting the request through - hides the one problem the
+    operator has to fix. Nothing from the token or the plaintext is in the
+    message; ``decryption_error`` itself guarantees that.
+    """
+    logger.error("Field decryption failed: %s", type(exc).__name__)
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={
+            "detail": (
+                "An encrypted value on this server could not be read, so the "
+                "request was not answered. The configured key is probably not "
+                "the one this data was written with. Run the encryption "
+                "diagnostics in the admin tools, and check "
+                "TUD_FIELD_ENCRYPTION_KEYS."
             )
         },
     )
@@ -3246,7 +3270,9 @@ class CfgFileProxyFamily(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     parent_id: str
-    deadline_at: Optional[datetime] = None
+    #: Ciphertext, written back as it is. A plaintext deadline here would put a
+    #: birth-derived date into a file that is copied around (decision 27).
+    deadline_at_encrypted: Optional[str] = None
     children: List[CfgFileProxyChild] = Field(default_factory=list)
 
 
@@ -4530,7 +4556,7 @@ def _create_study_from_import_payload(
                 StudyParticipant(
                     study_id=study.id,
                     participant_id=family.parent_id,
-                    proxy_deadline_at=family.deadline_at,
+                    proxy_deadline_at_encrypted=family.deadline_at_encrypted,
                 )
             )
         session.flush()
@@ -9928,7 +9954,7 @@ async def encryption_diagnostics(
             "checked": 0,
             "decrypted": 0,
             "failed": 0,
-            "failed_participant_ids": [],
+            "failed_values": [],
             "message": config_error
             or (
                 "No field-encryption key is configured. Encrypted values cannot "
@@ -9936,19 +9962,31 @@ async def encryption_diagnostics(
             ),
         }
 
+    # Both sealed columns, because a broken deadline token blocks every write of
+    # a family just as a broken name token blocks its page: an admin check that
+    # only looked at names would call that server healthy.
     sampled = session.exec(
         select(
             StudyParticipant.participant_id,
             StudyParticipant.subject_name_encrypted,
+            StudyParticipant.proxy_deadline_at_encrypted,
         )
-        .where(StudyParticipant.subject_name_encrypted.is_not(None))
+        .where(
+            sa_or_(
+                StudyParticipant.subject_name_encrypted.is_not(None),
+                StudyParticipant.proxy_deadline_at_encrypted.is_not(None),
+            )
+        )
         .order_by(StudyParticipant.id)
         .limit(ENCRYPTION_PROBE_LIMIT)
     ).all()
 
-    result = probe_encrypted_values(
-        [(participant_id, token) for participant_id, token in sampled]
-    )
+    items = []
+    for participant_id, name_token, deadline_token in sampled:
+        items.append((f"{participant_id}:name", name_token, participant_id))
+        items.append((f"{participant_id}:deadline", deadline_token, participant_id))
+
+    result = probe_encrypted_values(items)
 
     audit_admin_action(
         current_admin,
@@ -9964,12 +10002,14 @@ async def encryption_diagnostics(
         "checked": result.checked,
         "decrypted": result.decrypted,
         "failed": result.failed,
-        "failed_participant_ids": list(result.failed_ids),
+        # "participant:column", so an operator can tell a name token from a
+        # deadline token without going back to the database.
+        "failed_values": list(result.failed_ids),
         "message": (
             "All sampled values could be read."
             if result.failed == 0
             else (
-                "Some stored names cannot be decrypted with the configured key. "
+                "Some stored values cannot be decrypted with the configured key. "
                 "Check TUD_FIELD_ENCRYPTION_KEYS."
             )
         ),

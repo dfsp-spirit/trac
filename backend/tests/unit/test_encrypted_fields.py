@@ -146,7 +146,7 @@ def test_missing_key_is_a_configuration_error(monkeypatch):
         ef.decrypt_text("v1.AAAA")
 
     with pytest.raises(ef.EncryptionConfigError):
-        ef.probe([("p1", "v1.AAAA")])
+        ef.probe([("p1:name", "v1.AAAA", "p1")])
 
 
 @pytest.mark.parametrize(
@@ -218,17 +218,26 @@ def test_mask_never_returns_the_value():
 
 def test_probe_counts_and_skips_empty_values(monkeypatch):
     _set_keys(monkeypatch, TEST_KEY)
-    good = ef.encrypt_text("Tim")
+    good = ef.encrypt_text("Tim", aad="p1")
     _set_keys(monkeypatch, OTHER_KEY)
-    unreadable = ef.encrypt_text("Tim")
+    unreadable = ef.encrypt_text("Tim", aad="p2")
 
     _set_keys(monkeypatch, TEST_KEY)
     result = ef.probe(
-        [("p1", good), ("p2", unreadable), ("p3", None), ("p4", "")]
+        [
+            ("p1:name", good, "p1"),
+            ("p2:name", unreadable, "p2"),
+            ("p3:name", None, "p3"),
+            ("p4:name", "", "p4"),
+            # A readable token offered with the wrong owner must fail here too:
+            # that is the swap the AAD exists to catch, and the admin check is
+            # the place an operator sees it before a parent does.
+            ("p5:name", good, "p5"),
+        ]
     )
 
     assert result == ef.ProbeResult(
-        checked=2, decrypted=1, failed=1, failed_ids=("p2",)
+        checked=3, decrypted=1, failed=2, failed_ids=("p2:name", "p5:name")
     )
 
 
@@ -236,14 +245,6 @@ def test_probe_on_an_empty_sample_reports_nothing_checked(keyed):
     assert ef.probe([]) == ef.ProbeResult(
         checked=0, decrypted=0, failed=0, failed_ids=()
     )
-
-
-def test_decode_incoming_uses_the_same_envelope_for_now(keyed):
-    """The KI's file format is open; this is the one place that will change."""
-    token = ef.encrypt_text("Tim")
-
-    assert ef.decode_incoming(token) == "Tim"
-    assert ef.decode_incoming(None) is None
 
 
 def test_settings_delegates_and_validates(monkeypatch):

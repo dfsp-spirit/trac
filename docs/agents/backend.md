@@ -352,8 +352,8 @@ is the only writer of the parent/child link.
 
 **Participant management.** The one-by-one "Add participants" box is hidden for
 proxy studies. The roster upload card shows the required long-format columns
-(`parent_id`, `subject_id`, `subject_name_encrypted`,
-`latest_possible_submission_at_encrypted`), reports extra columns as ignored,
+(`parent_id`, `subject_id`, `subject_name`,
+`latest_possible_submission_at`, all plain text), reports extra columns as ignored,
 and `assign-participants` refuses the study. Only parent rows get a join link:
 a child id is not a credential (`roles_for` / `proxy_participant_id`), so the
 table shows "via parent" for children. Child names are decrypted with
@@ -409,17 +409,26 @@ declare `study_participant_ids`, so a task in the study file has an empty
 `by_participant` group; import or generate the parent tokens after the roster
 upload.
 
-**Deadline.** `proxy_deadline_at` on the parent row narrows the study window:
-`study_availability(study, family=...)` returns `deadline_passed`, and
-`ensure_before_deadline` refuses saves, submits and skips.
+**Deadline.** `proxy_deadline_at_encrypted` on the parent row narrows the study
+window: `diary_access.family_deadline` decrypts it, `study_availability(study,
+family=...)` returns `deadline_passed`, and `ensure_before_deadline` refuses
+saves, submits and skips. It is never compared in SQL — a ciphertext cannot be —
+which is why it is read in Python for the one check per write.
 
-**Encryption.** Child names live in `subject_name_encrypted` (AES-256-GCM, `v1.`
-prefix, key from `TUD_FIELD_ENCRYPTION_KEYS`, first key encrypts and all keys
-decrypt). `display_names.participant_display_name()` is the only reader, so the
-plaintext exists only where it is needed. A missing or malformed key answers
-`503` with the variable to set (an app-level handler, so no request has to
-repeat it), which is what a roster upload and a parent's study-config request
-show instead of a bare "internal server error".
-`GET /api/admin/diagnostics/encryption`
-answers "can this deployment still read what it wrote?" without printing anything.
+**Encryption.** Two values are sealed: the child's name
+(`study_participants.subject_name_encrypted`) and the family deadline
+(`proxy_deadline_at_encrypted`), both AES-256-GCM with the `v1.` prefix and the
+key from `TUD_FIELD_ENCRYPTION_KEYS` (first key encrypts, all keys decrypt).
+Every token is bound to its row's `participant_id` as associated data, so a
+token moved between participants fails to decrypt instead of revealing another
+child's name. The roster arrives in plain text and the server does the sealing;
+`display_names.participant_display_name()` and `diary_access.family_deadline()`
+are the only readers, so plaintext exists only where it is needed. A missing or
+malformed key answers `503` with the variable to set, and an unreadable value
+answers `503` too rather than degrading a page or letting a write past an
+unknown deadline (both are app-level handlers, so no request repeats them).
+`GET /api/admin/diagnostics/encryption` answers "can this deployment still read
+what it wrote?" for names and deadlines without printing either. The runtime
+config backup carries both as ciphertext, bound to participant ids the same
+payload also carries, so a restore needs the key but no re-encryption.
 The design record is `dev_tools/plans/proxy_studies.md`.

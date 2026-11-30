@@ -1,6 +1,8 @@
 # Proxy Studies (Parent–Child) — Plan Notes
 
 Status: draft, decisions recorded through 2026-11-30. Not yet an implementation plan.
+Implemented from this record: encryption 26–28 (roster plain text, sealed deadline, owner-bound
+tokens, migration `0029`), 2026-11-30. The identity split 29–37 is not started.
 Source: [dfsp-spirit/trac#142](https://github.com/dfsp-spirit/trac/issues/142) — issue body plus the comments of 2026-11-25 (meeting decisions, technical plan), 2026-11-26 and 2026-11-27; [#165](https://github.com/dfsp-spirit/trac/issues/165) and [#168](https://github.com/dfsp-spirit/trac/issues/168) with their 2026-11-30 updates (encryption, participant identity).
 This file records the decisions taken so far and the clarifications from the 2026-11-26 and 2026-11-27 reviews, so the issue can be rewritten in one pass later.
 
@@ -407,10 +409,11 @@ mechanism — when a participant id is short or low-entropy.
     not name one institute. In their upload and download files the header can be
     theirs — the plan is to accept `external_id`, `ki_id` and their preferred
     spelling as header aliases, and to emit one documented name on export.
-17. **What happens to `tud roster encrypt` and any already-sealed roster?** The
-    command loses its purpose (26). The proxy demo data and
-    `studies_config_proxy_demo.json` under `backend/testdata/proxy/` are
-    currently written in the sealed form and have to be regenerated as plaintext.
+17. ~~**What happens to `tud roster encrypt` and any already-sealed roster?**~~
+    — done 2026-11-30: the command and `decode_incoming` are removed, and the
+    fixtures under `backend/testdata/proxy/` are plaintext. A file in the old
+    sealed shape is refused by the missing-`subject_name` header rather than
+    imported as a roster with no names.
 
 ## 10. Out of scope for now
 
@@ -423,4 +426,4 @@ mechanism — when a participant id is short or low-entropy.
 
 - Next Alembic revision is `0029`; forward-only migration tests live in `backend/tests/migrations/` ([test_backend_migrations.sh](../../test_backend_migrations.sh)). The 1.0 baseline is currently `0028` and moves again when 26–29 land, since they add a column and change how an existing one is interpreted — both must be in the released schema, because after 1.0 the additive-only rule makes them awkward.
 - The issue body should be rewritten once §9 is resolved (Problem / Decision / Data model / Non-goals / Open questions), replacing the `users`/`responses` vocabulary with `study_participants`/`activities`. That rewrite should also close sub-issues [#163](https://github.com/dfsp-spirit/trac/issues/163)–[#166](https://github.com/dfsp-spirit/trac/issues/166) or fold them into the new text: they still use the dropped `users`-table vocabulary.
-- Still open: §9.16–17 (file header names, the fate of the old sealed test data), the onboarding wording follow-up in §9.15, and the remaining detail items in §9.
+- Still open: §9.16 (file header names for the institute id), the onboarding wording follow-up in §9.15, and the remaining detail items in §9.

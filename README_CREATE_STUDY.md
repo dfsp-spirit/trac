@@ -1144,31 +1144,39 @@ Rules the config parser enforces:
 
 ### The roster
 
-The KI supplies one CSV/TSV file, one row per child, with the names and the
-deadline **encrypted** (the key is `TUD_FIELD_ENCRYPTION_KEYS`):
+The KI supplies one CSV/TSV file, one row per child, in **plain text**:
 
 ```
-parent_id,subject_id,subject_name_encrypted,latest_possible_submission_at_encrypted
+parent_id,subject_id,subject_name,latest_possible_submission_at
 ```
 
 Upload it under *Admin → Study → Participants → Upload roster*. The import is
 whole-file or nothing, supports a dry run, and can be repeated: re-uploading
 updates names and the deadline and unlinks children that left the file without
-deleting their data.
+deleting their data. The deadline must be an ISO 8601 instant with an explicit
+offset (`2027-06-01T12:00:00+02:00`, or `...Z`); a value without one is read as
+UTC.
 
-For demos and manual QA, `tud roster encrypt plain.csv` produces the encrypted
-form from a plaintext file; `backend/testdata/proxy/` holds ready-made examples
-and `backend/studies_config_proxy_demo.json` a demo study.
+The child's name and the deadline are **encrypted by the server before they are
+stored**, so neither is readable in the database, in a dump or in a backup. There
+is nothing to encrypt before uploading, and the file never has to leave the
+institute in a sealed form. Each sealed value is bound to the participant it
+belongs to, so a value copied onto another participant's row fails to decrypt
+instead of showing the wrong child's name.
+
+For demos and manual QA, `backend/testdata/proxy/` holds ready-made roster
+examples and `backend/studies_config_proxy_demo.json` a demo study.
 
 The backend needs `TUD_FIELD_ENCRYPTION_KEYS` configured before a roster upload
-can succeed: that is the key the names were sealed with, and a deployment
-without it cannot read them. Set it in `backend/.env` (the value in
-`.env.example` is the shared dev/test key that the encrypted files under
-`testdata/proxy/` were created with) and restart the backend. If the key is
-missing or malformed, the upload answers `503` with a message naming the
-variable instead of a generic server error; `GET /api/admin/diagnostics/encryption`
-(shown on the admin *Tools* page) reports whether the configured key can read the
-stored names.
+can succeed: that is the key the values are sealed with at rest. Set it in
+`backend/.env` (`.env.example` carries a shared development key) and restart the
+backend. If the key is missing or malformed, the request answers `503` with a
+message naming the variable instead of a generic server error. If it is present
+but wrong for the stored data, the request also answers `503` rather than serving
+a page without a name or letting a write past a deadline it cannot read.
+`GET /api/admin/diagnostics/encryption` (shown on the admin *Tools* page) reports
+whether the configured key can read the stored names **and deadlines**, and names
+the participants that failed.
 
 ### What a parent sees
 

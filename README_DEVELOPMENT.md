@@ -365,7 +365,6 @@ so it uses the project environment, e.g. `uv run tud db upgrade`.
 | `tud studies export-runtime-config [--output <file>]` | Write the configuration backup ZIP (the same content as `GET /api/admin/export/studies-runtime-config`). |
 | `tud studies delete <name_short> [--dry-run] [--yes]` | Delete a study and all data that belongs to it. |
 | `tud ux-events purge [--days <n>] [--study <name_short>] [--dry-run]` | Delete usability signals older than the retention window (default `TUD_UX_EVENT_RETENTION_DAYS`, 90). |
-| `tud roster encrypt <source> [--output <file>]` | Seal the name and deadline columns of a plaintext proxy roster into the form `studies import` expects. Runs without a database. |
 
 Settings come from the `.env` file in the working directory; see
 [`backend/.env.example`](https://github.com/dfsp-spirit/trac/blob/main/backend/.env.example) for the full list and

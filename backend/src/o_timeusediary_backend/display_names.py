@@ -237,5 +237,7 @@ def participant_display_name(participant: Any) -> Optional[str]:
     """
     token = getattr(participant, "subject_name_encrypted", None)
     if token:
-        return decrypt_text(token)
+        # The token is bound to its row, so a copy-paste between two participants
+        # fails here instead of showing the wrong child's name.
+        return decrypt_text(token, aad=getattr(participant, "participant_id", None))
     return getattr(participant, "display_name", None)

@@ -66,7 +66,7 @@ COLUMNS_ADDED_AFTER_0003 = (
     ("study_participants", "skip_note"),
     ("study_participants", "proxy_participant_id"),
     ("study_participants", "subject_name_encrypted"),
-    ("study_participants", "proxy_deadline_at"),
+    ("study_participants", "proxy_deadline_at_encrypted"),
     ("timelines", "max_overlap"),
     ("activities", "client_uuid"),
     ("activities", "group_id"),
