@@ -148,7 +148,7 @@ export function createApi(
 
     /**
      * Redeem the confirmation a provider returned the participant with
-     * (`docs/external-tasks-v2-spec.md` §5).
+     * (`dev_tools/plans/external-tasks-v2.md` §5).
      *
      * Idempotent: the server treats a second confirmation of the same task as a
      * success, so a reload of the callback URL is not an error.
