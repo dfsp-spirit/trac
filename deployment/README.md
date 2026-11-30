@@ -172,8 +172,20 @@ line can be dropped by a rewrite.
   people behind one address. A classroom with ten participants on one NAT
   arrives as ~1,150 requests - raise the burst for that kind of study, or
   remove the limit from `/report/`.
-- **Security headers**, including a strict `Content-Security-Policy` for the
-  participant app, which needs no inline script or style.
+- **A strict security header set**, repeated per location (a location that sets
+  any `add_header` drops the inherited ones): `Content-Security-Policy`,
+  `X-Frame-Options: DENY` for the app and `SAMEORIGIN` for the portal,
+  `X-Content-Type-Options`, `Referrer-Policy: no-referrer`,
+  `Permissions-Policy` denying camera/geolocation/microphone/payment and the
+  rest, `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy`, and
+  `X-Permitted-Cross-Domain-Policies: none`.
+- **HSTS**, one year, repeated in every location. The port-80 server redirects,
+  so a deployment of this template is HTTPS-only by construction. Browsers
+  remember it: while testing on a throwaway host, comment the lines out rather
+  than leaving a half-configured deployment behind. `includeSubDomains` is
+  deliberately absent.
+- **TLS hardening**: TLS 1.2/1.3 only, an explicit AEAD-only TLS 1.2 suite list,
+  session tickets off, and OCSP stapling.
 - **`X-Robots-Tag: noindex`.** Study links are invitations; they should not end
   up in a search index.
 - **`proxy_read_timeout 130s`**, just above gunicorn's own 120 s, so a slow
@@ -181,11 +193,12 @@ line can be dropped by a rewrite.
 
 ### Deliberately not enabled
 
-- **HSTS** is commented out. It is a one-way switch that browsers remember for a
-  year; enable it after HTTPS is confirmed working, and only add
-  `includeSubDomains` if every subdomain is HTTPS.
+- **`includeSubDomains` / HSTS preload.** Both extend a one-way promise beyond
+  this host, and only the operator knows whether that is true.
 - **`real_ip`** is commented out. Without it, a CDN or load balancer in front
   makes all participants share one address in the rate-limit zones.
+- **OCSP stapling needs a resolver.** `ssl_stapling` is on, but nginx silently
+  serves no staple until you uncomment `resolver` with your nameserver.
 
 ### Admin portal and API docs
 
@@ -209,8 +222,10 @@ curl -sI -u <admin>:<password> https://<host>/tud_backend/admin | grep -i conten
 ```
 
 The generated API docs are different: Swagger UI loads its CSS and JS from a CDN,
-which is why the `/tud_backend/` location carries no CSP. If you do not need
-interactive docs in production, disable them and tighten that location.
+so `/tud_backend/docs` has its own location whose policy allows exactly
+`cdn.jsdelivr.net` (plus the FastAPI favicon) and nothing else. If you do not
+need interactive docs in production, replace that block's body with
+`return 404;` - every release also ships `openapi.json` as an asset.
 
 ## 6. Verify
 
@@ -225,6 +240,9 @@ curl -sI https://<host>/report/js/nonexistent.js | head -1        # 404, not 200
 curl -so /dev/null -w '%{http_version}\n' https://<host>/report/index.html
 ETAG=$(curl -sI https://<host>/report/js/main.js | awk -F': ' 'tolower($1)=="etag"{print $2}' | tr -d '\r')
 curl -so /dev/null -w '%{http_code}\n' -H "If-None-Match: $ETAG" https://<host>/report/js/main.js
+# The hardened header set, and that HSTS is present on every location
+curl -sI https://<host>/report/js/main.js | grep -iE 'strict-transport|content-security|x-frame|permissions-policy'
+curl -sI https://<host>/tud_backend/api/health | grep -i strict-transport
 # The API is reachable and the prefix is preserved
 curl -s https://<host>/tud_backend/api/health
 ```

@@ -63,11 +63,20 @@ server {
     # real_ip_recursive on;
 
     # --- HSTS -------------------------------------------------------------
-    # Enable only after HTTPS is confirmed working on this host, and be aware
-    # that browsers remember it for a year even if you later switch back to
-    # HTTP. Do not add `includeSubDomains` unless every subdomain is HTTPS.
+    # A production deployment of this template is HTTPS-only by construction
+    # (the port-80 server above redirects), so HSTS is on. Browsers remember it
+    # for a year: while testing on a throwaway host, comment the line out
+    # rather than leaving a half-configured deployment behind. Do not add
+    # `includeSubDomains` unless every subdomain of this name is HTTPS too.
     #
-    # add_header Strict-Transport-Security "max-age=31536000" always;
+    # It is repeated inside every location below, because a location that sets
+    # any add_header drops everything inherited from here - the same rule that
+    # makes the other headers repeat.
+    add_header Strict-Transport-Security "max-age=31536000" always;
+
+    # The issuing chain, so OCSP stapling (trac-http.conf) has something to
+    # staple. Certbot writes this file next to fullchain.pem.
+    ssl_trusted_certificate /etc/letsencrypt/live/example.org/chain.pem;
 
     # --- The participant app ---------------------------------------------
     # `root` above, so the app must be at <root>/report/ - with the path from
@@ -92,6 +101,7 @@ server {
         # re-download of the whole app. Never use `no-store` here - that is a
         # test-server setting and defeats both the cache and gzip.
         add_header Cache-Control "no-cache" always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
 
         # Study links are invitations, not a public site: keep them out of
         # search engines. Remove only if you intend to publish a listing.
@@ -100,16 +110,23 @@ server {
         # Security headers. `add_header` resets inherited headers, so this
         # block is repeated in the other locations below.
         add_header X-Content-Type-Options "nosniff" always;
-        add_header X-Frame-Options "SAMEORIGIN" always;
-        add_header Referrer-Policy "same-origin" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "no-referrer" always;
         add_header X-XSS-Protection "0" always;
+        add_header X-Permitted-Cross-Domain-Policies "none" always;
+        # The app asks the browser for none of these, so deny them outright.
+        add_header Permissions-Policy "accelerometer=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()" always;
+        # Same-origin isolation: nothing here is meant to be framed, opened by
+        # or embedded from another site.
+        add_header Cross-Origin-Opener-Policy "same-origin" always;
+        add_header Cross-Origin-Resource-Policy "same-origin" always;
 
         # The participant app needs no inline script, no inline style, no
         # eval and no third-party origin - verified against frontend/src, so
         # this can be strict. `connect-src 'self'` assumes the recommended
         # same-origin proxy (/tud_backend/api). If you deploy the API on
         # another origin, add that origin here instead.
-        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'; object-src 'none'" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'" always;
     }
 
     # Matches before `/tud_backend/` (longest prefix wins).
@@ -120,6 +137,12 @@ server {
         # handlers, no inline styles. The portal can read every study, so it is
         # the most valuable XSS target on the host.
         # Restrict access outside this file if you can (see deployment/README).
+        # With fixed administrator addresses the cheapest option is an
+        # allow-list; nginx answers 403 before the request reaches the app.
+        #
+        # allow 203.0.113.0/24;
+        # allow 2001:db8::/32;
+        # deny all;
         limit_req zone=trac_api burst=30 nodelay;
 
         proxy_pass http://tud_backend;
@@ -131,10 +154,15 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
 
         add_header Cache-Control "no-store" always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
         add_header X-Robots-Tag "noindex, nofollow" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header X-Frame-Options "SAMEORIGIN" always;
-        add_header Referrer-Policy "same-origin" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header X-Permitted-Cross-Domain-Policies "none" always;
+        add_header Permissions-Policy "accelerometer=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()" always;
+        add_header Cross-Origin-Opener-Policy "same-origin" always;
+        add_header Cross-Origin-Resource-Policy "same-origin" always;
         # No Content-Security-Policy here on purpose: the admin pages need a
         # nonce, only the app knows it, and the backend therefore sends the
         # policy itself (api.add_csp_nonce) - with the header absent here, the
@@ -143,12 +171,39 @@ server {
         # nonce.
     }
 
+    # --- The generated API documentation -----------------------------------
+    # Swagger/ReDoc is the one page that loads a third-party asset (its UI from
+    # jsdelivr), so it gets its own narrow policy instead of leaving the whole
+    # /tud_backend/ prefix without one. Matches before `/tud_backend/`.
+    #
+    # A research deployment rarely needs interactive docs in production. If
+    # that is your case, replace the block body with `return 404;` - the
+    # reference also ships as `openapi.json` with each release.
+    location /tud_backend/docs {
+        limit_req zone=trac_api burst=30 nodelay;
+
+        proxy_pass http://tud_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        add_header Cache-Control "no-store" always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Cross-Origin-Resource-Policy "same-origin" always;
+        # `cdn.jsdelivr.net` serves the UI bundle and its stylesheet;
+        # `fastapi.tiangolo.com` only its favicon. `connect-src 'self'` is what
+        # the UI uses to fetch /tud_backend/openapi.json.
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://cdn.jsdelivr.net; img-src 'self' https://fastapi.tiangolo.com data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'" always;
+    }
+
     # --- The API ----------------------------------------------------------
-    # No Content-Security-Policy here on purpose: this prefix also serves the
-    # generated API documentation (`/tud_backend/docs`), whose Swagger UI loads
-    # its CSS and JS from a CDN, so `default-src 'self'` would render a blank
-    # page. If you do not need the interactive docs in production, gate or
-    # disable them and add a strict policy here as well.
     location /tud_backend/ {
         # A single participant's diary makes a handful of calls per minute; a
         # poll target and the autosave stay well under this. Raise the burst
@@ -181,18 +236,21 @@ server {
         proxy_cache off;
 
         add_header Cache-Control "no-store" always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
         add_header X-Robots-Tag "noindex, nofollow" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header X-Frame-Options "SAMEORIGIN" always;
-        add_header Referrer-Policy "same-origin" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Cross-Origin-Resource-Policy "same-origin" always;
     }
 
     # Browsers request this at the site root regardless of where the app is
     # mounted. Serving it keeps a 403 out of the log for every visitor.
     location = /favicon.ico {
-        alias /var/www/trac/favicon/favicon.ico;
+        alias /var/www/trac/report/favicon/favicon.ico;
         access_log off;
         add_header Cache-Control "public, max-age=86400" always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header X-Robots-Tag "noindex, nofollow" always;
     }
@@ -200,6 +258,9 @@ server {
     # Everything else is not ours. A whitelist keeps dotfiles, backups and
     # anything a later admin drops into the document root unreachable.
     location / {
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Robots-Tag "noindex, nofollow" always;
         return 403;
     }
 }

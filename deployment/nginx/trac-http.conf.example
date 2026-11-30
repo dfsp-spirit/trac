@@ -61,6 +61,20 @@ ssl_session_cache shared:SSL:10m;
 ssl_session_timeout 1d;
 ssl_session_tickets off;
 
+# TLS 1.3 has its own fixed suite list; these are the TLS 1.2 suites that are
+# acceptable today (AEAD only, forward secrecy required). Declaring them beats
+# inheriting whatever the OpenSSL build happens to enable.
+ssl_ciphers 'ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305';
+
+# OCSP stapling: the server presents a fresh revocation proof, so a participant
+# does not have to contact the CA (faster handshake, less of their traffic to a
+# third party). It needs the issuing chain, which certbot's `chain.pem` is, and
+# a resolver - uncomment and adjust the resolver for your host. Without one,
+# nginx silently serves no staple.
+# resolver 127.0.0.53 valid=300s;   # systemd-resolved; use your own nameserver
+ssl_stapling on;
+ssl_stapling_verify on;
+
 ##
 # Compression
 ##
