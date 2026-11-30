@@ -2,6 +2,13 @@
 
 Shared by the admin API (`DELETE /api/admin/studies/{study_name_short}`) and the
 `tud studies delete` CLI command, so both paths remove exactly the same data.
+
+Every table with a `study_id` column is deleted explicitly here, including the
+ones whose foreign key also cascades. The explicit delete is what makes the
+cleanup testable on SQLite, where foreign keys are not enforced, and it keeps
+"delete a study" from depending on how each DBMS treats a constraint. The unit
+test derives its table list from the SQLAlchemy metadata, so a new study-scoped
+table fails the test until it is deleted here too.
 """
 
 from sqlalchemy import delete
@@ -21,6 +28,7 @@ from .models import (
     StudyMessage,
     StudyParticipant,
     Timeline,
+    UxEvent,
 )
 from .participant_sessions import delete_study_sessions
 
@@ -67,6 +75,9 @@ def delete_study_data(session: Session, study_name_short: str) -> bool:
 
     session.exec(delete(Activity).where(Activity.study_id == study.id))
     delete_study_sessions(session, study.id)
+    # Unlinked usability signals: no participant cleanup applies, so the study
+    # delete is the only place that can remove them.
+    session.exec(delete(UxEvent).where(UxEvent.study_id == study.id))
     session.exec(delete(StudyParticipant).where(StudyParticipant.study_id == study.id))
     session.exec(
         delete(StudyActivityConfigBlob).where(

@@ -31,6 +31,21 @@ class Study(SQLModel, table=True):
         CheckConstraint(
             "report_mode IN ('self', 'proxy')", name="ck_studies_report_mode"
         ),
+        # The day window and the time grid are validated by the config parser and
+        # by the runtime-settings endpoint. The database repeats the rules so no
+        # other code path (a script, a manual UPDATE) can store a study the
+        # participant client cannot render.
+        CheckConstraint(
+            "day_start_minutes >= 0 AND day_start_minutes <= 1439",
+            name="ck_studies_day_start_minutes",
+        ),
+        CheckConstraint(
+            "time_step_minutes IN (5, 10, 15, 20, 30, 60) "
+            "AND min_duration_minutes >= time_step_minutes "
+            "AND min_duration_minutes <= 1440 "
+            "AND min_duration_minutes % time_step_minutes = 0",
+            name="ck_studies_time_grid",
+        ),
     )
 
     id: Optional[int] = Field(default=None, primary_key=True)
@@ -482,6 +497,12 @@ class StudyParticipant(SQLModel, table=True):
             "proxy_participant_id IS NULL OR proxy_participant_id <> participant_id",
             name="ck_study_participant_proxy_not_self",
         ),
+        # A skip reason without a closed diary is half-written state: the skip
+        # endpoint always sets `skipped_at` together with the reason.
+        CheckConstraint(
+            "skip_reason_code IS NULL OR skipped_at IS NOT NULL",
+            name="ck_study_participant_skip_reason",
+        ),
         # "Who are this parent's children?" is asked on every participant request.
         Index("ix_study_participants_proxy", "study_id", "proxy_participant_id"),
     )
@@ -705,6 +726,9 @@ class UxEvent(SQLModel, table=True):
     __table_args__ = (
         Index("ix_ux_events_study_received", "study_id", "received_at"),
         Index("ix_ux_events_study_name_received", "study_id", "name", "received_at"),
+        # The retention purge (`tud ux-events purge`) filters on `received_at`
+        # alone, which a study-first index cannot serve.
+        Index("ix_ux_events_received_at", "received_at"),
     )
 
     id: Optional[int] = Field(default=None, primary_key=True)

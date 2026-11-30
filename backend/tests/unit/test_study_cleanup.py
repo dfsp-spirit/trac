@@ -11,6 +11,7 @@ os.environ.setdefault("TUD_API_ADMIN_PASSWORD", "admin")
 from o_timeusediary_backend.models import (
     Activity,
     DayLabel,
+    ParticipantSession,
     Study,
     StudyActivityConfigBlob,
     StudyAvailableActivity,
@@ -22,12 +23,18 @@ from o_timeusediary_backend.models import (
     StudyMessage,
     StudyParticipant,
     Timeline,
+    UxEvent,
 )
 from o_timeusediary_backend.study_cleanup import delete_study_data
 
+# One row per study-scoped table, so "delete one of two studies" leaves exactly
+# one row behind everywhere. Tested on SQLite on purpose: it does not enforce the
+# `ON DELETE CASCADE` foreign keys, so only the explicit deletes in
+# `study_cleanup.py` can make these assertions pass.
 STUDY_TABLES = (
     Activity,
     DayLabel,
+    ParticipantSession,
     StudyActivityConfigBlob,
     StudyAvailableActivity,
     StudyAvailableCategory,
@@ -36,7 +43,17 @@ STUDY_TABLES = (
     StudyMessage,
     StudyParticipant,
     Timeline,
+    UxEvent,
 )
+
+
+def _study_scoped_table_names() -> set[str]:
+    """Every table the schema gives a `study_id` column, derived and not listed."""
+    return {
+        name
+        for name, table in SQLModel.metadata.tables.items()
+        if "study_id" in table.c
+    }
 
 
 def _new_study(name_short: str) -> Study:
@@ -121,6 +138,21 @@ def _populate_study(session: Session, study: Study) -> dict[str, int]:
     session.add(external_task)
     session.add(StudyParticipant(study_id=study.id, participant_id="p1"))
     session.add(
+        ParticipantSession(
+            study_id=study.id,
+            participant_id="p1",
+            token_hash=f"hash-{study.name_short}",
+        )
+    )
+    session.add(
+        UxEvent(
+            study_id=study.id,
+            load_id=f"load-{study.name_short}",
+            name="validation.refused",
+            occurred_at=datetime(2024, 1, 1, 12, 0, tzinfo=UTC),
+        )
+    )
+    session.add(
         StudyMessage(study_id=study.id, text={"en": "Maintenance tonight"}, is_active=True)
     )
     session.add(
@@ -203,6 +235,23 @@ def test_delete_study_data_removes_all_study_rows_and_keeps_other_studies():
             ).all()
             assert len(remaining) == 1, model.__name__
 
+        # Derived from the schema, not from the list above: a table that gains a
+        # `study_id` later is covered here even if nobody updates this test.
+        for table_name in _study_scoped_table_names():
+            table = SQLModel.metadata.tables[table_name]
+            deleted_rows = session.exec(
+                select(func.count())
+                .select_from(table)
+                .where(table.c.study_id == deleted_ids["study_id"])
+            ).one()
+            kept_rows = session.exec(
+                select(func.count())
+                .select_from(table)
+                .where(table.c.study_id == kept.id)
+            ).one()
+            assert deleted_rows == 0, f"{table_name} still has rows of the deleted study"
+            assert kept_rows == 1, f"{table_name} lost rows of the surviving study"
+
         assert session.get(StudyAvailableActivityI18n, deleted_ids["i18n_id"]) is None
         assert (
             session.get(StudyExternalTaskAssignment, deleted_ids["assignment_id"])
@@ -210,6 +259,11 @@ def test_delete_study_data_removes_all_study_rows_and_keeps_other_studies():
         )
         assert _count(session, StudyAvailableActivityI18n) == 1
         assert _count(session, StudyExternalTaskAssignment) == 1
+
+
+def test_every_study_scoped_table_is_populated_by_this_test():
+    """Guard the guard: the fixture must cover what the schema says exists."""
+    assert {model.__tablename__ for model in STUDY_TABLES} == _study_scoped_table_names()
 
 
 def test_delete_study_data_returns_false_for_unknown_study():

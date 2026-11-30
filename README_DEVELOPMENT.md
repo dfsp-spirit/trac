@@ -360,7 +360,7 @@ so it uses the project environment, e.g. `uv run tud db upgrade`.
 |---|---|
 | `tud db upgrade [--revision <rev>]` | Apply Alembic migrations up to `head` (default) or a named revision. Run once before the first start and after every release. |
 | `tud db current` | Print the revision the database is currently at. |
-| `tud studies import --config <file> [--config <file> ...]` | Create studies from one or more JSON/YAML configuration files. It only **creates**: a study whose `name_short` already exists is reported as not created and left untouched, so to change a study use the admin interface. Schema is ensured first unless `--no-ensure-schema` is passed. |
+| `tud studies import --config <file> [--config <file> ...]` | Create studies from one or more JSON/YAML files, or update an existing one in place (texts, day groups, day-label names, activity catalogue, external tasks, configured participants; corrected display names are applied). It never deletes participants or logged activities. Schema is ensured first unless `--no-ensure-schema` is passed. |
 | `tud studies list` | Print one CSV row per study: short name, proxy flag, open/closed state, participant count, activities logged. |
 | `tud studies export-runtime-config [--output <file>]` | Write the configuration backup ZIP (the same content as `GET /api/admin/export/studies-runtime-config`). |
 | `tud studies delete <name_short> [--dry-run] [--yes]` | Delete a study and all data that belongs to it. |
