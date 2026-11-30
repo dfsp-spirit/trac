@@ -242,7 +242,8 @@ Make sure the proxy passes the correct `X-Forwarded-*` headers so that the backe
 The app is a directory of static files: **copy it, do not build it.** There is no
 bundler, no transpiler and no generated `dist/` — the files you copy are the files
 the browser runs, which is also why a problem can be read straight out of the
-served source.
+served source. (A prebuilt, minified variant exists for hosts that cannot serve
+it this way; see *Delivery settings* below.)
 
 It does not care which path it lives at (the development and CI setups use
 `/report/`): script, style and locale URLs resolve relative to the files
@@ -269,51 +270,91 @@ the API, and finds its own locale files — is asserted by
 `frontend/tests/e2e/deployment.spec.js`, which is the quickest way to answer
 "is this frontend deployed correctly?" against a real host.
 
-#### Compression and HTTP/2
+#### Delivery settings: compression, HTTP/2, caching, rate limits
+
+**The app works on any web server.** Nothing in this section is required: it
+changes how fast a first visit loads, not whether the app runs. If your
+environment already does these things, there is nothing to do; if it does not,
+the app is simply heavier on a mobile connection. Check these before the first
+pilot, not as a prerequisite for deploying.
 
 The participant frontend is served as plain ES modules with no build step:
-`frontend/src/js/` holds roughly sixty small `.js` files that the browser fetches
-individually instead of one bundle. That is deliberate — there is no toolchain to
-install, run or keep in sync before a deployment, and the files in the browser are
-exactly the files a maintainer reads. The price is paid at delivery time, so the
-web server has to cover two things:
+`frontend/src/js/` holds about a hundred small `.js` files that the browser
+fetches individually instead of one bundle. That is deliberate — there is no
+toolchain to install, run or keep in sync before a deployment, and the files in
+the browser are exactly the files a maintainer reads. The price is paid at
+delivery time, so three server settings decide how good that price is:
 
 - **Compression (gzip or brotli) on text assets.** HTML, JS, CSS and JSON compress
-  by roughly a factor of three: the frontend is around 270 KB raw and around
-  100 KB gzipped. Without it a first visit transfers nearly three times as much,
-  which is the difference that matters on a mobile connection.
-- **HTTP/2.** It lets the browser fetch those sixty modules over a single
-  connection in parallel. Over HTTP/1.1 they queue six at a time, which is
-  noticeably slower on anything with real latency. Browsers only negotiate
-  HTTP/2 over TLS, so this comes with the HTTPS setup above but still has to be
-  enabled explicitly.
+  by roughly a factor of three and a half: a first visit transfers around 545 KB
+  of text raw and around 150 KB gzipped (the three locale files ship together at
+  about 90 KB raw, but only one is fetched). Without compression a first visit
+  transfers three and a half times as much, which is the difference that matters
+  on a mobile connection.
+- **HTTP/2.** It lets the browser fetch those hundred modules over a single
+  connection in parallel. Over HTTP/1.1 they queue six at a time, and the import
+  graph is six levels deep, so the browser waits through several round-trips.
+  Browsers only negotiate HTTP/2 over TLS, so if the site is served over HTTPS
+  this is very likely already on — treat it as a confirmation, not as a task.
+- **A sensible cache policy.** More consequential than the other two for
+  participants who open the diary more than once, and easy to get wrong — see
+  below.
 
-On nginx, two details decide whether either setting does anything:
+Concretely, the details that decide whether one of these settings does anything:
 
 - `gzip on;` compresses only `text/html` until you add the types, so the
   application's JavaScript and CSS stay uncompressed:
   `gzip_types text/css application/javascript application/json;` (plus
   `gzip_vary on;` if a cache sits in front). Stock nginx has no brotli module, so
-  treat gzip as the realistic option.
+  treat gzip as the realistic option. Caddy (`encode gzip`) and the Apache
+  `deflate` defaults on Debian/Ubuntu usually already cover these types; nginx is
+  the one that silently stops at HTML.
 - `http2 on;` requires nginx 1.25.1 or newer. On older versions — including the
   1.24 that Ubuntu 24.04 ships — append it to the TLS `listen` line instead:
   `listen 443 ssl http2;`. Where both forms work, prefer `http2 on;`, because
   `certbot --nginx` rewrites `listen` lines and would drop the appended flag.
+- **Caching:** do not serve the frontend with `Cache-Control: no-store`. The
+  example configurations in this repository set
+  `no-cache, no-store, must-revalidate` because they are development servers that
+  must show every edit immediately; copying that line into production makes every
+  page load of every visit re-download the entire app. Because file names are not
+  content-hashed, the safe production value is `no-cache` (the browser
+  revalidates, nginx answers `304 Not Modified` with an empty body once `ETag`
+  matches), or a short `max-age` if you would rather trade a stale-file window
+  after a redeploy for fewer revalidations.
 
-Neither setting changes what the app does, so neither shows up in the tests:
-verify them against the deployed host, where `<frontend-url>` is the URL the
-participants use:
+A first visit issues roughly 115 requests: about a hundred ES modules, fourteen
+stylesheets, one locale file. Serving that is trivial for any web server. It only
+matters if you throttle request rate — a WAF or CDN rule at the edge, or nginx
+`limit_req` — so make sure a burst of that size from one client is allowed for
+paths under the frontend. If you do not rate-limit static assets, there is
+nothing to do here.
+
+None of these settings changes what the app does, so none of them shows up in the
+tests: verify them against the deployed host, where `<frontend-url>` is the URL
+the participants use:
 
 ```sh
 curl -sI -H 'Accept-Encoding: gzip' <frontend-url>/js/main.js | grep -i content-encoding
 curl -sI <frontend-url>/js/main.js | grep -i content-type
+curl -sI <frontend-url>/js/main.js | grep -i cache-control
 curl -so /dev/null -w '%{http_version}\n' <frontend-url>/index.html
 ```
 
-The first should report `gzip` (or `br`), the second a JavaScript MIME type, and
-the third `2` or `3`. A missing or wrong `Content-Type` breaks ES modules
-outright if `X-Content-Type-Options: nosniff` is set, and the failure looks like
-a blank page rather than a serving problem.
+The first should report `gzip` (or `br`), the second a JavaScript MIME type, the
+third must not be `no-store`, and the fourth `2` or `3`. A missing or wrong
+`Content-Type` breaks ES modules outright if
+`X-Content-Type-Options: nosniff` is set, and the failure looks like a blank page
+rather than a serving problem.
+
+If your environment cannot support module-per-file delivery at all — an edge that
+rate-limits static assets and cannot be changed, a mandatory proxy that breaks ES
+modules, or a network where those requests are expensive — ask the maintainers
+for the prebuilt bundle instead of working around it. It is the same source,
+minified and joined into one file per entry point, which cuts a first visit from
+about 115 requests to about four; it is produced on request rather than shipped
+in the repository so that the readable source stays the file of record and the
+built copy cannot drift from it.
 
 
 ### 6. Admin Interface
