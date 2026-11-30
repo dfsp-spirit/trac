@@ -10,12 +10,15 @@ frontends) calls into this module instead of writing its own check.
 
 Allowed are ASCII letters, digits, ``_`` and ``-``, between 1 and
 ``PARTICIPANT_ID_MAX_LENGTH`` characters. The underscore and dash are not
-decoration: the rosters shipped with the app (``pending_01``, ``diary_01``) and
-the admin placeholder (``participant_001``) use them, and both are safe in a
-URL, in CSV and in TSV without escaping.
+decoration: the roster fixtures (``diary_01``) and the admin placeholder
+(``participant_001``) use them, and both are safe in a URL, in CSV and in TSV
+without escaping.
 
-The participant frontend generates 16-digit numeric ids for open studies, which
-fits this rule.
+The participant frontend generates 25-character random ids for open studies over
+that full alphabet (about 150 bits), because the id is the participant's only
+credential in a shared link. A study that assigns ids itself - a roster or
+``study_participant_ids`` - should take the same care for an invitation-only
+study: a short or predictable id is a guessable login.
 """
 
 from __future__ import annotations

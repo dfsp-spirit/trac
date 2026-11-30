@@ -14,7 +14,9 @@ ADMIN_AUTH = (settings.admin_username, settings.admin_password)
 @pytest.mark.asyncio
 async def test_admin_reseed_external_tasks_for_participant():
     study_name_short = "adult_pilot_de"
-    participant_id = "bernd"
+    # First participant of the study; fixture ids are opaque on purpose
+    # (see backend/studies_config.json).
+    participant_id = "Ey5NODuQktSHW6pSPf-FswNxD"
 
     async with httpx.AsyncClient() as client:
         reseed_response = await client.post(

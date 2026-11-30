@@ -16,6 +16,9 @@ async def test_activities_config_requires_participant_for_restricted_study():
     a participant_id returns a 400 error, and succeeds when a valid pid is provided.
     """
     study_name_short = "adult_pilot_de2"
+    # First participant of the study; fixture ids are opaque on purpose
+    # (see backend/studies_config.json).
+    participant_id = "Ey5NODuQktSHW6pSPf-FswNxD"
     async with httpx.AsyncClient() as client:
         # 1) Request WITHOUT participant_id -> should be rejected (400)
         resp_no_pid = await client.get(
@@ -39,7 +42,7 @@ async def test_activities_config_requires_participant_for_restricted_study():
         # 2) Request WITH a valid participant_id -> should succeed (200)
         resp_with_pid = await client.get(
             f"{BASE_URL}/api/studies/{study_name_short}/activities-config",
-            params={"participant_id": "bernd"},
+            params={"participant_id": participant_id},
         )
         assert (
             resp_with_pid.status_code == 200

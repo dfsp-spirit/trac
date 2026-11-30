@@ -504,21 +504,21 @@
         "de": "Sie haben keine Einwilligung gegeben und Ihre Daten werden in dieser Studie nicht verwendet."
       },
       "study_participant_ids": [
-        "bernd",
-        "sophia",
-        "claudia",
-        "pending_01",
-        "pending_02",
-        "pending_03",
-        "pending_04",
-        "pending_05",
-        "pending_06",
-        "pending_07",
-        "pending_08",
-        "pending_09",
-        "pending_10",
-        "pending_11",
-        "pending_12"
+        "Ey5NODuQktSHW6pSPf-FswNxD",
+        "OEuBHafvixVAhZ8RVpCrMj0ga",
+        "5iKk0ZhDDo0yy0BYh1bybiFSb",
+        "c3MerRO79gXzMzIp31nZb7pq3",
+        "ziUvo9khc1xKnC2Ojl2ALdzer",
+        "vGStTh7lZFv9ju4QBujuy8WXN",
+        "kcCq9DHIu0gRwy-Hd0iZxh2Jo",
+        "5xCnCHq3Qo2LXlAAtocYeiSmd",
+        "F4Nv-0wkXQLKubjbg5TNoL-4F",
+        "DzI9H71ME9hhKEhtZ7ecau5P8",
+        "dq7kyv3W6RaqUqJYCsEEcOmjN",
+        "NCOb4VSJfBrQ-hIQQx070oB_f",
+        "B119mpERUOrPj4OdzyncK5GwL",
+        "Bev0-ItERvVhA5BvaUN_g9Wv6",
+        "nIN-lFo5AgwGEYnmDjTsjnWlL"
       ],
       "allow_unlisted_participants": false,
       "default_language": "de",
@@ -546,21 +546,21 @@
               {
                 "name": "survey_token",
                 "by_participant": {
-                  "bernd": "dep-bernd-31526357",
-                  "sophia": "dep-sophia-3754687526",
-                  "claudia": "dep-claudia-3576872",
-                  "pending_01": "dep-pending-01-817362",
-                  "pending_02": "dep-pending-02-928174",
-                  "pending_03": "dep-pending-03-736281",
-                  "pending_04": "dep-pending-04-162837",
-                  "pending_05": "dep-pending-05-546219",
-                  "pending_06": "dep-pending-06-493761",
-                  "pending_07": "dep-pending-07-209437",
-                  "pending_08": "dep-pending-08-384750",
-                  "pending_09": "dep-pending-09-617352",
-                  "pending_10": "dep-pending-10-845293",
-                  "pending_11": "dep-pending-11-573804",
-                  "pending_12": "dep-pending-12-260948"
+                  "Ey5NODuQktSHW6pSPf-FswNxD": "dep-Ey5NODuQktSHW6pSPf-FswNxD-31526357",
+                  "OEuBHafvixVAhZ8RVpCrMj0ga": "dep-OEuBHafvixVAhZ8RVpCrMj0ga-3754687526",
+                  "5iKk0ZhDDo0yy0BYh1bybiFSb": "dep-5iKk0ZhDDo0yy0BYh1bybiFSb-3576872",
+                  "c3MerRO79gXzMzIp31nZb7pq3": "dep-c3MerRO79gXzMzIp31nZb7pq3-817362",
+                  "ziUvo9khc1xKnC2Ojl2ALdzer": "dep-ziUvo9khc1xKnC2Ojl2ALdzer-928174",
+                  "vGStTh7lZFv9ju4QBujuy8WXN": "dep-vGStTh7lZFv9ju4QBujuy8WXN-736281",
+                  "kcCq9DHIu0gRwy-Hd0iZxh2Jo": "dep-kcCq9DHIu0gRwy-Hd0iZxh2Jo-162837",
+                  "5xCnCHq3Qo2LXlAAtocYeiSmd": "dep-5xCnCHq3Qo2LXlAAtocYeiSmd-546219",
+                  "F4Nv-0wkXQLKubjbg5TNoL-4F": "dep-F4Nv-0wkXQLKubjbg5TNoL-4F-493761",
+                  "DzI9H71ME9hhKEhtZ7ecau5P8": "dep-DzI9H71ME9hhKEhtZ7ecau5P8-209437",
+                  "dq7kyv3W6RaqUqJYCsEEcOmjN": "dep-dq7kyv3W6RaqUqJYCsEEcOmjN-384750",
+                  "NCOb4VSJfBrQ-hIQQx070oB_f": "dep-NCOb4VSJfBrQ-hIQQx070oB_f-617352",
+                  "B119mpERUOrPj4OdzyncK5GwL": "dep-B119mpERUOrPj4OdzyncK5GwL-845293",
+                  "Bev0-ItERvVhA5BvaUN_g9Wv6": "dep-Bev0-ItERvVhA5BvaUN_g9Wv6-573804",
+                  "nIN-lFo5AgwGEYnmDjTsjnWlL": "dep-nIN-lFo5AgwGEYnmDjTsjnWlL-260948"
                 }
               }
             ],
@@ -580,21 +580,21 @@
               {
                 "name": "pay_token",
                 "by_participant": {
-                  "bernd": "pay-bernd-123434214",
-                  "sophia": "pay-sophia-987654321",
-                  "claudia": "pay-claudia-567890123",
-                  "pending_01": "pay-pending-01-981237",
-                  "pending_02": "pay-pending-02-472601",
-                  "pending_03": "pay-pending-03-615298",
-                  "pending_04": "pay-pending-04-703461",
-                  "pending_05": "pay-pending-05-258934",
-                  "pending_06": "pay-pending-06-146572",
-                  "pending_07": "pay-pending-07-864205",
-                  "pending_08": "pay-pending-08-392618",
-                  "pending_09": "pay-pending-09-507124",
-                  "pending_10": "pay-pending-10-634097",
-                  "pending_11": "pay-pending-11-275316",
-                  "pending_12": "pay-pending-12-718450"
+                  "Ey5NODuQktSHW6pSPf-FswNxD": "pay-Ey5NODuQktSHW6pSPf-FswNxD-123434214",
+                  "OEuBHafvixVAhZ8RVpCrMj0ga": "pay-OEuBHafvixVAhZ8RVpCrMj0ga-987654321",
+                  "5iKk0ZhDDo0yy0BYh1bybiFSb": "pay-5iKk0ZhDDo0yy0BYh1bybiFSb-567890123",
+                  "c3MerRO79gXzMzIp31nZb7pq3": "pay-c3MerRO79gXzMzIp31nZb7pq3-981237",
+                  "ziUvo9khc1xKnC2Ojl2ALdzer": "pay-ziUvo9khc1xKnC2Ojl2ALdzer-472601",
+                  "vGStTh7lZFv9ju4QBujuy8WXN": "pay-vGStTh7lZFv9ju4QBujuy8WXN-615298",
+                  "kcCq9DHIu0gRwy-Hd0iZxh2Jo": "pay-kcCq9DHIu0gRwy-Hd0iZxh2Jo-703461",
+                  "5xCnCHq3Qo2LXlAAtocYeiSmd": "pay-5xCnCHq3Qo2LXlAAtocYeiSmd-258934",
+                  "F4Nv-0wkXQLKubjbg5TNoL-4F": "pay-F4Nv-0wkXQLKubjbg5TNoL-4F-146572",
+                  "DzI9H71ME9hhKEhtZ7ecau5P8": "pay-DzI9H71ME9hhKEhtZ7ecau5P8-864205",
+                  "dq7kyv3W6RaqUqJYCsEEcOmjN": "pay-dq7kyv3W6RaqUqJYCsEEcOmjN-392618",
+                  "NCOb4VSJfBrQ-hIQQx070oB_f": "pay-NCOb4VSJfBrQ-hIQQx070oB_f-507124",
+                  "B119mpERUOrPj4OdzyncK5GwL": "pay-B119mpERUOrPj4OdzyncK5GwL-634097",
+                  "Bev0-ItERvVhA5BvaUN_g9Wv6": "pay-Bev0-ItERvVhA5BvaUN_g9Wv6-275316",
+                  "nIN-lFo5AgwGEYnmDjTsjnWlL": "pay-nIN-lFo5AgwGEYnmDjTsjnWlL-718450"
                 }
               }
             ],
@@ -690,7 +690,7 @@
       "study_text_end_noconsent": {
         "de": "Sie haben keine Einwilligung gegeben und Ihre Daten werden in dieser Studie nicht verwendet."
       },
-      "study_participant_ids": ["bernd", "sophia", "claudia"],
+      "study_participant_ids": ["Ey5NODuQktSHW6pSPf-FswNxD", "OEuBHafvixVAhZ8RVpCrMj0ga", "5iKk0ZhDDo0yy0BYh1bybiFSb"],
       "allow_unlisted_participants": false,
       "default_language": "de",
       "supported_languages": [
@@ -717,9 +717,9 @@
               {
                 "name": "depression_survey_token",
                 "by_participant": {
-                  "bernd": "dep-bernd-31526357",
-                  "sophia": "dep-sophia-3754687526",
-                  "claudia": "dep-claudia-3576872"
+                  "Ey5NODuQktSHW6pSPf-FswNxD": "dep-Ey5NODuQktSHW6pSPf-FswNxD-31526357",
+                  "OEuBHafvixVAhZ8RVpCrMj0ga": "dep-OEuBHafvixVAhZ8RVpCrMj0ga-3754687526",
+                  "5iKk0ZhDDo0yy0BYh1bybiFSb": "dep-5iKk0ZhDDo0yy0BYh1bybiFSb-3576872"
                 }
               }
             ],
@@ -740,9 +740,9 @@
               {
                 "name": "pay_token",
                 "by_participant": {
-                  "bernd": "pay-bernd-123434214",
-                  "sophia": "pay-sophia-987654321",
-                  "claudia": "pay-claudia-567890123"
+                  "Ey5NODuQktSHW6pSPf-FswNxD": "pay-Ey5NODuQktSHW6pSPf-FswNxD-123434214",
+                  "OEuBHafvixVAhZ8RVpCrMj0ga": "pay-OEuBHafvixVAhZ8RVpCrMj0ga-987654321",
+                  "5iKk0ZhDDo0yy0BYh1bybiFSb": "pay-5iKk0ZhDDo0yy0BYh1bybiFSb-567890123"
                 }
               }
             ],

@@ -367,7 +367,7 @@ the offending value.
 Every participant ID follows one rule, enforced by the server and shown in the
 admin UI:
 
-- ASCII letters, digits, `_` and `-` only (`asfj3432hasfADsaf`, `pending_01`,
+- ASCII letters, digits, `_` and `-` only (`asfj3432hasfADsaf`, `k7Qm2XvR9pLw`,
   `diary-01` are all valid)
 - at most 100 characters
 
@@ -376,8 +376,16 @@ The rule applies everywhere a participant ID enters the system: the
 box, the participant roster upload, the external-task token CSV, and the `pid` in
 a participant-facing URL. An invalid ID is rejected with a message naming the
 offending value; nothing is imported. This also means an invitation link for an
-open study cannot introduce an arbitrary string — both frontends generate
-16-digit numeric IDs, which fit the rule.
+open study cannot introduce an arbitrary string — the app generates a
+25-character random ID (letters, digits, `_`, `-`; about 150 bits) when someone
+joins an open study.
+
+**An ID in a closed study is a credential, so make it unpredictable.** Whoever
+has an invitation link can open that participant's diary; there is no separate
+password. `participant_01`, `bernd` or any other short, guessable value turns
+the link into a guessable login. Generate IDs with the same alphabet and length
+the app uses, and put the human-readable name in `participant_display_names` (or
+the roster's `display_name` column) where the label is needed.
 
 #### Day Configuration
 
@@ -676,8 +684,8 @@ Example:
         {
             "name": "pay_token",
             "by_participant": {
-                "bernd": "pay-bernd-123434214",
-                "sophia": "pay-sophia-987654321"
+                "Ey5NODuQktSHW6pSPf-FswNxD": "pay-7fKq2wZ9rT4m3x",
+                "OEuBHafvixVAhZ8RVpCrMj0ga": "pay-6dHs1nV8pY2b5c"
             }
         }
     ],
@@ -747,7 +755,7 @@ In both cases:
    Example return URL:
 
    ```text
-   https://your.domain.example.com/report/index.html?study=default&pid=bernd&callback_task_key=payment_info&callback_token=pay-bernd-123434214#/tasks
+   https://your.domain.example.com/report/index.html?study=default&pid=Ey5NODuQktSHW6pSPf-FswNxD&callback_task_key=payment_info&callback_token=pay-7fKq2wZ9rT4m3x#/tasks
    ```
 
    The `#/tasks` fragment is a convenience: the app asks the server for the
@@ -830,20 +838,21 @@ All invitation URL parameters:
 | `return_url` | No | A fully URL-encoded absolute URL to which the participant is offered to return after completing the study. |
 
 ¹ `pid` is required for invite-only studies.  For open studies
-(`allow_unlisted_participants: true`) a missing `pid` is replaced with a
-randomly generated, fresh ID automatically.
+(`allow_unlisted_participants: true`) a missing `pid` is replaced with a fresh
+25-character random ID automatically. See [Participant ID
+format](#participant-id-format) for why the ID has to be unguessable.
 
 Examples:
 
 ```text
 # Select study and participant
-https://your.domain.example.com/report/index.html?study=default&pid=c303282d
+https://your.domain.example.com/report/index.html?study=default&pid=Ey5NODuQktSHW6pSPf-FswNxD
 
 # Also force the language shown in the frontend
-https://your.domain.example.com/report/index.html?study=default&pid=c303282d&lang=sv
+https://your.domain.example.com/report/index.html?study=default&pid=Ey5NODuQktSHW6pSPf-FswNxD&lang=sv
 
 # Return to an external system after completion
-https://your.domain.example.com/report/index.html?study=default&pid=c303282d&return_url=https%3A%2F%2Fexample.org%2Ffinish%3Ftoken%3Dabc123
+https://your.domain.example.com/report/index.html?study=default&pid=Ey5NODuQktSHW6pSPf-FswNxD&return_url=https%3A%2F%2Fexample.org%2Ffinish%3Ftoken%3Dabc123
 ```
 
 #### Downloading invitation links for a whole study
