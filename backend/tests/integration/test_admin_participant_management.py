@@ -21,7 +21,7 @@ def _downloaded_text(response) -> str:
 
 @pytest.mark.asyncio
 async def test_admin_participant_management_page_and_actions_work():
-    study_name_short = "default"
+    study_name_short = "adult_pilot_de2"
     participant_keep = f"it_pm_keep_{uuid.uuid4().hex[:8]}"
     participant_remove = f"it_pm_remove_{uuid.uuid4().hex[:8]}"
 
@@ -611,7 +611,7 @@ async def test_pool_tokens_import_missing_column():
 @pytest.mark.asyncio
 async def test_delete_multiple_participants_basic():
     """Delete multiple participants from a study via the batch endpoint."""
-    study_name_short = "default"
+    study_name_short = "adult_pilot_de2"
     pids = [f"it_batch_del_{uuid.uuid4().hex[:8]}" for _ in range(3)]
 
     async with httpx.AsyncClient() as client:
@@ -654,7 +654,7 @@ async def test_delete_multiple_participants_basic():
 @pytest.mark.asyncio
 async def test_delete_multiple_participants_idempotent():
     """Deleting already-deleted participants reports not_found."""
-    study_name_short = "default"
+    study_name_short = "adult_pilot_de2"
     pid = f"it_idem_del_{uuid.uuid4().hex[:8]}"
 
     async with httpx.AsyncClient() as client:
@@ -779,7 +779,7 @@ async def test_delete_users_section_visible_on_page():
 @pytest.mark.asyncio
 async def test_participant_table_is_filtered_and_paginated_in_the_database():
     """The table shows one page of matching participants, not the first ten overall."""
-    study_name_short = "default"
+    study_name_short = "adult_pilot_de2"
     prefix = f"it_page_{uuid.uuid4().hex[:8]}"
     participant_ids = [f"{prefix}_{index:02d}" for index in range(12)]
 
@@ -816,7 +816,7 @@ async def test_participant_table_is_filtered_and_paginated_in_the_database():
             assert len(ids_on_first_page) == 10
             assert len(ids_on_second_page) == 2
             assert ids_on_first_page.isdisjoint(ids_on_second_page)
-            assert "Participants in study default (12)" in first_page
+            assert f"Participants in study {study_name_short} (12)" in first_page
             assert "showing 1&ndash;10" in first_page
             assert "Page 1 of 2" in first_page
             assert "Page 2 of 2" in second_page
@@ -863,7 +863,7 @@ async def test_participant_table_shows_progress_state_and_join_links():
     """
     import html
 
-    study_name_short = "default"
+    study_name_short = "adult_pilot_de2"
     participant_id = f"it_state_{uuid.uuid4().hex[:8]}"
 
     async with httpx.AsyncClient() as client:

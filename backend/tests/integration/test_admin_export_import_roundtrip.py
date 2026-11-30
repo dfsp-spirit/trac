@@ -399,7 +399,9 @@ async def test_runtime_export_import_roundtrip_external_tasks_open_study():
             open_study["name_short"] = open_clone_name_short
             open_study["name"] = f"{open_study['name']} (Roundtrip Open Ext)"
             open_study["allow_unlisted_participants"] = True
+            open_study["participant_id_policy"] = "alias"
             open_study["study_participant_ids"] = []
+            open_study["participant_identities"] = {}
 
             # The export carries the task's token *groups* without values, so
             # switching to an open study just swaps the empty map for an empty pool.
@@ -519,6 +521,7 @@ def _kitchen_sink_study_payload(name_short: str, name: str) -> dict:
                 "days": ["monday", "tuesday"],
             }
         ],
+        "participant_id_policy": "as_supplied",
         "study_participant_ids": ["p1", "p2"],
         "participant_display_names": {"p1": "Alice"},
         "allow_unlisted_participants": False,

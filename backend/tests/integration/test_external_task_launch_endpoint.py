@@ -61,6 +61,7 @@ async def test_external_task_launch_redirects_to_provider_url_with_assigned_toke
                         "display_names": {"en": "Monday"},
                     }
                 ],
+                "participant_id_policy": "as_supplied",
                 "study_participant_ids": [participant_id],
                 "allow_unlisted_participants": False,
                 "default_language": "en",
@@ -159,6 +160,7 @@ async def test_task_level_two_stays_locked_until_level_one_is_confirmed():
                         "display_names": {"en": "Monday"},
                     }
                 ],
+                "participant_id_policy": "as_supplied",
                 "study_participant_ids": [participant_id],
                 "allow_unlisted_participants": False,
                 "default_language": "en",

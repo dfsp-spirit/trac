@@ -102,24 +102,39 @@
                     <a class="btn-secondary" href="{{ request.scope.root_path }}/admin/participant-management?study_name_short={{ study_qs }}&amp;per_page={{ per_page }}">Clear</a>
                     {% endif %}
                 </form>
+                <form class="filter-form" method="post" action="{{ request.scope.root_path }}/admin/participant-management/lookup">
+                    <input type="hidden" name="study_name_short" value="{{ selected_study.name_short }}">
+                    <input type="hidden" name="per_page" value="{{ per_page }}">
+                    <input type="search" name="supplied_participant_id" placeholder="Find by supplied ID" aria-label="Find a participant by the supplied ID">
+                    <button class="btn-secondary" type="submit">Find</button>
+                </form>
                 <div>
                     {% if study_participant_total %}
                     <span class="inline-cluster">
                         <span>&#11015; Invitation links ({{ study_participant_total }}):</span>
-                        <a class="btn-secondary" href="{{ request.scope.root_path }}/api/admin/studies/{{ study_qs }}/export-invitation-links?format=csv" title="All participants of this study (ignores the ID filter): pid and invitation link">CSV</a>
-                        <a class="btn-secondary" href="{{ request.scope.root_path }}/api/admin/studies/{{ study_qs }}/export-invitation-links?format=tsv" title="All participants of this study (ignores the ID filter): pid and invitation link, tab-separated">TSV</a>
+                        <a class="btn-secondary" href="{{ request.scope.root_path }}/api/admin/studies/{{ study_qs }}/export-invitation-links?format=csv" title="All participants of this study (ignores the ID filter): supplied id, participant id and invitation link">CSV</a>
+                        <a class="btn-secondary" href="{{ request.scope.root_path }}/api/admin/studies/{{ study_qs }}/export-invitation-links?format=tsv" title="All participants of this study (ignores the ID filter): supplied id, participant id and invitation link, tab-separated">TSV</a>
                     </span>
                     {% else %}
                     <span class="hint">Invitation links download unavailable: no participants yet.</span>
                     {% endif %}
                 </div>
             </div>
+            {% if lookup_failed %}
+            <div class="hint text-warn">No participant with that supplied ID in this study.</div>
+            {% endif %}
+            {% if participant_filter %}
+            <div class="hint">Showing only participant <code>{{ participant_filter }}</code>.
+                <a href="{{ request.scope.root_path }}/admin/participant-management?study_name_short={{ study_qs }}&amp;per_page={{ per_page }}">Clear</a>
+            </div>
+            {% endif %}
             {% if current_participants %}
             <div class="table-container">
             <table class="table-sticky-first">
                 <thead>
                     <tr>
                         <th>Participant ID</th>
+                        <th>Supplied ID</th>
                         <th>Name</th>
                         <th class="col-md-hide">Joined</th>
                         {% if selected_study_requires_consent %}
@@ -141,6 +156,7 @@
                     {% for participant in current_participants %}
                     <tr>
                         <td><code>{{ participant.id }}</code></td>
+                        <td><code>{{ participant.supplied_participant_id or '-' }}</code></td>
                         <td>{{ participant.display_name or '-' }}</td>
                         <td class="col-md-hide">{{ participant.created_at.strftime('%Y-%m-%d %H:%M') if participant.created_at else '-' }}</td>
                         {% if selected_study_requires_consent %}
@@ -248,21 +264,26 @@
 
         <div class="card">
             <h2>{% if selected_study_is_proxy %}Upload proxy roster{% else %}Upload participants{% endif %} for study {{ selected_study.name_short }}</h2>
+            {% if selected_study.participant_id_policy == 'alias' %}
+            <div class="hint mb-xs">Supplied IDs are stored and exported, but invitation links and server logs use a random alias instead.</div>
+            {% else %}
+            <div class="hint mb-xs">Supplied IDs become the invitation-link IDs and may appear in browser history and server logs.</div>
+            {% endif %}
             {% if selected_study_is_proxy %}
             <div class="hint mb-xs">
                 Upload the parent/child roster as a CSV or TSV file. The first line must be a header with the
                 required columns <code>parent_id</code>, <code>subject_id</code>,
-                <code>subject_name_encrypted</code> and <code>latest_possible_submission_at_encrypted</code>.
+                <code>subject_name</code> and <code>latest_possible_submission_at</code>.
                 One row per child; rows with the same <code>parent_id</code> form one family, and a parent may
-                not also appear as a child. The name and deadline must already be encrypted with this
-                deployment's <code>TUD_FIELD_ENCRYPTION_KEYS</code>. Extra columns are ignored and reported.
+                not also appear as a child. The name and deadline arrive in plain text and are sealed by
+                the server. Extra columns are ignored and reported.
                 Re-uploading a corrected file updates names and links; children missing from the file are
                 unlinked, not deleted. {{ participant_id_rule_text }}
             </div>
             {% else %}
             <div class="hint mb-xs">
                 Upload a CSV or TSV file. The first line must be a header with a required <code>pid</code>
-                column and an optional <code>display_name</code> column (the label shown to that participant,
+                (or <code>supplied_id</code>) column and an optional <code>display_name</code> column (the label shown to that participant,
                 for example a child's name). Every other column is ignored and reported.
                 {{ participant_id_rule_text }} {{ display_name_rule_text }}
             </div>
@@ -524,9 +545,15 @@
         const PARTICIPANT_ID_RE = new RegExp(`^(?:{{ participant_id_pattern }})$`);
         const PARTICIPANT_ID_RULE = {{ participant_id_rule_text|tojson }};
         const IS_PROXY_STUDY = {{ selected_study_is_proxy|tojson }};
+        const SUPPLIED_IDS_LOOSE = {{ supplied_ids_loose|tojson }};
 
         function firstInvalidParticipantId(ids) {
-            const invalid = ids.find(id => !PARTICIPANT_ID_RE.test(id));
+            const invalid = ids.find(id => {
+                const text = id.trim();
+                if (!text || text.length > 255) return true;
+                if (SUPPLIED_IDS_LOOSE) return /[\x00-\x1f\x7f]/.test(text);
+                return !PARTICIPANT_ID_RE.test(text);
+            });
             return invalid === undefined ? null : invalid;
         }
 

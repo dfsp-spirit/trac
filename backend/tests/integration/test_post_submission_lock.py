@@ -87,6 +87,7 @@ def _single_day_activities_payload(
                         "display_names": {"en": "Monday"},
                     }
                 ],
+                "participant_id_policy": "as_supplied",
                 "study_participant_ids": [participant_id],
                 "allow_unlisted_participants": False,
                 "default_language": "en",

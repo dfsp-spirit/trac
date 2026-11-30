@@ -60,6 +60,30 @@
 - `tests/integration/test_admin_scientist_scope.py` contains an exhaustive endpoint matrix that fails when a study-scoped route is added without protection.
 - See README.md, section "Study ownership and scientist accounts", for the user-facing behaviour and the explicit non-goals of this isolation.
 
+## Participant identity (alias vs supplied)
+
+A participant row has `participant_id` (the app key: URLs, API paths, logs,
+sessions, activities and AAD binding) and `supplied_participant_id` (what the
+study setup supplied: config list, admin paste box or roster upload).
+`studies.participant_id_policy` decides how the first is produced:
+
+- `alias` (default for a new study): `identity.generate_unique_participant_alias`
+  creates 25 random characters; the supplied id is stored separately and never
+  appears in a URL.
+- `as_supplied`: the supplied id is the app key and the URL token.
+
+All four identity entry points go through
+`participant_identity.ParticipantIdentityMap`, so re-uploading matches on
+`supplied_participant_id` and keeps the alias (and the links and AAD-bound
+ciphertext built on it). The policy is immutable once any participant exists
+(`ensure_policy_can_change`); an open study must use `alias`. Analysis exports
+carry both columns, the invitation CSV carries supplied id, app key and link, and
+the runtime-config backup carries the policy plus the alias mapping.
+
+The admin "Find by supplied ID" form is a POST that resolves the id server-side
+and redirects to `?participant=<alias>`, so the supplied id never reaches a URL,
+browser history or access log.
+
 ## Participant diary API (incremental)
 
 `backend/src/o_timeusediary_backend/api_diary.py` is the participant-facing write

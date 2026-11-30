@@ -3,6 +3,7 @@
     {
       "name": "Default Weekly Study for Adults",
       "name_short": "default",
+      "participant_id_policy": "alias",
       "allow_skip_timeuse": true,
       "day_start_minutes": 240,
       "description": {
@@ -150,6 +151,7 @@
     {
       "name": "Weekly Study for 15 year olds",
       "name_short": "15yearolds",
+      "participant_id_policy": "alias",
       "allow_skip_timeuse": true,
       "day_start_minutes": 240,
       "description": {
@@ -289,6 +291,7 @@
     {
       "name": "Weekly Study for 9 year olds",
       "name_short": "9yearolds",
+      "participant_id_policy": "alias",
       "allow_skip_timeuse": true,
       "day_start_minutes": 240,
       "description": {
@@ -418,6 +421,7 @@
     {
       "name": "Pilotstudie Erwachsene Deutsch MPIAE",
       "name_short": "adult_pilot_de",
+      "participant_id_policy": "as_supplied",
       "day_start_minutes": 240,
       "description": {
         "de": "Pilotstudie TimeUse für Erwachsene am MPIAE."
@@ -605,6 +609,7 @@
     {
       "name": "Pilotstudie Erwachsene Deutsch MPIAE2",
       "name_short": "adult_pilot_de2",
+      "participant_id_policy": "as_supplied",
       "day_start_minutes": 240,
       "description": {
         "de": "Pilotstudie TimeUse für Erwachsene am MPIAE2."
@@ -753,6 +758,7 @@
     {
       "name": "Pilotstudie Erwachsene Deutsch MPIAE Offen",
       "name_short": "adult_pilot_de3",
+      "participant_id_policy": "alias",
       "day_start_minutes": 240,
       "description": {
         "de": "Pilotstudie TimeUse für Erwachsene am MPIAE, offen."

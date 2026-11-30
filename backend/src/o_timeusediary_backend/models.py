@@ -14,6 +14,7 @@ from sqlalchemy import (
     String,
 )
 
+from .participant_ids import PARTICIPANT_ID_POLICY_DEFAULT
 from .utils import utc_now
 
 # The values of ``studies.report_mode``. A study is either filled in by the
@@ -30,6 +31,10 @@ class Study(SQLModel, table=True):
     __table_args__ = (
         CheckConstraint(
             "report_mode IN ('self', 'proxy')", name="ck_studies_report_mode"
+        ),
+        CheckConstraint(
+            "participant_id_policy IN ('alias', 'as_supplied')",
+            name="ck_studies_participant_id_policy",
         ),
         # The day window and the time grid are validated by the config parser and
         # by the runtime-settings endpoint. The database repeats the rules so no
@@ -66,6 +71,13 @@ class Study(SQLModel, table=True):
     # because a study is never both and the value is stored per study, not
     # derived from the roster.
     report_mode: str = Field(default=REPORT_MODE_SELF, sa_type=String(16))
+    # How a supplied participant id becomes the app key (proxy_studies.md §7a).
+    # `alias` (the default) stores the supplied id separately and puts a random
+    # 25-character alias in URLs; `as_supplied` uses the supplied id as the key
+    # and the URL token. Immutable once the study has participants.
+    participant_id_policy: str = Field(
+        default=PARTICIPANT_ID_POLICY_DEFAULT, sa_type=String(16)
+    )
     allow_unlisted_participants: bool = Field(default=True)
     # Opt-in (default false): whether the study is shown in the public list the
     # entry page offers to visitors who arrive without an invitation link. Only
@@ -481,6 +493,15 @@ class StudyParticipant(SQLModel, table=True):
     __tablename__ = "study_participants"
     __table_args__ = (
         UniqueConstraint("study_id", "participant_id", name="uq_study_participant"),
+        # Not a UNIQUE constraint: SQL Server allows only one NULL in a unique
+        # constraint, and every open-study row has no supplied id. The importers
+        # enforce uniqueness per study (decision 37); this index serves the
+        # lookup by supplied id.
+        Index(
+            "ix_study_participants_supplied",
+            "study_id",
+            "supplied_participant_id",
+        ),
         # Proxy studies: the parent link lives on the *child* row and stores the
         # parent's participant_id, so this composite foreign key can reuse
         # `uq_study_participant` and a link can never cross studies. A NULL link
@@ -509,6 +530,13 @@ class StudyParticipant(SQLModel, table=True):
     # Study-scoped participant id. The same value in another study is a different
     # person: studies are independent, and nothing links participants across them.
     participant_id: str = Field(sa_type=String(255))
+    # The id from study setup (roster, config, paste box). Never used in a URL.
+    # Under `alias` policy this is what the admin recognises and what the
+    # analysis exports carry beside the app key; NULL for open studies, which
+    # have no supplied id. Under `as_supplied` it equals `participant_id`.
+    supplied_participant_id: Optional[str] = Field(
+        default=None, sa_type=String(255)
+    )
     # Display text, never a key: shown in the participant frontend and available
     # to study texts as `{display_name}`. Per study, because the same person can
     # be "Tim" in one study and "participant 14" in the next, and because a

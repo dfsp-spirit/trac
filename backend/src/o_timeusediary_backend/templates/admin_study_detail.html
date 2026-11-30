@@ -33,6 +33,13 @@
                     Self-report
                 {% endif %}
             </div>
+            <div><strong>Participant IDs:</strong>
+                {% if study.participant_id_policy == "alias" %}
+                    Alias (supplied ids stay out of links)
+                {% else %}
+                    As supplied (supplied ids are the link tokens)
+                {% endif %}
+            </div>
             <div><strong>Unlisted Participants:</strong> {{ "Allowed" if study.allow_unlisted_participants else "Restricted" }}</div>
             <div><strong>Listed publicly:</strong> {{ "Yes" if study.is_listed_publicly else "No" }}</div>
             <div><strong>UX signals:</strong>

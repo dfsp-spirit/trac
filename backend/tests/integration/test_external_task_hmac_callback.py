@@ -90,6 +90,7 @@ async def test_confirm_callback_with_valid_hmac_succeeds():
                         "display_names": {"en": "Monday"},
                     }
                 ],
+                "participant_id_policy": "as_supplied",
                 "study_participant_ids": [participant_id],
                 "allow_unlisted_participants": False,
                 "default_language": "en",
@@ -181,6 +182,7 @@ async def test_confirm_callback_with_invalid_hmac_is_rejected():
                         "display_names": {"en": "Monday"},
                     }
                 ],
+                "participant_id_policy": "as_supplied",
                 "study_participant_ids": [participant_id],
                 "allow_unlisted_participants": False,
                 "default_language": "en",
@@ -282,6 +284,7 @@ async def test_confirm_callback_with_missing_hmac_is_rejected():
                         "display_names": {"en": "Monday"},
                     }
                 ],
+                "participant_id_policy": "as_supplied",
                 "study_participant_ids": [participant_id],
                 "allow_unlisted_participants": False,
                 "default_language": "en",

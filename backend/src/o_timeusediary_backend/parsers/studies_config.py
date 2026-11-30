@@ -29,7 +29,15 @@ from ..formats import (
     coerce_schema_version,
 )
 from ..display_names import validate_participant_display_names
-from ..participant_ids import InvalidParticipantIdError, normalize_participant_ids
+from ..participant_identity import (
+    ParticipantIdentityError,
+    validate_participant_id_policy as _validate_policy_name,
+)
+from ..participant_ids import (
+    PARTICIPANT_ID_POLICY_ALIAS,
+    InvalidParticipantIdError,
+    normalize_participant_ids,
+)
 from ..study_names import validate_study_name_short
 from ..study_texts import study_text_values_from_object, validate_study_text_values
 
@@ -258,6 +266,27 @@ def get_external_task_callback_token_name(external_task: CfgFileExternalTask) ->
     return external_task.outbound_tokens[0].name
 
 
+def rewrite_external_task_token_keys(
+    external_task: CfgFileExternalTask,
+    participant_id_by_supplied: Optional[Dict[str, str]],
+) -> None:
+    """Rewrite ``by_participant`` keys from supplied ids to app keys in place.
+
+    The stored task config is looked up by the app key at runtime. A
+    hand-written config keys it by supplied id; a runtime-config backup already
+    keys it by app key, and the map leaves those entries unchanged. Call this
+    once before reading the tokens, so the token order matches the app-key
+    order passed to :func:`get_external_task_callback_tokens`.
+    """
+    mapping = participant_id_by_supplied or {}
+    for token_group in external_task.outbound_tokens:
+        if token_group.by_participant:
+            token_group.by_participant = {
+                mapping.get(supplied_id, supplied_id): token
+                for supplied_id, token in token_group.by_participant.items()
+            }
+
+
 def get_external_task_callback_tokens(
     external_task: CfgFileExternalTask, study_participant_ids: List[str]
 ) -> List[str]:
@@ -279,6 +308,7 @@ def get_external_task_callback_tokens(
 
 def get_external_task_effective_config(
     external_task: CfgFileExternalTask,
+    participant_id_by_supplied: Optional[Dict[str, str]] = None,
 ) -> Dict[str, Any]:
     result: Dict[str, Any] = {
         "name_i18n": dict(external_task.name),
@@ -286,9 +316,12 @@ def get_external_task_effective_config(
         "outbound_tokens": [
             {
                 "name": token_group.name,
-                "by_participant": dict(token_group.by_participant)
-                if token_group.by_participant is not None
-                else {},
+                # The stored task config is looked up by app key at runtime, so
+                # rewrite the supplied-id keys once, at import time.
+                "by_participant": {
+                    (participant_id_by_supplied or {}).get(supplied_id, supplied_id): token
+                    for supplied_id, token in (token_group.by_participant or {}).items()
+                },
                 **(
                     {"open_pool": list(token_group.open_pool)}
                     if token_group.open_pool
@@ -624,6 +657,11 @@ class CfgFileStudy(BaseModel):
     # questionnaire per child for a roster the KI uploads. A proxy study is
     # always closed; see validate_report_mode.
     report_mode: str = REPORT_MODE_SELF
+    # Whether the supplied ids are replaced by a random alias in URLs
+    # (`alias`, the default for a new study) or used as the app key
+    # (`as_supplied`). Omitted on an existing study means "keep the stored
+    # policy"; an open study must use `alias`.
+    participant_id_policy: Optional[str] = None
     allow_unlisted_participants: bool = True
     # Opt-in: show the study on the entry page's public list, which is what a
     # visitor without an invitation link sees. Only an open study can be joined
@@ -1097,6 +1135,25 @@ class CfgFileStudy(BaseModel):
             allow_unlisted_participants=self.allow_unlisted_participants,
             study_participant_ids=self.study_participant_ids,
         )
+        return self
+
+    @model_validator(mode="after")
+    def validate_participant_id_policy_config(self) -> "CfgFileStudy":
+        if self.participant_id_policy is None:
+            return self
+        try:
+            policy = _validate_policy_name(
+                self.participant_id_policy,
+                study_name_short=self.name_short,
+            )
+        except ParticipantIdentityError as error:
+            raise ValueError(str(error)) from error
+        if self.allow_unlisted_participants and policy != PARTICIPANT_ID_POLICY_ALIAS:
+            raise ValueError(
+                f"Study '{self.name_short}': an open study must use "
+                "participant_id_policy 'alias'; an open study has no supplied "
+                "id to use instead."
+            )
         return self
 
     @model_validator(mode="after")

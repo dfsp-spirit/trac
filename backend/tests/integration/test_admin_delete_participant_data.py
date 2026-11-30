@@ -85,6 +85,7 @@ async def test_admin_delete_all_participant_data_keeps_study_operational(
                         "display_names": {"en": "Monday"},
                     }
                 ],
+                "participant_id_policy": "as_supplied",
                 "study_participant_ids": [participant_id],
                 "allow_unlisted_participants": False,
                 "external_tasks": [

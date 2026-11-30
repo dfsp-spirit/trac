@@ -44,6 +44,7 @@ def _write_studies_config(
     activities_file: str,
     allow_unlisted_participants: bool,
     study_participant_ids: list[str],
+    participant_id_policy: str | None = None,
     activities_logged_by_userid: dict,
     external_tasks: list[dict] | None = None,
     allow_skip_timeuse: bool = True,
@@ -66,6 +67,11 @@ def _write_studies_config(
                 ],
                 "study_participant_ids": study_participant_ids,
                 "allow_unlisted_participants": allow_unlisted_participants,
+                **(
+                    {"participant_id_policy": participant_id_policy}
+                    if participant_id_policy is not None
+                    else {}
+                ),
                 "default_language": "en",
                 "study_text_intro": {"en": "Intro text"},
                 "study_text_consent": {"en": "Consent text"},
@@ -320,6 +326,7 @@ def test_create_config_file_studies_in_database_persists_external_tasks(
         tmp_path,
         activities_file=activities_file,
         allow_unlisted_participants=False,
+        participant_id_policy="as_supplied",
         study_participant_ids=["p1", "p2"],
         activities_logged_by_userid={},
         external_tasks=[

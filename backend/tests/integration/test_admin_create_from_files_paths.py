@@ -140,6 +140,7 @@ async def test_validate_full_study_returns_the_review_fields():
                         "display_names": {"en": "Monday"},
                     }
                 ],
+                "participant_id_policy": "as_supplied",
                 "study_participant_ids": [],
                 "allow_unlisted_participants": False,
                 "default_language": "en",

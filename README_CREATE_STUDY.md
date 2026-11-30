@@ -328,7 +328,8 @@ defines a single study.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `study_participant_ids` | `[string]` | No | List of pre-assigned participant IDs (for invite-only studies). Default: `[]`. |
+| `study_participant_ids` | `[string]` | No | List of pre-assigned **supplied** participant IDs (for invite-only studies). Default: `[]`. |
+| `participant_id_policy` | string | No | `alias` (default for a new study) or `as_supplied`. `alias` keeps the supplied id out of invitation links and server logs and uses a random 25-character app key; `as_supplied` uses the supplied id as the link token. Immutable once the study has participants. An open study must use `alias`. |
 | `allow_unlisted_participants` | boolean | No | If `true`, open study — any visitor can participate. If `false`, only IDs in `study_participant_ids` are allowed. Required to be `false` when using `external_tasks`. Default: `true`. |
 | `is_listed_publicly` | boolean | No | If `true`, the study appears on the entry page's study list, which visitors see when they open the diary without a study link. Only applies to open studies (`allow_unlisted_participants: true`) — listing an invite-only study is rejected. Only running, unpaused studies are listed. Default: `false`. |
 | `participant_display_names` | `{pid: name}` | No | Optional label per pre-defined participant, shown to the participant and available in study texts as `{display_name}`. Only for closed studies; every key must appear in `study_participant_ids`. See below. |
@@ -362,30 +363,37 @@ name, so the map must be absent or empty there. Unknown keys, invalid names and
 names for open studies all fail the import with a message naming the study and
 the offending value.
 
-##### Participant ID format
+##### Participant IDs and the alias policy
 
-Every participant ID follows one rule, enforced by the server and shown in the
-admin UI:
+A participant has two identities:
 
-- ASCII letters, digits, `_` and `-` only (`asfj3432hasfADsaf`, `k7Qm2XvR9pLw`,
-  `diary-01` are all valid)
-- at most 100 characters
+- `participant_id` is the **app key**: the value in invitation links, API paths,
+  server logs and every operational row. Under `participant_id_policy: alias`
+  (the default) it is a random 25-character string generated when the id is
+  imported.
+- `supplied_participant_id` is the id from study setup - the
+  `study_participant_ids` list, the admin paste box or the roster upload. It is
+  what a human recognises and what analysis exports carry beside the app key.
 
-The rule applies everywhere a participant ID enters the system: the
-`study_participant_ids` list in a config, `tud studies import`, the admin paste
-box, the participant roster upload, the external-task token CSV, and the `pid` in
-a participant-facing URL. An invalid ID is rejected with a message naming the
-offending value; nothing is imported. This also means an invitation link for an
-open study cannot introduce an arbitrary string — the app generates a
-25-character random ID (letters, digits, `_`, `-`; about 150 bits) when someone
-joins an open study.
+Under `alias`, the supplied id is stored but never appears in a URL. Under
+`as_supplied`, the supplied id becomes the app key and therefore the invitation
+link token; use that only when an integration reconstructs links from its own
+ids. The choice is stored per study and cannot change once the study has
+participants. An open study always uses `alias`: the browser-generated `pid`
+is the app key.
 
-**An ID in a closed study is a credential, so make it unpredictable.** Whoever
-has an invitation link can open that participant's diary; there is no separate
-password. `participant_01`, `bernd` or any other short, guessable value turns
-the link into a guessable login. Generate IDs with the same alphabet and length
-the app uses, and put the human-readable name in `participant_display_names` (or
-the roster's `display_name` column) where the label is needed.
+**The app key in a closed study is a credential.** Whoever has the invitation
+link can open that participant's diary; there is no separate password. With
+`alias` that is a 25-character random value (about 150 bits). With
+`as_supplied`, the supplied id must follow the URL-token rule below and should
+be unpredictable: `participant_01`, `bernd` or any other short, guessable value
+turns the link into a guessable login.
+
+`supplied_participant_id` is validated loosely under `alias` (trimmed,
+non-empty, at most 255 characters, no control characters), so institute ids
+with spaces or punctuation are accepted. Under `as_supplied`, the stricter
+URL-token rule applies: ASCII letters, digits, `_` and `-` only, at most 100
+characters. The admin UI states which rule is active.
 
 #### Day Configuration
 
@@ -860,15 +868,17 @@ https://your.domain.example.com/report/index.html?study=default&pid=Ey5NODuQktSH
 You do not have to assemble the list by hand. Open **Participant Management** in
 the admin panel, select the study and press **Invitation links: CSV** (or
 **TSV** for a tab-separated download). The download has one row per participant
-and exactly two columns:
+and three columns:
 
 | Column | Content |
 |---|---|
-| `pid` | The participant identifier. |
+| `supplied_participant_id` | The id from study setup, the one a human recognises. |
+| `participant_id` | The app key; under `alias` this is the random alias, under `as_supplied` it equals the supplied id. |
 | `invitation_link` | A ready-to-send link for that participant. |
 
 Links point into the participant frontend (`TUD_FRONTEND_URL`, for example
-`.../index.html?study=<name_short>&pid=<pid>`).
+`.../index.html?study=<name_short>&pid=<participant_id>`). The supplied id is
+therefore never part of a link.
 
 Because a `pid` link is what grants a participant access to a closed study, the
 file is generated on demand, marked non-cacheable, and the download is written to
@@ -881,9 +891,11 @@ the admin audit log. Share it only through a private channel.
 - **Paste IDs**: type or paste them into the box, separated by new lines, commas,
   semicolons or spaces.
 - **Upload a file**: upload a CSV or TSV with a header line. Two columns are
-  read: `pid` (required) and `display_name` (optional, the label shown to that
-  participant, e.g. a child's name; available to study texts as
-  `{display_name}`). Any other column is ignored (and counted in the result), so
+  read: `pid` (or `supplied_id`) and `display_name` (optional, the label shown
+  to that participant, e.g. a child's name; available to study texts as
+  `{display_name}`). The id column carries the **supplied** id; the app assigns
+  `participant_id` according to the study's `participant_id_policy`. Any other
+  column is ignored (and counted in the result), so
   a roster exported from another tool can be uploaded as-is. Tab, semicolon and
   comma are detected from the content, so German Excel exports work without
   conversion. Use **Validate file** to see the counts without writing anything.
@@ -902,8 +914,11 @@ Both report how many participants were added, how many already existed, and how
 many rows were duplicates. A single invalid ID rejects the whole file - an
 invitation list silently missing an invitee would be worse than an error.
 
-The participant table shows the name next to the participant ID, and its filter
-box matches both, so "Tim" finds the row without knowing the id.
+The participant table shows the app key and the supplied id next to the name.
+Its filter box matches the name and the app key, so "Tim" finds the row without
+knowing the alias. The separate **Find by supplied ID** form is a POST that
+resolves the id server-side and redirects to the alias-filtered page, so a
+supplied id never appears in a URL or an access log.
 
 The endpoint is `POST /api/admin/studies/<name_short>/import-participants`
 (multipart `file`, optional `?dry_run=true`).

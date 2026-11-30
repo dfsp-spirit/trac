@@ -4,6 +4,7 @@
     {
       "name": "Proxy Demo — twins (manual QA)",
       "name_short": "proxy_twins_demo",
+      "participant_id_policy": "as_supplied",
       "description": {
         "en": "Demo proxy study: a parent fills in one 7-day diary per child. Seed the roster with backend/testdata/proxy/roster_valid.csv."
       },

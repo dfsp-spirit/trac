@@ -73,6 +73,7 @@ ACTIVITIES_EXPORT_COLUMNS = [
     "study_id",
     "study_name",
     "study_name_short",
+    "supplied_participant_id",
     "timeline_description",
     "timeline_display_name",
     "timeline_min_coverage",
@@ -101,6 +102,7 @@ PARTICIPANT_EXPORT_COLUMNS = [
     "study_id",
     "study_name",
     "study_name_short",
+    "supplied_participant_id",
 ]
 
 EXTRACTION_ACTIVITY_COLUMNS = [
@@ -122,6 +124,7 @@ EXTRACTION_ACTIVITY_COLUMNS = [
     "study_id",
     "study_name",
     "study_name_short",
+    "supplied_participant_id",
     "timeline_display_name",
     "timeline_mode",
     "timeline_name",
@@ -172,6 +175,7 @@ def _study_payload(study_name_short: str, participant_id: str) -> dict:
                         "display_names": {"en": "Monday"},
                     }
                 ],
+                "participant_id_policy": "as_supplied",
                 "study_participant_ids": [participant_id],
                 "allow_unlisted_participants": False,
                 "default_language": "en",

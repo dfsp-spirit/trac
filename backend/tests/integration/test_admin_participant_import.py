@@ -70,7 +70,7 @@ async def _remove(client: httpx.AsyncClient, study: str, participant_ids) -> Non
 
 @pytest.mark.asyncio
 async def test_csv_upload_adds_participants_and_reports_ignored_columns():
-    study = "default"
+    study = "adult_pilot_de2"
     prefix = _prefix()
     participant_ids = [f"{prefix}_a", f"{prefix}_b"]
     csv_text = (
@@ -104,7 +104,7 @@ async def test_csv_upload_adds_participants_and_reports_ignored_columns():
 
 @pytest.mark.asyncio
 async def test_tsv_upload_is_detected_from_the_content():
-    study = "default"
+    study = "adult_pilot_de2"
     prefix = _prefix()
     participant_id = f"{prefix}_tsv"
     tsv_text = f"PID\tname\n{participant_id}\tAlice\n"
@@ -128,7 +128,7 @@ async def test_tsv_upload_is_detected_from_the_content():
 
 @pytest.mark.asyncio
 async def test_dry_run_creates_nothing():
-    study = "default"
+    study = "adult_pilot_de2"
     prefix = _prefix()
     participant_id = f"{prefix}_dry"
 
@@ -150,7 +150,7 @@ async def test_dry_run_creates_nothing():
 
 @pytest.mark.asyncio
 async def test_duplicate_rows_in_the_file_are_counted_once():
-    study = "default"
+    study = "adult_pilot_de2"
     prefix = _prefix()
     participant_id = f"{prefix}_dup"
 
@@ -174,19 +174,20 @@ async def test_duplicate_rows_in_the_file_are_counted_once():
 @pytest.mark.asyncio
 async def test_a_file_without_a_pid_column_is_rejected():
     async with httpx.AsyncClient(timeout=60.0) as client:
-        response = await _upload(client, "default", b"name,group\nAlice,A\n")
+        response = await _upload(client, "adult_pilot_de2", b"name,group\nAlice,A\n")
 
     _require_authenticated(response)
     assert response.status_code == 400
-    assert "no 'pid' column" in response.json()["detail"]
+    assert "no 'pid' or 'supplied_id' column" in response.json()["detail"]
 
 
 @pytest.mark.asyncio
 async def test_one_invalid_pid_rejects_the_whole_file():
-    study = "default"
+    study = "adult_pilot_de2"
     prefix = _prefix()
     good_id = f"{prefix}_good"
-    csv_text = f"pid\n{good_id}\nbad id\n"
+    bad_id = "x" * 256
+    csv_text = f"pid\n{good_id}\n{bad_id}\n"
 
     async with httpx.AsyncClient(timeout=60.0) as client:
         response = await _upload(client, study, csv_text.encode("utf-8"))
@@ -196,7 +197,7 @@ async def test_one_invalid_pid_rejects_the_whole_file():
     detail = response.json()["detail"]
     assert "Nothing was imported" in detail
     assert "Line 3" in detail
-    assert "bad id" in detail
+    assert "longer than 100" in detail
     # All or nothing: the valid sibling row must not have been created either.
     assert good_id not in page
 
@@ -204,7 +205,7 @@ async def test_one_invalid_pid_rejects_the_whole_file():
 @pytest.mark.asyncio
 async def test_upload_requires_admin():
     async with httpx.AsyncClient(timeout=60.0) as client:
-        response = await _upload(client, "default", b"pid\nsomeone\n", auth=None)
+        response = await _upload(client, "adult_pilot_de2", b"pid\nsomeone\n", auth=None)
 
     assert response.status_code == 401
 
@@ -248,21 +249,21 @@ async def test_paste_box_rejects_invalid_ids_too():
     async with httpx.AsyncClient(timeout=60.0) as client:
         response = await client.post(
             f"{BASE_URL}/api/admin/studies/default/assign-participants",
-            json={"participant_ids": ["fine_id", "bad id"]},
+            json={"participant_ids": ["fine_id", "x" * 256]},
             auth=ADMIN_AUTH,
         )
 
     _require_authenticated(response)
     assert response.status_code == 400
     detail = response.json()["detail"]
-    assert "'bad id'" in detail
-    assert "letters, digits" in detail
+    assert "longer than 255" in detail
+    assert "control characters" in detail
 
 
 @pytest.mark.asyncio
 async def test_display_name_column_is_read_and_reaches_the_participant():
     """The roster's ``display_name`` is the label the diary is filled out for."""
-    study = "default"
+    study = "adult_pilot_de2"
     prefix = _prefix()
     participant_id = f"{prefix}_named"
     csv_text = f"pid,display_name\n{participant_id},Jörg\n"
@@ -289,7 +290,7 @@ async def test_display_name_column_is_read_and_reaches_the_participant():
 @pytest.mark.asyncio
 async def test_reuploading_a_roster_updates_the_display_name():
     """A corrected file is how a typo gets fixed; the participant row is kept."""
-    study = "default"
+    study = "adult_pilot_de2"
     prefix = _prefix()
     participant_id = f"{prefix}_fix"
 
@@ -321,7 +322,7 @@ async def test_reuploading_a_roster_updates_the_display_name():
 
 @pytest.mark.asyncio
 async def test_an_invalid_display_name_rejects_the_whole_file():
-    study = "default"
+    study = "adult_pilot_de2"
     prefix = _prefix()
     good_id = f"{prefix}_goodname"
 
@@ -348,7 +349,7 @@ async def test_an_invalid_display_name_rejects_the_whole_file():
 async def test_display_name_is_shown_and_searchable_in_the_participant_table():
     """The name is what an admin knows about a participant, so it is a column
     and a filter, not just a payload field."""
-    study = "default"
+    study = "adult_pilot_de2"
     prefix = _prefix()
     participant_id = f"{prefix}_shown"
     # Unique so the name filter cannot match another participant's row.

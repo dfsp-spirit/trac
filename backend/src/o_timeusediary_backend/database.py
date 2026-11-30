@@ -23,13 +23,23 @@ from .parsers.studies_config import (
     CfgFileStudies,
     get_external_task_effective_config,
     get_external_task_callback_tokens,
+    rewrite_external_task_token_keys,
 )
 from .parsers.activities_config import (
     ActivitiesConfig,
     get_activity_codes_set,
     get_all_activity_codes,
 )
-from .participant_ids import normalize_participant_ids
+from .participant_identity import (
+    ParticipantIdentityMap,
+    ensure_policy_can_change,
+    validate_participant_id_policy,
+)
+from .participant_ids import (
+    PARTICIPANT_ID_POLICY_DEFAULT,
+    normalize_participant_ids,
+    normalize_supplied_participant_ids,
+)
 import logging
 from pathlib import Path
 import json
@@ -232,7 +242,10 @@ def _ensure_activity_blobs_from_config(
 
 
 def _ensure_external_tasks_from_config(
-    session: Session, study: Study, study_config
+    session: Session,
+    study: Study,
+    study_config,
+    participant_id_by_supplied=None,
 ) -> None:
     existing_tasks = session.exec(
         select(StudyExternalTask).where(StudyExternalTask.study_id == study.id)
@@ -244,6 +257,9 @@ def _ensure_external_tasks_from_config(
         if existing_task:
             existing_task.task_level = external_task.task_level
             continue
+        rewrite_external_task_token_keys(
+            external_task, participant_id_by_supplied
+        )
         session.add(
             StudyExternalTask(
                 study_id=study.id,
@@ -258,9 +274,17 @@ def _ensure_external_tasks_from_config(
                 confirmation_type=external_task.confirmation_type,
                 task_level=external_task.task_level,
                 tokens=get_external_task_callback_tokens(
-                    external_task, study_config.study_participant_ids
+                    external_task,
+                    [
+                        (participant_id_by_supplied or {}).get(
+                            supplied_id, supplied_id
+                        )
+                        for supplied_id in study_config.study_participant_ids
+                    ],
                 ),
-                config=get_external_task_effective_config(external_task),
+                config=get_external_task_effective_config(
+                    external_task, participant_id_by_supplied
+                ),
             )
         )
 
@@ -577,6 +601,17 @@ def create_config_file_studies_in_database(config_path: str) -> list[dict[str, o
                         )
                         existing_study.report_mode = study_config.report_mode
                         study_updated = True
+                    if study_config.participant_id_policy is not None:
+                        requested_policy = validate_participant_id_policy(
+                            study_config.participant_id_policy,
+                            study_name_short=study_config.name_short,
+                        )
+                        if existing_study.participant_id_policy != requested_policy:
+                            ensure_policy_can_change(
+                                session, existing_study, requested_policy
+                            )
+                            existing_study.participant_id_policy = requested_policy
+                            study_updated = True
                     if (
                         existing_study.require_diary_before_external_tasks
                         != study_config.require_diary_before_external_tasks
@@ -676,40 +711,65 @@ def create_config_file_studies_in_database(config_path: str) -> list[dict[str, o
                     if existing_study.day_groups != config_day_groups:
                         existing_study.day_groups = config_day_groups
                         study_updated = True
-                    if study_config.study_participant_ids:
-                        for participant_id in study_config.study_participant_ids:
-                            existing_association = session.exec(
-                                select(StudyParticipant).where(
-                                    StudyParticipant.study_id == existing_study.id,
-                                    StudyParticipant.participant_id == participant_id,
-                                )
-                            ).first()
-                            configured_name = (
-                                study_config.participant_display_names.get(
-                                    participant_id
-                                )
+                    config_identities = ParticipantIdentityMap(
+                        session, existing_study
+                    )
+                    config_supplied_ids = normalize_supplied_participant_ids(
+                        study_config.study_participant_ids,
+                        policy=existing_study.participant_id_policy,
+                        source=(
+                            f"participant ids of study "
+                            f"'{study_config.name_short}'"
+                        ),
+                        reject_blank=True,
+                    )
+                    for supplied_id in config_supplied_ids:
+                        existing_association = config_identities.existing_row(
+                            supplied_id
+                        )
+                        configured_name = (
+                            study_config.participant_display_names.get(supplied_id)
+                        )
+                        if not existing_association:
+                            participant_id = config_identities.participant_id_for(
+                                supplied_id
                             )
-                            if not existing_association:
-                                session.add(
-                                    StudyParticipant(
-                                        study_id=existing_study.id,
-                                        participant_id=participant_id,
-                                        display_name=configured_name,
-                                    )
-                                )
-                            elif (
-                                configured_name
-                                and existing_association.display_name != configured_name
-                            ):
-                                # Re-running the import applies a corrected name,
-                                # the same way a re-uploaded roster does.
-                                existing_association.display_name = configured_name
-                                session.add(existing_association)
+                            row = StudyParticipant(
+                                study_id=existing_study.id,
+                                participant_id=participant_id,
+                                supplied_participant_id=(
+                                    None
+                                    if existing_study.allow_unlisted_participants
+                                    else supplied_id
+                                ),
+                                display_name=configured_name,
+                            )
+                            config_identities.register_row(row)
+                            session.add(row)
+                        elif (
+                            configured_name
+                            and existing_association.display_name != configured_name
+                        ):
+                            # Re-running the import applies a corrected name,
+                            # the same way a re-uploaded roster does.
+                            existing_association.display_name = configured_name
+                            session.add(existing_association)
+                    config_participant_id_by_supplied = {
+                        supplied_id: config_identities.participant_id_for(supplied_id)
+                        for supplied_id in config_supplied_ids
+                    }
+                    config_assignment_ids = [
+                        config_participant_id_by_supplied[supplied_id]
+                        for supplied_id in config_supplied_ids
+                    ]
                     _ensure_activity_blobs_from_config(
                         session, existing_study, study_config
                     )
                     _ensure_external_tasks_from_config(
-                        session, existing_study, study_config
+                        session,
+                        existing_study,
+                        study_config,
+                        config_participant_id_by_supplied,
                     )
                     if _backfill_day_label_display_names(
                         session, existing_study, study_config
@@ -718,7 +778,7 @@ def create_config_file_studies_in_database(config_path: str) -> list[dict[str, o
                     ensure_external_task_assignments(
                         session,
                         existing_study,
-                        study_config.study_participant_ids,
+                        config_assignment_ids,
                     )
 
                     activities_cfg_by_language = _load_activities_configs_by_language(
@@ -876,6 +936,10 @@ def create_config_file_studies_in_database(config_path: str) -> list[dict[str, o
                     name_short=study_config.name_short,
                     description=(description_map or fallback_description),
                     report_mode=study_config.report_mode,
+                    participant_id_policy=(
+                        study_config.participant_id_policy
+                        or PARTICIPANT_ID_POLICY_DEFAULT
+                    ),
                     allow_unlisted_participants=study_config.allow_unlisted_participants,
                     is_listed_publicly=study_config.is_listed_publicly,
                     require_consent=study_config.require_consent,
@@ -916,8 +980,25 @@ def create_config_file_studies_in_database(config_path: str) -> list[dict[str, o
                 # Keep study creation in the same transaction as dependent rows.
                 session.flush()
 
+                new_study_identities = ParticipantIdentityMap(session, study)
+                configured_supplied_ids = normalize_supplied_participant_ids(
+                    study_config.study_participant_ids,
+                    policy=study.participant_id_policy,
+                    source=f"participant ids of study '{study_config.name_short}'",
+                    reject_blank=True,
+                )
+                for hydrated_id in activities_logged_by_userid.keys():
+                    if hydrated_id not in configured_supplied_ids:
+                        configured_supplied_ids.append(hydrated_id)
+                participant_id_by_supplied = {
+                    supplied_id: new_study_identities.participant_id_for(supplied_id)
+                    for supplied_id in configured_supplied_ids
+                }
+
                 _ensure_activity_blobs_from_config(session, study, study_config)
-                _ensure_external_tasks_from_config(session, study, study_config)
+                _ensure_external_tasks_from_config(
+                    session, study, study_config, participant_id_by_supplied
+                )
                 _ensure_available_catalog_from_activities_configs(
                     session=session,
                     study=study,
@@ -937,51 +1018,50 @@ def create_config_file_studies_in_database(config_path: str) -> list[dict[str, o
                     activities_config=activities_config,
                 )
 
-                # Create participants if specified
-                if (
-                    not study_config.allow_unlisted_participants
-                    and study_config.study_participant_ids
-                ):
-                    for participant_id in study_config.study_participant_ids:
-                        study_participant = StudyParticipant(
+                # Create participants for the configured list (closed studies)
+                # and for anyone with hydrated activities (also open fixtures).
+                if configured_supplied_ids:
+                    for supplied_id in configured_supplied_ids:
+                        if (
+                            study_config.allow_unlisted_participants
+                            and supplied_id not in activities_logged_by_userid
+                        ):
+                            continue
+                        row = StudyParticipant(
                             study_id=study.id,
-                            participant_id=participant_id,
+                            participant_id=participant_id_by_supplied[supplied_id],
+                            supplied_participant_id=(
+                                None
+                                if study.allow_unlisted_participants
+                                else supplied_id
+                            ),
                             # None unless the config names this participant (a
                             # fixture or demo value; production names come from
                             # the roster upload).
                             display_name=study_config.participant_display_names.get(
-                                participant_id
+                                supplied_id
                             ),
                         )
-                        session.add(study_participant)
-
-                # Ensure participants are associated for hydrated activities
-                for participant_id in activities_logged_by_userid.keys():
-                    existing_association = session.exec(
-                        select(StudyParticipant).where(
-                            StudyParticipant.study_id == study.id,
-                            StudyParticipant.participant_id == participant_id,
-                        )
-                    ).first()
-                    if not existing_association:
-                        session.add(
-                            StudyParticipant(
-                                study_id=study.id,
-                                participant_id=participant_id,
-                            )
-                        )
+                        new_study_identities.register_row(row)
+                        session.add(row)
 
                 ensure_external_task_assignments(
                     session,
                     study,
-                    study_config.study_participant_ids,
+                    [
+                        participant_id_by_supplied[supplied_id]
+                        for supplied_id in configured_supplied_ids
+                    ],
                 )
 
                 # Flush so DayLabel/Timeline IDs exist for hydrated activities
                 session.flush()
 
                 # Hydrate activities from settings file
-                for participant_id, day_map in activities_logged_by_userid.items():
+                for supplied_participant_id, day_map in activities_logged_by_userid.items():
+                    participant_id = participant_id_by_supplied[
+                        supplied_participant_id
+                    ]
                     for day_name, entries in day_map.items():
                         day_label = day_labels_by_name[day_name]
                         for activity_item in entries:

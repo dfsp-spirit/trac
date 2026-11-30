@@ -75,6 +75,7 @@ async def _create_study(
             for index, name in enumerate(DAY_NAMES)
         ],
         "study_participant_ids": participant_ids or [],
+        "participant_id_policy": "as_supplied" if participant_ids else "alias",
         # A closed study is required for per-participant task tokens; an open one
         # needs a token pool instead, which these tests do not exercise.
         "allow_unlisted_participants": not participant_ids,

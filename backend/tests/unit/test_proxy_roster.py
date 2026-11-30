@@ -16,6 +16,10 @@ from o_timeusediary_backend.models import (  # noqa: E402
     Study,
     StudyParticipant,
 )
+from o_timeusediary_backend.participant_ids import (  # noqa: E402
+    PARTICIPANT_ID_POLICY_ALIAS,
+    PARTICIPANT_ID_POLICY_AS_SUPPLIED,
+)
 from o_timeusediary_backend.proxy_roster import (  # noqa: E402
     ProxyRosterError,
     apply_proxy_roster,
@@ -58,11 +62,16 @@ def session():
         yield open_session
 
 
-def _study(session: Session, name_short: str = "proxy") -> Study:
+def _study(
+    session: Session,
+    name_short: str = "proxy",
+    policy: str = PARTICIPANT_ID_POLICY_AS_SUPPLIED,
+) -> Study:
     study = Study(
         name="Proxy Study",
         name_short=name_short,
         report_mode=REPORT_MODE_PROXY,
+        participant_id_policy=policy,
         allow_unlisted_participants=False,
         activities_json_url=f"db_blob://{name_short}/en",
         data_collection_start=datetime(2024, 1, 1, tzinfo=UTC),
@@ -104,8 +113,11 @@ def test_a_roster_is_grouped_into_families(session):
     families, warnings = parse_proxy_roster(parsed, study)
 
     assert warnings == []
-    assert [family.parent_id for family in families] == ["parent_a", "parent_b"]
-    assert [child.participant_id for child in families[0].children] == [
+    assert [family.supplied_parent_id for family in families] == [
+        "parent_a",
+        "parent_b",
+    ]
+    assert [child.supplied_participant_id for child in families[0].children] == [
         "child_a1",
         "child_a2",
     ]
@@ -116,11 +128,13 @@ def test_the_name_is_validated_and_sealed_for_storage(session):
     study = _study(session)
     families, _ = parse_proxy_roster(_roster(_row("p", "c", "  Tim  ")), study)
 
-    child = families[0].children[0]
+    assert families[0].children[0].display_name == "Tim"
+    apply_proxy_roster(session, study, families)
+    session.commit()
 
-    assert child.display_name == "Tim"
-    assert child.name_encoded != "Tim"
-    assert ef.decrypt_text(child.name_encoded, aad="c") == "Tim"
+    child = _by_supplied(session, study)["c"]
+    assert child.subject_name_encrypted != "Tim"
+    assert ef.decrypt_text(child.subject_name_encrypted, aad=child.participant_id) == "Tim"
 
 
 def test_the_deadline_is_sealed_for_storage_and_bound_to_the_parent(session):
@@ -129,15 +143,21 @@ def test_the_deadline_is_sealed_for_storage_and_bound_to_the_parent(session):
         _roster(_row("p", "c", deadline="2027-06-01T12:00:00+02:00")), study
     )
 
-    family = families[0]
+    assert families[0].deadline_at == datetime(2027, 6, 1, 10, 0, tzinfo=UTC)
+    apply_proxy_roster(session, study, families)
+    session.commit()
 
-    assert family.deadline_at == datetime(2027, 6, 1, 10, 0, tzinfo=UTC)
-    assert family.deadline_encoded is not None
+    parent = _by_supplied(session, study)["p"]
+    assert parent.proxy_deadline_at_encrypted is not None
     # Bound to the parent row: readable with that id, unreadable with any other.
-    sealed = ef.decrypt_text(family.deadline_encoded, aad="p")
-    assert datetime.fromisoformat(sealed) == family.deadline_at
+    sealed = ef.decrypt_text(
+        parent.proxy_deadline_at_encrypted, aad=parent.participant_id
+    )
+    assert datetime.fromisoformat(sealed) == families[0].deadline_at
     with pytest.raises(ef.DecryptionError):
-        ef.decrypt_text(family.deadline_encoded, aad="someone_else")
+        ef.decrypt_text(
+            parent.proxy_deadline_at_encrypted, aad="someone_else"
+        )
 
 
 def test_a_child_name_token_cannot_be_moved_to_another_child(session):
@@ -146,11 +166,14 @@ def test_a_child_name_token_cannot_be_moved_to_another_child(session):
     families, _ = parse_proxy_roster(
         _roster(_row("p", "c1", "Tim"), _row("p", "c2", "Tom")), study
     )
+    apply_proxy_roster(session, study, families)
+    session.commit()
 
-    first, second = families[0].children
+    rows = _by_supplied(session, study)
+    first, second = rows["c1"], rows["c2"]
 
     with pytest.raises(ef.DecryptionError):
-        ef.decrypt_text(first.name_encoded, aad=second.participant_id)
+        ef.decrypt_text(first.subject_name_encrypted, aad=second.participant_id)
 
 
 def test_a_deadline_without_an_offset_is_utc(session):
@@ -176,7 +199,7 @@ def test_a_deadline_in_the_past_is_a_warning_not_an_error(session):
 @pytest.mark.parametrize(
     "rows, expected",
     [
-        ([_row("p", "c 1")], "Invalid participant id"),
+        ([_row("p", "c 1")], "Invalid line 2 subject_id"),
         ([_row("p", "c"), _row("q", "c")], "more than once"),
         ([_row("p", "p")], "its own parent"),
         ([_row("a", "b"), _row("b", "c")], "parent in one row and a child"),
@@ -239,6 +262,13 @@ def _by_id(session, study) -> dict:
     return {row.participant_id: row for row in rows}
 
 
+def _by_supplied(session, study) -> dict:
+    rows = session.exec(
+        select(StudyParticipant).where(StudyParticipant.study_id == study.id)
+    ).all()
+    return {row.supplied_participant_id: row for row in rows}
+
+
 def test_applying_creates_parents_children_and_links(session):
     study = _study(session)
     families, _ = parse_proxy_roster(
@@ -255,8 +285,9 @@ def test_applying_creates_parents_children_and_links(session):
         "children_updated": 0,
         "children_unlinked": 0,
     }
-    rows = _by_id(session, study)
+    rows = _by_supplied(session, study)
     assert rows["p"].proxy_participant_id is None
+    assert rows["p"].participant_id == "p"
     assert rows["c1"].proxy_participant_id == "p"
     assert rows["c1"].display_name is None
     assert rows["c1"].subject_name_encrypted is not None
@@ -275,8 +306,11 @@ def test_re_uploading_updates_the_name(session):
     session.commit()
 
     assert summary["children_updated"] == 1
-    child = _by_id(session, study)["c1"]
-    assert ef.decrypt_text(child.subject_name_encrypted, aad="c1") == "Timo"
+    child = _by_supplied(session, study)["c1"]
+    assert (
+        ef.decrypt_text(child.subject_name_encrypted, aad=child.participant_id)
+        == "Timo"
+    )
 
 
 def test_a_child_leaving_the_file_is_unlinked_but_keeps_its_row(session):
@@ -290,9 +324,52 @@ def test_a_child_leaving_the_file_is_unlinked_but_keeps_its_row(session):
     session.commit()
 
     assert summary["children_unlinked"] == 1
-    rows = _by_id(session, study)
+    rows = _by_supplied(session, study)
     assert "c2" in rows, "the row and its diary must survive an unlink"
     assert rows["c2"].proxy_participant_id is None
+
+
+def test_alias_policy_keeps_supplied_ids_out_of_the_app_key(session):
+    study = _study(session, policy=PARTICIPANT_ID_POLICY_ALIAS)
+    families, _ = parse_proxy_roster(
+        _roster(_row("parent", "child", "Tim")), study
+    )
+    apply_proxy_roster(session, study, families)
+    session.commit()
+
+    rows = _by_supplied(session, study)
+    parent, child = rows["parent"], rows["child"]
+    assert parent.participant_id != "parent"
+    assert child.participant_id != "child"
+    assert len(parent.participant_id) == 25
+    assert child.proxy_participant_id == parent.participant_id
+    assert ef.decrypt_text(
+        child.subject_name_encrypted, aad=child.participant_id
+    ) == "Tim"
+
+
+def test_reupload_matches_on_the_supplied_id_and_keeps_the_alias(session):
+    study = _study(session, policy=PARTICIPANT_ID_POLICY_ALIAS)
+    families, _ = parse_proxy_roster(_roster(_row("p", "c", "Tim")), study)
+    apply_proxy_roster(session, study, families)
+    session.commit()
+    first = _by_supplied(session, study)
+    aliases = {supplied: row.participant_id for supplied, row in first.items()}
+
+    families, _ = parse_proxy_roster(_roster(_row("p", "c", "Timo")), study)
+    summary = apply_proxy_roster(session, study, families)
+    session.commit()
+
+    second = _by_supplied(session, study)
+    assert summary["children_updated"] == 1
+    assert {s: row.participant_id for s, row in second.items()} == aliases
+    assert (
+        ef.decrypt_text(
+            second["c"].subject_name_encrypted,
+            aad=second["c"].participant_id,
+        )
+        == "Timo"
+    )
 
 
 def test_dry_run_writes_nothing(session):

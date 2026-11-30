@@ -2,7 +2,10 @@
 
 Status: draft, decisions recorded through 2026-11-30. Not yet an implementation plan.
 Implemented from this record: encryption 26–28 (roster plain text, sealed deadline, owner-bound
-tokens, migration `0029`), 2026-11-30. The identity split 29–37 is not started.
+tokens, migration `0029`), 2026-11-30. The identity split 29–37 is implemented from the
+2026-11-30 design review: `participant_id` (app key / alias), `supplied_participant_id`
+(the id from study setup) and `participant_id_policy` (`alias` by default,
+`as_supplied` on request), migration `0030`.
 Source: [dfsp-spirit/trac#142](https://github.com/dfsp-spirit/trac/issues/142) — issue body plus the comments of 2026-11-25 (meeting decisions, technical plan), 2026-11-26 and 2026-11-27; [#165](https://github.com/dfsp-spirit/trac/issues/165) and [#168](https://github.com/dfsp-spirit/trac/issues/168) with their 2026-11-30 updates (encryption, participant identity).
 This file records the decisions taken so far and the clarifications from the 2026-11-26 and 2026-11-27 reviews, so the issue can be rewritten in one pass later.
 
@@ -98,41 +101,48 @@ Encryption and participant identity, from the meeting updates in
     showing another child's name. The AAD itself is never stored in the token.
 29. **Every participant has two identities.** `participant_id` stays the app key
     — the URL token, the DB key, what logs and error messages carry. The new
-    `external_participant_id` holds the institute's own id when one was
+    `supplied_participant_id` holds the id from study setup when one was
     supplied: unique per study, nullable, because participants we generate for
     open studies have none.
 30. **A per-study `participant_id_policy`, values `alias` (default) and
     `as_supplied`.** Not a boolean: a boolean named like `use_alias_ids: false`
     reads as "no ids", and a third mode is conceivable. `alias` generates a
     random 25-character alias for **every** supplied id — self-report subject,
-    proxy parent and proxy child — and stores the supplied id as the external
-    id. `as_supplied` writes the supplied id into both columns and generates
-    nothing, which is what an integration needs when it *reconstructs* URLs from
-    its own ids (the external-task round trip in the internal pilot: the
-    recruiting system tells both servers the same id and builds the return URL
-    itself).
-31. **A deployment default, `TUD_DEFAULT_PARTICIPANT_ID_POLICY`**, which new
-    studies inherit, so a deployment that always wants aliases sets one variable.
+    proxy parent and proxy child — and stores the supplied id as
+    `supplied_participant_id`. `as_supplied` writes the supplied id into both
+    columns and generates nothing, which is what an integration needs when it
+    *reconstructs* URLs from its own ids (the external-task round trip in the
+    internal pilot: the recruiting system tells both servers the same id and
+    builds the return URL itself).
+31. **No deployment-wide default.** New studies get `alias`; a study that needs
+    `as_supplied` sets it explicitly in its configuration. A deployment-wide
+    environment variable was considered and dropped: the policy is visible per
+    study, and an env default would make the effective value depend on a
+    variable an admin cannot see in the config file.
 32. **The policy is immutable once a participant exists**, unless an explicit
     admin action is designed later. Flipping it invalidates every mailed link
     and, under `alias`, orphans AAD-bound ciphertext (28).
-33. **Open studies always use an alias**, whatever the policy says: there is no
-    supplied id to use instead.
-34. **A URL never carries the external id.** The invitation-link download
-    carries both identities side by side — one column with the institute's id,
-    one with the link, and the link contains only the alias (§7a). Looking a
-    participant up by institute id in the admin interface is a **POST** form, so
-    the id does not land in a URL, the browser history or an access log.
+33. **Open studies always use an alias**, and a non-`alias` policy is rejected
+    at config-import time rather than ignored. An open study has no supplied
+    ids: the client-generated `pid` (or one a visitor arrives with) *is* the app
+    key, and the policy must not replace it.
+34. **A URL never carries the supplied id.** The invitation-link download
+    carries three columns — `supplied_participant_id`, `participant_id` and the
+    link, which contains only the alias (§7a). Looking a participant up by
+    supplied id in the admin interface is a **POST** form that resolves the id
+    server-side and redirects to the alias-filtered page, so the id does not
+    land in a URL, the browser history or an access log.
 35. **One link per proxy family, for the parent.** Children never get a link
     (confirms decision 5). Their aliases exist so that anything child-related
     that ever needs a token has one ready, without exposing an id.
 36. **The export column set is fixed; the values may coincide.**
     `participant_id` is always the app key (the alias under `alias` policy) and
-    `external_participant_id` is the supplied id. Under `as_supplied` the two
+    `supplied_participant_id` is the supplied id. Under `as_supplied` the two
     are equal. A CSV whose columns depend on a study setting would break every
     analysis script, and the pinned export-column test exists to prevent that.
 37. **The participant-id rule constrains URL tokens only.** Under `alias` the
-    institute's id is stored as an external id and validated loosely (trimmed,
+    supplied id is stored as `supplied_participant_id` and validated loosely
+    (trimmed,
     non-empty, ≤ 255 characters, no control characters, unique per study), so
     ids with characters that would be unsafe in a URL are accepted. Under
     `as_supplied` the supplied id *is* the URL token and
@@ -152,7 +162,7 @@ There is no global `users` table and there will not be one: identity is study-sc
 New data per participant:
 - the child's name — encrypted at rest (decision 19), never searched, exported or listed; the roster column is plain text since 2026-11-30 (26),
 - the latest possible submission time — one value per family, therefore on the parent row, encrypted at rest since 2026-11-30 (27, §7.1). Decision 16 makes it a hard stop; the earlier note that this needs it in plaintext was wrong, the value is never compared in SQL,
-- the two identities (29, §7a): `participant_id` is the app key and the URL token; `external_participant_id` is the institute's id when they supplied one,
+- the two identities (29, §7a): `participant_id` is the app key and the URL token; `supplied_participant_id` is the id from study setup when one was supplied,
 - on the child row: the parent link (§3.3). No order column: "first unfinished child" (§0) sorts by insertion order (`study_participants.id`), which is file order on a fresh import and stays stable across reloads and re-uploads.
 
 ### 3.3 Parent → child relation: **1:n** (confirmed by KI, 2026-11-27)
@@ -210,14 +220,14 @@ Consequences of the long format: the unit of a row is a child, not a family, so 
 
 Validation rules (all whole-file errors, like the existing roster):
 
-- ids are the institute's ids: under `alias` policy they are validated loosely and stored as `external_participant_id` (decision 37), under `as_supplied` the shared participant-id rule applies in full;
+- ids are the supplied ids: under `alias` policy they are validated loosely and stored as `supplied_participant_id` (decision 37), under `as_supplied` the shared participant-id rule applies in full;
 - a child id must appear exactly once in the file, and no id may be both a parent and a child (in any row), nor its own parent;
 - every row of one `parent_id` must carry the **same** deadline; a differing value is an error rather than a last-wins;
 - the deadline must parse as ISO 8601 **with offset** (`Z` or `±HH:MM`); a value without an offset is read as UTC (app-wide convention, same rule as `data_collection_start/end` in [studies_config.py](../../backend/src/o_timeusediary_backend/parsers/studies_config.py));
 - deadline must be **≤ the study's `data_collection_end`** and (recommended) **≥ `data_collection_start`**;
 - a deadline already in the past is a warning, not a silent success.
 
-Idempotency: re-uploading matches rows on `external_participant_id`, so an existing participant keeps their alias (§7a.4), and updates names/deadline (like the current `display_name` upsert). Open: what a re-upload that *removes* a child does — unlink only, or also delete that child's activity rows (§9.6).
+Idempotency: re-uploading matches rows on `supplied_participant_id`, so an existing participant keeps their alias (§7a.4), and updates names/deadline (like the current `display_name` upsert). Open: what a re-upload that *removes* a child does — unlink only, or also delete that child's activity rows (§9.6).
 
 ## 7. Encryption
 
@@ -294,7 +304,7 @@ A wrong or missing key must be found **before** a parent hits it, not by a paren
 
 Implementation note: `cryptography` has been a runtime dependency of [pyproject.toml](../../backend/pyproject.toml) since the proxy work landed.
 
-## 7a. Participant identity: the alias and the external id (2026-11-30)
+## 7a. Participant identity: the alias and the supplied id (2026-11-30)
 
 Decided in 29–37. The KI's requirement is absolute: **their ids must never appear
 in a URL**, not even to the participant herself. The app is nonetheless a
@@ -307,10 +317,10 @@ choice becomes a per-study policy.
 | Column | Meaning | Appears in |
 | --- | --- | --- |
 | `participant_id` | the **app key** — random 25 characters under `alias` policy, the supplied id under `as_supplied` | URLs, API paths, server logs, error messages, every operational row (`activities`, `sessions`, `messages`, `ux_events`, `proxy_participant_id`), AAD binding |
-| `external_participant_id` | the **institute's own id**, when one was supplied; `NULL` for participants we generate | exports, the invitation-link file, the admin view behind auth |
+| `supplied_participant_id` | the id from study setup, when one was supplied; `NULL` for open studies | exports, the invitation-link file, the admin view behind auth |
 
 The invariant worth memorising: **`participant_id` is what a URL may contain;
-`external_participant_id` is what a human recognises.** Code must use the second
+`supplied_participant_id` is what a human recognises.** Code must use the second
 name for the second meaning — the same rule that `search_terms` now enforces for
 the activity `label`.
 
@@ -323,30 +333,36 @@ the activity `label`.
 | Server logs, error messages, audit log | alias | supplied id |
 | External-task launch/return URL | alias | supplied id (today's behaviour) |
 | DB rows (diary, session, messages, ux events, family link) | alias | supplied id |
-| Invitation-link CSV | `external_id, invitation_link` | same columns, ids equal |
-| Analysis exports and the extraction API | `participant_id` + `external_participant_id` | same two columns, values equal |
-| Admin search by institute id | server-side POST lookup | n/a |
+| Invitation-link CSV | `supplied_participant_id, participant_id, invitation_link` | same columns, ids equal |
+| Analysis exports and the extraction API | `participant_id` + `supplied_participant_id` | same two columns, values equal |
+| Admin search by supplied id | server-side POST lookup, redirected to the alias-filtered page | n/a |
 
 ### 7a.3 Why `alias` is the default
 
 Today a closed study authorises on the URL token alone, so a participant id like
 `john` lets anyone enumerate `?pid=anna`, `?pid=bernd` and read or edit those
-diaries. Pseudonyms by default close that hole instead of adding one; a
-deployment whose integrations depend on the supplied id makes a visible,
-explicit choice to keep it. The `as_supplied` mode should therefore surface the
-risk where an operator will see it — the admin attention list already has a
-mechanism — when a participant id is short or low-entropy.
+diaries. Pseudonyms by default close that hole instead of adding one; a study
+whose integrations depend on the supplied id makes a visible, explicit choice
+to set `as_supplied`. That mode surfaces the risk where an operator will see it
+— the admin attention list already has a mechanism — when a supplied id is
+short or low-entropy. Because the policy is immutable once participants exist,
+the default is the only chance a study gets to be safe by accident.
 
 ### 7a.4 Guards that make the setting safe
 
-- **Immutable once a participant exists** (32).
-- **Open studies ignore it** (33).
-- **Re-upload matches on `external_participant_id`** and keeps the existing
+- **Immutable once a participant exists** (32). Config import, runtime-config
+  import, the CLI and the admin API all refuse a change; a manual database edit
+  is the unsupported escape hatch, and it also has to re-encrypt AAD-bound
+  ciphertext.
+- **Open studies reject a non-`alias` policy** (33); they never replace an
+  incoming `pid`.
+- **Re-upload matches on `supplied_participant_id`** and keeps the existing
   alias, so a second roster upload neither orphans AAD-bound ciphertext (28) nor
   invalidates links already mailed out.
-- **Import is the only place that assigns an identity.** Everything downstream —
-  exports, links, admin, session keys — reads whichever value the column holds
-  and needs no policy branch.
+- **All four identity entry points alias supplied ids**: proxy roster upload,
+  self-report upload, config `study_participant_ids`/`tud studies import`, and
+  the admin paste/API. Everything downstream — exports, links, admin, session
+  keys — reads whichever value the column holds and needs no policy branch.
 - **Both modes are tested**, and the export column set is asserted once for
   both (36).
 - **The alias is not derived from anything.** It is random, stored, and never
@@ -362,7 +378,7 @@ mechanism — when a participant id is short or low-entropy.
   *reversible*. A random value is strictly better (30, and #168's own note).
 - **One identity everywhere (the status quo for self-report studies).** Simplest,
   but violates the KI's requirement outright and keeps guessable links.
-- **Dual resolution**: accept either the alias or the external id in
+- **Dual resolution**: accept either the alias or the supplied id in
   `/participants/{id}/…`. It would let an external system keep using its own id
   in a return URL under `alias` policy, but it doubles the identity space,
   needs a resolution order, and quietly re-admits the institute's id into URLs.
@@ -373,7 +389,7 @@ mechanism — when a participant id is short or low-entropy.
   two-column shape (36). Accepted consequence: an analysis export is
   re-identifiable, which is acceptable because the recipient is the data
   controller.
-- **Conditional export columns** (external id only under `alias`). Rejected: a
+- **Conditional export columns** (supplied id only under `alias`). Rejected: a
   shape that changes with a study setting is the worst option for scripts.
 
 ## 8. Enforcement and security requirements
@@ -404,11 +420,12 @@ mechanism — when a participant id is short or low-entropy.
     (35, and consistent with 5). Follow-up that is not a design question: the
     onboarding instructions have to say it explicitly, because a per-child link
     is what a naive reading suggests.
-16. **Which column name do their files use for the institute id?** The code calls
-    it `external_participant_id` (37) because the app is general-purpose and must
-    not name one institute. In their upload and download files the header can be
-    theirs — the plan is to accept `external_id`, `ki_id` and their preferred
-    spelling as header aliases, and to emit one documented name on export.
+16. ~~**Which column name do their files use for the institute id?**~~ —
+    settled 2026-11-30: the code and every export call it
+    `supplied_participant_id` (37), because the app is general-purpose and must
+    not name one institute. The self-report upload accepts `pid` or
+    `supplied_id`; the proxy roster keeps `parent_id`/`subject_id`. All emitted
+    files use `supplied_participant_id`.
 17. ~~**What happens to `tud roster encrypt` and any already-sealed roster?**~~
     — done 2026-11-30: the command and `decode_incoming` are removed, and the
     fixtures under `backend/testdata/proxy/` are plaintext. A file in the old
@@ -424,6 +441,6 @@ mechanism — when a participant id is short or low-entropy.
 
 ## 11. Housekeeping
 
-- Next Alembic revision is `0029`; forward-only migration tests live in `backend/tests/migrations/` ([test_backend_migrations.sh](../../test_backend_migrations.sh)). The 1.0 baseline is currently `0028` and moves again when 26–29 land, since they add a column and change how an existing one is interpreted — both must be in the released schema, because after 1.0 the additive-only rule makes them awkward.
+- The identity split uses Alembic revision `0030`; forward-only migration tests live in `backend/tests/migrations/` ([test_backend_migrations.sh](../../test_backend_migrations.sh)). The 1.0 baseline is `0029_encrypt_proxy_deadline`; 0030 is additive, so it does not move the baseline.
 - The issue body should be rewritten once §9 is resolved (Problem / Decision / Data model / Non-goals / Open questions), replacing the `users`/`responses` vocabulary with `study_participants`/`activities`. That rewrite should also close sub-issues [#163](https://github.com/dfsp-spirit/trac/issues/163)–[#166](https://github.com/dfsp-spirit/trac/issues/166) or fold them into the new text: they still use the dropped `users`-table vocabulary.
 - Still open: §9.16 (file header names for the institute id), the onboarding wording follow-up in §9.15, and the remaining detail items in §9.

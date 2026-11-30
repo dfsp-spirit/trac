@@ -51,6 +51,7 @@ from .parsers.studies_config import (
     CfgFileExternalTask,
     OLDEST_READABLE_STUDIES_CONFIG_SCHEMA_VERSION,
     get_external_task_callback_tokens,
+    rewrite_external_task_token_keys,
     get_external_task_effective_config,
     validate_day_group_definitions,
     validate_external_tasks_for_study,
@@ -201,11 +202,22 @@ from .api_deps.participant_context import (
     proxy_denied,
     require_credential_link,
 )
+from .participant_identity import (
+    ParticipantIdentityError,
+    ParticipantIdentityMap,
+    validate_participant_id_policy,
+)
 from .participant_ids import (
     PARTICIPANT_ID_PATTERN,
+    PARTICIPANT_ID_POLICY_ALIAS,
+    PARTICIPANT_ID_POLICY_AS_SUPPLIED,
+    PARTICIPANT_ID_POLICY_DEFAULT,
     PARTICIPANT_ID_RULE_TEXT,
-    InvalidParticipantIdError,
-    normalize_participant_ids,
+    InvalidSuppliedParticipantIdError,
+    is_valid_participant_id,
+    normalize_supplied_participant_id,
+    normalize_supplied_participant_ids,
+    validate_supplied_participant_id,
 )
 from .study_names import (
     STUDY_NAME_SHORT_MAX_LENGTH,
@@ -557,22 +569,32 @@ def _export_proxy_roster(participants: List[StudyParticipant]) -> List[Dict[str,
     for participant in sorted(participants, key=lambda row: row.id or 0):
         if participant.proxy_participant_id is not None:
             continue
-        children = grouped.get(participant.participant_id)
+        children = sorted(
+            grouped.get(participant.participant_id) or [], key=lambda row: row.id or 0
+        )
         if not children:
             continue
-        families.append(
-            {
-                "parent_id": participant.participant_id,
-                "deadline_at_encrypted": participant.proxy_deadline_at_encrypted,
-                "children": [
-                    {
-                        "participant_id": child.participant_id,
-                        "subject_name_encrypted": child.subject_name_encrypted,
-                    }
-                    for child in sorted(children, key=lambda row: row.id or 0)
-                ],
+        child_exports: List[Dict[str, Any]] = []
+        for child in children:
+            child_export: Dict[str, Any] = {
+                "participant_id": child.participant_id,
+                "subject_name_encrypted": child.subject_name_encrypted,
             }
-        )
+            if child.supplied_participant_id:
+                child_export["supplied_participant_id"] = (
+                    child.supplied_participant_id
+                )
+            child_exports.append(child_export)
+        family: Dict[str, Any] = {
+            # The app key is what a restore has to keep: every link and every
+            # AAD-bound token depends on it.
+            "parent_id": participant.participant_id,
+            "deadline_at_encrypted": participant.proxy_deadline_at_encrypted,
+            "children": child_exports,
+        }
+        if participant.supplied_participant_id:
+            family["supplied_parent_id"] = participant.supplied_participant_id
+        families.append(family)
     return families
 
 
@@ -2022,6 +2044,7 @@ def _build_studies_data(
 
 def _build_study_attention(
     studies_data: Sequence[Dict[str, Any]],
+    session: Optional[Session] = None,
 ) -> List[Dict[str, Any]]:
     """The few studies that may need a decision on the dashboard.
 
@@ -2052,6 +2075,35 @@ def _build_study_attention(
                     ),
                 }
             )
+        if (
+            session is not None
+            and not study.allow_unlisted_participants
+            and study.participant_id_policy == PARTICIPANT_ID_POLICY_AS_SUPPLIED
+        ):
+            supplied_ids = session.exec(
+                select(StudyParticipant.supplied_participant_id).where(
+                    StudyParticipant.study_id == study.id
+                )
+            ).all()
+            weak = [
+                value
+                for value in supplied_ids
+                if value and (len(value) < 16 or value.isdigit())
+            ]
+            if weak:
+                items.append(
+                    {
+                        "study": study,
+                        "kind": "identity",
+                        "label": "Guessable participant IDs",
+                        "detail": (
+                            "This study uses as_supplied, so its supplied ids are "
+                            "in the invitation links. Short or numeric ids are "
+                            "easy to guess; set participant_id_policy to alias or "
+                            "use unpredictable ids."
+                        ),
+                    }
+                )
         if study.is_paused:
             items.append(
                 {
@@ -2179,7 +2231,7 @@ async def admin_overview(
     studies_data = _build_studies_data(
         session, studies, now_utc_naive=now_utc_naive, include_counts=False
     )
-    attention_items = _build_study_attention(studies_data)
+    attention_items = _build_study_attention(studies_data, session)
     encryption_attention = _encryption_attention_detail(studies)
 
     # Get statistics, scoped to the studies the caller may access.
@@ -3259,7 +3311,12 @@ class CfgFileProxyChild(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    #: The app key. In a runtime-config backup this is the alias; when
+    #: ``supplied_participant_id`` is absent (a hand-written config) it is the
+    #: supplied id and an alias is generated on import.
     participant_id: str
+    #: The id from study setup, present only in runtime-config backups.
+    supplied_participant_id: Optional[str] = None
     #: Ciphertext, written back as it is; never decrypted on this path.
     subject_name_encrypted: Optional[str] = None
 
@@ -3269,7 +3326,10 @@ class CfgFileProxyFamily(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    #: The parent's app key; see ``CfgFileProxyChild.participant_id``.
     parent_id: str
+    #: The parent's supplied id, present only in runtime-config backups.
+    supplied_parent_id: Optional[str] = None
     #: Ciphertext, written back as it is. A plaintext deadline here would put a
     #: birth-derived date into a file that is copied around (decision 27).
     deadline_at_encrypted: Optional[str] = None
@@ -3295,6 +3355,13 @@ class ImportStudiesConfigStudy(BaseModel):
     # Same value and rules as in the config file: `self` or `proxy`, and a proxy
     # study is always closed (validate_report_mode).
     report_mode: str = REPORT_MODE_SELF
+    # Same value and rules as in the config file. New studies default to
+    # `alias`; an open study must use it.
+    participant_id_policy: str = PARTICIPANT_ID_POLICY_DEFAULT
+    # Runtime-config backups carry the app key for every supplied id, so a
+    # restore keeps links and AAD-bound ciphertext valid. Hand-written configs
+    # omit it and get aliases generated.
+    participant_identities: Dict[str, str] = Field(default_factory=dict)
     # Present so a runtime-config backup of a proxy study restores its families.
     proxy_roster: List[CfgFileProxyFamily] = Field(default_factory=list)
     allow_unlisted_participants: bool = True
@@ -3350,6 +3417,23 @@ class ImportStudiesConfigStudy(BaseModel):
         if v < 0 or v > 1439:
             raise ValueError(f"day_start_minutes must be between 0 and 1439, got {v}")
         return v
+
+    @model_validator(mode="after")
+    def validate_participant_id_policy(self) -> "ImportStudiesConfigStudy":
+        try:
+            policy = validate_participant_id_policy(
+                self.participant_id_policy,
+                study_name_short=self.name_short,
+            )
+        except ParticipantIdentityError as exc:
+            raise ValueError(str(exc)) from exc
+        if self.allow_unlisted_participants and policy != PARTICIPANT_ID_POLICY_ALIAS:
+            raise ValueError(
+                f"Study '{self.name_short}': an open study must use "
+                "participant_id_policy 'alias'; an open study has no supplied "
+                "id to use instead."
+            )
+        return self
 
     @model_validator(mode="after")
     def validate_timing(self) -> "ImportStudiesConfigStudy":
@@ -3633,6 +3717,30 @@ def _create_available_catalog_from_validated_activities(
             )
 
 
+def _supplied_family_id(
+    study_payload: ImportStudiesConfigStudy,
+    supplied_id: Optional[str],
+    fallback_id: str,
+    *,
+    source: str,
+) -> str:
+    """The supplied id of a proxy family row.
+
+    A hand-written config has only ``parent_id``/``participant_id`` and those
+    are the supplied ids. A runtime-config backup adds the explicit supplied
+    field and keeps the other field as the app key.
+    """
+    raw = supplied_id if supplied_id is not None else fallback_id
+    try:
+        return validate_supplied_participant_id(
+            raw,
+            policy=study_payload.participant_id_policy,
+            source=source,
+        )
+    except InvalidSuppliedParticipantIdError as error:
+        raise ValueError(str(error)) from error
+
+
 def _validate_proxy_roster(study_payload: ImportStudiesConfigStudy) -> None:
     """Check a restored proxy roster: proxy only, ids valid, no duplicates.
 
@@ -3652,35 +3760,51 @@ def _validate_proxy_roster(study_payload: ImportStudiesConfigStudy) -> None:
     parents: set[str] = set()
     children: set[str] = set()
     for family in families:
-        parent_id = require_valid_participant_id(
-            family.parent_id, source="proxy_roster parent id"
+        supplied_parent_id = _supplied_family_id(
+            study_payload,
+            family.supplied_parent_id,
+            family.parent_id,
+            source="proxy_roster parent id",
         )
-        if parent_id in parents:
-            raise ValueError(
-                f"Study '{study_payload.name_short}': parent '{parent_id}' "
-                "appears twice in proxy_roster."
+        if family.supplied_parent_id:
+            # A backup carries the app key explicitly; it must still be a valid
+            # URL token even though it never came from the supplied-id rule.
+            require_valid_participant_id(
+                family.parent_id, source="proxy_roster parent app key"
             )
-        parents.add(parent_id)
+        if supplied_parent_id in parents:
+            raise ValueError(
+                f"Study '{study_payload.name_short}': parent "
+                f"'{supplied_parent_id}' appears twice in proxy_roster."
+            )
+        parents.add(supplied_parent_id)
         if not family.children:
             raise ValueError(
-                f"Study '{study_payload.name_short}': parent '{parent_id}' has "
-                "no children in proxy_roster."
+                f"Study '{study_payload.name_short}': parent "
+                f"'{supplied_parent_id}' has no children in proxy_roster."
             )
         for child in family.children:
-            child_id = require_valid_participant_id(
-                child.participant_id, source="proxy_roster child id"
+            supplied_child_id = _supplied_family_id(
+                study_payload,
+                child.supplied_participant_id,
+                child.participant_id,
+                source="proxy_roster child id",
             )
-            if child_id == parent_id:
-                raise ValueError(
-                    f"Study '{study_payload.name_short}': '{child_id}' cannot be "
-                    "its own parent."
+            if child.supplied_participant_id:
+                require_valid_participant_id(
+                    child.participant_id, source="proxy_roster child app key"
                 )
-            if child_id in children:
+            if supplied_child_id == supplied_parent_id:
                 raise ValueError(
-                    f"Study '{study_payload.name_short}': child '{child_id}' "
-                    "appears twice in proxy_roster."
+                    f"Study '{study_payload.name_short}': '{supplied_child_id}' "
+                    "cannot be its own parent."
                 )
-            children.add(child_id)
+            if supplied_child_id in children:
+                raise ValueError(
+                    f"Study '{study_payload.name_short}': child "
+                    f"'{supplied_child_id}' appears twice in proxy_roster."
+                )
+            children.add(supplied_child_id)
 
     both = sorted(parents & children)
     if both:
@@ -3707,8 +3831,9 @@ def _validate_import_study_payload(
             "data_collection_start must be earlier than data_collection_end"
         )
 
-    normalize_participant_ids(
+    study_payload.study_participant_ids = normalize_supplied_participant_ids(
         study_payload.study_participant_ids,
+        policy=study_payload.participant_id_policy,
         source=f"participant ids of study '{study_payload.name_short}'",
         reject_blank=True,
     )
@@ -3718,6 +3843,22 @@ def _validate_import_study_payload(
         study_participant_ids=study_payload.study_participant_ids,
         allow_unlisted_participants=study_payload.allow_unlisted_participants,
     )
+    if study_payload.participant_identities:
+        supplied = set(study_payload.participant_identities)
+        unknown = sorted(supplied - set(study_payload.study_participant_ids))
+        if unknown:
+            raise ValueError(
+                f"Study '{study_payload.name_short}': participant_identities "
+                f"names supplied ids that are not in study_participant_ids: "
+                f"{unknown}."
+            )
+        for supplied_id, participant_id in study_payload.participant_identities.items():
+            if not is_valid_participant_id(participant_id):
+                raise ValueError(
+                    f"Study '{study_payload.name_short}': participant_identities "
+                    f"maps '{supplied_id}' to an invalid app key "
+                    f"'{participant_id}'."
+                )
 
     supported_languages = _normalize_languages(study_payload.supported_languages)
     if not supported_languages:
@@ -4396,6 +4537,10 @@ async def _prepare_full_study_import_from_uploads(
     study_payload_dict.pop("activities_json_file", None)
     study_payload_dict.pop("activities_json_files", None)
     study_payload_dict["activities_json_data"] = activities_by_lang
+    study_payload_dict["participant_id_policy"] = (
+        study_payload_dict.get("participant_id_policy")
+        or PARTICIPANT_ID_POLICY_ALIAS
+    )
     if study_name_short_override is not None:
         # Only the identifier is overridden. Everything else still comes from
         # the uploaded file, so iterative name clashes do not force a re-upload.
@@ -4457,6 +4602,10 @@ async def _prepare_embedded_full_study_import_from_upload(
     study_payload_dict.pop("activities_json_file", None)
     study_payload_dict.pop("activities_json_files", None)
     study_payload_dict["activities_json_data"] = embedded_activities
+    study_payload_dict["participant_id_policy"] = (
+        study_payload_dict.get("participant_id_policy")
+        or PARTICIPANT_ID_POLICY_ALIAS
+    )
     if study_name_short_override is not None:
         study_payload_dict["name_short"] = study_name_short_override
 
@@ -4510,6 +4659,7 @@ def _create_study_from_import_payload(
         name_short=study_payload.name_short,
         description=(description_map or fallback_description),
         report_mode=study_payload.report_mode,
+        participant_id_policy=study_payload.participant_id_policy,
         allow_unlisted_participants=study_payload.allow_unlisted_participants,
         is_listed_publicly=study_payload.is_listed_publicly,
         require_consent=study_payload.require_consent,
@@ -4547,31 +4697,92 @@ def _create_study_from_import_payload(
     session.add(study)
     session.flush()
 
+    identity_map = ParticipantIdentityMap(session, study)
+    participant_id_by_supplied: Dict[str, str] = {}
+
+    # Resolve every identity before writing rows: the external-task config
+    # stores tokens keyed by app key, and the proxy parent link needs the
+    # parent's app key before its children are written.
+    if study_payload.proxy_roster:
+        for family in study_payload.proxy_roster:
+            supplied_parent_id = family.supplied_parent_id or family.parent_id
+            if family.supplied_parent_id:
+                parent_participant_id = identity_map.reserve_participant_id(
+                    supplied_parent_id, family.parent_id
+                )
+            else:
+                parent_participant_id = identity_map.participant_id_for(
+                    supplied_parent_id
+                )
+            participant_id_by_supplied[supplied_parent_id] = parent_participant_id
+            for child in family.children:
+                supplied_child_id = (
+                    child.supplied_participant_id or child.participant_id
+                )
+                if child.supplied_participant_id:
+                    child_participant_id = identity_map.reserve_participant_id(
+                        supplied_child_id, child.participant_id
+                    )
+                else:
+                    child_participant_id = identity_map.participant_id_for(
+                        supplied_child_id
+                    )
+                participant_id_by_supplied[supplied_child_id] = child_participant_id
+    else:
+        supplied_participant_ids_order = normalize_supplied_participant_ids(
+            study_payload.study_participant_ids,
+            policy=study_payload.participant_id_policy,
+            source=f"participant ids of study '{study_payload.name_short}'",
+            reject_blank=True,
+        )
+        for supplied_id in supplied_participant_ids_order:
+            mapped = study_payload.participant_identities.get(supplied_id)
+            if mapped:
+                participant_id = identity_map.reserve_participant_id(
+                    supplied_id, mapped
+                )
+            else:
+                participant_id = identity_map.participant_id_for(supplied_id)
+            participant_id_by_supplied[supplied_id] = participant_id
+
     if study_payload.proxy_roster:
         # Parents first: the composite foreign key on (study_id,
         # proxy_participant_id) needs the parent row to exist before a child
         # points at it.
         for family in study_payload.proxy_roster:
-            session.add(
-                StudyParticipant(
-                    study_id=study.id,
-                    participant_id=family.parent_id,
-                    proxy_deadline_at_encrypted=family.deadline_at_encrypted,
-                )
+            supplied_parent_id = family.supplied_parent_id or family.parent_id
+            parent_participant_id = participant_id_by_supplied[supplied_parent_id]
+            parent_row = StudyParticipant(
+                study_id=study.id,
+                participant_id=parent_participant_id,
+                supplied_participant_id=supplied_parent_id,
+                proxy_deadline_at_encrypted=family.deadline_at_encrypted,
             )
+            identity_map.register_row(parent_row)
+            session.add(parent_row)
         session.flush()
         for family in study_payload.proxy_roster:
+            supplied_parent_id = family.supplied_parent_id or family.parent_id
+            parent_participant_id = participant_id_by_supplied[supplied_parent_id]
             for child in family.children:
-                session.add(
-                    StudyParticipant(
-                        study_id=study.id,
-                        participant_id=child.participant_id,
-                        proxy_participant_id=family.parent_id,
-                        subject_name_encrypted=child.subject_name_encrypted,
-                    )
+                supplied_child_id = (
+                    child.supplied_participant_id or child.participant_id
                 )
+                child_participant_id = participant_id_by_supplied[supplied_child_id]
+                child_row = StudyParticipant(
+                    study_id=study.id,
+                    participant_id=child_participant_id,
+                    supplied_participant_id=supplied_child_id,
+                    proxy_participant_id=parent_participant_id,
+                    subject_name_encrypted=child.subject_name_encrypted,
+                )
+                identity_map.register_row(child_row)
+                session.add(child_row)
 
     for external_task_payload in study_payload.external_tasks:
+        rewrite_external_task_token_keys(
+            external_task_payload, participant_id_by_supplied
+        )
         session.add(
             StudyExternalTask(
                 study_id=study.id,
@@ -4588,9 +4799,15 @@ def _create_study_from_import_payload(
                 confirmation_type=external_task_payload.confirmation_type,
                 task_level=external_task_payload.task_level,
                 tokens=get_external_task_callback_tokens(
-                    external_task_payload, study_payload.study_participant_ids
+                    external_task_payload,
+                    [
+                        participant_id_by_supplied.get(supplied_id, supplied_id)
+                        for supplied_id in study_payload.study_participant_ids
+                    ],
                 ),
-                config=get_external_task_effective_config(external_task_payload),
+                config=get_external_task_effective_config(
+                    external_task_payload, participant_id_by_supplied
+                ),
             )
         )
 
@@ -4629,35 +4846,36 @@ def _create_study_from_import_payload(
             )
         )
 
-    participant_ids = normalize_participant_ids(
-        study_payload.study_participant_ids,
-        source=f"participant ids of study '{study_payload.name_short}'",
-        reject_blank=True,
-    )
-
-    for participant_id in participant_ids:
-        existing_association = session.exec(
-            select(StudyParticipant).where(
-                StudyParticipant.study_id == study.id,
-                StudyParticipant.participant_id == participant_id,
+    if not study_payload.proxy_roster:
+        for supplied_id in supplied_participant_ids_order:
+            participant_id = participant_id_by_supplied[supplied_id]
+            row = StudyParticipant(
+                study_id=study.id,
+                participant_id=participant_id,
+                # An open study's browser-generated id is the app key, not a
+                # supplied id; a backup round-trips it via participant_identities
+                # without inventing a supplied column value.
+                supplied_participant_id=(
+                    None
+                    if study_payload.allow_unlisted_participants
+                    and supplied_id == participant_id
+                    else supplied_id
+                ),
+                display_name=study_payload.participant_display_names.get(
+                    supplied_id
+                ),
             )
-        ).first()
-        if not existing_association:
-            session.add(
-                StudyParticipant(
-                    study_id=study.id,
-                    participant_id=participant_id,
-                    display_name=study_payload.participant_display_names.get(
-                        participant_id
-                    ),
-                )
-            )
+            identity_map.register_row(row)
+            session.add(row)
 
-    ensure_external_task_assignments(
-        session,
-        study,
-        participant_ids,
-    )
+        ensure_external_task_assignments(
+            session,
+            study,
+            [
+                participant_id_by_supplied[supplied_id]
+                for supplied_id in supplied_participant_ids_order
+            ],
+        )
 
     for language in validated_data["supported_languages"]:
         raw_blob = validated_data["raw_activities_by_lang"][language]
@@ -5641,10 +5859,6 @@ async def export_runtime_studies_config(
             .where(StudyParticipant.study_id == study.id)
             .order_by(StudyParticipant.participant_id)
         ).all()
-        participant_ids = [
-            association.participant_id for association in study_participants
-        ]
-
         activity_configs_for_study: Dict = {}
         if blob_by_lang:
             activity_configs_for_study.update(blob_by_lang)
@@ -5677,19 +5891,42 @@ async def export_runtime_studies_config(
                 # list: an id list would be refused on import, because a
                 # config-file participant is neither a parent nor a child.
                 "study_participant_ids": (
-                    [] if is_proxy_study(study) else participant_ids
+                    []
+                    if is_proxy_study(study)
+                    else [
+                        association.supplied_participant_id
+                        or association.participant_id
+                        for association in study_participants
+                    ]
+                ),
+                # The app key of every supplied id. A restore that regenerated
+                # aliases would invalidate every mailed link and orphan the
+                # AAD-bound ciphertext, so the backup carries the mapping.
+                "participant_identities": (
+                    {}
+                    if is_proxy_study(study)
+                    else {
+                        (
+                            association.supplied_participant_id
+                            or association.participant_id
+                        ): association.participant_id
+                        for association in study_participants
+                    }
                 ),
                 # Part of the technical backup: a restore that lost the labels
                 # would show the wrong child's name in a chain. Never part of a
                 # data export - see the participant/activity exports.
                 "participant_display_names": {
-                    association.participant_id: association.display_name
+                    (association.supplied_participant_id or association.participant_id): association.display_name
                     for association in study_participants
                     if association.display_name
                 },
                 # Part of the technical backup: a restore that flipped this
                 # would turn a proxy study into a self-report study.
                 "report_mode": study.report_mode,
+                # Part of the technical backup: the policy decides whether the
+                # restored ids stay in URLs or are aliased.
+                "participant_id_policy": study.participant_id_policy,
                 # Families, links, sealed names and the deadline. Names stay
                 # ciphertext (§7.5): a restore needs the same key set.
                 **(
@@ -5923,6 +6160,61 @@ async def export_runtime_studies_config(
     return response
 
 
+@app.post(
+    "/admin/participant-management/lookup",
+    name="Admin Participant Lookup By Supplied ID",
+)
+async def admin_lookup_participant_by_supplied_id(
+    request: Request,
+    study_name_short: str = Form(...),
+    supplied_participant_id: str = Form(...),
+    per_page: int = Form(50),
+    identity: AdminIdentity = Depends(require_admin_identity),
+    current_admin: str = Depends(verify_admin),
+    session: Session = Depends(get_session),
+):
+    """Resolve a supplied id and redirect to the alias-filtered participant page.
+
+    The supplied id arrives in the form body and never appears in a URL, the
+    browser history or an access log. The redirect carries the app key (the
+    alias), which the normal GET page may contain.
+    """
+    study = session.exec(
+        select(Study).where(Study.name_short == study_name_short)
+    ).first()
+    if not study:
+        raise HTTPException(
+            status_code=404, detail=f"Study '{study_name_short}' not found"
+        )
+    ensure_can_access_study(identity, study)
+    supplied = normalize_supplied_participant_id(supplied_participant_id) or ""
+    row = (
+        session.exec(
+            select(StudyParticipant).where(
+                StudyParticipant.study_id == study.id,
+                StudyParticipant.supplied_participant_id == supplied,
+            )
+        ).first()
+        if supplied
+        else None
+    )
+    target = (
+        f"{request.scope.get('root_path', '')}/admin/participant-management"
+        f"?study_name_short={quote(study.name_short, safe='')}"
+        f"&per_page={per_page}"
+    )
+    if row is None:
+        # Never echo the supplied id back, not even in an error message.
+        return RedirectResponse(
+            url=f"{target}&lookup_failed=1",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return RedirectResponse(
+        url=f"{target}&participant={quote(row.participant_id, safe='')}",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
 @app.get(
     "/admin/participant-management",
     name="Admin Participant Management Page",
@@ -5934,6 +6226,17 @@ async def admin_participant_management(
     q: Optional[str] = Query(
         None,
         description="Filter participants by a participant ID or display-name substring.",
+    ),
+    participant: Optional[str] = Query(
+        None,
+        description=(
+            "Exact app key to show. Used by the supplied-id lookup, which "
+            "resolves the id server-side and redirects here."
+        ),
+    ),
+    lookup_failed: Optional[str] = Query(
+        None,
+        description="Set when the supplied-id lookup found no participant.",
     ),
     page: int = Query(1, ge=1),
     per_page: int = Query(50, ge=10, le=500),
@@ -5951,6 +6254,7 @@ async def admin_participant_management(
     @param request FastAPI request object for template rendering.
     @param study_name_short Optional selected study short name.
     @param q Optional participant ID or display-name substring filter.
+    @param participant Optional exact app key to show.
     @param page 1-based page number of the participant table.
     @param per_page Page size of the participant table.
     @param identity Authenticated admin identity (role + study scope).
@@ -6022,7 +6326,11 @@ async def admin_participant_management(
         selected_study_requires_consent = bool(selected_study.require_consent)
 
         participant_filters = [StudyParticipant.study_id == selected_study.id]
-        if participant_query:
+        if participant:
+            participant_filters.append(
+                StudyParticipant.participant_id == participant
+            )
+        elif participant_query:
             # Escape LIKE wildcards so a pasted '%' or '_' searches literally.
             escaped_query = (
                 participant_query.replace("\\", "\\\\")
@@ -6034,8 +6342,11 @@ async def admin_participant_management(
                     StudyParticipant.participant_id.ilike(
                         f"%{escaped_query}%", escape="\\"
                     ),
-                    # The display name is what an admin actually knows about a
-                    # participant ("Tim"), so it searches with the id.
+                    # The display name is what an admin knows about a
+                    # participant ("Tim"), so it searches with the app key.
+                    # The supplied id is deliberately not searched here: a GET
+                    # query string would put it in the URL and the access log.
+                    # The separate POST lookup handles that case.
                     StudyParticipant.display_name.ilike(
                         f"%{escaped_query}%", escape="\\"
                     ),
@@ -6188,6 +6499,7 @@ async def admin_participant_management(
                     "id": participant_id,
                     # Decrypts a proxy child's name; plaintext falls through.
                     "display_name": resolve_display_name(association),
+                    "supplied_participant_id": association.supplied_participant_id,
                     # In a proxy study the parent's row has no proxy link; the
                     # children point at it. Only parents can use a join link.
                     "is_proxy_parent": association.proxy_participant_id is None,
@@ -6235,6 +6547,8 @@ async def admin_participant_management(
         "current_participants": current_participants,
         "current_time": utc_now(),
         "participant_query": participant_query,
+        "participant_filter": participant,
+        "lookup_failed": bool(lookup_failed),
         "page": page_number,
         "per_page": per_page,
         "total_participants": total_participants,
@@ -6275,7 +6589,20 @@ async def admin_participant_management(
         )
     template = templates.get_template("admin_participant_management.html")
     # The client-side hint and validation use the same text as the server rule.
-    context_dict["participant_id_rule_text"] = PARTICIPANT_ID_RULE_TEXT
+    if (
+        selected_study is not None
+        and selected_study.participant_id_policy == PARTICIPANT_ID_POLICY_ALIAS
+    ):
+        context_dict["participant_id_rule_text"] = (
+            "Supplied IDs are trimmed, must not be empty, are at most 255 "
+            "characters and must not contain control characters."
+        )
+    else:
+        context_dict["participant_id_rule_text"] = PARTICIPANT_ID_RULE_TEXT
+    context_dict["supplied_ids_loose"] = bool(
+        selected_study is not None
+        and selected_study.participant_id_policy == PARTICIPANT_ID_POLICY_ALIAS
+    )
     context_dict["display_name_rule_text"] = DISPLAY_NAME_RULE_TEXT
     context_dict["participant_id_pattern"] = PARTICIPANT_ID_PATTERN
     html_content = template.render(context_dict)
@@ -7031,21 +7358,23 @@ async def export_participant_invitation_links(
     current_admin: str = Depends(verify_admin),
     session: Session = Depends(get_session),
 ):
-    """Export one table row per study participant with pid and invitation link.
+    """Export one row per participant with both identities and the invite link.
 
     The whole list is returned in one file, unpaginated: the recipients are a
     mailing list, so a partial download would silently drop invitees.
 
-    A participant's ``pid`` link *is* their access credential for a closed
-    study, so the response is marked ``no-store`` and the download is audited.
-    Only ``pid`` and the link are exported - consent state and external task
-    tokens belong to different exports with a different audience.
+    The link is the participant's access credential for a closed study, so the
+    response is marked ``no-store`` and the download is audited. The supplied id
+    and the app key travel beside it: the first is what a human recognises, the
+    second is what the link contains and what the admin interface can filter on.
+    Consent state and external task tokens belong to different exports.
 
     @param study_name_short Short name of the study to export.
     @param format Delimited-text format, `csv` (default) or `tsv`.
     @param current_admin Authenticated admin username from Basic Auth dependency.
     @param session Database session dependency.
-    @returns A download with columns `pid` and `invitation_link`.
+    @returns A download with columns `supplied_participant_id`,
+        `participant_id` and `invitation_link`.
     """
     study = session.exec(
         select(Study).where(Study.name_short == study_name_short)
@@ -7075,6 +7404,7 @@ async def export_participant_invitation_links(
     # and would put the link before the pid.
     rows = [
         [
+            participant.supplied_participant_id or participant.participant_id,
             participant.participant_id,
             build_invitation_link(study.name_short, participant.participant_id),
         ]
@@ -7088,7 +7418,7 @@ async def export_participant_invitation_links(
     )
 
     return tabular_export(
-        ["pid", "invitation_link"],
+        ["supplied_participant_id", "participant_id", "invitation_link"],
         rows,
         filename_base=f"{study_name_short}_invitation_links",
         format=format,
@@ -7771,17 +8101,17 @@ async def create_study_from_validated_uploads(
 def apply_participant_assignment(
     session: Session,
     study: Study,
-    participant_ids: Sequence[str],
+    supplied_participant_ids: Sequence[str],
     *,
     dry_run: bool = False,
     display_names: Optional[Mapping[str, str]] = None,
 ) -> Dict[str, int]:
-    """Assign already-validated ids to a study.
+    """Assign supplied ids to a study, generating app keys under the policy.
 
-    Shared by the paste box and the file upload so both report the same counts;
-    ids are expected to be validated and de-duplicated by
-    ``participant_ids.normalize_participant_ids``, and display names by
-    ``display_names.validate_display_name``.
+    Shared by the paste box and the file upload so both report the same counts.
+    Ids are expected to be validated against ``study.participant_id_policy`` by
+    ``participant_ids.normalize_supplied_participant_ids``, and display names
+    by ``display_names.validate_display_name``.
 
     Participants exist only inside a study, so an id that is already used in
     another study is not "existing" here: it is assigned like any other id.
@@ -7792,10 +8122,10 @@ def apply_participant_assignment(
 
     @param session Database session.
     @param study Study to assign the participants to.
-    @param participant_ids Valid participant ids, already de-duplicated.
+    @param supplied_participant_ids Supplied ids, already validated and de-duplicated.
     @param dry_run When true, only count what would happen and write nothing.
-    @param display_names Optional normalized display names keyed by participant id.
-    @returns Counts keyed by ``assigned`` (newly assigned to this study),
+    @param display_names Optional normalized display names keyed by supplied id.
+    @returns Counts keyed by ``assigned`` (newly assigned to this study) and
         ``already_assigned`` and ``display_names_updated``.
     """
     if is_proxy_study(study):
@@ -7813,21 +8143,16 @@ def apply_participant_assignment(
         )
 
     names = display_names or {}
+    identities = ParticipantIdentityMap(session, study)
     summary = {
         "assigned": 0,
         "already_assigned": 0,
         "display_names_updated": 0,
     }
 
-    for participant_id in participant_ids:
-        display_name = names.get(participant_id)
-
-        existing_association = session.exec(
-            select(StudyParticipant).where(
-                StudyParticipant.study_id == study.id,
-                StudyParticipant.participant_id == participant_id,
-            )
-        ).first()
+    for supplied_id in supplied_participant_ids:
+        display_name = names.get(supplied_id)
+        existing_association = identities.existing_row(supplied_id)
 
         if existing_association:
             summary["already_assigned"] += 1
@@ -7838,19 +8163,20 @@ def apply_participant_assignment(
                     session.add(existing_association)
             continue
 
+        participant_id = identities.participant_id_for(supplied_id)
         if not dry_run:
-            session.add(
-                StudyParticipant(
-                    study_id=study.id,
-                    participant_id=participant_id,
-                    display_name=display_name,
-                )
+            row = StudyParticipant(
+                study_id=study.id,
+                participant_id=participant_id,
+                supplied_participant_id=supplied_id,
+                display_name=display_name,
             )
+            identities.register_row(row)
+            session.add(row)
 
         summary["assigned"] += 1
 
     return summary
-
 
 @app.post("/api/admin/studies/{study_name_short}/assign-participants")
 async def assign_participants_to_study(
@@ -7888,22 +8214,26 @@ async def assign_participants_to_study(
         )
 
     try:
-        normalized_ids = normalize_participant_ids(payload.participant_ids)
-    except InvalidParticipantIdError as error:
+        normalized_ids = normalize_supplied_participant_ids(
+            payload.participant_ids,
+            policy=study.participant_id_policy,
+            source="supplied participant ids",
+        )
+    except InvalidSuppliedParticipantIdError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
     if not normalized_ids:
         raise HTTPException(status_code=400, detail="No valid participant IDs provided")
 
     if payload.must_be_new:
-        # "New" is scoped to this study: the same id in another study is an
-        # unrelated participant.
-        already_assigned_ids = session.exec(
-            select(StudyParticipant.participant_id).where(
-                StudyParticipant.study_id == study.id,
-                StudyParticipant.participant_id.in_(normalized_ids),
-            )
-        ).all()
+        # "New" is scoped to this study and is about the supplied id: the same
+        # id in another study is an unrelated participant.
+        identities = ParticipantIdentityMap(session, study)
+        already_assigned_ids = [
+            supplied_id
+            for supplied_id in normalized_ids
+            if identities.existing_row(supplied_id) is not None
+        ]
         if already_assigned_ids:
             raise HTTPException(
                 status_code=400,
@@ -8031,11 +8361,13 @@ async def import_participants_from_file(
     """Add the participants listed in an uploaded CSV or TSV file to a study.
 
     The first line must be a header. Two columns are read, both matched
-    case-insensitively: ``pid`` (the id) and the optional ``display_name`` (the
-    label shown to the participant, e.g. a child's name). Every other column is
-    ignored and reported, so a roster can carry extra context without being
-    rejected. Delimiter and encoding are detected from the content: tab,
-    semicolon and comma are accepted, and a UTF-8 BOM is tolerated.
+    case-insensitively: ``pid`` or ``supplied_id`` (the id from study setup) and
+    the optional ``display_name`` (the label shown to the participant, e.g. a
+    child's name). The app key is assigned according to the study's
+    ``participant_id_policy``. Every other column is ignored and reported, so a
+    roster can carry extra context without being rejected. Delimiter and
+    encoding are detected from the content: tab, semicolon and comma are
+    accepted, and a UTF-8 BOM is tolerated.
 
     Re-uploading a roster updates the display name of participants that already
     exist, which makes a corrected file the way to fix a typo. Activity data is
@@ -8071,42 +8403,56 @@ async def import_participants_from_file(
 
     try:
         parsed = parse_delimited_upload(await file.read())
-        pid_header = find_header(parsed.headers, "pid")
+        pid_header = find_optional_header(parsed.headers, "pid")
+        supplied_header = find_optional_header(parsed.headers, "supplied_id")
+        if pid_header and supplied_header:
+            raise DelimitedUploadError(
+                "The file has both a 'pid' and a 'supplied_id' column. "
+                "Use one of them."
+            )
+        id_header = pid_header or supplied_header
+        if id_header is None:
+            raise DelimitedUploadError(
+                "The file has no 'pid' or 'supplied_id' column. "
+                f"Found columns: {', '.join(parsed.headers)}."
+            )
         name_header = find_optional_header(parsed.headers, "display_name")
     except DelimitedUploadError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
-    participant_ids: List[str] = []
+    supplied_ids: List[str] = []
     display_names: Dict[str, str] = {}
     seen: set[str] = set()
     duplicates_in_file = 0
     errors: List[str] = []
 
     for line_number, row in parsed.rows:
-        raw_pid = row.get(pid_header, "")
+        raw_pid = row.get(id_header, "")
         try:
-            participant_id = require_valid_participant_id(
-                raw_pid, source="participant id"
+            supplied_id = validate_supplied_participant_id(
+                raw_pid,
+                policy=study.participant_id_policy,
+                source="supplied participant id",
             )
-        except HTTPException as error:
-            errors.append(f"Line {line_number}: {error.detail}")
+        except InvalidSuppliedParticipantIdError as error:
+            errors.append(f"Line {line_number}: {error}")
             continue
-        if participant_id in seen:
+        if supplied_id in seen:
             duplicates_in_file += 1
             continue
-        seen.add(participant_id)
+        seen.add(supplied_id)
 
         raw_name = row.get(name_header, "") if name_header else ""
         if raw_name.strip():
             try:
-                display_names[participant_id] = require_valid_display_name(
+                display_names[supplied_id] = require_valid_display_name(
                     raw_name
                 )
             except HTTPException as error:
                 errors.append(f"Line {line_number}: {error.detail}")
                 continue
 
-        participant_ids.append(participant_id)
+        supplied_ids.append(supplied_id)
 
     if errors:
         shown = "; ".join(errors[:5])
@@ -8118,7 +8464,7 @@ async def import_participants_from_file(
             detail=f"Nothing was imported. {shown}",
         )
 
-    used_headers = {pid_header} | ({name_header} if name_header else set())
+    used_headers = {id_header} | ({name_header} if name_header else set())
     ignored_columns = [
         header for header in parsed.headers if header.strip() not in used_headers
     ]
@@ -8126,7 +8472,7 @@ async def import_participants_from_file(
     summary = apply_participant_assignment(
         session,
         study,
-        participant_ids,
+        supplied_ids,
         dry_run=dry_run,
         display_names=display_names,
     )
@@ -8137,7 +8483,7 @@ async def import_participants_from_file(
         audit_admin_action(
             current_admin,
             (
-                f"imported {len(participant_ids)} participants for study "
+                f"imported {len(supplied_ids)} participants for study "
                 f"'{study_name_short}' from file '{file.filename}' "
                 f"(format={parsed.format}, "
                 f"ignored_columns={len(ignored_columns)})"
@@ -8154,7 +8500,7 @@ async def import_participants_from_file(
             "duplicates_in_file": duplicates_in_file,
         },
         "columns": {
-            "used": [pid_header, name_header] if name_header else [pid_header],
+            "used": [id_header, name_header] if name_header else [id_header],
             "ignored": ignored_columns,
             "ignored_count": len(ignored_columns),
         },
@@ -9247,6 +9593,11 @@ async def export_study_activities(
             ),
             # Context data
             "participant_id": activity.participant_id,
+            "supplied_participant_id": (
+                study_participant_by_id[activity.participant_id].supplied_participant_id
+                if activity.participant_id in study_participant_by_id
+                else None
+            ),
             "day_label": day_label.name,
             "day_label_index": day_label.display_order,
             "timeline_name": timeline.name,
@@ -9475,6 +9826,7 @@ async def export_study_participants(
     for study_participant in study_participants:
         record: Dict[str, Any] = {
             "participant_id": study_participant.participant_id,
+            "supplied_participant_id": study_participant.supplied_participant_id,
             # parent / child / self. Derived from the roster, so it cannot
             # disagree with who actually fills in a diary.
             "participant_role": roles.get(study_participant.participant_id),
@@ -10143,6 +10495,7 @@ async def admin_extract_participants(
                 "study_name": current_study.name,
                 "study_name_short": current_study.name_short,
                 "participant_id": study_participant.participant_id,
+                "supplied_participant_id": study_participant.supplied_participant_id,
                 "participant_role": role,
                 "participant_study_created_at": study_participant.created_at.isoformat(),
                 "submitted": effective_submitted,
@@ -10372,6 +10725,18 @@ async def admin_extract_activities(
                 )
             ).all()
 
+    supplied_participant_ids = {}
+    activity_study_ids = {activity.study_id for activity, _, _ in rows}
+    if activity_study_ids:
+        for participant in session.exec(
+            select(StudyParticipant).where(
+                StudyParticipant.study_id.in_(activity_study_ids)
+            )
+        ).all():
+            supplied_participant_ids[
+                (participant.study_id, participant.participant_id)
+            ] = participant.supplied_participant_id
+
     records: List[Dict[str, Any]] = []
     for activity, day_label, timeline in rows:
         current_study = study_by_id.get(activity.study_id)
@@ -10390,6 +10755,9 @@ async def admin_extract_activities(
                 "study_name": current_study.name if current_study else None,
                 "study_name_short": current_study.name_short if current_study else None,
                 "participant_id": activity.participant_id,
+                "supplied_participant_id": supplied_participant_ids.get(
+                    (activity.study_id, activity.participant_id)
+                ),
                 "day_label": day_label.name,
                 "day_label_index": day_label.display_order,
                 "timeline_name": timeline.name,

@@ -96,6 +96,7 @@ def _study_config(
                 "display_names": {"en": "Day 1"},
             }
         ],
+        "participant_id_policy": "as_supplied",
         "study_participant_ids": [],
         "activities_json_data": {"en": _activities_payload()},
         "data_collection_start": "2024-01-01T00:00:00Z",
@@ -472,8 +473,8 @@ async def test_participant_management_marks_parents_and_uses_the_roster_help():
         assert "Add participants to study" not in body
         assert "Upload proxy roster" in body
         assert "parent_id" in body
-        assert "subject_name_encrypted" in body
-        assert "latest_possible_submission_at_encrypted" in body
+        assert "subject_name" in body
+        assert "latest_possible_submission_at" in body
 
         # The page states that this is a proxy study, between the study picker
         # and the tabs; the dropdown label alone is easy to miss.

@@ -530,6 +530,7 @@ async def test_admin_export_external_tasks_roundtrip(created_studies_for_cleanup
                         "display_names": {"en": "Monday"},
                     }
                 ],
+                "participant_id_policy": "as_supplied",
                 "study_participant_ids": ["p1", "p2"],
                 "allow_unlisted_participants": False,
                 "external_tasks": [
@@ -638,6 +639,7 @@ async def test_study_config_returns_participant_external_tasks_for_none_confirma
                         "display_names": {"en": "Monday"},
                     }
                 ],
+                "participant_id_policy": "as_supplied",
                 "study_participant_ids": ["p1", "p2"],
                 "allow_unlisted_participants": False,
                 "external_tasks": [
@@ -754,6 +756,7 @@ async def test_callback_external_task_confirmation_updates_assignment_state(
                         "display_names": {"en": "Monday"},
                     }
                 ],
+                "participant_id_policy": "as_supplied",
                 "study_participant_ids": ["p1"],
                 "allow_unlisted_participants": False,
                 "external_tasks": [
@@ -841,6 +844,7 @@ async def test_external_task_levels_gate_launch_and_visibility(
                         "display_names": {"en": "Monday"},
                     }
                 ],
+                "participant_id_policy": "as_supplied",
                 "study_participant_ids": ["p1"],
                 "allow_unlisted_participants": False,
                 "external_tasks": [
@@ -958,6 +962,7 @@ async def test_study_config_tracks_instruction_completion_and_study_completion_s
                         "display_names": {"en": "Tuesday"},
                     },
                 ],
+                "participant_id_policy": "as_supplied",
                 "study_participant_ids": ["p1"],
                 "allow_unlisted_participants": False,
                 "default_language": "en",

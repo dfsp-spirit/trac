@@ -41,6 +41,24 @@
         }
       }
     },
+    "/admin/participant-management/lookup": {
+      "post": {
+        "operation_id": "Admin_Participant_Lookup_By_Supplied_ID_admin_participant_management_lookup_post",
+        "request_body": {
+          "media_type": "application/x-www-form-urlencoded"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
     "/admin/studies": {
       "get": {
         "operation_id": "Admin_Studies_Page_admin_studies_get",
@@ -1366,6 +1384,17 @@
         "participant_ids"
       ]
     },
+    "Body_Admin_Participant_Lookup_By_Supplied_ID_admin_participant_management_lookup_post": {
+      "properties": {
+        "per_page": "integer",
+        "study_name_short": "string",
+        "supplied_participant_id": "string"
+      },
+      "required": [
+        "study_name_short",
+        "supplied_participant_id"
+      ]
+    },
     "Body_Import_external_task_tokens_for_participants_api_admin_studies__study_name_short__import_external_tokens_post": {
       "properties": {
         "file": "string"
@@ -1459,7 +1488,8 @@
     "CfgFileProxyChild": {
       "properties": {
         "participant_id": "string",
-        "subject_name_encrypted": "null | string"
+        "subject_name_encrypted": "null | string",
+        "supplied_participant_id": "null | string"
       },
       "required": [
         "participant_id"
@@ -1469,7 +1499,8 @@
       "properties": {
         "children": "array<CfgFileProxyChild>",
         "deadline_at_encrypted": "null | string",
-        "parent_id": "string"
+        "parent_id": "string",
+        "supplied_parent_id": "null | string"
       },
       "required": [
         "parent_id"
@@ -1608,6 +1639,8 @@
         "name_short": "string",
         "num_recent_activities_shown": "integer",
         "participant_display_names": "object",
+        "participant_id_policy": "string",
+        "participant_identities": "object",
         "proxy_roster": "array<CfgFileProxyFamily>",
         "report_mode": "string",
         "require_consent": "boolean",

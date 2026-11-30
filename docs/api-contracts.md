@@ -86,6 +86,13 @@ Within one `EXPORT_SCHEMA_VERSION`:
   appended in a stable order (`export_csv` sorts field names),
 - new columns are nullable or empty for existing rows.
 
+Since the participant identity split (migration 0030), the participant and
+activity exports and the extraction API always carry both
+`participant_id` (the app key / alias) and `supplied_participant_id` (the id
+from study setup). Under `as_supplied` the two values are equal; the columns do
+not depend on the study's policy, because a conditional shape would break every
+analysis script.
+
 `backend/tests/integration/test_export_columns_are_stable.py` pins the exact
 column lists of both exports and of the extraction API's activity table. A
 failure there is a breaking change for every existing analysis script: extend the

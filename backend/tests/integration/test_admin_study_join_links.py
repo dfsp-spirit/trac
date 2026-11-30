@@ -66,6 +66,9 @@ async def _create_study(
                     }
                 ],
                 "study_participant_ids": participant_ids,
+                "participant_id_policy": (
+                    "as_supplied" if participant_ids else "alias"
+                ),
                 "allow_unlisted_participants": allow_unlisted,
                 "default_language": "en",
                 "supported_languages": ["en"],
@@ -206,9 +209,14 @@ async def test_invitation_links_point_at_the_frontend(
     assert "no-store" in response.headers.get("cache-control", "")
 
     rows = list(csv.reader(io.StringIO(response.content.decode("utf-8-sig"))))
-    assert rows[0] == ["pid", "invitation_link"]
+    assert rows[0] == [
+        "supplied_participant_id",
+        "participant_id",
+        "invitation_link",
+    ]
     assert [row[0] for row in rows[1:]] == sorted(participant_ids)
-    assert rows[1][1] == (
+    assert [row[1] for row in rows[1:]] == sorted(participant_ids)
+    assert rows[1][2] == (
         f"{settings.frontend_url}/index.html?study={study_short}&pid=invite_a"
     )
 
@@ -247,9 +255,13 @@ async def test_invitation_links_can_be_downloaded_as_tsv(
     # The file is BOM-prefixed so Excel detects UTF-8; decode past the mark.
     text = response.content.decode("utf-8-sig")
     rows = list(csv.reader(io.StringIO(text), delimiter="\t"))
-    assert rows[0] == ["pid", "invitation_link"]
+    assert rows[0] == [
+        "supplied_participant_id",
+        "participant_id",
+        "invitation_link",
+    ]
     assert [row[0] for row in rows[1:]] == sorted(participant_ids)
-    assert rows[1][1] == (
+    assert rows[1][2] == (
         f"{settings.frontend_url}/index.html?study={study_short}&pid=invite_a"
     )
     assert "\t" in text.splitlines()[0]
@@ -303,7 +315,9 @@ async def test_invitation_links_with_no_participants_is_an_empty_file(
 
     _require_authenticated(response)
     assert response.status_code == 200, response.text
-    assert response.content.decode("utf-8-sig").strip() == "pid,invitation_link"
+    assert response.content.decode("utf-8-sig").strip() == (
+        "supplied_participant_id,participant_id,invitation_link"
+    )
 
 
 @pytest.mark.asyncio

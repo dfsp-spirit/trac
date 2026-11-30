@@ -87,6 +87,7 @@ def _study_payload(study_name_short: str, participant_ids: list) -> dict:
                         "display_names": {"en": "Monday"},
                     }
                 ],
+                "participant_id_policy": "as_supplied",
                 "study_participant_ids": list(participant_ids),
                 "allow_unlisted_participants": False,
                 "default_language": "en",

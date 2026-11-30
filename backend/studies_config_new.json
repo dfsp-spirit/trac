@@ -3,6 +3,7 @@
     {
       "name": "Pilotstudie Erwachsene Deutsch MPIAE Offen",
       "name_short": "pilot_mpiae_01_open",
+      "participant_id_policy": "alias",
       "description": {
         "de": "Pilotstudie TimeUse für Erwachsene am MPIAE, offen",
         "en": "Pilot study TimeUse for adults at MPIAE, open",
@@ -147,6 +148,7 @@
     {
       "name": "Fixture: pausierte Studie",
       "name_short": "newui_02_paused",
+      "participant_id_policy": "as_supplied",
       "description": {
         "de": "Fixture für den Stage-Test \"unavailable\" (Studie pausiert)."
       },
@@ -253,6 +255,7 @@
     {
       "name": "Fixture: beendete Studie",
       "name_short": "newui_03_ended",
+      "participant_id_policy": "as_supplied",
       "description": {
         "de": "Fixture für den Stage-Test \"unavailable\" (Erhebungszeitraum beendet)."
       },
@@ -358,6 +361,7 @@
     {
       "name": "Fixture: noch nicht gestartete Studie",
       "name_short": "newui_04_not_started",
+      "participant_id_policy": "as_supplied",
       "description": {
         "de": "Fixture für den Stage-Test \"unavailable\" (Erhebungszeitraum noch nicht gestartet)."
       },
@@ -464,6 +468,7 @@
     {
       "name": "Fixture: Anleitung",
       "name_short": "newui_05_instructions",
+      "participant_id_policy": "as_supplied",
       "description": {
         "de": "Fixture für den Stage-Test \"instructions\" ohne vorgelagerte Einwilligung."
       },
@@ -571,6 +576,7 @@
     {
       "name": "Fixture: Tagebuch direkt",
       "name_short": "newui_06_diary",
+      "participant_id_policy": "as_supplied",
       "description": {
         "de": "Fixture für den Stage-Test \"diary\" ohne Einwilligung und ohne Anleitung."
       },
@@ -672,6 +678,7 @@
     {
       "name": "Fixture: Einwilligung",
       "name_short": "newui_07_consent",
+      "participant_id_policy": "as_supplied",
       "description": {
         "de": "Fixture für den Stage-Test \"consent\" ohne Anleitung."
       },
@@ -773,6 +780,7 @@
     {
       "name": "Fixture: vorgefülltes Tagebuch",
       "name_short": "newui_08_prefilled",
+      "participant_id_policy": "as_supplied",
       "description": {
         "de": "Fixture für Review, Abdeckung und Abgabe; ready_01 ist nach einer Abgabe fertig."
       },
@@ -889,6 +897,7 @@
     {
       "name": "Fixture: externe Aufgabe",
       "name_short": "newui_09_tasks",
+      "participant_id_policy": "as_supplied",
       "description": {
         "de": "Fixture für den Stage-Test \"tasks\" (eine Callback-Aufgabe nach der Abgabe)."
       },
@@ -1054,6 +1063,7 @@
     {
       "name": "Fixture: Einwilligung und Anleitung",
       "name_short": "newui_10_walkthrough",
+      "participant_id_policy": "as_supplied",
       "description": {
         "de": "Fixture für den vollständigen Stage-Walk: Einwilligung, Anleitung, Tagebuch, Absenden."
       },
@@ -1161,6 +1171,7 @@
     {
       "name": "Fixture: Tagebuch überspringen",
       "name_short": "newui_11_skip",
+      "participant_id_policy": "as_supplied",
       "description": {
         "de": "Fixture für den Skip-Flow (D41): überspringen erlaubt, und die verbleibende Aufgabe setzt ein ausgefülltes Tagebuch voraus, damit der Dialog sagen muss, dass sie gesperrt bleibt."
       },
@@ -1282,6 +1293,7 @@
     {
       "name": "Fixture: Zwei Sprachen",
       "name_short": "newui_12_language",
+      "participant_id_policy": "as_supplied",
       "description": {
         "de": "Fixture für den Sprachwechsel: zwei unterstützte Sprachen, eigene Seitentexte und Footer-Links in beiden.",
         "en": "Fixture for the language switch: two supported languages, own page texts and footer links in both."
@@ -1412,6 +1424,7 @@
     {
       "name": "Fixture: Browser-Identifikation",
       "name_short": "newui_13_clientinfo",
+      "participant_id_policy": "as_supplied",
       "description": {
         "de": "Fixture für die Geräte-Identifikation: die einzige Studie mit save_browser_identification, damit der Export client_*-Spalten hat."
       },
@@ -1507,6 +1520,7 @@
     {
       "name": "Fixture: Aufgabenstufen",
       "name_short": "newui_15_task_levels",
+      "participant_id_policy": "as_supplied",
       "description": {
         "de": "Fixture für Aufgabenstufen: Stufe 2 öffnet erst, wenn Stufe 1 bestätigt ist."
       },
@@ -1653,6 +1667,7 @@
     {
       "name": "Fixture: Ohne Zuletzt-verwendet-Zeile",
       "name_short": "newui_16_no_recents",
+      "participant_id_policy": "as_supplied",
       "description": {
         "de": "Fixture für num_recent_activities_shown = 0: Das Aktivitäten-Panel zeigt keine \"Zuletzt verwendet\"-Zeile, auch wenn Einträge vorhanden sind."
       },

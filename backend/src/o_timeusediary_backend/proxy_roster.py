@@ -30,8 +30,12 @@ from sqlmodel import Session, select
 from .display_names import InvalidDisplayNameError, validate_display_name
 from .encrypted_fields import DecryptionError, decrypt_text, encrypt_text
 from .models import Study, StudyParticipant
+from .participant_identity import ParticipantIdentityMap
+from .participant_ids import (
+    InvalidSuppliedParticipantIdError,
+    validate_supplied_participant_id,
+)
 from .utils import coerce_utc_aware
-from .participant_ids import InvalidParticipantIdError, validate_participant_id
 from .tabular_files import ParsedDelimitedFile, find_header
 
 PARENT_COLUMN = "parent_id"
@@ -53,21 +57,19 @@ class ProxyRosterError(ValueError):
 
 @dataclass(frozen=True)
 class RosterChild:
-    participant_id: str
-    #: The child's name, validated. Used for validation and never stored.
+    #: The id from the institute's file. Stored as ``supplied_participant_id``;
+    #: the app key is assigned in :func:`apply_proxy_roster`.
+    supplied_participant_id: str
+    #: The child's name, validated. Sealed in :func:`apply_proxy_roster`, where
+    #: the child's app key (the AAD) is known.
     display_name: Optional[str]
-    #: The same name, sealed with the child's participant id as AAD. Stored
-    #: as-is; never logged, never exported.
-    name_encoded: Optional[str]
 
 
 @dataclass(frozen=True)
 class RosterFamily:
-    parent_id: str
+    supplied_parent_id: str
     #: The deadline as parsed, for the window checks and the change comparison.
     deadline_at: Optional[datetime]
-    #: The same instant, sealed with the parent's participant id as AAD.
-    deadline_encoded: Optional[str]
     children: List[RosterChild]
 
 
@@ -96,8 +98,12 @@ def parse_proxy_roster(
     parent_ids: set[str] = set()
 
     for line_number, row in parsed.rows:
-        parent_id = _read_id(row, parent_header, line_number, errors)
-        subject_id = _read_id(row, subject_header, line_number, errors)
+        parent_id = _read_id(
+            row, parent_header, line_number, errors, study=study
+        )
+        subject_id = _read_id(
+            row, subject_header, line_number, errors, study=study
+        )
         if parent_id is None or subject_id is None:
             continue
 
@@ -133,9 +139,8 @@ def parse_proxy_roster(
 
         family["children"].append(
             RosterChild(
-                participant_id=subject_id,
+                supplied_participant_id=subject_id,
                 display_name=name,
-                name_encoded=(encrypt_text(name, aad=subject_id) if name else None),
             )
         )
 
@@ -157,13 +162,8 @@ def parse_proxy_roster(
         _check_deadline_window(study, parent_id, deadline, warnings)
         result.append(
             RosterFamily(
-                parent_id=parent_id,
+                supplied_parent_id=parent_id,
                 deadline_at=deadline,
-                deadline_encoded=(
-                    encrypt_text(deadline.isoformat(), aad=parent_id)
-                    if deadline is not None
-                    else None
-                ),
                 children=family["children"],
             )
         )
@@ -179,8 +179,11 @@ def apply_proxy_roster(
 ) -> Dict[str, int]:
     """Write the roster: parent rows, child rows and their links.
 
-    Idempotent by construction: rows are looked up by ``(study, participant_id)``
-    and updated, so re-uploading a corrected file is how a typo is fixed.
+    Idempotent by construction: rows are looked up by
+    ``(study, supplied_participant_id)`` and updated, so re-uploading a
+    corrected file is how a typo is fixed and an existing alias survives.
+    Sealing happens here, not in :func:`parse_proxy_roster`, because the AAD is
+    the participant's app key - an alias under the default policy.
 
     @returns Counts so the admin sees what happened.
     """
@@ -191,59 +194,81 @@ def apply_proxy_roster(
         "children_updated": 0,
         "children_unlinked": 0,
     }
+    identities = ParticipantIdentityMap(session, study)
 
     for family in families:
-        parent = _participant_row(session, study, family.parent_id)
+        supplied_parent_id = family.supplied_parent_id
+        parent_participant_id = identities.participant_id_for(supplied_parent_id)
+        deadline_encoded = (
+            encrypt_text(family.deadline_at.isoformat(), aad=parent_participant_id)
+            if family.deadline_at is not None
+            else None
+        )
+        parent = identities.existing_row(supplied_parent_id)
         if parent is None:
             summary["parents_created"] += 1
+            parent = StudyParticipant(
+                study_id=study.id,
+                participant_id=parent_participant_id,
+                supplied_participant_id=supplied_parent_id,
+                proxy_deadline_at_encrypted=deadline_encoded,
+            )
+            identities.register_row(parent)
             if not dry_run:
-                session.add(
-                    StudyParticipant(
-                        study_id=study.id,
-                        participant_id=family.parent_id,
-                        proxy_deadline_at_encrypted=family.deadline_encoded,
-                    )
-                )
+                session.add(parent)
+                # The child rows point at the parent through the composite FK,
+                # so the parent has to exist before they are written.
+                session.flush()
         elif _stored_deadline(parent) != family.deadline_at and not dry_run:
             # Compared on the decrypted instant, not on the token: a re-encrypted
             # value differs every time, so comparing ciphertext would rewrite the
             # row on every upload and report a change that did not happen.
-            parent.proxy_deadline_at_encrypted = family.deadline_encoded
+            parent.proxy_deadline_at_encrypted = deadline_encoded
             session.add(parent)
 
         kept: set[str] = set()
         for child in family.children:
-            kept.add(child.participant_id)
-            existing = _participant_row(session, study, child.participant_id)
+            child_participant_id = identities.participant_id_for(
+                child.supplied_participant_id
+            )
+            kept.add(child_participant_id)
+            name_encoded = (
+                encrypt_text(child.display_name, aad=child_participant_id)
+                if child.display_name
+                else None
+            )
+            existing = identities.existing_row(child.supplied_participant_id)
             if existing is None:
                 summary["children_created"] += 1
-                if not dry_run:
-                    session.add(
-                        StudyParticipant(
-                            study_id=study.id,
-                            participant_id=child.participant_id,
-                            proxy_participant_id=family.parent_id,
-                            subject_name_encrypted=child.name_encoded,
-                            display_name=None,
-                        )
-                    )
+                row = StudyParticipant(
+                    study_id=study.id,
+                    participant_id=child_participant_id,
+                    supplied_participant_id=child.supplied_participant_id,
+                    proxy_participant_id=parent_participant_id,
+                    subject_name_encrypted=name_encoded,
+                    display_name=None,
+                )
+                identities.register_row(row)
+                if dry_run:
+                    continue
+                session.add(row)
                 continue
 
-            changed = (
-                existing.proxy_participant_id != family.parent_id
-                or existing.subject_name_encrypted != child.name_encoded
-            )
-            if changed:
+            stored_name = _stored_name(existing)
+            name_changed = stored_name != child.display_name
+            link_changed = existing.proxy_participant_id != parent_participant_id
+            if name_changed or link_changed:
                 summary["children_updated"] += 1
-            if changed and not dry_run:
-                existing.proxy_participant_id = family.parent_id
-                existing.subject_name_encrypted = child.name_encoded
+            if not dry_run and (name_changed or link_changed):
+                existing.proxy_participant_id = parent_participant_id
+                if name_changed:
+                    existing.subject_name_encrypted = name_encoded
                 session.add(existing)
 
         # A child that left the file keeps its row and its diary; only the link
         # goes, so the family does not silently keep filling in a questionnaire
         # that the KI withdrew.
-        for orphan in _children_of(session, study, family.parent_id):
+        for orphan in _children_of(session, study, parent_participant_id):
             if orphan.participant_id in kept:
                 continue
             summary["children_unlinked"] += 1
@@ -263,11 +288,20 @@ def _summarize(errors: List[str]) -> str:
 
 
 def _read_id(
-    row: Dict[str, str], header: str, line_number: int, errors: List[str]
+    row: Dict[str, str],
+    header: str,
+    line_number: int,
+    errors: List[str],
+    *,
+    study: Study,
 ) -> Optional[str]:
     try:
-        return validate_participant_id(row.get(header, ""))
-    except InvalidParticipantIdError as error:
+        return validate_supplied_participant_id(
+            row.get(header, ""),
+            policy=study.participant_id_policy,
+            source=f"line {line_number} {header}",
+        )
+    except InvalidSuppliedParticipantIdError as error:
         errors.append(f"Line {line_number}: {error}")
         return None
 
@@ -341,15 +375,15 @@ def _stored_deadline(parent: StudyParticipant) -> Optional[datetime]:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
-def _participant_row(
-    session: Session, study: Study, participant_id: str
-) -> Optional[StudyParticipant]:
-    return session.exec(
-        select(StudyParticipant).where(
-            StudyParticipant.study_id == study.id,
-            StudyParticipant.participant_id == participant_id,
-        )
-    ).first()
+def _stored_name(participant: StudyParticipant) -> Optional[str]:
+    """The child's name, decrypted, or None when it is empty/unreadable."""
+    token = participant.subject_name_encrypted
+    if not token:
+        return participant.display_name
+    try:
+        return decrypt_text(token, aad=participant.participant_id)
+    except DecryptionError:
+        return None
 
 
 def _children_of(

@@ -62,6 +62,9 @@ async def _import_study(
         # A study with external tasks is closed: tokens are assigned per
         # participant, which is also what creates the pending assignment.
         "study_participant_ids": [task_participant_id] if task_participant_id else [],
+        "participant_id_policy": (
+            "as_supplied" if task_participant_id else "alias"
+        ),
         "allow_unlisted_participants": task_participant_id is None,
         "default_language": "en",
         "supported_languages": ["en"],

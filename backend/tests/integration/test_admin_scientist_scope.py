@@ -80,7 +80,8 @@ def _embedded_study_payload(study_name_short: str) -> dict:
             }
         ],
         "study_participant_ids": [],
-        "allow_unlisted_participants": True,
+        "participant_id_policy": "as_supplied",
+        "allow_unlisted_participants": False,
         "default_language": "en",
         "supported_languages": ["en"],
         "activities_json_data": {"en": _load_activities_template()},

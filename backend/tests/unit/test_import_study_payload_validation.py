@@ -15,6 +15,9 @@ from o_timeusediary_backend.api import (
     _validate_import_study_payload,
 )
 from o_timeusediary_backend.models import StudyExternalTask
+from o_timeusediary_backend.parsers.studies_config import (
+    get_external_task_effective_config,
+)
 from o_timeusediary_backend.settings import settings
 
 
@@ -122,12 +125,26 @@ def test_validate_import_payload_rejects_invalid_participant_ids():
     payload = _base_payload()
     payload["activities_json_data"] = {"en": _minimal_activities_payload([100])}
     payload["allow_unlisted_participants"] = False
+    payload["participant_id_policy"] = "as_supplied"
     payload["study_participant_ids"] = ["ok_id", "bad id"]
 
     study_payload = ImportStudiesConfigStudy(**payload)
 
     with pytest.raises(ValueError, match="Invalid participant ids"):
         _validate_import_study_payload(study_payload)
+
+
+def test_validate_import_payload_accepts_url_unsafe_ids_under_alias():
+    payload = _base_payload()
+    payload["activities_json_data"] = {"en": _minimal_activities_payload([100])}
+    payload["allow_unlisted_participants"] = False
+    payload["participant_id_policy"] = "alias"
+    payload["study_participant_ids"] = ["ok_id", "bad id"]
+
+    study_payload = ImportStudiesConfigStudy(**payload)
+    _validate_import_study_payload(study_payload)
+
+    assert study_payload.study_participant_ids == ["ok_id", "bad id"]
 
 
 @pytest.mark.parametrize(
@@ -699,3 +716,20 @@ def test_validate_import_payload_rejects_an_unknown_report_mode():
             **_proxy_payload(report_mode="teacher")
         )
         _validate_import_study_payload(study_payload)
+
+
+def test_external_task_token_keys_are_rewritten_to_app_keys():
+    payload = _base_payload()
+    payload["activities_json_data"] = {"en": _minimal_activities_payload([100])}
+    payload["allow_unlisted_participants"] = False
+    payload["study_participant_ids"] = ["p1"]
+    payload["external_tasks"] = [_external_task_payload("payment", participant_ids=["p1"])]
+
+    study_payload = ImportStudiesConfigStudy(**payload)
+    config = get_external_task_effective_config(
+        study_payload.external_tasks[0], {"p1": "alias_1"}
+    )
+
+    assert config["outbound_tokens"][0]["by_participant"] == {
+        "alias_1": "tok-1"
+    }

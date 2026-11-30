@@ -53,6 +53,7 @@ COLUMNS_ADDED_AFTER_0003 = (
     ("studies", "time_step_minutes"),
     ("studies", "min_duration_minutes"),
     ("studies", "report_mode"),
+    ("studies", "participant_id_policy"),
     ("studies", "allow_template_copy"),
     ("studies", "study_text_proxy_handoff"),
     ("day_labels", "display_names"),
@@ -67,6 +68,7 @@ COLUMNS_ADDED_AFTER_0003 = (
     ("study_participants", "proxy_participant_id"),
     ("study_participants", "subject_name_encrypted"),
     ("study_participants", "proxy_deadline_at_encrypted"),
+    ("study_participants", "supplied_participant_id"),
     ("timelines", "max_overlap"),
     ("activities", "client_uuid"),
     ("activities", "group_id"),
@@ -104,9 +106,11 @@ CONSTRAINTS_ADDED_AFTER_0003 = (
     ("activities", "ck_activity_end_after_start"),
     ("activities", "ck_activity_duration_max"),
     ("studies", "ck_studies_report_mode"),
+    ("studies", "ck_studies_participant_id_policy"),
     ("study_participants", "fk_study_participant_proxy"),
     ("study_participants", "ck_study_participant_proxy_not_self"),
     ("study_participants", "ix_study_participants_proxy"),
+    ("study_participants", "ix_study_participants_supplied"),
 )
 
 
@@ -331,3 +335,72 @@ def test_pre_alembic_database_can_be_adopted(scratch_database):
 
     # Afterwards the adopted database is an ordinary head database.
     scratch_database.assert_no_model_drift()
+
+def test_participant_identity_backfill_keeps_existing_links(scratch_database):
+    """Migration 0030 must not turn existing supplied ids into aliases.
+
+    A database at 0029 already has studies whose ``participant_id`` *is* the id
+    their setup supplied. The upgrade has to record that as ``as_supplied`` and
+    copy the value into ``supplied_participant_id``, otherwise every existing
+    invitation link would stop working.
+    """
+    scratch_database.upgrade("0029_encrypt_proxy_deadline")
+    closed = scratch_database.seed(
+        "studies",
+        name="Legacy closed",
+        name_short="legacy_closed",
+        allow_unlisted_participants=False,
+    )
+    scratch_database.seed(
+        "studies",
+        name="Legacy open",
+        name_short="legacy_open",
+        allow_unlisted_participants=True,
+    )
+    scratch_database.seed(
+        "study_participants",
+        study_id=scratch_database.scalar(
+            "SELECT id FROM studies WHERE name_short = 'legacy_closed'"
+        ),
+        participant_id="institute_person_1",
+    )
+    scratch_database.seed(
+        "study_participants",
+        study_id=scratch_database.scalar(
+            "SELECT id FROM studies WHERE name_short = 'legacy_open'"
+        ),
+        participant_id="browser_generated_app_key",
+    )
+
+    scratch_database.upgrade("head")
+
+    assert (
+        scratch_database.scalar(
+            "SELECT participant_id_policy FROM studies "
+            "WHERE name_short = 'legacy_closed'"
+        )
+        == "as_supplied"
+    )
+    assert (
+        scratch_database.scalar(
+            "SELECT supplied_participant_id FROM study_participants "
+            "WHERE participant_id = 'institute_person_1'"
+        )
+        == "institute_person_1"
+    )
+    assert (
+        scratch_database.scalar(
+            "SELECT participant_id_policy FROM studies "
+            "WHERE name_short = 'legacy_open'"
+        )
+        == "alias"
+    )
+    assert (
+        scratch_database.scalar(
+            "SELECT supplied_participant_id FROM study_participants "
+            "WHERE participant_id = 'browser_generated_app_key'"
+        )
+        is None
+    )
+    assert closed["name_short"] == "legacy_closed"
+

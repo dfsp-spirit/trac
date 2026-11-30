@@ -62,6 +62,7 @@ def _study_payload(name_short: str, participant_id: str, timeout_minutes: int) -
                         "display_names": {"en": "Monday"},
                     }
                 ],
+                "participant_id_policy": "as_supplied",
                 "study_participant_ids": [participant_id],
                 "allow_unlisted_participants": False,
                 "default_language": "en",
