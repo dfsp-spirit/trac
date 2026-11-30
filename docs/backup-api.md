@@ -13,8 +13,10 @@ is on this page; no TRAC internals required.
 
 **Status:** implemented and available starting from version 0.24.0.
 
-Every example below is a **shortened response from the current development
-installation** (study `default`), with only the long parts replaced by `...`.
+Part of the TRAC documentation: [documentation home](index.md).
+
+Every example below is a **shortened response from a development installation**
+(study `default`), with only the long parts replaced by `...`.
 Field names and value formats are exactly what you will receive.
 
 ---
@@ -127,9 +129,9 @@ Shortened real response from our dev installation (study `default`):
 configured order: `complete` (coverage requirement met), `partial` (something
 entered, requirement not met) or `empty`.
 
-Scale, for context: that study currently has **2,426** registered participants,
-of which **45** are submitted; 12 of them submitted since 2026-10-01. The
-response for all 45 is a few tens of KB.
+Scale, for context: in that installation the study had **2,426** registered
+participants, of which **45** were submitted. The response for all 45 is a few
+tens of KB.
 
 ---
 

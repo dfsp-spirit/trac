@@ -17,12 +17,13 @@ jobs:
 
       - name: Validate docs are safe for the Jekyll build
         run: |
-          # docs/ is published on gh-pages, where GitHub Pages renders every
-          # markdown file with Jekyll. Jekyll runs Liquid over the file before
-          # the markdown, so a plain ``{% ... %}`` / ``{{ ... }}`` in a doc (a
-          # Jinja snippet, a locale placeholder) either fails the build with
-          # "Liquid syntax error: Unknown tag" or silently disappears from the
-          # rendered page. Wrap such snippets in {% raw %}...{% endraw %}.
+          # Everything under docs/ is published on gh-pages, together with the
+          # two root guides copied to the site root, and GitHub Pages renders
+          # every markdown file with Jekyll. Jekyll runs Liquid over the file
+          # before the markdown, so a plain ``{% ... %}`` / ``{{ ... }}`` in a
+          # doc (a Jinja snippet, a locale placeholder) either fails the build
+          # with "Liquid syntax error: Unknown tag" or silently disappears from
+          # the rendered page. Wrap such snippets in {% raw %}...{% endraw %}.
           python3 - <<'PY'
           import pathlib
           import re
@@ -30,8 +31,12 @@ jobs:
 
           raw_block = re.compile(r"\{%\s*raw\s*%\}.*?\{%\s*endraw\s*%\}", re.S)
           liquid = re.compile(r"\{%|\{\{")
+          targets = sorted(pathlib.Path("docs").rglob("*.md")) + [
+              pathlib.Path("README_CREATE_STUDY.md"),
+              pathlib.Path("README_DEVELOPMENT.md"),
+          ]
           offenders = []
-          for path in sorted(pathlib.Path("docs").rglob("*.md")):
+          for path in targets:
               text = raw_block.sub("", path.read_text(encoding="utf-8"))
               for match in liquid.finditer(text):
                   line = text[: match.start()].count("\n") + 1
@@ -85,9 +90,42 @@ jobs:
             cp -r /tmp/docs-backup docs
           fi
 
+          # Publish the two root guides next to docs/, so relative links such as
+          # ../README_CREATE_STUDY.md resolve on the site the way they do on
+          # GitHub. README.md is deliberately NOT copied: jekyll-readme-index
+          # would turn it into index.html and overwrite the app's entry page.
+          cp /tmp/app-deploy/README_CREATE_STUDY.md .
+          cp /tmp/app-deploy/README_DEVELOPMENT.md .
+
+          # Jekyll configuration for the documentation pages. baseurl is the
+          # project path on github.io, except for a user site repository.
+          REPO_NAME="${GITHUB_REPOSITORY#*/}"
+          if [ "$REPO_NAME" = "${GITHUB_REPOSITORY_OWNER}.github.io" ]; then
+            BASEURL=""
+          else
+            BASEURL="/$REPO_NAME"
+          fi
+          cat > _config.yml <<EOF
+          theme: minima
+          title: TRAC documentation
+          description: Time-use Research Activity Collector
+          baseurl: "$BASEURL"
+          # These four are enabled by default on GitHub Pages, and are listed so
+          # the site keeps working if that default ever changes: they are what
+          # renders plain Markdown (no front matter, title from the first
+          # heading, default layout) and rewrites relative .md links to .html.
+          plugins:
+            - jekyll-optional-front-matter
+            - jekyll-default-layout
+            - jekyll-titles-from-headings
+            - jekyll-relative-links
+          relative_links:
+            enabled: true
+          EOF
+
           # Add and commit changes
           git add .
-          git commit -m "Deploy frontend application to GitHub Pages" || echo "No changes to commit"
+          git commit -m "Deploy app and documentation to GitHub Pages" || echo "No changes to commit"
 
           # Push to gh-pages branch
           git push origin gh-pages

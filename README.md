@@ -20,6 +20,25 @@ TRAC support parallel activities, internationalisation (i18n), a whide array of 
 When using the software in this repo for academical research, please cite it using this [DOI](https://doi.org/10.5281/zenodo.19594929).
 
 
+## Documentation
+
+All guides are plain Markdown in this repository, and the same pages are published at
+<https://dfsp-spirit.github.io/trac/docs/>.
+
+| You want to | Read |
+|---|---|
+| **Deploy TRAC** (database, backend, web server, TLS) | [Installation Instructions](#installation-instructions) below |
+| **Design a study** (`studies_config.json`, activities, day labels, external tasks, proxy studies) | [How to Create a Study](README_CREATE_STUDY.md) |
+| **Harden and tune a deployment** (TLS, CORS, compression, caching, rate limits) | [Security](#security) and [Delivery settings](#delivery-settings-compression-http2-caching-rate-limits) below |
+| **Extract collected data into another system** | [Backup and extraction API](docs/backup-api.md) |
+| **Contribute or run the dev stack** | [README_DEVELOPMENT.md](README_DEVELOPMENT.md), then [docs/agents/](docs/agents/) for architecture notes by domain |
+| **Look up an HTTP endpoint** | the running backend's API reference at `<TUD_ROOTPATH>/docs`, or the `openapi.json` attached to each release |
+
+The API reference is generated from the running backend, so it always describes
+the version you deployed. A release also carries a static `index.html` next to
+`openapi.json`, which is the offline copy of the same document.
+
+
 ## Installation Instructions
 
 TRAC consists of three components that must be set up together:
@@ -32,14 +51,28 @@ TRAC consists of three components that must be set up together:
 ### Prerequisites
 
 - A **PostgreSQL** server (any recent version) is recommended. We also support (and [test against](.github/workflows/backend_integration_tests_dbms_matrix_manual.yml)) MariaDB and MSSQL.
-- **Python 3.10+** and [`uv`](https://github.com/astral-sh/uv) for the backend
+- **Python 3.11+** and [`uv`](https://github.com/astral-sh/uv) for the backend (`backend/pyproject.toml` declares `requires-python = ">=3.11"`)
 - A **web server** (e.g., nginx, Apache, Caddy) to serve the frontend static files and optionally act as a reverse proxy in front of the backend
 - For production: a domain name and TLS/HTTPS (strongly recommended — see [Security](#security) below)
 
 
 ### 1. Database Setup
 
-Create a dedicated PostgreSQL database and user for the application. The database schema is created automatically by the backend on first startup. You need to provide the connection details in the backend configuration (see next step).
+Create a dedicated PostgreSQL database and user for the application, and provide the
+connection details in the backend configuration (see next step). The schema is **not**
+created on backend startup: run `uv run tud db upgrade` once before the first start
+(see *2. Backend Configuration*), and again for every release that ships migrations.
+
+On a local PostgreSQL server there is an idempotent helper that creates the role,
+the database and the grants from an `.env` file (development only, needs `sudo` access
+to the `postgres` user):
+
+```bash
+./database/create_tud_db.sh backend/.env
+```
+
+It creates no tables - `tud db upgrade` does that. Its counterpart
+`./database/drop_tud_db.sh backend/.env` removes the development database again.
 
 
 ### 2. Backend Configuration
@@ -47,7 +80,8 @@ Create a dedicated PostgreSQL database and user for the application. The databas
 The backend is configured via a `.env` file placed in the directory from which the backend process is started. Copy `backend/.env.example` to `backend/.env` and adjust the values:
 
 ```ini
-# Database connection
+# Database connection: the backend reads TUD_DATABASE_URL only.
+# The split USER/PASSWORD/HOST/PORT/NAME values are read by database/create_tud_db.sh.
 TUD_DATABASE_USER=<db_user>
 TUD_DATABASE_PASSWORD=<db_password>     # use a strong password
 TUD_DATABASE_HOST=<db_host>             # usually 'localhost'
@@ -66,6 +100,11 @@ TUD_API_ADMIN_PASSWORD=<admin_password>
 # e.g., TUD_ROOTPATH=/tud_backend  when proxied at https://your.domain.example.com/tud_backend/
 TUD_ROOTPATH=/
 ```
+
+[`backend/.env.example`](backend/.env.example) is the canonical list of every
+setting, including the optional ones this excerpt leaves out (scientist and backup
+accounts, the admin audit log, legal-page links, external-task HMAC secrets and
+field-encryption keys). Start from that file rather than from the excerpt.
 
 Install the backend into a virtual environment and start it with a WSGI server such as `uvicorn` (development) or `gunicorn` (production).
 
@@ -480,12 +519,6 @@ Because TRAC collects research data from study participants over the internet, y
 - **Restrict `TUD_ALLOWED_ORIGINS`** to only the exact origin(s) from which the frontend is served.
 - **Protect the admin interface** — it is served at `<TUD_ROOTPATH>/admin/`. Make sure the admin password is strong and that it is only transmitted over HTTPS.
 - Follow general web-server hardening best practices (secure headers, rate limiting, firewall rules, etc.) appropriate for your server software and environment.
-
-
-## Developer Documentation
-
-
-Please refer to [README_DEVELOPMENT.md](./README_DEVELOPMENT.md).
 
 
 ## Author, License and Citing

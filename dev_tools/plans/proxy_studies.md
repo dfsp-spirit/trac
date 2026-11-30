@@ -4,7 +4,7 @@ Status: draft, decisions recorded through 2026-11-27. Not yet an implementation 
 Source: [dfsp-spirit/trac#142](https://github.com/dfsp-spirit/trac/issues/142) — issue body plus the comments of 2026-11-25 (meeting decisions, technical plan), 2026-11-26 and 2026-11-27.
 This file records the decisions taken so far and the clarifications from the 2026-11-26 and 2026-11-27 reviews, so the issue can be rewritten in one pass later.
 
-Related existing docs: [Testing & environment](../../docs/agents/testing.md), [Backend agents](../../docs/agents/backend.md), [Database agents](../../docs/agents/database.md), [External tasks v2 spec](../../docs/external-tasks-v2-spec.md) (house style for this kind of document).
+Related existing docs: [Testing & environment](../../docs/agents/testing.md), [Backend agents](../../docs/agents/backend.md), [Database agents](../../docs/agents/database.md), [External tasks v2 spec](external-tasks-v2.md) (house style for this kind of document).
 
 Implementation plan: [proxy_studies_implementation.md](./proxy_studies_implementation.md) — phases, files, test data.
 

@@ -3,15 +3,14 @@
 This guide explains how scientists and study administrators can define and
 configure a time-use study for TRAC.  It covers the two core configuration
 files — `studies_config.json` and the activities file(s) — and describes all
-available options.  See the [main README](README.md) for installation and
-deployment instructions.
+available options.  See the [main README](https://github.com/dfsp-spirit/trac#readme)
+for installation and deployment instructions.
 
 ---
 
 ## Table of Contents
 
 - [How to Create a Study in TRAC](#how-to-create-a-study-in-trac)
-  - [Table of Contents](#table-of-contents)
   - [Quick Start](#quick-start)
   - [Configuration Overview](#configuration-overview)
     - [The Two File Types](#the-two-file-types)
@@ -20,6 +19,7 @@ deployment instructions.
     - [Languages and Internationalization](#languages-and-internationalization)
     - [Importing Your Configuration on the command line (server admin only)](#importing-your-configuration-on-the-command-line-server-admin-only)
     - [Validating and Creating Studies via the Admin Web Interface](#validating-and-creating-studies-via-the-admin-web-interface)
+    - [Editing study texts in the admin interface](#editing-study-texts-in-the-admin-interface)
   - [The `studies_config.json` File](#the-studies_configjson-file)
     - [Field Reference Table](#field-reference-table)
       - [Study Identity \& Display](#study-identity--display)
@@ -27,31 +27,42 @@ deployment instructions.
       - [Day Configuration](#day-configuration)
       - [Languages \& Activities](#languages--activities)
       - [Study Text (Localized)](#study-text-localized)
+      - [Participant names in study texts](#participant-names-in-study-texts)
       - [Study Flow Control](#study-flow-control)
+      - [Diary Display](#diary-display)
       - [Data Collection Window](#data-collection-window)
-      - [Inactivity Timeout](#inactivity-timeout)
+      - [Inactivity Timeout Fields](#inactivity-timeout-fields)
       - [External Tasks](#external-tasks)
-      - [Footer Links](#footer-links)
+      - [Footer Link Fields](#footer-link-fields)
+      - [Browser Identification](#browser-identification)
       - [Pre-Logged Activities (Admin)](#pre-logged-activities-admin)
-    - [Inactivity Timeout](#inactivity-timeout-1)
+    - [Inactivity Timeout](#inactivity-timeout)
+    - [Runtime settings in the admin portal](#runtime-settings-in-the-admin-portal)
     - [External Tasks (External Integrations)](#external-tasks-external-integrations)
       - [External Task Fields](#external-task-fields)
       - [Token Modes — Closed vs. Open Studies](#token-modes--closed-vs-open-studies)
       - [How External Tasks Work at Runtime](#how-external-tasks-work-at-runtime)
     - [HMAC-Signed Callbacks (Optional Per-Task)](#hmac-signed-callbacks-optional-per-task)
     - [Participant Invitation Links](#participant-invitation-links)
-    - [Footer Links](#footer-links-1)
+      - [Downloading invitation links for a whole study](#downloading-invitation-links-for-a-whole-study)
+      - [Adding participants to a study](#adding-participants-to-a-study)
+    - [Footer Links](#footer-links)
     - [Full Example](#full-example)
+  - [Proxy Studies (Parent and Children)](#proxy-studies-parent-and-children)
+    - [The roster](#the-roster)
+    - [What a parent sees](#what-a-parent-sees)
   - [The Activities File](#the-activities-file)
     - [Structure Overview](#structure-overview)
       - [General Settings](#general-settings)
-      - [Timelines](#timelines)
+      - [Frequency option sets](#frequency-option-sets)
+      - [Timeline](#timeline)
     - [Activity Field Reference](#activity-field-reference)
     - [Activity Types](#activity-types)
       - [1. Standard Activity](#1-standard-activity)
       - [2. Custom Input Activity](#2-custom-input-activity)
       - [3. Parent Activity with Children](#3-parent-activity-with-children)
       - [4. Child Activity with Custom Input](#4-child-activity-with-custom-input)
+      - [5. Activity with a Frequency](#5-activity-with-a-frequency)
     - [Full Example Activities File](#full-example-activities-file)
 
 ---
@@ -471,6 +482,7 @@ Rules worth knowing:
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `num_recent_activities_shown` | integer | No | How many "Used recently" shortcuts the activity panel shows above the catalogue. Set to `0` to hide the section entirely and give the catalogue the room. Must be `0` or greater. Default: `5`. |
+| `day_start_minutes` | integer | No | Where the reporting day begins, in minutes after midnight (`0`–`1439`). `0` runs the day from midnight to midnight; `240` is the 04:00 convention of the legacy frontend, where an entry at 01:30 still counts towards the previous day. It changes how entries are grouped into a day and how coverage is computed; the stored start and end minutes keep their real clock time. Default: `0`. |
 | `time_step_minutes` | integer | No | The smallest time step participants can enter: `5`, `10`, `15`, `20`, `30` or `60`. It is what the native time picker offers, so `5` lets people type `06:15` without it snapping to `06:10`; `10` is the historical grid. The step must divide the day, otherwise midnight would be off the grid. Default: `10`. Do not raise it after data collection has started: entries stored on the old, finer grid can still be opened and saved, but not moved. |
 | `min_duration_minutes` | integer | No | The shortest activity, in minutes. Must be a multiple of `time_step_minutes` and at least as large as it. This is what keeps blocks large enough to see and tap when the step is fine: a study on a 5-minute grid with a 10-minute minimum behaves exactly like the old 10-minute grid, but accepts 06:15. Default: `10`. |
 
@@ -481,7 +493,7 @@ Rules worth knowing:
 | `data_collection_start` | ISO 8601 datetime | **Yes** | UTC date/time when data collection begins. Example: `"2024-01-01T00:00:00Z"`. |
 | `data_collection_end` | ISO 8601 datetime | **Yes** | UTC date/time when data collection ends. Example: `"2026-12-31T23:59:59Z"`. |
 
-#### Inactivity Timeout
+#### Inactivity Timeout Fields
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -515,18 +527,19 @@ configured period of inactivity. There is no countdown or stress indicator.
 | `external_tasks` | `[object]` | No | Array of external task definitions. Works for both open and closed studies. See [External Tasks](#external-tasks-external-integrations) below. |
 | `require_diary_before_external_tasks` | boolean | No | If `true`, the participant must complete the diary before accessing external tasks. Default: `false`. |
 
-#### Footer Links
+#### Footer Link Fields
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `footer_links` | `[object]` | No | Array of study-specific footer links. Each link has `title` (localized map) and `target_url` (string). A target on this server opens in the same tab; anything external opens in a new tab. There is no per-link "new tab" flag. |
-| `hide_server_wide_links` | boolean | No | If `true`, hides the server-wide legal links (imprint/privacy) from the footer for this study. DIsplaying these is legally required in some countries, so check legislation before removing these. (Server-wide links are configured on the backend with `TUD_IMPRINT_URL` and `TUD_PRIVACY_URL`.) Default: `false`. |
+| `hide_server_wide_links` | boolean | No | If `true`, hides the server-wide legal links (imprint/privacy) from the footer for this study. Displaying these is legally required in some countries, so check legislation before removing these. (Server-wide links are configured on the backend with `TUD_IMPRINT_URL` and `TUD_PRIVACY_URL`.) Default: `false`. |
 
 #### Browser Identification
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `save_browser_identification` | boolean | No | Opt-in, default `false`. When set to `true`, the frontend captures browser/device identification data once per participant (raw `navigator.userAgent`, a parsed `ua-parser-js` snapshot, Client Hints where available, and a few screen/touch signals) and the backend stores it with the participant. |
+| `save_ux_events` | boolean | No | Opt-in, default `false`. When set to `true`, the participant app reports a small fixed set of usability signals: refused saves with their validation code, searches that found nothing, and API/client errors. The rows carry no free text and no participant id and are only read as aggregates, so the study team can see where participants get stuck. This is still observation of participants - mention it in the consent text. Old rows are removed by `tud ux-events purge` (retention `TUD_UX_EVENT_RETENTION_DAYS`, default 90 days). |
 
 This setting is **off by default on purpose**: a user agent combined with screen
 metrics is personal, potentially identifying data, so a study has to opt in
@@ -1183,18 +1196,21 @@ daily timelines.  The top-level structure is:
 
 #### General Settings
 
-The `general` section provides metadata about the activities definition:
+The `general` section is authoring metadata. The participant app does not read it,
+so it changes nothing at runtime; it is stored with the activities definition and
+kept so files written by the legacy authoring tool still import. The one field
+that affects parsing is `schema_version`.
 
 | Field | Type | Description |
 |---|---|---|
-| `experimentID` | string | Identifier matching the study `name_short` (used by the frontend to validate the configuration). |
-| `app_name` | string | Display name of the application. |
-| `version` | string | Version string for the activities definition. |
-| `author` | string | Author name. |
-| `language` | string | 2-letter language code this file is written for. |
-| `instructions` | boolean | Whether the frontend should show activity instructions. |
-| `fallbackToCSV` | boolean | Whether the frontend should fall back to CSV export. |
-| `schema_version` | integer | Format version of the activities file. The current version is `2`; a file without the key is read as version 1. |
+| `experimentID` | string | Free-form identifier; by convention the study `name_short`. Not validated against the study. |
+| `app_name` | string | Free-form name of the authoring app. |
+| `version` | string | Free-form version of the authoring app. Not the file format version - that is `schema_version`. |
+| `author` | string | Free-form author name. |
+| `language` | string | 2-letter language code this file is written for. Informational; the study decides the languages it serves. |
+| `instructions` | boolean | Accepted for compatibility with the legacy format and ignored. |
+| `fallbackToCSV` | boolean | Accepted for compatibility with the legacy format and ignored. |
+| `schema_version` | integer | Format version of the activities file. The current version is `2`; a file without the key is read as version 1. Version 2 added `frequency_option_sets`, and a version 1 file that carries frequency data is refused by name rather than misread. |
 
 #### Frequency option sets
 
@@ -1247,6 +1263,7 @@ The timeline has:
 | `description` | string | No | Optional description. |
 | `mode` | string | **Yes** | Either `"single-choice"` (only one activity per time slot) or `"multiple-choice"` (multiple overlapping activities allowed). |
 | `min_coverage` | integer | No | Minimum number of minutes the participant must cover on this timeline (0–1440). `0` means no minimum. |
+| `max_overlap` | integer | No | How many activities may cover the same minute on this timeline (1–10). Default: `2`. This is what allows parallel activities in a `"multiple-choice"` timeline: the third overlapping entry is refused with the `overlap.limit_reached` validation code. |
 | `categories` | `[object]` | **Yes** | Array of activity categories. |
 
 Each **category** has:

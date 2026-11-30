@@ -1,7 +1,12 @@
-# External Tasks V2 Spec (Pre-Implementation)
+# External Tasks V2 Spec (Implemented)
 
-Status: draft agreed for implementation
-Scope: replace current external task config shape (no backward-compat parsing required)
+Status: **implemented** — this is the design record, kept for the reasoning behind
+the config shape. The user-facing reference is
+[How to Create a Study](../../README_CREATE_STUDY.md#external-tasks-external-integrations);
+the parser is `backend/src/o_timeusediary_backend/parsers/studies_config.py`
+(`CfgFileExternalTask`).
+
+Scope: replaces the earlier external task config shape (no backward-compat parsing).
 
 ## 1. Goals
 

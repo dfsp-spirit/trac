@@ -1,9 +1,16 @@
 
-## TRAC Developer Documentation
+# TRAC Developer Documentation
+
+This is the contributor guide: the local stack, the test suites and the release
+process. For deploying TRAC, see the [main README](https://github.com/dfsp-spirit/trac#readme);
+for the study configuration format, see [How to Create a Study](README_CREATE_STUDY.md).
 
 ### Development Without Docker
 
-Make sure you have `git`, `uv`, `postgresql` and `nginx`. Python comes with every Linux distribution, so you should not need to install it. This will get you everything you need under Ubuntu 24 LTS:
+Make sure you have `git`, `uv`, `postgresql` and `nginx`. The backend needs
+**Python 3.11 or newer** (`backend/pyproject.toml`); `uv` downloads a suitable
+interpreter if your distribution ships an older one, so do not install Python by
+hand. This will get you everything you need under Ubuntu 24 LTS:
 
 ```bash
 sudo apt install nginx git postgresql
@@ -18,7 +25,7 @@ TRAC supports exporting and importing study configurations with embedded activit
 
 For nginx, the size can become so large that it writes requests to a temp dir instead of relying on in-memory handling. This is no problem in production, as a dir for that is configured by default, but for the dev scripts, where you run nginx without root priviledges as your own user, that system directory is not writeable by your user. You will therefor need to:
 
-- **nginx**: Configure a `client_body_temp_path` directive in your nginx configuration to a directory where the nginx process has write permissions. See the [developer documentation](dev_tools/local_nginx/README.md) for details.
+- **nginx**: Configure a `client_body_temp_path` directive in your nginx configuration to a directory where the nginx process has write permissions. See the [developer documentation](https://github.com/dfsp-spirit/trac/blob/main/dev_tools/local_nginx/README.md) for details.
 - **Apache**: Ensure the `LimitRequestBody` directive is set high enough (default 10 MB should be sufficient).
 - **Other web servers**: Verify that large POST body handling is configured appropriately for your setup.
 
@@ -276,7 +283,8 @@ This setup mirrors the normal local nginx development layout:
 - backend via reverse proxy: `http://localhost:3000/tud_backend/`
 - backend direct port: `http://localhost:8000/`
 - admin interface: `http://localhost:3000/tud_backend/admin`
-- API docs: `http://localhost:3000/tud_backend/api/docs`
+- API docs: `http://localhost:3000/tud_backend/docs` (the short form
+  `http://localhost:3000/tud_backend/api/docs` redirects there)
 
 Start the stack from the repo root:
 
@@ -341,6 +349,28 @@ docker compose -f docker-compose.dev.yml -f docker-compose.dev.mssql.yml up -d -
 The E2E test command uses the `e2e` service in `docker-compose.dev.yml`, which installs frontend test dependencies inside the container and runs Playwright there. This is useful when you want to avoid installing Node.js/Playwright on the host.
 
 
+
+### Backend CLI reference
+
+The `tud` entry point (`backend/pyproject.toml`) carries every operation that
+changes server state outside the HTTP API. Run it from `backend/` through `uv`
+so it uses the project environment, e.g. `uv run tud db upgrade`.
+
+| Command | What it does |
+|---|---|
+| `tud db upgrade [--revision <rev>]` | Apply Alembic migrations up to `head` (default) or a named revision. Run once before the first start and after every release. |
+| `tud db current` | Print the revision the database is currently at. |
+| `tud studies import --config <file> [--config <file> ...]` | Create studies from one or more JSON/YAML configuration files. It only **creates**: a study whose `name_short` already exists is reported as not created and left untouched, so to change a study use the admin interface. Schema is ensured first unless `--no-ensure-schema` is passed. |
+| `tud studies list` | Print one CSV row per study: short name, proxy flag, open/closed state, participant count, activities logged. |
+| `tud studies export-runtime-config [--output <file>]` | Write the configuration backup ZIP (the same content as `GET /api/admin/export/studies-runtime-config`). |
+| `tud studies delete <name_short> [--dry-run] [--yes]` | Delete a study and all data that belongs to it. |
+| `tud ux-events purge [--days <n>] [--study <name_short>] [--dry-run]` | Delete usability signals older than the retention window (default `TUD_UX_EVENT_RETENTION_DAYS`, 90). |
+| `tud roster encrypt <source> [--output <file>]` | Seal the name and deadline columns of a plaintext proxy roster into the form `studies import` expects. Runs without a database. |
+
+Settings come from the `.env` file in the working directory; see
+[`backend/.env.example`](https://github.com/dfsp-spirit/trac/blob/main/backend/.env.example) for the full list and
+[the main README](https://github.com/dfsp-spirit/trac#2-backend-configuration) for the ones a deployment
+must set.
 
 ### How to make a Release
 
