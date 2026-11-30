@@ -142,7 +142,7 @@
                         ({{ completion_progress.total_submitted }} submitted,
                         {{ completion_progress.total_skipped }} skipped).
                     </p>
-                    <div style="position: relative;">
+                    <div class="relative">
                         <canvas id="serverCompletionChart" width="750" height="400" class="chart-canvas"
                                 role="img" aria-label="Cumulative finished participants over time by study"
                                 data-total-label="{% if is_super_admin %}All studies{% else %}All your studies{% endif %}"></canvas>
@@ -290,7 +290,7 @@
                                 </td>
                                 <td><span class="badge badge-role-scientist">Scientist</span></td>
                                 <td class="admin-directory-studies">
-                                    {% if scientist.manages %}{{ scientist.manages|join(', ') }}{% else %}<span class="muted" style="font-family: inherit;">— (no studies)</span>{% endif %}
+                                    {% if scientist.manages %}{{ scientist.manages|join(', ') }}{% else %}<span class="muted font-inherit">— (no studies)</span>{% endif %}
                                 </td>
                             </tr>
                             {% endfor %}
@@ -366,7 +366,7 @@
 
 {% block scripts %}
     <script src="{{ request.scope.root_path }}/static/admin_messages.js"></script>
-    <script>
+    <script nonce="{{ request.state.csp_nonce }}">
         {% if completion_progress and completion_progress.has_data %}
         document.addEventListener('DOMContentLoaded', () => {
             const dataScript = document.getElementById('server-completion-data');

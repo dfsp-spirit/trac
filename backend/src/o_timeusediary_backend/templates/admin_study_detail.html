@@ -57,11 +57,11 @@
                 <p class="study-section-hint">Static setup of this study: timelines, participants, external tasks, day labels and the activity catalog of the config file.</p>
             </div>
             <div class="tabs">
-                <button class="tab active" onclick="switchTab('timelines-{{ study.name_short }}', this)">Timelines ({{ timeline_stats|length }})</button>
-                <button class="tab" onclick="switchTab('participants-{{ study.name_short }}', this)">Participants ({{ participant_count }})</button>
-                <button class="tab" onclick="switchTab('externaltasks-{{ study.name_short }}', this)">External tasks ({{ external_task_count }})</button>
-                <button class="tab" onclick="switchTab('daylabels-{{ study.name_short }}', this)">Day labels ({{ day_labels|length }})</button>
-                <button class="tab" onclick="switchTab('cfgactivities-{{ study.name_short }}', this)">Cfg file activities ({{ total_activities_cfg }})</button>
+                <button class="tab active" data-tab="timelines-{{ study.name_short }}">Timelines ({{ timeline_stats|length }})</button>
+                <button class="tab" data-tab="participants-{{ study.name_short }}">Participants ({{ participant_count }})</button>
+                <button class="tab" data-tab="externaltasks-{{ study.name_short }}">External tasks ({{ external_task_count }})</button>
+                <button class="tab" data-tab="daylabels-{{ study.name_short }}">Day labels ({{ day_labels|length }})</button>
+                <button class="tab" data-tab="cfgactivities-{{ study.name_short }}">Cfg file activities ({{ total_activities_cfg }})</button>
             </div>
             <div class="tab-content">
                 <!-- Timelines -->
@@ -200,7 +200,8 @@
                     <div class="field-row">
                         <label for="cfg-lang-{{ study.name_short }}">Language:</label>
                         <select id="cfg-lang-{{ study.name_short }}"
-                            onchange="onCfgLanguageChange(this, '{{ study.name_short }}')">
+                            class="cfg-lang-select"
+                            data-study-name-short="{{ study.name_short }}">
                             {% for lang in supported_cfg_languages %}
                             <option value="{{ lang }}" {% if lang == selected_cfg_language %}selected{% endif %}>{{ lang|upper }}</option>
                             {% endfor %}
@@ -222,8 +223,8 @@
                 <p class="study-section-hint">What this study has collected so far: completion progress over time and the most recent activities stored in the database.</p>
             </div>
             <div class="tabs">
-                <button class="tab active" onclick="switchTab('progress-{{ study.name_short }}', this)">Progress</button>
-                <button class="tab" onclick="switchTab('activities-{{ study.name_short }}', this)">DB logged activities ({{ total_activities_logged }})</button>
+                <button class="tab active" data-tab="progress-{{ study.name_short }}">Progress</button>
+                <button class="tab" data-tab="activities-{{ study.name_short }}">DB logged activities ({{ total_activities_logged }})</button>
             </div>
             <div class="tab-content">
                 <!-- Progress -->
@@ -234,7 +235,7 @@
                             Shows how many participants have completed the study up to each day.
                             Helps estimate how many will participate over the remaining collection period.
                         </p>
-                        <div style="position: relative;">
+                        <div class="relative">
                             <canvas id="completionChart-{{ study.name_short }}" width="750" height="400" class="chart-canvas"></canvas>
                             <script id="chart-data-{{ study.name_short }}" type="application/json">{{ {"dates": completion_progress.dates, "tuSeries": completion_progress.timeuse_cumulative, "allSeries": completion_progress.all_completed_cumulative, "hasTasks": completion_progress.has_external_tasks} | tojson }}</script>
                         </div>
@@ -356,7 +357,7 @@
                         Editing is locked. Click "Enable editing" to unlock the fields and make changes.
                     </p>
                 </div>
-                <button type="button" class="edit-section-toggle" id="edit-section-toggle-btn" onclick="toggleEditSection()">Enable editing</button>
+                <button type="button" class="edit-section-toggle" id="edit-section-toggle-btn">Enable editing</button>
             </div>
 
             <div id="edit-section-body" class="edit-section-body-locked">
@@ -370,9 +371,9 @@
                         </div>
                         <div class="window-control-field">
                             <label for="rename-short-{{ study.id }}"><strong>Short name</strong></label>
-                            <input id="rename-short-{{ study.id }}" type="text" class="study-rename-short-input" value="{{ study.name_short | e }}" maxlength="{{ study_name_short_max_length }}" pattern="{{ study_name_short_pattern }}" title="{{ study_name_short_rule_text }}" aria-describedby="rename-short-rule-{{ study.id }} rename-short-feedback-{{ study.id }}" oninput="validateRenameShortName('{{ study.id }}')" disabled>
+                            <input id="rename-short-{{ study.id }}" type="text" class="study-rename-short-input" value="{{ study.name_short | e }}" maxlength="{{ study_name_short_max_length }}" pattern="{{ study_name_short_pattern }}" title="{{ study_name_short_rule_text }}" aria-describedby="rename-short-rule-{{ study.id }} rename-short-feedback-{{ study.id }}" data-study-id="{{ study.id }}" disabled>
                         </div>
-                        <button type="button" class="window-btn window-btn-save" onclick="saveStudyName('{{ study.name_short }}', '{{ study.id }}')" disabled>Save names</button>
+                        <button type="button" class="window-btn window-btn-save" id="study-name-save-btn" disabled>Save names</button>
                     </div>
                     <p class="hint" id="rename-short-rule-{{ study.id }}">{{ study_name_short_rule_text }} It must not be used by another study.</p>
                     <div class="hint" id="rename-short-feedback-{{ study.id }}" role="status" aria-live="polite"></div>
@@ -391,11 +392,11 @@
                             <label for="window-end-{{ study.id }}"><strong>End date</strong></label>
                             <input id="window-end-{{ study.id }}" type="date" value="{{ study.data_collection_end.strftime('%Y-%m-%d') }}" disabled>
                         </div>
-                        <button type="button" class="window-btn window-btn-save" onclick="saveStudyCollectionWindow('{{ study.name_short }}', '{{ study.id }}')" disabled>Save window</button>
+                        <button type="button" class="window-btn window-btn-save" id="collection-window-save-btn" disabled>Save window</button>
                         {% if study.is_paused %}
-                        <button type="button" class="window-btn window-btn-unpause" onclick="setPauseState('{{ study.name_short }}', '{{ study.id }}', false)" disabled>&#9654; Unpause study</button>
+                        <button type="button" class="window-btn window-btn-unpause" id="unpause-study-btn" disabled>&#9654; Unpause study</button>
                         {% else %}
-                        <button type="button" class="window-btn window-btn-pause" onclick="setPauseState('{{ study.name_short }}', '{{ study.id }}', true)" disabled>&#9646;&#9646; Pause study</button>
+                        <button type="button" class="window-btn window-btn-pause" id="pause-study-btn" disabled>&#9646;&#9646; Pause study</button>
                         {% endif %}
                     </div>
                     <div class="window-status-msg" id="window-status-{{ study.id }}"></div>
@@ -486,9 +487,8 @@
                         </div>
                     </div>
                     <div class="window-controls-row">
-                        <button type="button" class="window-btn window-btn-save"
-                                id="runtime-settings-save-{{ study.id }}"
-                                onclick="saveRuntimeSettings('{{ study.name_short }}', '{{ study.id }}')" disabled>
+                        <button type="button" class="window-btn window-btn-save runtime-settings-save"
+                                id="runtime-settings-save-{{ study.id }}" disabled>
                             Save runtime settings
                         </button>
                     </div>
@@ -532,11 +532,9 @@
                         <select id="studyOwnerAddSelect" disabled>
                             <option value="">Select a scientist…</option>
                         </select>
-                        <button type="button" class="window-btn window-btn-save" id="studyOwnerAddBtn"
-                            onclick="addStudyOwnerFromSelect()" disabled>Add owner</button>
+                        <button type="button" class="window-btn window-btn-save" id="studyOwnerAddBtn" disabled>Add owner</button>
                         {% if is_super_admin %}
-                        <button type="button" class="danger-btn" id="studyOwnerClearBtn"
-                            onclick="makeStudyUnowned()" disabled>Make unowned</button>
+                        <button type="button" class="danger-btn" id="studyOwnerClearBtn" disabled>Make unowned</button>
                         {% endif %}
                     </div>
                     <p class="owner-hint">
@@ -558,7 +556,7 @@
             <p class="danger-modal-hint">To confirm, type the study <strong>name_short</strong> exactly (case-sensitive):</p>
             <input id="deleteStudyConfirmInput" class="danger-modal-input" type="text" autocomplete="off" spellcheck="false" placeholder="Type name_short to confirm">
             <div class="danger-modal-actions">
-                <button type="button" class="secondary-btn" onclick="closeDeleteStudyModal()">Cancel</button>
+                <button type="button" class="secondary-btn" id="closeDeleteStudyModalBtn">Cancel</button>
                 <button type="button" id="deleteStudyConfirmBtn" class="danger-btn" disabled>Delete permanently</button>
             </div>
             <div id="deleteStudyModalStatus" class="danger-modal-status"></div>
@@ -576,7 +574,7 @@
             <p class="danger-modal-hint">To confirm, type the study <strong>name_short</strong> exactly (case-sensitive):</p>
             <input id="deleteParticipantDataConfirmInput" class="danger-modal-input" type="text" autocomplete="off" spellcheck="false" placeholder="Type name_short to confirm">
             <div class="danger-modal-actions">
-                <button type="button" class="secondary-btn" onclick="closeDeleteParticipantDataModal()">Cancel</button>
+                <button type="button" class="secondary-btn" id="closeDeleteParticipantDataModalBtn">Cancel</button>
                 <button type="button" id="deleteParticipantDataConfirmBtn" class="danger-btn" disabled>Delete participant data</button>
             </div>
             <div id="deleteParticipantDataModalStatus" class="danger-modal-status"></div>
@@ -585,7 +583,7 @@
 {% endblock %}
 
 {% block scripts %}
-    <script>
+    <script nonce="{{ request.state.csp_nonce }}">
         const ADMIN_ROOT_PATH = "{{ request.scope.root_path }}";
         const STUDY_NAME_SHORT = "{{ study.name_short }}";
         const STUDY_ID = {{ study.id | tojson }};
@@ -1103,6 +1101,39 @@
             renderOwners();
             applyRuntimeSettingsAvailability();
 
+            // The controls below carry no inline handler, so this page can run
+            // under a strict Content-Security-Policy (see api.add_csp_nonce).
+            document.getElementById('edit-section-toggle-btn')?.addEventListener('click', toggleEditSection);
+            document.getElementById('study-name-save-btn')?.addEventListener('click', () =>
+                saveStudyName(STUDY_NAME_SHORT, STUDY_ID)
+            );
+            document.getElementById('collection-window-save-btn')?.addEventListener('click', () =>
+                saveStudyCollectionWindow(STUDY_NAME_SHORT, STUDY_ID)
+            );
+            document.getElementById('pause-study-btn')?.addEventListener('click', () =>
+                setPauseState(STUDY_NAME_SHORT, STUDY_ID, true)
+            );
+            document.getElementById('unpause-study-btn')?.addEventListener('click', () =>
+                setPauseState(STUDY_NAME_SHORT, STUDY_ID, false)
+            );
+            document.querySelectorAll('.runtime-settings-save').forEach((button) => {
+                button.addEventListener('click', () =>
+                    saveRuntimeSettings(STUDY_NAME_SHORT, STUDY_ID)
+                );
+            });
+            document.getElementById('studyOwnerAddBtn')?.addEventListener('click', addStudyOwnerFromSelect);
+            document.getElementById('studyOwnerClearBtn')?.addEventListener('click', makeStudyUnowned);
+            document.getElementById('closeDeleteStudyModalBtn')?.addEventListener('click', closeDeleteStudyModal);
+            document.getElementById('closeDeleteParticipantDataModalBtn')?.addEventListener('click', closeDeleteParticipantDataModal);
+            document.querySelectorAll('.cfg-lang-select').forEach((select) => {
+                select.addEventListener('change', () =>
+                    onCfgLanguageChange(select, select.dataset.studyNameShort)
+                );
+            });
+            document.querySelectorAll('.study-rename-short-input').forEach((input) => {
+                input.addEventListener('input', () => validateRenameShortName(input.dataset.studyId));
+            });
+
             document.querySelectorAll('.open-delete-study-btn').forEach((button) => {
                 button.addEventListener('click', () => openDeleteStudyModal(button.dataset.studyId, button.dataset.studyNameShort, button.dataset.studyName));
             });
@@ -1122,7 +1153,7 @@
             const url = new URL(window.location.href);
             const requestedTabId = url.searchParams.get('tab');
             if (requestedTabId) {
-                const tabButton = document.querySelector(`.tab[onclick*="'${requestedTabId}'"]`);
+                const tabButton = document.querySelector(`.tab[data-tab="${requestedTabId}"]`);
                 if (tabButton) switchTab(requestedTabId, tabButton);
             }
 

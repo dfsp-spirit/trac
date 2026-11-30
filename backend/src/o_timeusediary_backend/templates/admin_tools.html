@@ -69,7 +69,7 @@
 {% endblock %}
 
 {% block scripts %}
-    <script>
+    <script nonce="{{ request.state.csp_nonce }}">
         const rawUrl = document.getElementById('rawUrl');
         const encodedUrl = document.getElementById('encodedUrl');
         const exampleLink = document.getElementById('exampleLink');

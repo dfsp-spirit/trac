@@ -23,18 +23,18 @@
                     <p class="hint">The file may contain one or several studies. Activities are either embedded (<code>activities_json_data</code>) or referenced as separate files (<code>activities_json_files</code>); this page detects which and asks only for what is missing. The embedded JSON download from the study's export section is accepted directly.</p>
                 </div>
 
-                <div class="field" id="studySelectorField" style="display: none;">
+                <div class="field" id="studySelectorField" hidden>
                     <label for="fullStudyNameShort">Study in this file</label>
                     <select id="fullStudyNameShort" name="full_study_name_short"></select>
                     <p class="hint">This file contains several studies; pick the one to validate and create.</p>
                 </div>
 
-                <div class="field" id="activitiesFilesField" style="display: none;">
+                <div class="field" id="activitiesFilesField" hidden>
                     <label for="fullActivitiesFiles">Activities files referenced by the study</label>
                     <input id="fullActivitiesFiles" name="activities_files" type="file" accept=".json" multiple>
                 </div>
 
-                <div class="field" id="languageMapField" style="display: none;">
+                <div class="field" id="languageMapField" hidden>
                     <label for="fullLanguageMap">Optional language map JSON (language &rarr; filename)</label>
                     <textarea id="fullLanguageMap" name="activities_language_map" placeholder='{"en":"activities_default.json","de":"activities_default.de.json"}'></textarea>
                     <p class="hint">Without a map, the <code>language</code> field inside each activities file is used.</p>
@@ -134,7 +134,7 @@
 {% endblock %}
 
 {% block scripts %}
-    <script>
+    <script nonce="{{ request.state.csp_nonce }}">
         const rootPath = document.documentElement.dataset.rootPath || '';
 
         const studyForm = document.getElementById('studyForm');
@@ -225,8 +225,8 @@
 
             state.mode = hasEmbeddedActivities(study) ? 'full_study_embedded' : 'full_study';
             const embedded = state.mode === 'full_study_embedded';
-            activitiesField.style.display = embedded ? 'none' : 'block';
-            languageMapField.style.display = embedded ? 'none' : 'block';
+            activitiesField.hidden = embedded;
+            languageMapField.hidden = embedded;
             validateBtn.disabled = false;
             packageMode.textContent = embedded
                 ? 'Activities are embedded in the config - no extra files needed.'
@@ -255,9 +255,9 @@
             state.studies = [];
             state.nameShortOverride = null;
             studySelect.innerHTML = '';
-            studySelectorField.style.display = 'none';
-            activitiesField.style.display = 'none';
-            languageMapField.style.display = 'none';
+            studySelectorField.hidden = true;
+            activitiesField.hidden = true;
+            languageMapField.hidden = true;
             validateBtn.disabled = true;
 
             const file = configInput.files && configInput.files[0];
@@ -287,7 +287,7 @@
                     option.textContent = name;
                     studySelect.appendChild(option);
                 });
-                studySelectorField.style.display = 'block';
+                studySelectorField.hidden = false;
                 validateBtn.disabled = true;
                 packageMode.textContent = `This file contains ${names.length} studies - select one.`;
                 return;
@@ -370,7 +370,7 @@
             reviewTableBody.innerHTML = rows
                 .map(
                     ([label, value]) =>
-                        `<tr><th scope="row" style="width: 12rem;">${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`
+                        `<tr><th scope="row" class="review-label">${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`
                 )
                 .join('');
 
@@ -467,7 +467,7 @@
 
             // Several studies in one file and none selected yet: ask for the choice.
             if (summary.selection_required && Array.isArray(summary.available_studies)) {
-                studySelectorField.style.display = 'block';
+                studySelectorField.hidden = false;
                 studySelect.innerHTML = '';
                 summary.available_studies.forEach((name, index) => {
                     const option = document.createElement('option');

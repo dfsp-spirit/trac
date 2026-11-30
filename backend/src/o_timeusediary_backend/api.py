@@ -1387,6 +1387,64 @@ app.add_middleware(
 )
 
 
+# Scripts on an admin page are the app's own static files plus the page's
+# inline block, which authenticates itself with the per-response nonce. Inline
+# event handlers and inline styles are not allowed at all; the templates carry
+# neither (see backend/tests/integration/test_admin_ui_shell.py).
+ADMIN_CSP = (
+    "default-src 'self'; "
+    "script-src 'self' 'nonce-{nonce}'; "
+    "style-src 'self'; "
+    "img-src 'self' data:; "
+    "connect-src 'self'; "
+    "base-uri 'none'; "
+    "form-action 'self'; "
+    "frame-ancestors 'self'; "
+    "object-src 'none'"
+)
+
+
+def _request_is_admin_page(request: Request) -> bool:
+    """True for an admin HTML page (``<root path>/admin...`` and not the docs)."""
+    root = (settings.rootpath or "").rstrip("/")
+    path = request.url.path
+    if root and path.startswith(root):
+        path = path[len(root):]
+    return path == "/admin" or path.startswith("/admin/")
+
+
+@app.middleware("http")
+async def add_csp_nonce(request: Request, call_next):
+    """Give every response a fresh nonce for its inline admin scripts.
+
+    The participant frontend needs no inline script at all, so it can be served
+    under `script-src 'self'`. The admin templates do carry page-specific
+    `<script>` blocks (chart data, form wiring), and a Content-Security-Policy
+    without `'unsafe-inline'` only allows those with a per-response nonce. The
+    value is random per request, so markup injected by a reflected value cannot
+    reuse it.
+
+    Templates read it as `{{ request.state.csp_nonce }}`. Inline event-handler
+    attributes (`onclick=`) are never allowed by a nonce - that is why the
+    templates carry no `on*=` attributes; the wiring lives in `/static/admin.js`
+    and in the nonced blocks.
+    """
+    nonce = secrets.token_urlsafe(16)
+    request.state.csp_nonce = nonce
+
+    response = await call_next(request)
+    # The admin pages get their policy from the app, because the nonce is only
+    # known here. nginx deliberately sets none for /admin (see the template):
+    # two policies would intersect, and the intersection has no nonce.
+    if response.headers.get("content-type", "").startswith("text/html") and (
+        _request_is_admin_page(request)
+    ):
+        response.headers.setdefault(
+            "Content-Security-Policy", ADMIN_CSP.format(nonce=nonce)
+        )
+    return response
+
+
 @app.get("/favicon.ico", include_in_schema=False)
 async def favicon():
     """Serve the favicon.ico file.

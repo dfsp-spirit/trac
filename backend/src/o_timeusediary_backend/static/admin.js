@@ -1,10 +1,11 @@
 /*
  * Shared helpers for the admin pages (templates/admin_*.html).
  *
- * admin_base.html loads this file before the page's own scripts, so the
- * functions below are available to the inline handlers used by the templates.
- * Keep page-specific behaviour in the template; only genuinely shared helpers
- * belong here.
+ * admin_base.html loads this file before the page's own scripts. The templates
+ * carry no inline event handlers or inline styles, so the pages can be served
+ * under a strict Content-Security-Policy; the wiring for shared controls lives
+ * here as delegated listeners, page-specific wiring in the page's own (nonced)
+ * script block. Keep genuinely shared behaviour here only.
  */
 (function () {
     'use strict';
@@ -54,6 +55,15 @@
         }
     };
 
+    // A tab button declares its panel in data-tab, so markup stays free of
+    // inline handlers and one delegated listener serves every page.
+    document.addEventListener('click', (event) => {
+        const tab = event.target.closest('.tab[data-tab]');
+        if (tab) {
+            window.switchTab(tab.dataset.tab, tab);
+        }
+    });
+
     // Restore a tab selected through the URL fragment of a persisting group.
     document.addEventListener('DOMContentLoaded', () => {
         const hash = window.location.hash.slice(1);
@@ -61,11 +71,20 @@
             return;
         }
         document.querySelectorAll('[data-tab-persist]').forEach((group) => {
-            const button = Array.from(group.querySelectorAll('.tab')).find((tab) =>
-                (tab.getAttribute('onclick') || '').includes(`'${hash}'`)
-            );
+            const button = group.querySelector(`.tab[data-tab="${CSS.escape(hash)}"]`);
             if (button) {
                 window.switchTab(hash, button);
+            }
+        });
+    });
+
+    // Bar widths that depend on data (the UX-signal day bars) are applied here
+    // rather than as a style attribute, which a strict CSP forbids.
+    document.addEventListener('DOMContentLoaded', () => {
+        document.querySelectorAll('[data-fill-pct]').forEach((element) => {
+            const pct = Number(element.dataset.fillPct);
+            if (Number.isFinite(pct)) {
+                element.style.width = `${Math.max(0, Math.min(100, pct))}%`;
             }
         });
     });

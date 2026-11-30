@@ -114,10 +114,11 @@ server {
 
     # Matches before `/tud_backend/` (longest prefix wins).
     location /tud_backend/admin {
-        # The admin portal is server-rendered Jinja with inline <script> blocks
-        # and inline onclick handlers, so a strict policy is not possible yet.
-        # Until that is cleaned up this is the honest maximum - the portal can
-        # read every study, so it is the most valuable XSS target on the host.
+        # The admin portal is server-rendered Jinja. Its page-specific scripts
+        # are inline, so they carry a per-response nonce (api.add_csp_nonce) and
+        # the policy allows exactly that nonce - no 'unsafe-inline', no inline
+        # handlers, no inline styles. The portal can read every study, so it is
+        # the most valuable XSS target on the host.
         # Restrict access outside this file if you can (see deployment/README).
         limit_req zone=trac_api burst=30 nodelay;
 
@@ -134,7 +135,12 @@ server {
         add_header X-Content-Type-Options "nosniff" always;
         add_header X-Frame-Options "SAMEORIGIN" always;
         add_header Referrer-Policy "same-origin" always;
-        add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'; object-src 'none'" always;
+        # No Content-Security-Policy here on purpose: the admin pages need a
+        # nonce, only the app knows it, and the backend therefore sends the
+        # policy itself (api.add_csp_nonce) - with the header absent here, the
+        # app's policy is what the browser receives. Do not add one in this
+        # location; a second policy would only intersect with it and drop the
+        # nonce.
     }
 
     # --- The API ----------------------------------------------------------

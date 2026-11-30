@@ -196,6 +196,12 @@ async def test_runtime_export_import_roundtrip_external_tasks_closed_study():
             ]
             assert exported_group_keys
 
+            # Any participant the clone will have. Taken from the export rather
+            # than a literal, so a change to the fixture ids cannot silently
+            # turn these lookups into 403s.
+            participant_id = exported_embedded_study["study_participant_ids"][0]
+            assert participant_id
+
             # Verify external_tasks are present in the export
             assert "external_tasks" in exported_embedded_study
             exported_ext_tasks = exported_embedded_study["external_tasks"]
@@ -245,7 +251,7 @@ async def test_runtime_export_import_roundtrip_external_tasks_closed_study():
 
             embedded_verify_response = await client.get(
                 f"{BASE_URL}/api/studies/{embedded_clone_name_short}/study-config",
-                params={"participant_id": "bernd", "lang": "de"},
+                params={"participant_id": participant_id, "lang": "de"},
             )
             assert embedded_verify_response.status_code == 200
             embedded_verify_payload = embedded_verify_response.json()
@@ -258,7 +264,7 @@ async def test_runtime_export_import_roundtrip_external_tasks_closed_study():
             # Also verify activities config is intact
             embedded_activities_response = await client.get(
                 f"{BASE_URL}/api/studies/{embedded_clone_name_short}/activities-config",
-                params={"participant_id": "bernd", "lang": "de"},
+                params={"participant_id": participant_id, "lang": "de"},
             )
             assert embedded_activities_response.status_code == 200
             assert "timeline" in embedded_activities_response.json()
@@ -344,7 +350,7 @@ async def test_runtime_export_import_roundtrip_external_tasks_closed_study():
 
             zip_verify_response = await client.get(
                 f"{BASE_URL}/api/studies/{zip_clone_name_short}/study-config",
-                params={"participant_id": "bernd", "lang": "de"},
+                params={"participant_id": participant_id, "lang": "de"},
             )
             assert zip_verify_response.status_code == 200
             zip_verify_payload = zip_verify_response.json()
@@ -353,7 +359,7 @@ async def test_runtime_export_import_roundtrip_external_tasks_closed_study():
 
             zip_activities_response = await client.get(
                 f"{BASE_URL}/api/studies/{zip_clone_name_short}/activities-config",
-                params={"participant_id": "bernd", "lang": "de"},
+                params={"participant_id": participant_id, "lang": "de"},
             )
             assert zip_activities_response.status_code == 200
             assert "timeline" in zip_activities_response.json()

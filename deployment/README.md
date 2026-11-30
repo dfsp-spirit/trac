@@ -197,11 +197,20 @@ on a publically reachable host you should add one more layer outside this file:
 - client-certificate or proxy-level authentication, or
 - nginx `auth_basic` in front of `/tud_backend/admin` and `/tud_backend/docs`.
 
-The admin portal also cannot take a strict CSP yet, because its templates use
-inline `<script>` and `onclick` handlers; it gets `'unsafe-inline'` until that is
-cleaned up. The generated API docs load Swagger UI from a CDN, which is why the
-`/tud_backend/` location carries no CSP. If you do not need interactive docs in
-production, disable them and tighten that location.
+The admin portal runs under a **strict** policy too: no inline event handler, no
+`style="..."` attribute, and its page-specific inline `<script>` blocks carry a
+per-response nonce. The app knows that nonce, so **the backend sends the admin
+policy itself** and the nginx template deliberately adds none for
+`/tud_backend/admin` - two policies would intersect, and the intersection has no
+nonce. You can see the header with:
+
+```bash
+curl -sI -u <admin>:<password> https://<host>/tud_backend/admin | grep -i content-security-policy
+```
+
+The generated API docs are different: Swagger UI loads its CSS and JS from a CDN,
+which is why the `/tud_backend/` location carries no CSP. If you do not need
+interactive docs in production, disable them and tighten that location.
 
 ## 6. Verify
 

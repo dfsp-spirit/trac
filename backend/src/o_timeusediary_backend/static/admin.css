@@ -2031,3 +2031,39 @@ textarea {
         min-width: 0;
     }
 }
+
+/* --- Small layout utilities ------------------------------------------------
+   These replace `style="..."` attributes in the templates. Inline styles are
+   blocked by a strict Content-Security-Policy, so anything a template needs to
+   say about layout lives here as a class (or, for values that come from data,
+   as a data attribute applied through element.style by admin.js). */
+
+.mt-md {
+    margin-top: 0.75rem;
+}
+
+.relative {
+    position: relative;
+}
+
+.font-inherit {
+    font-family: inherit;
+}
+
+.pm-page-size {
+    width: auto;
+    min-width: 0;
+    flex: 0 0 auto;
+}
+
+.input-narrow {
+    width: 100px;
+}
+
+.label-min {
+    min-width: 80px;
+}
+
+.review-label {
+    width: 12rem;
+}

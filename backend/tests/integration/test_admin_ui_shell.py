@@ -7,13 +7,17 @@ guards the arrangement so a page cannot quietly grow its own copy again:
 * no page may carry an inline ``<style>`` block,
 * every page links the shared stylesheet and script,
 * the shared navigation is rendered on every page,
-* the static files are actually served.
+* the static files are actually served,
+* the pages can be served under a strict Content-Security-Policy: no inline
+  event handlers, no ``style="..."`` attributes, and every inline ``<script>``
+  carries the per-response nonce the app also sends in its own CSP header.
 
 Requires a running backend (see ``./test_backend_integration.sh``).
 """
 
 import html
 import os
+import re
 
 import httpx
 import pytest
@@ -244,6 +248,8 @@ async def test_study_detail_page_separates_configuration_from_status():
     config_section = body[config_start:status_start]
     status_section = body[status_start:export_start]
 
+    # A tab names its panel in data-tab (no inline onclick: the pages run under
+    # a strict CSP, and admin.js delegates the clicks).
     for tab_id in (
         "timelines-default",
         "participants-default",
@@ -251,9 +257,9 @@ async def test_study_detail_page_separates_configuration_from_status():
         "daylabels-default",
         "cfgactivities-default",
     ):
-        assert f"'{tab_id}'" in config_section, tab_id
+        assert f'data-tab="{tab_id}"' in config_section, tab_id
     for tab_id in ("progress-default", "activities-default"):
-        assert f"'{tab_id}'" in status_section, tab_id
+        assert f'data-tab="{tab_id}"' in status_section, tab_id
 
     # The panels moved with their tabs.
     for panel_id in (
@@ -299,3 +305,54 @@ async def test_study_detail_page_separates_configuration_from_status():
     assert 'maxlength="50"' in body
     assert 'pattern="[a-z0-9_]{2,50}"' in body
     assert "It must not be used by another study." in visible_body
+
+INLINE_HANDLER_RE = re.compile(
+    r"\son(?:click|change|submit|input|keydown|keyup|load|error|focus|blur|mouseover|mouseout)="
+)
+INLINE_STYLE_RE = re.compile(r"\sstyle=")
+SCRIPT_TAG_RE = re.compile(r"<script[^>]*>", re.IGNORECASE)
+NONCE_IN_HEADER_RE = re.compile(r"'nonce-([^']+)'")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("page_path", ADMIN_PAGES)
+async def test_admin_pages_run_under_a_strict_content_security_policy(page_path):
+    """The admin portal is the page that can read every study.
+
+    A strict policy is only possible without ``'unsafe-inline'``, so the markup
+    must carry no inline event handler and no ``style="..."`` attribute, and
+    every inline ``<script>`` must authenticate itself with the nonce that the
+    same response announces in its ``Content-Security-Policy`` header. Data
+    blocks (``type="application/json"``) are not executed and need no nonce.
+    """
+    async with httpx.AsyncClient(timeout=60.0) as client:
+        response = await client.get(f"{BASE_URL}{page_path}", auth=ADMIN_AUTH)
+
+    assert response.status_code == 200, response.text
+    body = response.text
+
+    assert not INLINE_HANDLER_RE.findall(body), (
+        "an inline event handler needs 'unsafe-inline'; "
+        "wire it in /static/admin.js or the page script instead"
+    )
+    assert not INLINE_STYLE_RE.findall(body), (
+        'a style="..." attribute needs \'unsafe-inline\'; use a class in '
+        "admin.css, or a data attribute applied by admin.js"
+    )
+
+    # A duplicate attribute is silent and poisonous: the browser keeps the first
+    # `class` and ignores the second, so a selector built on it never matches.
+    for tag in re.findall(r"<[a-zA-Z][^>]*>", body, re.S):
+        assert len(re.findall(r"\sclass=", tag)) <= 1, f"duplicate class attribute: {tag[:120]}"
+
+    policy = response.headers.get("content-security-policy", "")
+    assert "script-src" in policy, "the admin page must send its own CSP header"
+    assert "'unsafe-inline'" not in policy
+    nonce_match = NONCE_IN_HEADER_RE.search(policy)
+    assert nonce_match, policy
+    nonce = nonce_match.group(1)
+
+    for tag in SCRIPT_TAG_RE.findall(body):
+        if "src=" in tag or "application/json" in tag:
+            continue
+        assert f'nonce="{nonce}"' in tag, f"inline script without the response nonce: {tag}"

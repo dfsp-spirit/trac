@@ -64,9 +64,9 @@
 {%- endmacro %}
         <div class="pm-tabs" data-tab-group data-tab-persist>
             <div class="tabs">
-                <button class="tab active" type="button" onclick="switchTab('pm-participants', this)">Participants ({{ total_participants }})</button>
-                <button class="tab" type="button" onclick="switchTab('pm-tokens', this)">External tasks &amp; tokens</button>
-                <button class="tab" type="button" onclick="switchTab('pm-danger', this)">Danger zone</button>
+                <button class="tab active" type="button" data-tab="pm-participants">Participants ({{ total_participants }})</button>
+                <button class="tab" type="button" data-tab="pm-tokens">External tasks &amp; tokens</button>
+                <button class="tab" type="button" data-tab="pm-danger">Danger zone</button>
             </div>
             <div class="tab-content">
                 <div id="pm-participants" class="tab-panel active">
@@ -92,7 +92,7 @@
                     <input type="search" id="participantFilter" name="q" value="{{ participant_query }}" placeholder="Filter by participant ID or name" aria-label="Filter participants by participant ID or name">
                     {% set page_sizes = [25, 50, 100, 200] %}
                     {% if per_page not in page_sizes %}{% set page_sizes = [per_page] + page_sizes %}{% endif %}
-                    <select id="participantPageSize" name="per_page" aria-label="Rows per page" style="width: auto; min-width: 0; flex: 0 0 auto;">
+                    <select id="participantPageSize" name="per_page" aria-label="Rows per page" class="pm-page-size">
                         {% for size in page_sizes %}
                         <option value="{{ size }}" {% if per_page == size %}selected{% endif %}>{{ size }} rows</option>
                         {% endfor %}
@@ -191,7 +191,7 @@
                                 Parent of {{ participant.child_count }} child{{ '' if participant.child_count == 1 else 'ren' }}
                             </button>
                             {% else %}
-                            <button type="button" class="btn-danger" onclick="removeParticipant('{{ participant.id }}')">Remove user</button>
+                            <button type="button" class="btn-danger" data-remove-participant="{{ participant.id }}">Remove user</button>
                             {% endif %}
                         </td>
                     </tr>
@@ -235,8 +235,8 @@
             <textarea id="participantIds" rows="6" placeholder="participant_001,participant_002,participant_003"></textarea>
             <div class="hint">Use new lines, comma, semicolon, or spaces as separators. {{ participant_id_rule_text }}</div>
             <div class="actions">
-                <button type="button" class="btn-primary" onclick="addParticipants()">Add participants</button>
-                <button type="button" class="btn-secondary" onclick="clearForm()">Clear</button>
+                <button type="button" class="btn-primary" id="addParticipantsBtn">Add participants</button>
+                <button type="button" class="btn-secondary" id="clearFormBtn">Clear</button>
                 <div id="addStatus" class="status"></div>
             </div>
         </div>
@@ -374,7 +374,7 @@
             </div>
             <div class="actions actions--flush mb-md">
                 <label for="poolTokenCount" class="nowrap">Tokens per task:</label>
-                <input type="number" id="poolTokenCount" min="1" max="10000" value="100" style="width: 100px;" />
+                <input type="number" id="poolTokenCount" min="1" max="10000" value="100" class="input-narrow" />
             </div>
             <div class="actions actions--flush">
                 <button id="generatePoolTokensBtn" class="btn-primary" type="button">Generate pool tokens</button>
@@ -399,7 +399,7 @@
             {% endif %}
             {% if selected_study_external_task_keys|length > 0 %}
             <div class="actions actions--flush mb-xs">
-                <label style="min-width:80px;">Task</label>
+                <label class="label-min">Task</label>
                 <select id="deleteTaskSelect">
                     {% for key in selected_study_external_task_keys %}
                     <option value="{{ key }}">{{ key }}</option>
@@ -425,11 +425,11 @@
                 <div id="deleteStatus" class="status"></div>
             </div>
 
-            <div id="deletePreview" style="margin-top:0.75rem; display:none;">
+            <div id="deletePreview" class="mt-md" hidden>
                 <h3>Preview</h3>
                 <div id="deletePreviewSummary" class="hint"></div>
                 <div class="table-container mt-xs">
-                    <table id="deletePreviewTable" style="display:none;">
+                    <table id="deletePreviewTable" hidden>
                         <thead><tr><th>Input</th><th>Found</th><th>Participant</th><th>Token</th></tr></thead>
                         <tbody></tbody>
                     </table>
@@ -504,7 +504,7 @@
 {% endblock %}
 
 {% block scripts %}
-    <script>
+    <script nonce="{{ request.state.csp_nonce }}">
         const rootPath = "{{ request.scope.root_path }}";
         // Use absolute origin for fetch() to avoid credential-in-URL errors
         // when the page is loaded with embedded Basic Auth credentials.
@@ -616,6 +616,18 @@
                 alert(error.message);
             }
         }
+
+        // These buttons carry no inline handler, so they can run under a strict
+        // Content-Security-Policy (see api.add_csp_nonce).
+        document.getElementById('addParticipantsBtn')?.addEventListener('click', addParticipants);
+        document.getElementById('clearFormBtn')?.addEventListener('click', clearForm);
+        document
+            .querySelectorAll('[data-remove-participant]')
+            .forEach((button) => {
+                button.addEventListener('click', () =>
+                    removeParticipant(button.dataset.removeParticipant)
+                );
+            });
 
         function clearForm() {
             const textarea = document.getElementById('participantIds');
@@ -882,7 +894,7 @@
 
                 statusEl.textContent = 'Previewing...'; statusEl.style.color = 'var(--ink)';
                 commitBtn.disabled = true;
-                previewSection.style.display = 'none';
+                previewSection.hidden = true;
 
                 try{
                     const url = `${apiBase}/api/admin/studies/${encodeURIComponent(studyName)}/delete-tokens/${mode==='by_pid'?'by-pid':'by-token'}/preview`;
@@ -892,7 +904,7 @@
                     if(!resp.ok){ throw new Error(json.detail || 'Preview failed'); }
 
                     // render preview
-                    previewSection.style.display = ''; previewTable.style.display = ''; previewTbody.innerHTML = '';
+                    previewSection.hidden = false; previewTable.hidden = false; previewTbody.innerHTML = '';
                     const items = json.items || [];
                     for(const it of items){
                         const tr = document.createElement('tr');
