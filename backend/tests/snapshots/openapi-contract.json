@@ -1,0 +1,1971 @@
+{
+  "info": {
+    "title": "Timeusediary (TUD) API",
+    "version": "0.30.0"
+  },
+  "paths": {
+    "/admin": {
+      "get": {
+        "operation_id": "Admin_Overview_Page_admin_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "text/html"
+          }
+        }
+      }
+    },
+    "/admin/file-validation": {
+      "get": {
+        "operation_id": "Admin_File_Validation_Page_admin_file_validation_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "text/html"
+          }
+        }
+      }
+    },
+    "/admin/participant-management": {
+      "get": {
+        "operation_id": "Admin_Participant_Management_Page_admin_participant_management_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "text/html"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/admin/studies": {
+      "get": {
+        "operation_id": "Admin_Studies_Page_admin_studies_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "text/html"
+          }
+        }
+      }
+    },
+    "/admin/study/{name_short}": {
+      "get": {
+        "operation_id": "Admin_Study_Detail_Page_admin_study__name_short__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "text/html"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/admin/study/{name_short}/message": {
+      "get": {
+        "operation_id": "Admin_Study_Message_Page_admin_study__name_short__message_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "text/html"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/admin/study/{name_short}/texts": {
+      "get": {
+        "operation_id": "Admin_Study_Texts_Page_admin_study__name_short__texts_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "text/html"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/admin/tools": {
+      "get": {
+        "operation_id": "Admin_Tools_Page_admin_tools_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "text/html"
+          }
+        }
+      }
+    },
+    "/admin/ux-signals": {
+      "get": {
+        "operation_id": "Admin_UX_Signals_Page_admin_ux_signals_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "text/html"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/admin/ux-signals/export.csv": {
+      "get": {
+        "operation_id": "Admin_UX_Signals_CSV_admin_ux_signals_export_csv_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api": {
+      "get": {
+        "operation_id": "root_api_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/activities": {
+      "get": {
+        "operation_id": "admin_extract_activities_api_admin_activities_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/diagnostics/encryption": {
+      "get": {
+        "operation_id": "encryption_diagnostics_api_admin_diagnostics_encryption_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/export/studies-runtime-config": {
+      "get": {
+        "operation_id": "export_runtime_studies_config_api_admin_export_studies_runtime_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/export/{study_name_short}/activities": {
+      "get": {
+        "operation_id": "export_study_activities_api_admin_export__study_name_short__activities_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/export/{study_name_short}/participants": {
+      "get": {
+        "operation_id": "export_study_participants_api_admin_export__study_name_short__participants_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/messages": {
+      "get": {
+        "operation_id": "Get_admin_banner_messages_api_admin_messages_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/messages/server": {
+      "get": {
+        "operation_id": "Get_the_server_message_api_admin_messages_server_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          }
+        }
+      },
+      "put": {
+        "operation_id": "Update_the_server_message_api_admin_messages_server_put",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/participants": {
+      "get": {
+        "operation_id": "admin_extract_participants_api_admin_participants_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies": {
+      "get": {
+        "operation_id": "admin_extract_studies_api_admin_studies_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/create-from-files": {
+      "post": {
+        "operation_id": "create_study_from_validated_uploads_api_admin_studies_create_from_files_post",
+        "request_body": {
+          "media_type": "multipart/form-data"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/import-config": {
+      "post": {
+        "operation_id": "import_studies_config_api_admin_studies_import_config_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}": {
+      "delete": {
+        "operation_id": "delete_study_api_admin_studies__study_name_short__delete",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/assign-participants": {
+      "post": {
+        "operation_id": "assign_participants_to_study_api_admin_studies__study_name_short__assign_participants_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/available-activities-summary": {
+      "get": {
+        "operation_id": "get_available_activities_summary_api_admin_studies__study_name_short__available_activities_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/collection-window": {
+      "patch": {
+        "operation_id": "update_study_collection_window_api_admin_studies__study_name_short__collection_window_patch",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/delete-all-tokens/assigned": {
+      "post": {
+        "operation_id": "delete_all_assigned_tokens_api_admin_studies__study_name_short__delete_all_tokens_assigned_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/delete-all-tokens/pool": {
+      "post": {
+        "operation_id": "delete_all_pool_tokens_api_admin_studies__study_name_short__delete_all_tokens_pool_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/delete-participants": {
+      "post": {
+        "operation_id": "delete_multiple_participants_from_study_api_admin_studies__study_name_short__delete_participants_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/delete-tokens/by-pid/commit": {
+      "post": {
+        "operation_id": "commit_delete_tokens_by_pid_api_admin_studies__study_name_short__delete_tokens_by_pid_commit_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/delete-tokens/by-pid/preview": {
+      "post": {
+        "operation_id": "preview_delete_tokens_by_pid_api_admin_studies__study_name_short__delete_tokens_by_pid_preview_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/delete-tokens/by-token/commit": {
+      "post": {
+        "operation_id": "commit_delete_tokens_by_token_api_admin_studies__study_name_short__delete_tokens_by_token_commit_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/delete-tokens/by-token/preview": {
+      "post": {
+        "operation_id": "preview_delete_tokens_by_token_api_admin_studies__study_name_short__delete_tokens_by_token_preview_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/export-invitation-links": {
+      "get": {
+        "operation_id": "Export_participant_invitation_links_api_admin_studies__study_name_short__export_invitation_links_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/export-pool-tokens": {
+      "get": {
+        "operation_id": "Export_pool_tokens_api_admin_studies__study_name_short__export_pool_tokens_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/export-tokens": {
+      "get": {
+        "operation_id": "Export_participants_and_tokens_api_admin_studies__study_name_short__export_tokens_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/external-tasks/{task_key}/pool/add-tokens": {
+      "post": {
+        "operation_id": "Add_tokens_to_open_study_token_pool_api_admin_studies__study_name_short__external_tasks__task_key__pool_add_tokens_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/external-tasks/{task_key}/pool/generate": {
+      "post": {
+        "operation_id": "Generate_random_tokens_for_open_study_token_pool_api_admin_studies__study_name_short__external_tasks__task_key__pool_generate_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/external-tasks/{task_key}/pool/status": {
+      "get": {
+        "operation_id": "Get_token_pool_status_api_admin_studies__study_name_short__external_tasks__task_key__pool_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/generate-pool-tokens": {
+      "post": {
+        "operation_id": "Generate_pool_tokens_for_open_study_api_admin_studies__study_name_short__generate_pool_tokens_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/generate-tokens": {
+      "post": {
+        "operation_id": "Generate_missing_external_task_tokens_api_admin_studies__study_name_short__generate_tokens_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/import-external-tokens": {
+      "post": {
+        "operation_id": "Import_external_task_tokens_for_participants_api_admin_studies__study_name_short__import_external_tokens_post",
+        "request_body": {
+          "media_type": "multipart/form-data"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/import-participants": {
+      "post": {
+        "operation_id": "Import_participants_from_a_CSV_TSV_file_api_admin_studies__study_name_short__import_participants_post",
+        "request_body": {
+          "media_type": "multipart/form-data"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/import-pool-tokens": {
+      "post": {
+        "operation_id": "Import_pool_tokens_for_open_study_api_admin_studies__study_name_short__import_pool_tokens_post",
+        "request_body": {
+          "media_type": "multipart/form-data"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/message": {
+      "get": {
+        "operation_id": "Get_a_study_message_api_admin_studies__study_name_short__message_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      },
+      "put": {
+        "operation_id": "Update_a_study_message_api_admin_studies__study_name_short__message_put",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/owners": {
+      "patch": {
+        "operation_id": "Update_study_owners_api_admin_studies__study_name_short__owners_patch",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/owners/{username}": {
+      "delete": {
+        "operation_id": "Remove_study_owner_api_admin_studies__study_name_short__owners__username__delete",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      },
+      "post": {
+        "operation_id": "Add_study_owner_api_admin_studies__study_name_short__owners__username__post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/participant-data": {
+      "delete": {
+        "operation_id": "delete_study_participant_data_api_admin_studies__study_name_short__participant_data_delete",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/participants/{participant_id}": {
+      "delete": {
+        "operation_id": "remove_participant_from_study_api_admin_studies__study_name_short__participants__participant_id__delete",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/participants/{participant_id}/data": {
+      "delete": {
+        "operation_id": "reset_participant_study_data_api_admin_studies__study_name_short__participants__participant_id__data_delete",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/participants/{participant_id}/external-tasks/reseed": {
+      "post": {
+        "operation_id": "reseed_external_tasks_for_participant_api_admin_studies__study_name_short__participants__participant_id__external_tasks_reseed_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/pause": {
+      "patch": {
+        "operation_id": "pause_study_api_admin_studies__study_name_short__pause_patch",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/rename": {
+      "patch": {
+        "operation_id": "rename_study_api_admin_studies__study_name_short__rename_patch",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/runtime-settings": {
+      "patch": {
+        "operation_id": "update_study_runtime_settings_api_admin_studies__study_name_short__runtime_settings_patch",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/texts": {
+      "get": {
+        "operation_id": "Get_study_texts_api_admin_studies__study_name_short__texts_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      },
+      "patch": {
+        "operation_id": "Update_study_texts_api_admin_studies__study_name_short__texts_patch",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/unpause": {
+      "patch": {
+        "operation_id": "unpause_study_api_admin_studies__study_name_short__unpause_patch",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/validate/files": {
+      "post": {
+        "operation_id": "validate_files_in_memory_api_admin_validate_files_post",
+        "request_body": {
+          "media_type": "multipart/form-data"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/docs": {
+      "get": {
+        "operation_id": "redirect_to_docs_api_docs_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "operation_id": "health_check_api_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/listed_public_studies": {
+      "get": {
+        "operation_id": "get_listed_public_studies_api_listed_public_studies_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/messages": {
+      "get": {
+        "operation_id": "Get_participant_banner_messages_api_messages_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/studies/{study_name_short}/activities-config": {
+      "get": {
+        "operation_id": "get_study_activities_config_api_studies__study_name_short__activities_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/studies/{study_name_short}/participants/{participant_id}/activities": {
+      "post": {
+        "operation_id": "create_activities_api_studies__study_name_short__participants__participant_id__activities_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/studies/{study_name_short}/participants/{participant_id}/activities/{client_uuid}": {
+      "delete": {
+        "operation_id": "delete_activity_api_studies__study_name_short__participants__participant_id__activities__client_uuid__delete",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      },
+      "patch": {
+        "operation_id": "update_activity_api_studies__study_name_short__participants__participant_id__activities__client_uuid__patch",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/studies/{study_name_short}/participants/{participant_id}/activity-groups/{group_id}": {
+      "delete": {
+        "operation_id": "delete_activity_group_api_studies__study_name_short__participants__participant_id__activity_groups__group_id__delete",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/studies/{study_name_short}/participants/{participant_id}/client-info": {
+      "post": {
+        "operation_id": "submit_participant_client_info_api_studies__study_name_short__participants__participant_id__client_info_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/studies/{study_name_short}/participants/{participant_id}/consent": {
+      "post": {
+        "operation_id": "set_participant_consent_api_studies__study_name_short__participants__participant_id__consent_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/studies/{study_name_short}/participants/{participant_id}/day-copies": {
+      "post": {
+        "operation_id": "copy_day_api_studies__study_name_short__participants__participant_id__day_copies_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/studies/{study_name_short}/participants/{participant_id}/diary": {
+      "get": {
+        "operation_id": "get_diary_api_studies__study_name_short__participants__participant_id__diary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/studies/{study_name_short}/participants/{participant_id}/diary/skip": {
+      "post": {
+        "operation_id": "skip_diary_api_studies__study_name_short__participants__participant_id__diary_skip_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/studies/{study_name_short}/participants/{participant_id}/diary/submit": {
+      "post": {
+        "operation_id": "submit_diary_api_studies__study_name_short__participants__participant_id__diary_submit_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/studies/{study_name_short}/participants/{participant_id}/external-tasks/confirm": {
+      "post": {
+        "operation_id": "confirm_external_task_callback_api_studies__study_name_short__participants__participant_id__external_tasks_confirm_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/studies/{study_name_short}/participants/{participant_id}/external-tasks/{task_key}/launch": {
+      "get": {
+        "operation_id": "launch_external_task_api_studies__study_name_short__participants__participant_id__external_tasks__task_key__launch_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/studies/{study_name_short}/participants/{participant_id}/instructions/complete": {
+      "post": {
+        "operation_id": "complete_participant_instructions_api_studies__study_name_short__participants__participant_id__instructions_complete_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/studies/{study_name_short}/participants/{participant_id}/session": {
+      "delete": {
+        "operation_id": "end_participant_session_api_studies__study_name_short__participants__participant_id__session_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      },
+      "get": {
+        "operation_id": "get_participant_session_api_studies__study_name_short__participants__participant_id__session_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      },
+      "post": {
+        "operation_id": "start_participant_session_api_studies__study_name_short__participants__participant_id__session_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/studies/{study_name_short}/participants/{participant_id}/session/touch": {
+      "post": {
+        "operation_id": "touch_participant_session_api_studies__study_name_short__participants__participant_id__session_touch_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/studies/{study_name_short}/participants/{participant_id}/template-copy": {
+      "post": {
+        "operation_id": "copy_previous_questionnaire_api_studies__study_name_short__participants__participant_id__template_copy_post",
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/studies/{study_name_short}/study-config": {
+      "get": {
+        "operation_id": "get_study_config_api_studies__study_name_short__study_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/studies/{study_name_short}/ux-events": {
+      "post": {
+        "operation_id": "submit_ux_events_api_studies__study_name_short__ux_events_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    }
+  },
+  "schemas": {
+    "AdminMessagesResponse": {
+      "properties": {
+        "server": "MessageContent | null"
+      }
+    },
+    "AssignParticipantsRequest": {
+      "properties": {
+        "must_be_new": "boolean",
+        "participant_ids": "array<string>"
+      },
+      "required": [
+        "participant_ids"
+      ]
+    },
+    "Body_Import_external_task_tokens_for_participants_api_admin_studies__study_name_short__import_external_tokens_post": {
+      "properties": {
+        "file": "string"
+      },
+      "required": [
+        "file"
+      ]
+    },
+    "Body_Import_participants_from_a_CSV_TSV_file_api_admin_studies__study_name_short__import_participants_post": {
+      "properties": {
+        "file": "string"
+      },
+      "required": [
+        "file"
+      ]
+    },
+    "Body_Import_pool_tokens_for_open_study_api_admin_studies__study_name_short__import_pool_tokens_post": {
+      "properties": {
+        "file": "string"
+      },
+      "required": [
+        "file"
+      ]
+    },
+    "Body_create_study_from_validated_uploads_api_admin_studies_create_from_files_post": {
+      "properties": {
+        "activities_files": "array<string>",
+        "activities_language_map": "null | string",
+        "full_study_name_short": "null | string",
+        "mode": "string",
+        "studies_config_file": "null | string",
+        "study_name_short_override": "null | string"
+      }
+    },
+    "Body_validate_files_in_memory_api_admin_validate_files_post": {
+      "properties": {
+        "activities_file": "null | string",
+        "activities_files": "array<string>",
+        "activities_language_map": "null | string",
+        "default_language": "null | string",
+        "full_study_name_short": "null | string",
+        "mode": "string",
+        "studies_config_file": "null | string",
+        "study_name_short_override": "null | string",
+        "supported_languages_csv": "null | string"
+      },
+      "required": [
+        "mode"
+      ]
+    },
+    "CfgFileDayGroup": {
+      "properties": {
+        "days": "array<string>",
+        "key": "string",
+        "names": "object"
+      },
+      "required": [
+        "days",
+        "key",
+        "names"
+      ]
+    },
+    "CfgFileExternalTask": {
+      "properties": {
+        "callback_token_name": "null | string",
+        "confirmation_type": "string",
+        "description": "null | object",
+        "hmac_secret_reference": "null | string",
+        "name": "object",
+        "outbound_tokens": "array<CfgFileExternalTaskOutboundToken>",
+        "outbound_url": "string",
+        "task_key": "string",
+        "task_level": "integer"
+      },
+      "required": [
+        "name",
+        "outbound_url",
+        "task_key"
+      ]
+    },
+    "CfgFileExternalTaskOutboundToken": {
+      "properties": {
+        "by_participant": "null | object",
+        "name": "string",
+        "open_pool": "array<string> | null"
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "CfgFileProxyChild": {
+      "properties": {
+        "participant_id": "string",
+        "subject_name_encrypted": "null | string"
+      },
+      "required": [
+        "participant_id"
+      ]
+    },
+    "CfgFileProxyFamily": {
+      "properties": {
+        "children": "array<CfgFileProxyChild>",
+        "deadline_at": "null | string",
+        "parent_id": "string"
+      },
+      "required": [
+        "parent_id"
+      ]
+    },
+    "ClientInfoSubmitRequest": {
+      "properties": {
+        "client_info": "null | object",
+        "user_agent": "null | string"
+      }
+    },
+    "CompleteInstructionsPayload": {
+      "properties": {
+        "completed": "boolean"
+      }
+    },
+    "ConfirmExternalTaskCallbackPayload": {
+      "properties": {
+        "assigned_token": "string",
+        "hmac": "null | string",
+        "task_key": "string"
+      },
+      "required": [
+        "assigned_token",
+        "task_key"
+      ]
+    },
+    "CopyDayRequest": {
+      "properties": {
+        "catalogue_version": "null | string",
+        "group_id": "null | string",
+        "source_day_index": "integer",
+        "target_day_indexes": "array<integer>"
+      },
+      "required": [
+        "source_day_index"
+      ]
+    },
+    "CreateActivitiesRequest": {
+      "properties": {
+        "catalogue_version": "null | string",
+        "group_id": "null | string",
+        "items": "array<NewActivityItem>"
+      },
+      "required": [
+        "items"
+      ]
+    },
+    "DayLabelConfigResponse": {
+      "properties": {
+        "display_name": "null | string",
+        "display_names": "null | object",
+        "display_order": "integer",
+        "name": "string"
+      },
+      "required": [
+        "display_order",
+        "name"
+      ]
+    },
+    "DeleteParticipantsRequest": {
+      "properties": {
+        "participant_ids": "array<string>"
+      },
+      "required": [
+        "participant_ids"
+      ]
+    },
+    "DeleteTokensByPidRequest": {
+      "properties": {
+        "participant_ids": "array<string>",
+        "task_key": "string"
+      },
+      "required": [
+        "participant_ids",
+        "task_key"
+      ]
+    },
+    "DeleteTokensByTokenRequest": {
+      "properties": {
+        "task_key": "string",
+        "tokens": "array<string>"
+      },
+      "required": [
+        "task_key",
+        "tokens"
+      ]
+    },
+    "GeneratePoolTokensRequest": {
+      "properties": {
+        "count": "integer"
+      },
+      "required": [
+        "count"
+      ]
+    },
+    "HTTPValidationError": {
+      "properties": {
+        "detail": "array<ValidationError>"
+      }
+    },
+    "ImportStudiesConfigRequest": {
+      "properties": {
+        "mode": "string",
+        "schema_version": "integer",
+        "studies": "array<ImportStudiesConfigStudy>",
+        "transaction_mode": "string"
+      },
+      "required": [
+        "studies"
+      ]
+    },
+    "ImportStudiesConfigStudy": {
+      "properties": {
+        "activities_json_data": "null | object",
+        "activities_json_files": "null | object",
+        "allow_skip_timeuse": "boolean",
+        "allow_template_copy": "boolean",
+        "allow_unlisted_participants": "boolean",
+        "data_collection_end": "string",
+        "data_collection_start": "string",
+        "day_groups": "array<CfgFileDayGroup>",
+        "day_labels": "array<object>",
+        "day_start_minutes": "integer",
+        "default_language": "string",
+        "description": "null | object | string",
+        "external_tasks": "array<CfgFileExternalTask>",
+        "footer_links": "array<object> | null",
+        "hide_server_wide_links": "boolean",
+        "inactivity_page_custom_text": "null | object",
+        "inactivity_timeout_minutes": "integer",
+        "is_listed_publicly": "boolean",
+        "is_paused": "boolean",
+        "min_duration_minutes": "integer",
+        "name": "string",
+        "name_short": "string",
+        "num_recent_activities_shown": "integer",
+        "participant_display_names": "object",
+        "proxy_roster": "array<CfgFileProxyFamily>",
+        "report_mode": "string",
+        "require_consent": "boolean",
+        "require_diary_before_external_tasks": "boolean",
+        "save_browser_identification": "boolean",
+        "save_ux_events": "boolean",
+        "study_participant_ids": "array<string>",
+        "study_text_consent": "null | object",
+        "study_text_end_completed": "null | object",
+        "study_text_end_noconsent": "null | object",
+        "study_text_end_skipped": "null | object",
+        "study_text_instructions": "null | object",
+        "study_text_instructions_title": "null | object",
+        "study_text_intro": "null | object",
+        "study_text_proxy_handoff": "null | object",
+        "supported_languages": "array<string>",
+        "time_step_minutes": "integer"
+      },
+      "required": [
+        "data_collection_end",
+        "data_collection_start",
+        "day_labels",
+        "name",
+        "name_short",
+        "supported_languages"
+      ]
+    },
+    "MessageContent": {
+      "properties": {
+        "key": "string",
+        "text": "string"
+      },
+      "required": [
+        "key",
+        "text"
+      ]
+    },
+    "NewActivityItem": {
+      "properties": {
+        "activity_code": "integer",
+        "activity_name": "string",
+        "activity_path": "null | string",
+        "catalogue_version": "null | string",
+        "category": "null | string",
+        "client_uuid": "null | string",
+        "color": "null | string",
+        "day_label_indexes": "array<integer>",
+        "end_minutes": "integer",
+        "frequency_key": "null | string",
+        "group_id": "null | string",
+        "original_selection": "null | string",
+        "parent_activity_code": "integer | null",
+        "start_minutes": "integer",
+        "timeline_key": "null | string"
+      },
+      "required": [
+        "activity_code",
+        "activity_name",
+        "end_minutes",
+        "start_minutes"
+      ]
+    },
+    "ParticipantExternalTaskResponse": {
+      "properties": {
+        "assigned_token": "null | string",
+        "confirmation_type": "string",
+        "confirmed_at": "null | string",
+        "continuation_url": "string",
+        "description": "null | string",
+        "is_confirmed": "boolean",
+        "locked_reason": "null | string",
+        "name": "string",
+        "task_key": "string",
+        "task_level": "integer"
+      },
+      "required": [
+        "confirmation_type",
+        "continuation_url",
+        "name",
+        "task_key"
+      ]
+    },
+    "ParticipantMessagesResponse": {
+      "properties": {
+        "server": "MessageContent | null",
+        "study": "MessageContent | null"
+      }
+    },
+    "ParticipantSessionState": {
+      "properties": {
+        "active": "boolean",
+        "expires_at": "null | string",
+        "timeout_minutes": "integer"
+      },
+      "required": [
+        "active",
+        "timeout_minutes"
+      ]
+    },
+    "PoolTokenAddPayload": {
+      "properties": {
+        "tokens": "array<string>"
+      },
+      "required": [
+        "tokens"
+      ]
+    },
+    "PoolTokenGeneratePayload": {
+      "properties": {
+        "count": "integer"
+      },
+      "required": [
+        "count"
+      ]
+    },
+    "ProxyActiveSubjectResponse": {
+      "properties": {
+        "display_name": "null | string",
+        "has_entries": "boolean",
+        "index": "integer",
+        "participant_id": "string",
+        "total": "integer"
+      },
+      "required": [
+        "index",
+        "participant_id",
+        "total"
+      ]
+    },
+    "ProxyCopySourceResponse": {
+      "properties": {
+        "display_name": "null | string",
+        "index": "integer",
+        "participant_id": "string"
+      },
+      "required": [
+        "index",
+        "participant_id"
+      ]
+    },
+    "ProxyFamilyResponse": {
+      "properties": {
+        "active": "ProxyActiveSubjectResponse | null",
+        "copy_source": "ProxyCopySourceResponse | null",
+        "finished_count": "integer",
+        "previous_child": "ProxyCopySourceResponse | null",
+        "total": "integer"
+      }
+    },
+    "PublicStudyResponse": {
+      "properties": {
+        "description": "null | string",
+        "name": "null | string",
+        "name_short": "string"
+      },
+      "required": [
+        "name_short"
+      ]
+    },
+    "RenameStudyRequest": {
+      "properties": {
+        "name": "null | string",
+        "name_short": "null | string"
+      }
+    },
+    "ServerMessageState": {
+      "properties": {
+        "audience": "string",
+        "is_active": "boolean",
+        "revision": "integer",
+        "text": "object"
+      },
+      "required": [
+        "audience",
+        "is_active",
+        "revision",
+        "text"
+      ]
+    },
+    "ServerMessageUpdate": {
+      "properties": {
+        "audience": "string",
+        "is_active": "boolean",
+        "text": "object"
+      }
+    },
+    "SkipDiaryRequest": {
+      "properties": {
+        "reason_code": "null | string",
+        "reason_note": "null | string"
+      }
+    },
+    "StudyConfigResponse": {
+      "properties": {
+        "activities_json_url": "string",
+        "all_external_tasks_confirmed": "boolean",
+        "allow_skip_timeuse": "boolean",
+        "allow_template_copy": "boolean",
+        "allow_unlisted_participants": "boolean",
+        "consent_decided_at": "null | string",
+        "consent_given": "boolean | null",
+        "data_collection_end": "string",
+        "data_collection_start": "string",
+        "day_labels": "array<DayLabelConfigResponse>",
+        "default_language": "string",
+        "description": "null | object | string",
+        "done_reason": "null | string",
+        "external_tasks": "array<ParticipantExternalTaskResponse>",
+        "footer_links": "array<object> | null",
+        "hide_server_wide_links": "boolean",
+        "imprint_url": "null | string",
+        "inactivity_page_custom_text": "null | object",
+        "inactivity_timeout_minutes": "integer",
+        "instructions_completed": "boolean",
+        "instructions_completed_at": "null | string",
+        "participant_display_name": "null | string",
+        "participant_has_completed_study": "boolean",
+        "privacy_url": "null | string",
+        "proxy": "ProxyFamilyResponse | null",
+        "require_consent": "boolean",
+        "require_diary_before_external_tasks": "boolean",
+        "save_browser_identification": "boolean",
+        "save_ux_events": "boolean",
+        "selected_language": "string",
+        "stage": "string",
+        "study_days_count": "integer",
+        "study_name": "string",
+        "study_name_short": "string",
+        "study_skipped_at": "null | string",
+        "study_submitted_at": "null | string",
+        "study_text_consent": "null | string",
+        "study_text_end_completed": "null | string",
+        "study_text_end_noconsent": "null | string",
+        "study_text_end_skipped": "null | string",
+        "study_text_instructions": "null | string",
+        "study_text_instructions_title": "null | string",
+        "study_text_intro": "null | string",
+        "study_text_proxy_handoff": "null | string",
+        "supported_languages": "array<string>",
+        "timelines": "array<TimelineConfigResponse>",
+        "unavailable_reason": "null | string"
+      },
+      "required": [
+        "activities_json_url",
+        "allow_unlisted_participants",
+        "data_collection_end",
+        "data_collection_start",
+        "day_labels",
+        "default_language",
+        "selected_language",
+        "study_days_count",
+        "study_name",
+        "study_name_short",
+        "supported_languages",
+        "timelines"
+      ]
+    },
+    "StudyMessageState": {
+      "properties": {
+        "is_active": "boolean",
+        "revision": "integer",
+        "text": "object"
+      },
+      "required": [
+        "is_active",
+        "revision",
+        "text"
+      ]
+    },
+    "StudyMessageUpdate": {
+      "properties": {
+        "is_active": "boolean",
+        "text": "object"
+      }
+    },
+    "StudyTextsPatchRequest": {
+      "properties": {
+        "revision": "string",
+        "values": "object"
+      },
+      "required": [
+        "revision",
+        "values"
+      ]
+    },
+    "TimelineConfigResponse": {
+      "properties": {
+        "description": "null | string",
+        "display_name": "string",
+        "min_coverage": "integer | null",
+        "mode": "string",
+        "name": "string"
+      },
+      "required": [
+        "display_name",
+        "mode",
+        "name"
+      ]
+    },
+    "UpdateActivityRequest": {
+      "properties": {
+        "activity_code": "integer | null",
+        "activity_name": "null | string",
+        "activity_path": "null | string",
+        "catalogue_version": "null | string",
+        "category": "null | string",
+        "color": "null | string",
+        "day_label_index": "integer | null",
+        "end_minutes": "integer | null",
+        "frequency_key": "null | string",
+        "original_selection": "null | string",
+        "parent_activity_code": "integer | null",
+        "start_minutes": "integer | null"
+      }
+    },
+    "UpdateConsentRequest": {
+      "properties": {
+        "consent_given": "boolean"
+      },
+      "required": [
+        "consent_given"
+      ]
+    },
+    "UpdateStudyCollectionWindowRequest": {
+      "properties": {
+        "data_collection_end": "null | string",
+        "data_collection_start": "null | string"
+      }
+    },
+    "UpdateStudyOwnersRequest": {
+      "properties": {
+        "owner_usernames": "array<string>"
+      },
+      "required": [
+        "owner_usernames"
+      ]
+    },
+    "UpdateStudyRuntimeSettingsRequest": {
+      "properties": {
+        "allow_skip_timeuse": "boolean | null",
+        "allow_template_copy": "boolean | null",
+        "hide_server_wide_links": "boolean | null",
+        "inactivity_timeout_minutes": "integer | null",
+        "min_duration_minutes": "integer | null",
+        "num_recent_activities_shown": "integer | null",
+        "require_consent": "boolean | null",
+        "time_step_minutes": "integer | null"
+      }
+    },
+    "UxEventBatchRequest": {
+      "properties": {
+        "app_version": "null | string",
+        "events": "array<object>",
+        "language": "null | string",
+        "load_id": "string"
+      },
+      "required": [
+        "events",
+        "load_id"
+      ]
+    },
+    "ValidationError": {
+      "properties": {
+        "loc": "array<integer | string>",
+        "msg": "string",
+        "type": "string"
+      },
+      "required": [
+        "loc",
+        "msg",
+        "type"
+      ]
+    }
+  }
+}

@@ -377,6 +377,10 @@ must set.
 * record changes in `CHANGES` file
 * bump version of backend in `backend/src/o_timeusediary_backend/__init__.py`
 * bump version of frontend in `frontend/src/js/domain/appInfo.js`
+* if the HTTP API changed, regenerate its contract snapshot and commit it with the
+  version bump (`TUD_UPDATE_OPENAPI_CONTRACT=1 uv run pytest tests/unit/test_openapi_contract.py`);
+  `tests/unit/test_version_consistency.py` fails until the snapshot reports the
+  new version, which is the reminder that the API diff was reviewed
 * create commit with the mentioned changes, with a commit message like 'Bump version to and log changes for v0.x.y'
 * manually run the GitHub Actions workflow `TUD Backend Integration Tests (DBMS Matrix, Manual)` and confirm postgres, mariadb, and mssql jobs pass
 * tag the commit with the new version_ `git tag v0.x.y <hash>`

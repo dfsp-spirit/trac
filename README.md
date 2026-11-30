@@ -38,6 +38,11 @@ The API reference is generated from the running backend, so it always describes
 the version you deployed. A release also carries a static `index.html` next to
 `openapi.json`, which is the offline copy of the same document.
 
+What is stable across releases — the public API surface, the versioning rules and
+the export columns — is written down in
+[docs/api-contracts.md](docs/api-contracts.md). Read it before building anything
+that depends on TRAC from the outside.
+
 
 ## Installation Instructions
 

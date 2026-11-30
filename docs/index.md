@@ -17,6 +17,7 @@ here and on GitHub.
 | **Design a study** — `studies_config.json`, activities, day labels, external tasks, proxy studies | [How to Create a Study](../README_CREATE_STUDY.md) |
 | **Extract collected data into another system** | [Backup and extraction API](backup-api.md) |
 | **Look up an HTTP endpoint** | the running backend at `<TUD_ROOTPATH>/docs`, or the `openapi.json` attached to a release |
+| **Rely on the API or an export from another system** | [API and format contracts](api-contracts.md) — what is stable, how formats are versioned, how a change is made |
 | **Contribute** — local stack, test suites, release process | [Developer documentation](../README_DEVELOPMENT.md) |
 
 ## Architecture notes
