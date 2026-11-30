@@ -1,7 +1,8 @@
 {
   "general": {
     "app_name": "KI Zeitverwendungstagebuch - 9-Jährige",
-    "language": "de"
+    "language": "de",
+    "schema_version": 3
   },
   "timeline": {
     "primary": {
@@ -16,7 +17,6 @@
             {
               "name": "Schlafen",
               "code": 1101,
-              "label": "schlafen",
               "color": "#A8D8EA",
               "childItems": []
             },
@@ -24,7 +24,6 @@
               "name": "Aktivitäten des täglichen Lebens",
               "examples": "Essen, Trinken, Körperpflege, Haushaltsroutinen, Haustiere, ...",
               "code": 1104,
-              "label": "aktivitäten des täglichen lebens",
               "color": "#87CEEB",
               "childItems": []
             },
@@ -32,7 +31,6 @@
               "name": "Ausruhen",
               "examples": "Mittagspause, Couchzeit, Entspannungsphasen, ...",
               "code": 1102,
-              "label": "ausruhen",
               "color": "#B0E0E6",
               "childItems": []
             }
@@ -44,43 +42,36 @@
             {
               "name": "Reisen",
               "code": 1110,
-              "label": "reisen",
               "color": "#98FB98",
               "childItems": [
                 {
                   "name": "Reisen: zu Fuß",
                   "code": 1111,
-                  "label": "reisen: zu fuß",
                   "color": "#98FB98"
                 },
                 {
                   "name": "Reisen: Fahrrad",
                   "code": 1112,
-                  "label": "reisen: fahrrad",
                   "color": "#90EE90"
                 },
                 {
                   "name": "Reisen: Laufen/Rennen",
                   "code": 1113,
-                  "label": "reisen: laufen/rennen",
                   "color": "#9ACD32"
                 },
                 {
                   "name": "Reisen: Auto, Taxi oder ähnliches",
                   "code": 1114,
-                  "label": "reisen: auto, taxi oder ähnliches",
                   "color": "#7CFC00"
                 },
                 {
                   "name": "Reisen: Öffentliche Verkehrsmittel",
                   "code": 1115,
-                  "label": "reisen: öffentliche verkehrsmittel",
                   "color": "#32CD32"
                 },
                 {
                   "name": "Reisen: Sonstiges",
                   "code": 1116,
-                  "label": "reisen: sonstiges",
                   "color": "#00FA9A"
                 }
               ]
@@ -94,32 +85,27 @@
               "name": "Bildung, Studium, Lernen",
               "examples": "Formale Bildung",
               "code": 1121,
-              "label": "formale bildung",
               "color": "#FFA07A",
               "childItems": [
                 {
                   "name": "Schule",
                   "code": 5124,
-                  "label": "schule",
                   "color": "#FFA07A"
                 },
                 {
                   "name": "Schulpause",
                   "code": 5125,
-                  "label": "schulpause",
                   "color": "#FFA07A"
                 },
                 {
                   "name": "Selbststudium / Außerschulische Aktivitäten",
                   "examples": "AGs, etc",
                   "code": 5126,
-                  "label": "selbststudium",
                   "color": "#FFA07A"
                 },
                 {
                   "name": "Hausaufgaben",
                   "code": 5127,
-                  "label": "hausaufgaben",
                   "color": "#FFA07A"
                 }
               ]
@@ -128,7 +114,6 @@
               "name": "Selbststudium / Persönliche Weiterbildung",
               "examples": "Freizeitkurse, Erlernen einer Fähigkeit oder Sprache, ...",
               "code": 1131,
-              "label": "freizeitkurse, studium",
               "color": "#FFDAB9",
               "childItems": []
             }
@@ -141,7 +126,6 @@
               "name": "Soziale Kontakte",
               "examples": "Treffen mit Familie, Freunden, Telefonat",
               "code": 1140,
-              "label": "soziale kontakte mit familie, freunden, telefonat",
               "color": "#DDA0DD",
               "childItems": []
             },
@@ -149,26 +133,22 @@
               "name": "Lesen",
               "examples": "Physisches Buch, Zeitschrift, Zeitung",
               "code": 1141,
-              "label": "lesen physisch",
               "color": "#DA70D6",
               "childItems": []
             },
             {
               "name": "Instrument spielen oder Singen",
               "code": 1142,
-              "label": "instrument spielen oder singen",
               "color": "#EE82EE"
             },
             {
               "name": "Religiöse / Spirituelle Praxis, Meditation",
               "code": 1143,
-              "label": "religiöse oder spirituelle praxis, meditation",
               "color": "#D8BFD8"
             },
             {
               "name": "Sport / Bewegung",
               "code": 1144,
-              "label": "sport, bewegung",
               "color": "#BA55D3",
               "childItems": [],
               "is_custom_input": true
@@ -176,14 +156,12 @@
             {
               "name": "Essen zubereiten",
               "code": 1146,
-              "label": "essen zubereiten",
               "color": "#8A2BE2",
               "childItems": []
             },
             {
               "name": "Spielen",
               "code": 5146,
-              "label": "spielen",
               "color": "#8A2BE2",
               "childItems": []
             },
@@ -191,7 +169,6 @@
               "name": "Andere Aktivitäten Zuhause",
               "examples": "Bitte angeben.",
               "code": 1147,
-              "label": "sonstiges",
               "color": "#9932CC",
               "childItems": [],
               "is_custom_input": true
@@ -205,7 +182,6 @@
               "name": "Soziale Kontakte",
               "examples": "Treffen mit Familie, Freunden",
               "code": 1160,
-              "label": "soziale kontakte außerhalb mit familie, freunden, telefonat",
               "color": "#DDA0DD",
               "childItems": []
             },
@@ -213,27 +189,23 @@
               "name": "Religiöse / Spirituelle Praxis, Meditation",
               "examples": "Kirche, Tempel, Moschee, Synagoge, Meditationszentrum, Friedhofsbesuch",
               "code": 1161,
-              "label": "religiöse oder spirituelle praxis, meditation",
               "color": "#D8BFD8"
             },
             {
               "name": "Spielen",
               "code": 5162,
-              "label": "Spielen",
               "color": "#EE82EE"
             },
             {
               "name": "Veranstaltungen / Unterhaltung",
               "examples": "Kino, Theater, Konzert, Sportveranstaltung",
               "code": 1163,
-              "label": "veranstaltungen oder unterhaltung außerhalb",
               "color": "#DA70D6"
             },
             {
               "name": "Hobby nicht-Sport",
               "examples": "Museumsbesuch, Musikstunde, Buchclub, Ehrenamt, etc. Bitte angeben.",
               "code": 1164,
-              "label": "hobby nicht-sport",
               "color": "#BA55D3",
               "childItems": [],
               "is_custom_input": true
@@ -241,26 +213,22 @@
             {
               "name": "Sport / Bewegung im Freien",
               "code": 1166,
-              "label": "sport im freien",
               "color": "#9370DB",
               "childItems": [
                 {
                   "name": "Spazierengehen",
                   "code": 1167,
-                  "label": "Spazierengehen",
                   "color": "#9370DB"
                 },
                 {
                   "name": "Laufen/Rennen",
                   "code": 1169,
-                  "label": "Laufen/Rennen",
                   "color": "#9370DB"
                 },
                 {
                   "name": "Andere Sportarten/Bewegung im Freien",
                   "examples": "Radfahren, Wandern, Mannschaftssport, etc",
                   "code": 1171,
-                  "label": "sport im freien sonstiges",
                   "color": "#9370DB",
                   "is_custom_input": true
                 }
@@ -270,7 +238,6 @@
               "name": "Sport / Bewegung in Innenräumen",
               "examples": "Fitnessstudio, Schwimmen, Fitnesskurse, Klettern in der Halle, etc",
               "code": 1172,
-              "label": "sport, bewegung in innenräumen",
               "color": "#8A2BE2",
               "childItems": [],
               "is_custom_input": true
@@ -278,7 +245,6 @@
             {
               "name": "Andere Aktivitäten außerhalb",
               "code": 1173,
-              "label": "sonstiges",
               "color": "#9932CC",
               "childItems": [],
               "is_custom_input": true
@@ -304,21 +270,18 @@
                   "name": "Scrollen / Inhalte konsumieren",
                   "code": 1211,
                   "examples": "TikTok, Instagram Reels, Youtube Shorts, Facebook Feed, Twitter Feed, etc",
-                  "label": "Scrollen / Inhalte konsumieren",
                   "color": "#FFD700"
                 },
                 {
                   "name": "Netzwerke aufbauen / Mit Beiträgen interagieren",
                   "examples": "Auf Facebook, Instagram, Twitter, LinkedIn, etc",
                   "code": 1212,
-                  "label": "Netzwerke aufbauen / Mit Beiträgen interagieren",
                   "color": "#FFD700"
                 },
                 {
                   "name": "Messenger / Chatten",
                   "code": 1213,
                   "examples": "Facebook Messenger, WhatsApp, Snapchat, etc",
-                  "label": "Messenger / Chatten",
                   "color": "#FFD700"
                 }
               ]
@@ -333,7 +296,6 @@
                   "name": "Konsole, allein",
                   "code": 1221,
                   "examples": "Playstation, Xbox, Nintendo Switch, etc. Bitte Spiel angeben.",
-                  "label": "Konsolenspiel, allein",
                   "color": "#FFA500",
                   "is_custom_input": true
                 },
@@ -341,7 +303,6 @@
                   "name": "Konsole, mit anderen",
                   "code": 1222,
                   "examples": "Playstation, Xbox, Nintendo Switch, etc. Bitte Spiel angeben.",
-                  "label": "Konsolenspiel, mit anderen",
                   "color": "#FFA500",
                   "is_custom_input": true
                 },
@@ -349,7 +310,6 @@
                   "name": "Computerspiel, allein",
                   "code": 1223,
                   "examples": "PC, Mac, etc. Bitte Spiel angeben.",
-                  "label": "Computerspiel, allein",
                   "color": "#FFA500",
                   "is_custom_input": true
                 },
@@ -357,7 +317,6 @@
                   "name": "Computerspiel, mit anderen",
                   "code": 1224,
                   "examples": "PC, Mac, etc. Bitte Spiel angeben.",
-                  "label": "Computerspiel, mit anderen",
                   "color": "#FFA500",
                   "is_custom_input": true
                 },
@@ -365,7 +324,6 @@
                   "name": "Mobiles Spielen, allein",
                   "code": 1225,
                   "examples": "Telefon, Tablet, etc. Bitte Spiel angeben.",
-                  "label": "Mobiles Spielen, allein",
                   "color": "#FFA500",
                   "is_custom_input": true
                 },
@@ -373,7 +331,6 @@
                   "name": "Mobiles Spielen, mit anderen",
                   "code": 1226,
                   "examples": "Telefon, Tablet, etc. Bitte Spiel angeben.",
-                  "label": "Mobiles Spielen, mit anderen",
                   "color": "#FFA500",
                   "is_custom_input": true
                 }
@@ -407,7 +364,6 @@
             },
             {
               "name": "Vergessen / Nicht angegeben",
-              "label": "nicht angegeben",
               "code": 1249,
               "color": "#C0C0C0",
               "childItems": []

@@ -1229,7 +1229,7 @@ activities share one definition instead of repeating it:
 
 ```json
 {
-  "general": { "language": "en", "schema_version": 2 },
+  "general": { "language": "en", "schema_version": 3 },
   "frequency_option_sets": {
     "less_than_weekly": [
       { "key": "bi-weekly", "label": "Every two weeks" },
@@ -1293,21 +1293,74 @@ Each activity item in a category can have these fields:
 |---|---|---|---|
 | `name` | string | **Yes** | Display name of the activity, e.g., `"Sleeping"`. |
 | `code` | integer | **Yes** | Unique numeric activity code. Must be unique across **all** timelines in the file. |
-| `label` | string | No | Short label shown on the timeline bar. Defaults to `name` if omitted. |
-| `short` | string | No | Abbreviated label for narrow viewports. |
-| `vshort` | string | No | Very short label (e.g., 3–4 characters). |
+| `search_terms` | `[string]` | No | Extra **search phrases**, never displayed. The activity search also matches them, so a participant can reach the row by the words they would actually type. Optional and empty by default. See [Search terms: what they are for](#search-terms-what-they-are-for). |
 | `color` | string | No | CSS color for the timeline bar, e.g., `"#A8D8EA"`. |
 | `examples` | string | No | Examples shown in the UI to help participants understand the activity, e.g., `"Eating, drinking, personal care"`. |
 | `is_custom_input` | boolean | No | If `true`, the participant can type a free-text custom description for this activity. Default: `false`. |
 | `custom_input_question` | string | No | Prompt shown as the label of the free-text field, e.g. `"What is your job?"`. Only allowed together with `is_custom_input: true`. When omitted, the client uses its localized generic question ("What did you do?"). Because each language has its own activities file, write the question in that language's file — no separate i18n map is needed. |
 | `frequency` | string | No | Name of an entry in the file's `frequency_option_sets`. The activity then offers those answers ("every two weeks", "monthly", …) as an optional field in the form, and the chosen key is stored with the entry. Omit it for activities that happen weekly. |
-| `childItems` | `[object]` | No | Array of child activities. When a parent activity is selected, the participant can optionally choose a more specific child activity. Child items use the same fields as parent activities (except they cannot have their own `childItems`). |
+| `childItems` | `[object]` | No | Array of child activities. When a parent activity is selected, the participant can optionally choose a more specific child activity. Child items use the same fields as parent activities (except they cannot have their own `childItems`). A child is titled by its `name`, and `search_terms` on a child make that child reachable on its own; `examples` on a child are not searched. |
 
 > **Note on activity codes**: Activity codes must be unique across all
 > timelines within a single activities file.  For multilingual studies, the
 > **same codes must appear in all language variants** — only the
-> human-readable fields (`name`, `label`, `examples`, etc.) should differ
+> human-readable fields (`name`, `search_terms`, `examples`, etc.) should differ
 > between languages.
+
+#### Search terms: what they are for
+
+`search_terms` is a list of extra phrases that the activity search matches. It is
+never displayed — the row keeps its `name` — so it exists to make a row findable
+by words the name cannot offer. Two situations make it worth setting:
+
+* **The phrase a person actually types.** The search is a plain substring match
+  on case- and accent-folded text, so punctuation in the name breaks it.
+  `"Walking: outdoors alone"` cannot be found by typing `walking outdoors`,
+  because the colon sits between the two words. The term
+  `"walking outdoors alone"` makes it findable.
+* **Words that are not in the name at all.** A participant looking for
+  `"Social Media"` types `tiktok` or `whatsapp`; somebody who forgot what they did
+  types `weiß nicht mehr` rather than `"Vergessen / Nicht angegeben"`.
+
+```json
+{
+  "name": "Social Media",
+  "code": 1210,
+  "search_terms": ["instagram", "tiktok", "whatsapp"]
+}
+```
+
+Guidance:
+
+* Write the terms in the language of that activities file. Each language has its
+  own file, and a German term in the English file is unreachable for the people
+  it is meant for.
+* Put in the words a participant would type, not a shortened copy of the name. A
+  term identical to the name is **rejected**: it matches exactly where the name
+  already matches, and it hides the entries that do work.
+* Two or three terms is usually enough; most activities need none. In the shipped
+  demonstration catalogues, two activities per file carry terms as worked
+  examples, so you can see the shape without inventing one.
+
+How the results are ordered: a row whose visible `name` matches always sorts
+above a row that matched only a search term, which in turn sorts above a row that
+matched only its `examples` or its category. So an alias can never push a row
+with an obvious title down the list.
+
+Two limits are worth knowing:
+
+* A term on a **child** activity makes that child findable, and the child is
+  offered as its own row (that is the row a participant reports). Terms on a child
+  do not make the parent match.
+* Terms never reach the stored diary, the data exports or the admin pages: a
+  diary entry records the activity `name` as it was when saved. Only a
+  configuration export carries them, because that is a copy of the activities file
+  itself.
+
+Upgrading an older file: schema version 3 renamed `label` (a single string) to
+`search_terms` (a list) and removed `short` and `vshort`, which no client ever
+rendered. A file that still carries one of those keys is refused with a message
+naming the replacement, rather than silently losing what was in it.
 
 ---
 
@@ -1323,7 +1376,6 @@ The most basic activity — a name, code, and color:
 {
   "name": "Sleeping",
   "code": 1101,
-  "label": "sleeping",
   "color": "#A8D8EA",
   "childItems": []
 }
@@ -1339,7 +1391,7 @@ description to specify details:
   "name": "Paid Work (please specify job)",
   "examples": "Including work from home",
   "code": 1120,
-  "label": "paid work (including at home)",
+  "search_terms": ["job", "office"],
   "color": "#FFB6C1",
   "is_custom_input": true,
   "custom_input_question": "What is your job?",
@@ -1361,19 +1413,18 @@ A parent activity that presents sub-options when selected:
 {
   "name": "Travelling",
   "code": 1110,
-  "label": "travelling",
   "color": "#98FB98",
   "childItems": [
     {
       "name": "Travelling: walking",
       "code": 1111,
-      "label": "travelling: walking",
+      "search_terms": ["on foot"],
       "color": "#98FB98"
     },
     {
       "name": "Travelling: cycle",
       "code": 1112,
-      "label": "travelling: cycle",
+      "search_terms": ["bicycle", "bike"],
       "color": "#90EE90"
     }
   ]
@@ -1389,7 +1440,6 @@ A child item that also allows free-text input:
   "name": "Console Gaming, alone (please specify game)",
   "code": 1221,
   "examples": "Playstation, Xbox, Nintendo Switch, etc",
-  "label": "Console Gaming, alone",
   "color": "#FFA500",
   "is_custom_input": true,
   "custom_input_question": "Which game?"
@@ -1410,7 +1460,6 @@ it:
 {
   "name": "Leisure / hobby (please specify)",
   "code": 1144,
-  "label": "hobby at home",
   "color": "#DDA0DD",
   "is_custom_input": true,
   "frequency": "less_than_weekly"
@@ -1453,14 +1502,12 @@ starting template for your own study.
             {
               "name": "Sleeping",
               "code": 100,
-              "label": "sleeping",
               "color": "#A8D8EA",
               "childItems": []
             },
             {
               "name": "Personal Care (please specify)",
               "code": 101,
-              "label": "personal care",
               "color": "#87CEEB",
               "is_custom_input": true,
               "childItems": []
@@ -1473,25 +1520,21 @@ starting template for your own study.
             {
               "name": "Travelling",
               "code": 200,
-              "label": "travelling",
               "color": "#98FB98",
               "childItems": [
                 {
                   "name": "Travelling: walking",
                   "code": 201,
-                  "label": "walking",
                   "color": "#98FB98"
                 },
                 {
                   "name": "Travelling: by car",
                   "code": 202,
-                  "label": "by car",
                   "color": "#90EE90"
                 },
                 {
                   "name": "Travelling: other (please specify)",
                   "code": 203,
-                  "label": "travelling: other",
                   "color": "#7CFC00",
                   "is_custom_input": true
                 }
@@ -1505,7 +1548,6 @@ starting template for your own study.
             {
               "name": "Paid Work (please specify job)",
               "code": 300,
-              "label": "paid work",
               "color": "#FFB6C1",
               "is_custom_input": true,
               "childItems": []
@@ -1513,19 +1555,16 @@ starting template for your own study.
             {
               "name": "Studying",
               "code": 301,
-              "label": "studying",
               "color": "#FFA07A",
               "childItems": [
                 {
                   "name": "Attending lectures",
                   "code": 302,
-                  "label": "lectures",
                   "color": "#FFA07A"
                 },
                 {
                   "name": "Self-study",
                   "code": 303,
-                  "label": "self-study",
                   "color": "#FFDAB9"
                 }
               ]
@@ -1538,7 +1577,6 @@ starting template for your own study.
             {
               "name": "Other Activity (please specify)",
               "code": 999,
-              "label": "other",
               "color": "#C0C0C0",
               "is_custom_input": true,
               "childItems": []
@@ -1546,7 +1584,6 @@ starting template for your own study.
             {
               "name": "Forgot / Unspecified",
               "code": 998,
-              "label": "unspecified",
               "color": "#C0C0C0",
               "childItems": []
             }

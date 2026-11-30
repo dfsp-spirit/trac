@@ -2,7 +2,7 @@
   "general": {
     "app_name": "KI Tidsdagbok - Vuxna",
     "language": "sv",
-    "schema_version": 2
+    "schema_version": 3
   },
   "frequency_option_sets": {
     "less_than_weekly": [
@@ -29,7 +29,6 @@
             {
               "name": "Sova",
               "code": 1101,
-              "label": "sleeping",
               "color": "#A8D8EA",
               "childItems": []
             },
@@ -37,7 +36,6 @@
               "name": "Vardagssysslor",
               "examples": "Äta, dricka, personlig hygien, hushållssysslor, ta hand om barn, husdjur, ...",
               "code": 1104,
-              "label": "activities of daily living",
               "color": "#87CEEB",
               "childItems": []
             },
@@ -45,7 +43,6 @@
               "name": "Vila",
               "examples": "Lunchrast, softa, ledig tid, ...",
               "code": 1102,
-              "label": "resting",
               "color": "#B0E0E6",
               "childItems": []
             }
@@ -57,43 +54,36 @@
             {
               "name": "Resa",
               "code": 1110,
-              "label": "travelling",
               "color": "#98FB98",
               "childItems": [
                 {
                   "name": "Resa: till fots",
                   "code": 1111,
-                  "label": "travelling: walking",
                   "color": "#98FB98"
                 },
                 {
                   "name": "Resa: cykel",
                   "code": 1112,
-                  "label": "travelling: cycle",
                   "color": "#90EE90"
                 },
                 {
                   "name": "Resa: springa",
                   "code": 1113,
-                  "label": "travelling: running",
                   "color": "#9ACD32"
                 },
                 {
                   "name": "Resa: bil, motorcykel, moped, elsparkcykel, taxi eller liknande",
                   "code": 1114,
-                  "label": "travelling: car, motorbike, moped",
                   "color": "#7CFC00"
                 },
                 {
                   "name": "Resa: kollektivtrafik",
                   "code": 1115,
-                  "label": "travelling: public transport",
                   "color": "#32CD32"
                 },
                 {
                   "name": "Resa: annat",
                   "code": 1116,
-                  "label": "travelling: other",
                   "color": "#00FA9A"
                 }
               ]
@@ -107,7 +97,6 @@
               "name": "Betalt Arbete",
               "examples": "Inklusive arbete hemifrån. Ange gärna yrke.",
               "code": 1120,
-              "label": "paid work (including at home)",
               "color": "#FFB6C1",
               "childItems": [],
               "is_custom_input": true
@@ -116,49 +105,41 @@
               "name": "Utbildning, Studerande, Lärande",
               "examples": "Formell utbildning",
               "code": 1121,
-              "label": "formal education",
               "color": "#FFA07A",
               "childItems": [
                 {
                   "name": "Gymnasium / Gymnasieskola",
                   "code": 1124,
-                  "label": "upper secondary school/high school",
                   "color": "#FFA07A"
                 },
                 {
                   "name": "Lärlingsutbildning på gymnasienivå",
                   "code": 1125,
-                  "label": "apprenticeship at upper secondary level",
                   "color": "#FFA07A"
                 },
                 {
                   "name": "Yrkeshögskola",
                   "code": 1126,
-                  "label": "higher vocational education",
                   "color": "#FFA07A"
                 },
                 {
                   "name": "Högskola",
                   "code": 1127,
-                  "label": "university college",
                   "color": "#FFA07A"
                 },
                 {
                   "name": "Universitet Kandidat",
                   "code": 1128,
-                  "label": "university bachelor",
                   "color": "#FFA07A"
                 },
                 {
                   "name": "Universitet Master",
                   "code": 1129,
-                  "label": "university master",
                   "color": "#FFA07A"
                 },
                 {
                   "name": "Universitet Doktorand",
                   "code": 1130,
-                  "label": "university phd",
                   "color": "#FFA07A"
                 }
               ]
@@ -167,7 +148,6 @@
               "name": "Självstudier / Personlig utveckling",
               "examples": "Rekreationskurser, lära sig en färdighet eller språk, ...",
               "code": 1131,
-              "label": "recreational courses, study",
               "color": "#FFDAB9",
               "childItems": []
             }
@@ -180,7 +160,6 @@
               "name": "Socialt umgänge",
               "examples": "Träffa familj, vänner, telefonera",
               "code": 1140,
-              "label": "socialising with family, friends, phone call",
               "color": "#DDA0DD",
               "childItems": []
             },
@@ -188,26 +167,22 @@
               "name": "Läsa",
               "examples": "Fysisk bok, tidning, tidskrift",
               "code": 1141,
-              "label": "reading physical",
               "color": "#DA70D6",
               "childItems": []
             },
             {
               "name": "Spela instrument / Sjunga",
               "code": 1142,
-              "label": "playing instrument or singing",
               "color": "#EE82EE"
             },
             {
               "name": "Religiös / Andlig utövning, Meditation",
               "code": 1143,
-              "label": "religious or spiritual practice, meditation",
               "color": "#D8BFD8"
             },
             {
               "name": "Sport / Motion",
               "code": 1144,
-              "label": "sports, exercise",
               "color": "#BA55D3",
               "childItems": [],
               "is_custom_input": true
@@ -215,7 +190,6 @@
             {
               "name": "Matlagning",
               "code": 1146,
-              "label": "cooking",
               "color": "#8A2BE2",
               "childItems": []
             },
@@ -223,7 +197,6 @@
               "name": "Andra hemmaaktiviteter",
               "examples": "Ange gärna.",
               "code": 1147,
-              "label": "other",
               "color": "#9932CC",
               "childItems": [],
               "is_custom_input": true
@@ -237,7 +210,6 @@
               "name": "Socialt umgänge",
               "examples": "träffa familj, vänner",
               "code": 1160,
-              "label": "Socialising out of home with family, friends, phone call",
               "color": "#DDA0DD",
               "childItems": []
             },
@@ -245,20 +217,17 @@
               "name": "Religiös / Andlig utövning, Meditation",
               "examples": "Kyrka, tempel, moské, synagoga, meditationscenter, besöka kyrkogård",
               "code": 1161,
-              "label": "Religious or spiritual practice, meditation",
               "color": "#D8BFD8"
             },
             {
               "name": "Shopping / Ärenden",
               "code": 1162,
-              "label": "Shopping or running errands",
               "color": "#EE82EE"
             },
             {
               "name": "Evenemang / Nöjen",
               "examples": "Bio, teater, konsert, sportevenemang",
               "code": 1163,
-              "label": "events or entertainment outside",
               "color": "#DA70D6",
               "frequency": "less_than_weekly"
             },
@@ -266,7 +235,6 @@
               "name": "Hobby ej sport",
               "examples": "Besöka museum, musiklektion, bokcirkel, ideellt arbete, etc. Ange gärna.",
               "code": 1164,
-              "label": "hobby non-sports",
               "color": "#BA55D3",
               "childItems": [],
               "is_custom_input": true,
@@ -275,39 +243,33 @@
             {
               "name": "Sport / Motion utomhus",
               "code": 1166,
-              "label": "sports outdoors",
               "color": "#9370DB",
               "childItems": [
                 {
                   "name": "Promenera ensam",
                   "code": 1167,
-                  "label": "Walking",
                   "color": "#9370DB",
                   "frequency": "less_than_weekly"
                 },
                 {
                   "name": "Promenera med någon annan",
                   "code": 1168,
-                  "label": "Walking",
                   "color": "#9370DB"
                 },
                 {
                   "name": "Springa ensam",
                   "code": 1169,
-                  "label": "Running",
                   "color": "#9370DB"
                 },
                 {
                   "name": "Springa med någon annan",
                   "code": 1170,
-                  "label": "Running",
                   "color": "#9370DB"
                 },
                 {
                   "name": "Annan sport/motion utomhus",
                   "examples": "Cykling, vandring, lagsport, etc",
                   "code": 1171,
-                  "label": "sports outdoors other",
                   "color": "#9370DB",
                   "is_custom_input": true,
                   "frequency": "less_than_weekly"
@@ -318,7 +280,6 @@
               "name": "Sport / Motion inomhus",
               "examples": "Gym, simning, träningspass, inomhusklättring, etc",
               "code": 1172,
-              "label": "sports, exercise indoors",
               "color": "#8A2BE2",
               "childItems": [],
               "is_custom_input": true
@@ -326,7 +287,6 @@
             {
               "name": "Andra aktiviteter utanför hemmet",
               "code": 1173,
-              "label": "other",
               "color": "#9932CC",
               "childItems": [],
               "is_custom_input": true
@@ -352,23 +312,25 @@
                   "name": "Scrolla / Konsumera innehåll",
                   "code": 1211,
                   "examples": "TikTok, Instagram Reels, Youtube Shorts, Facebook-flöde, Twitter-flöde, etc",
-                  "label": "Scrolling / Content Consumption",
                   "color": "#FFD700"
                 },
                 {
                   "name": "Nätverka / Interagera med inlägg",
                   "examples": "På Facebook, Instagram, Twitter, LinkedIn, etc",
                   "code": 1212,
-                  "label": "Building networks / Engaging with posts",
                   "color": "#FFD700"
                 },
                 {
                   "name": "Messenger / Chatt",
                   "code": 1213,
                   "examples": "Facebook Messenger, WhatsApp, Snapchat, etc",
-                  "label": "Messenger / Chatting",
                   "color": "#FFD700"
                 }
+              ],
+              "search_terms": [
+                "instagram",
+                "tiktok",
+                "whatsapp"
               ]
             },
             {
@@ -381,7 +343,6 @@
                   "name": "Konsol, ensam",
                   "code": 1221,
                   "examples": "Playstation, Xbox, Nintendo Switch, etc. Ange gärna spel.",
-                  "label": "Console Gaming, alone",
                   "color": "#FFA500",
                   "is_custom_input": true
                 },
@@ -389,7 +350,6 @@
                   "name": "Konsol, med andra",
                   "code": 1222,
                   "examples": "Playstation, Xbox, Nintendo Switch, etc. Ange gärna spel.",
-                  "label": "Console Gaming, with others",
                   "color": "#FFA500",
                   "is_custom_input": true
                 },
@@ -397,7 +357,6 @@
                   "name": "Datorspel, ensam",
                   "code": 1223,
                   "examples": "PC, Mac, etc. Ange gärna spel.",
-                  "label": "Computer Gaming, alone",
                   "color": "#FFA500",
                   "is_custom_input": true
                 },
@@ -405,7 +364,6 @@
                   "name": "Datorspel, med andra",
                   "code": 1224,
                   "examples": "PC, Mac, etc. Ange gärna spel.",
-                  "label": "Computer Gaming, with others",
                   "color": "#FFA500",
                   "is_custom_input": true
                 },
@@ -413,7 +371,6 @@
                   "name": "Mobilspel, ensam",
                   "code": 1225,
                   "examples": "Telefon, surfplatta, etc. Ange gärna spel.",
-                  "label": "Mobile Gaming, alone",
                   "color": "#FFA500",
                   "is_custom_input": true
                 },
@@ -421,7 +378,6 @@
                   "name": "Mobilspel, med andra",
                   "code": 1226,
                   "examples": "Telefon, surfplatta, etc. Ange gärna spel.",
-                  "label": "Mobile Gaming, with others",
                   "color": "#FFA500",
                   "is_custom_input": true
                 }
@@ -461,10 +417,13 @@
             },
             {
               "name": "Glömt / Ospecificerat",
-              "label": "unspecified",
               "code": 1249,
               "color": "#C0C0C0",
-              "childItems": []
+              "childItems": [],
+              "search_terms": [
+                "minns inte",
+                "inget svar"
+              ]
             }
           ]
         }

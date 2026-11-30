@@ -66,10 +66,17 @@ test('the catalogue is flattened with children, options and timeline limits', ()
 
   const travelling = entries.find((entry) => entry.code === 102);
   assert.deepEqual(travelling.children, [
-    { code: 1021, name: 'Travelling: cycle', customInput: false, customInputQuestion: null },
+    {
+      code: 1021,
+      name: 'Travelling: cycle',
+      searchTerms: [],
+      customInput: false,
+      customInputQuestion: null,
+    },
     {
       code: 1022,
       name: 'Travelling: indoor sport',
+      searchTerms: [],
       customInput: true,
       customInputQuestion: 'Which sport?',
     },
@@ -100,12 +107,191 @@ test('search matches names, examples and categories, ignoring case and accents',
   assert.deepEqual(filterEntries(entries, 'ausser').map((entry) => entry.code), [101]);
 });
 
+test('a search term makes a phrase findable that the name cannot spell', () => {
+  // Search is a substring match on folded text, so punctuation in the name
+  // breaks the phrase a participant types: "walking outdoors" is not inside
+  // "Walking: outdoors alone". A search term is the phrase without the colon.
+  const catalogue = {
+    timeline: {
+      primary: {
+        categories: [
+          {
+            name: 'General',
+            activities: [
+              {
+                code: 300,
+                name: 'Walking: outdoors alone',
+                search_terms: ['walking outdoors alone'],
+              },
+              { code: 301, name: 'Socialising', search_terms: ['friends, phone call'] },
+              { code: 302, name: 'Unrelated' },
+            ],
+          },
+        ],
+      },
+    },
+  };
+  const { entries } = flattenCatalogue(catalogue);
+
+  assert.deepEqual(filterEntries(entries, 'walking outdoors').map((e) => e.code), [300]);
+  assert.deepEqual(filterEntries(entries, 'phone call').map((e) => e.code), [301]);
+
+  // A term is matched, never rendered: the row is still titled with the name,
+  // and the terms survive only as folded search data.
+  const walking = entries.find((entry) => entry.code === 300);
+  assert.equal(walking.name, 'Walking: outdoors alone');
+  assert.deepEqual(walking.searchTerms, ['walking outdoors alone']);
+  assert.equal('label' in walking, false);
+  assert.equal('haystack' in walking, false);
+});
+
+test('a search term on a sub-activity makes the sub-activity findable', () => {
+  // The child is the row the participant reports, so it has to be reachable on
+  // its own: typing the word a person would actually use must offer the child
+  // row directly, not the parent.
+  const catalogue = {
+    timeline: {
+      primary: {
+        categories: [
+          {
+            name: 'General',
+            activities: [
+              {
+                code: 400,
+                name: 'Travelling',
+                childItems: [
+                  { code: 4001, name: 'Travelling: cycle', search_terms: ['bicycle'] },
+                  { code: 4002, name: 'Travelling: car' },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    },
+  };
+  const { entries } = flattenCatalogue(catalogue);
+  const hits = searchHits(entries, 'bicycle');
+
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].child.code, 4001);
+  assert.equal(hits[0].source, 'term');
+  // The parent row is not offered as well: the child is the answer.
+  assert.deepEqual(filterEntries(entries, 'cycle').map((e) => e.code), [400]);
+});
+
+test('a visible name match outranks an alias of another activity', () => {
+  // The reported problem: with one concatenated haystack, "essen" put an
+  // activity that only matched an alias above one whose name contains the
+  // word. The match source now sorts first.
+  const catalogue = {
+    timeline: {
+      primary: {
+        categories: [
+          {
+            name: 'General',
+            activities: [
+              {
+                code: 500,
+                name: 'Activities of daily living',
+                search_terms: ['eating'],
+              },
+              { code: 501, name: 'Eating out' },
+            ],
+          },
+        ],
+      },
+    },
+  };
+  const { entries } = flattenCatalogue(catalogue);
+  const hits = searchHits(entries, 'eating');
+
+  assert.deepEqual(
+    hits.map((hit) => hit.entry.code),
+    [501, 500]
+  );
+  assert.deepEqual(
+    hits.map((hit) => hit.source),
+    ['name', 'term']
+  );
+});
+
+test('an example or a category match ranks below every term match', () => {
+  const catalogue = {
+    timeline: {
+      primary: {
+        categories: [
+          {
+            name: 'Housework',
+            activities: [
+              { code: 600, name: 'Cleaning', examples: 'vacuuming, tidying' },
+              { code: 601, name: 'Cooking', search_terms: ['kitchen'] },
+            ],
+          },
+        ],
+      },
+    },
+  };
+  const { entries } = flattenCatalogue(catalogue);
+  const hits = searchHits(entries, 'housework');
+
+  assert.deepEqual(
+    hits.map((hit) => [hit.entry.code, hit.source]),
+    [[600, 'category'], [601, 'category']]
+  );
+  const exampleHits = searchHits(entries, 'vacuuming');
+  assert.deepEqual(
+    exampleHits.map((hit) => [hit.entry.code, hit.source]),
+    [[600, 'examples']]
+  );
+});
+
+test('punctuation in a name still counts as a word start', () => {
+  // "Soziale Kontakte (Telefon, Zoom)" matched "telefon" only as an inner match
+  // while a term written with spaces ranked as a word start, which is how alias
+  // rows climbed above name rows.
+  const catalogue = {
+    timeline: {
+      primary: {
+        categories: [
+          {
+            name: 'General',
+            activities: [
+              { code: 700, name: 'Social contact (telephone, video call)' },
+              { code: 701, name: 'Other', search_terms: ['telephone calls'] },
+            ],
+          },
+        ],
+      },
+    },
+  };
+  const { entries } = flattenCatalogue(catalogue);
+  const hits = searchHits(entries, 'telephone');
+
+  assert.deepEqual(
+    hits.map((hit) => [hit.entry.code, hit.rank]),
+    [[700, 0], [701, 0]]
+  );
+});
+
 test('word-start matches rank before inner matches', () => {
-  const list = [
-    { code: 1, name: 'Haircut', category: 'A', color: null, examples: null, isCustomInput: false, children: [], frequencyOptions: [], haystack: 'haircut a' },
-    { code: 2, name: 'Wash hair', category: 'A', color: null, examples: null, isCustomInput: false, children: [], frequencyOptions: [], haystack: 'wash hair a' },
-  ];
-  assert.deepEqual(filterEntries(list, 'hair').map((entry) => entry.code), [1, 2]);
+  const catalogue = {
+    timeline: {
+      primary: {
+        categories: [
+          {
+            name: 'A',
+            activities: [
+              { code: 1, name: 'Haircut' },
+              { code: 2, name: 'Wash hair' },
+            ],
+          },
+        ],
+      },
+    },
+  };
+  const { entries } = flattenCatalogue(catalogue);
+  assert.deepEqual(filterEntries(entries, 'hair').map((entry) => entry.code), [1, 2]);
 });
 
 test('an empty query keeps catalogue order and grouping drops empty groups', () => {
@@ -187,6 +373,7 @@ test('a sub-activity stays the row the participant picked', () => {
   assert.deepEqual(recent.child, {
     code: 1021,
     name: 'Travelling: cycle',
+    searchTerms: [],
     customInput: false,
     customInputQuestion: null,
   });

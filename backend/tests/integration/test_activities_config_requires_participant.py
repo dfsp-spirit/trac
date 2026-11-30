@@ -47,3 +47,43 @@ async def test_activities_config_requires_participant_for_restricted_study():
         assert (
             resp_with_pid.status_code == 200
         ), f"Expected 200 when requesting activities-config with valid participant_id, got {resp_with_pid.status_code}: {resp_with_pid.text}"
+
+
+@pytest.mark.asyncio
+async def test_the_served_catalogue_carries_search_terms_per_language():
+    """The demo study shows what a search term is for, in each language.
+
+    Checking it through the API rather than the file proves the field survives
+    import, storage and serialization; a term the client never receives is not a
+    term. The 'default' study is the multilingual demo, so each language has to
+    carry its own words - an English term in the German file would be
+    unreachable for the participants it is meant for.
+    """
+    expected = {
+        "de": (1249, ["weiß nicht mehr", "keine angabe"]),
+        "en": (1249, ["do not remember", "no answer"]),
+        "sv": (1249, ["minns inte", "inget svar"]),
+    }
+
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        for language, (code, terms) in expected.items():
+            response = await client.get(
+                f"{BASE_URL}/api/studies/default/activities-config",
+                params={"lang": language},
+            )
+            assert response.status_code == 200, response.text
+            catalogue = response.json()
+
+            activities = [
+                activity
+                for timeline in catalogue["timeline"].values()
+                for category in timeline["categories"]
+                for activity in category["activities"]
+            ]
+            by_code = {activity["code"]: activity for activity in activities}
+            assert code in by_code, f"default/{language} has no activity {code}"
+            assert by_code[code]["search_terms"] == terms, f"default/{language}"
+
+            # The field is a list of hidden phrases, never a rendered title: the
+            # row keeps the name the participant sees.
+            assert by_code[code]["name"] != by_code[code]["search_terms"][0]

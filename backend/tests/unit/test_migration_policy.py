@@ -25,7 +25,14 @@ VERSIONS_DIR = Path(__file__).resolve().parents[2] / "alembic" / "versions"
 #: The revision 1.0 ships with. Everything up to and including it may still
 #: contain the destructive steps that shaped the pre-release schema; everything
 #: after it must be additive.
-BASELINE_REVISION = "0026_add_proxy_handoff_settings"
+#:
+#: Moving this line is the one edit that needs a reason, because it silently
+#: grandfathers every destructive step in between. It moved once, from 0026 to
+#: 0028, while TRAC was still unreleased: 0028 drops three columns that no code
+#: ever read, which is exactly the kind of cleanup that becomes impossible once
+#: a deployment holds data. Nothing is deployed before 1.0, so the schema that
+#: 1.0 ships with is the one at 0028.
+BASELINE_REVISION = "0028_drop_activity_short_labels"
 
 #: `upgrade()` operations that destroy or move existing data.
 DESTRUCTIVE_OPS = {"drop_column", "drop_table", "rename_table", "rename_column"}

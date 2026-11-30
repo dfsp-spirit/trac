@@ -34,7 +34,7 @@ def _minimal_activities_payload(codes):
                             {
                                 "name": f"Activity {code}",
                                 "code": code,
-                                "label": f"activity-{code}",
+                                "search_terms": [f"alias-{code}"],
                                 "color": "#000000",
                                 "childItems": [],
                             }

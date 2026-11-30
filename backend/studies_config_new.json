@@ -1756,13 +1756,13 @@
                     {
                       "name": "Schlafen",
                       "code": 1101,
-                      "label": "schlafen",
+                      "search_terms": ["schlafen gehen", "nachtruhe"],
                       "childItems": []
                     },
                     {
                       "name": "Arbeiten",
                       "code": 1102,
-                      "label": "arbeiten",
+                      "search_terms": ["job", "beruf", "büro"],
                       "childItems": []
                     }
                   ]

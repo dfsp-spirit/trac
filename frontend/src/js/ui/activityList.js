@@ -141,6 +141,8 @@ export function renderActivityList(host, { entries, recents = [], query, t, onCh
       recents.map((recent) => ({
         entry: recent.entry,
         child: recent.child,
+        // A recent row is not a search result: it is offered because it was used.
+        source: /** @type {import('./activitySearch.js').MatchSource} */ ('name'),
         rank: 0,
         position: 0,
         label: recent.label ?? undefined,

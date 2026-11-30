@@ -1,7 +1,8 @@
 {
   "general": {
     "app_name": "O-ELIDDI MPIAE",
-    "language": "en"
+    "language": "en",
+    "schema_version": 3
   },
   "timeline": {
     "primary": {
@@ -16,7 +17,6 @@
             {
               "name": "Sleeping",
               "code": 1101,
-              "label": "sleeping",
               "color": "#A8D8EA",
               "childItems": []
             },
@@ -24,7 +24,6 @@
               "name": "Activities of Daily Living",
               "examples": "Eating, drinking, personal care, household routines, caring for children, pets, ...",
               "code": 1104,
-              "label": "activities of daily living",
               "color": "#87CEEB",
               "childItems": []
             },
@@ -32,7 +31,6 @@
               "name": "Resting",
               "examples": "Lunch break, couch time, downtime, ...",
               "code": 1102,
-              "label": "resting",
               "color": "#B0E0E6",
               "childItems": []
             }
@@ -44,43 +42,36 @@
             {
               "name": "Travelling",
               "code": 1110,
-              "label": "travelling",
               "color": "#98FB98",
               "childItems": [
                 {
                   "name": "Travelling: walking",
                   "code": 1111,
-                  "label": "travelling: walking",
                   "color": "#98FB98"
                 },
                 {
                   "name": "Travelling: cycle",
                   "code": 1112,
-                  "label": "travelling: cycle",
                   "color": "#90EE90"
                 },
                 {
                   "name": "Travelling: running",
                   "code": 1113,
-                  "label": "travelling: running",
                   "color": "#9ACD32"
                 },
                 {
                   "name": "Travelling: car, motorbike, moped, E-scooter, taxi or similar",
                   "code": 1114,
-                  "label": "travelling: motorbike, moped",
                   "color": "#7CFC00"
                 },
                 {
                   "name": "Travelling: public transport",
                   "code": 1115,
-                  "label": "travelling: public transport",
                   "color": "#32CD32"
                 },
                 {
                   "name": "Travelling: other",
                   "code": 1116,
-                  "label": "travelling: other",
                   "color": "#00FA9A"
                 }
               ]
@@ -94,7 +85,6 @@
               "name": "Paid Work (please specify job)",
               "examples": "Including work from home",
               "code": 1120,
-              "label": "paid work (including at home)",
               "color": "#FFB6C1",
               "childItems": [],
               "is_custom_input": true
@@ -103,49 +93,41 @@
               "name": "Education, Studying, Learning",
               "examples": "Formal education",
               "code": 1121,
-              "label": "formal education",
               "color": "#FFA07A",
               "childItems": [
                 {
                   "name": "Upper Secondary School/High School",
                   "code": 1124,
-                  "label": "upper secondary school/high school",
                   "color": "#FFA07A"
                 },
                 {
                   "name": "Apprenticeship at Upper Secondary Level",
                   "code": 1125,
-                  "label": "apprenticeship at upper secondary level",
                   "color": "#FFA07A"
                 },
                 {
                   "name": "Higher Vocational Education",
                   "code": 1126,
-                  "label": "higher vocational education",
                   "color": "#FFA07A"
                 },
                 {
                   "name": "University College",
                   "code": 1127,
-                  "label": "university college",
                   "color": "#FFA07A"
                 },
                 {
                   "name": "University Bachelor",
                   "code": 1128,
-                  "label": "university bachelor",
                   "color": "#FFA07A"
                 },
                 {
                   "name": "University Master",
                   "code": 1129,
-                  "label": "university master",
                   "color": "#FFA07A"
                 },
                 {
                   "name": "University PhD",
                   "code": 1130,
-                  "label": "university phd",
                   "color": "#FFA07A"
                 }
               ]
@@ -154,7 +136,6 @@
               "name": "Self-study / Personal Development",
               "examples": "Recreational courses, learning a skill or language, ...",
               "code": 1131,
-              "label": "recreational courses, study",
               "color": "#FFDAB9",
               "childItems": []
             }
@@ -167,33 +148,28 @@
               "name": "Socialising",
               "examples": "Meeting family, friends, phone call",
               "code": 1140,
-              "label": "socialising with family, friends, phone call",
               "color": "#DDA0DD",
               "childItems": []
             },
             {
               "name": "Reading (Physical book, magazine, newspaper)",
               "code": 1141,
-              "label": "reading physical",
               "color": "#DA70D6",
               "childItems": []
             },
             {
               "name": "Playing instrument or singing",
               "code": 1142,
-              "label": "playing instrument or singing",
               "color": "#EE82EE"
             },
             {
               "name": "Religious / Spiritual Practice, Meditation",
               "code": 1143,
-              "label": "religious or spiritual practice, meditation",
               "color": "#D8BFD8"
             },
             {
               "name": "Sports / Exercise",
               "code": 1144,
-              "label": "sports, exercise",
               "color": "#BA55D3",
               "childItems": [],
               "is_custom_input": true
@@ -201,14 +177,12 @@
             {
               "name": "Cooking",
               "code": 1146,
-              "label": "cooking",
               "color": "#8A2BE2",
               "childItems": []
             },
             {
               "name": "Other home activities (please specify)",
               "code": 1147,
-              "label": "other",
               "color": "#9932CC",
               "childItems": [],
               "is_custom_input": true
@@ -222,7 +196,6 @@
               "name": "Socialising",
               "examples": "meeting family, friends",
               "code": 1160,
-              "label": "Socialising out of home with family, friends, phone call",
               "color": "#DDA0DD",
               "childItems": []
             },
@@ -230,27 +203,23 @@
               "name": "Religious / Spiritual Practice, Meditation",
               "examples": "Church, temple, mosque, synagogue, meditation center, visit cemetery",
               "code": 1161,
-              "label": "Religious or spiritual practice, meditation",
               "color": "#D8BFD8"
             },
             {
               "name": "Shopping / Errands",
               "code": 1162,
-              "label": "Shopping or running errands",
               "color": "#EE82EE"
             },
             {
               "name": "Events / Entertainment",
               "examples": "Cinema, theatre, concert, sports event",
               "code": 1163,
-              "label": "events or entertainment outside",
               "color": "#DA70D6"
             },
             {
               "name": "Hobby non-sports (Please specify)",
               "examples": "Visiting a museum, music lesson, book club, voluntary work, etc",
               "code": 1164,
-              "label": "hobby non-sports",
               "color": "#BA55D3",
               "childItems": [],
               "is_custom_input": true
@@ -258,38 +227,32 @@
             {
               "name": "Sports / Exercise outdoors",
               "code": 1166,
-              "label": "sports outdoors",
               "color": "#9370DB",
               "childItems": [
                 {
                   "name": "Walking alone",
                   "code": 1167,
-                  "label": "Walking",
                   "color": "#9370DB"
                 },
                 {
                   "name": "Walking with someone else",
                   "code": 1168,
-                  "label": "Walking",
                   "color": "#9370DB"
                 },
                 {
                   "name": "Running alone",
                   "code": 1169,
-                  "label": "Running",
                   "color": "#9370DB"
                 },
                 {
                   "name": "Running with someone else",
                   "code": 1170,
-                  "label": "Running",
                   "color": "#9370DB"
                 },
                 {
                   "name": "Other outdoor sports/exercise",
                   "examples": "Cycling, hiking, team sports, etc",
                   "code": 1171,
-                  "label": "sports outdoors other",
                   "color": "#9370DB",
                   "is_custom_input": true
                 }
@@ -299,7 +262,6 @@
               "name": "Sports / Exercise indoors",
               "examples": "Gym, swimming, fitness classes, indoor climbing, etc",
               "code": 1172,
-              "label": "sports, exercise indoors",
               "color": "#8A2BE2",
               "childItems": [],
               "is_custom_input": true
@@ -307,7 +269,6 @@
             {
               "name": "Other out of home activities",
               "code": 1173,
-              "label": "other",
               "color": "#9932CC",
               "childItems": [],
               "is_custom_input": true
@@ -333,21 +294,18 @@
                   "name": "Scrolling / Content Consumption",
                   "code": 1211,
                   "examples": "TikTok, Instagram Reels, Youtube Shorts, Facebook feed, Twitter feed, etc",
-                  "label": "Scrolling / Content Consumption",
                   "color": "#FFD700"
                 },
                 {
                   "name": "Building networks / Engaging with posts",
                   "examples": "On Facebook, Instagram, Twitter, LinkedIn, etc",
                   "code": 1212,
-                  "label": "Building networks / Engaging with posts",
                   "color": "#FFD700"
                 },
                 {
                   "name": "Messenger / Chatting",
                   "code": 1213,
                   "examples": "Facebook Messenger, WhatsApp, Snapchat, etc",
-                  "label": "Messenger / Chatting",
                   "color": "#FFD700"
                 }
               ]
@@ -362,7 +320,6 @@
                   "name": "Console, alone (please specify game)",
                   "code": 1221,
                   "examples": "Playstation, Xbox, Nintendo Switch, etc",
-                  "label": "Console Gaming, alone",
                   "color": "#FFA500",
                   "is_custom_input": true
                 },
@@ -370,7 +327,6 @@
                   "name": "Console, with others (please specify game)",
                   "code": 1222,
                   "examples": "Playstation, Xbox, Nintendo Switch, etc",
-                  "label": "Console Gaming, with others",
                   "color": "#FFA500",
                   "is_custom_input": true
                 },
@@ -378,7 +334,6 @@
                   "name": "Computer Gaming, alone (please specify game)",
                   "code": 1223,
                   "examples": "PC, Mac, etc",
-                  "label": "Computer Gaming, alone",
                   "color": "#FFA500",
                   "is_custom_input": true
                 },
@@ -386,7 +341,6 @@
                   "name": "Computer Gaming, with others (please specify game)",
                   "code": 1224,
                   "examples": "PC, Mac, etc",
-                  "label": "Computer Gaming, with others",
                   "color": "#FFA500",
                   "is_custom_input": true
                 },
@@ -394,7 +348,6 @@
                   "name": "Mobile Gaming, alone (please specify game)",
                   "code": 1225,
                   "examples": "Phone, tablet, etc",
-                  "label": "Mobile Gaming, alone",
                   "color": "#FFA500",
                   "is_custom_input": true
                 },
@@ -402,7 +355,6 @@
                   "name": "Mobile Gaming, with others (please specify game)",
                   "code": 1226,
                   "examples": "Phone, tablet, etc",
-                  "label": "Mobile Gaming, with others",
                   "color": "#FFA500",
                   "is_custom_input": true
                 }
@@ -441,7 +393,6 @@
             },
             {
               "name": "Forgot / Unspecified",
-              "label": "unspecified",
               "code": 1249,
               "color": "#C0C0C0",
               "childItems": []

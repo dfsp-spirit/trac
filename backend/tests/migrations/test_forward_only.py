@@ -87,6 +87,16 @@ TABLES_ADDED_AFTER_0003 = (
 # Constraints and indexes that 0013 adds. They exist in the create_all() schema
 # too, so an adopted database has to have them dropped before the upgrade - a
 # column cannot be dropped while a multi-column constraint still needs it.
+# Columns that existed at 0003, are gone from the current models, and are dropped
+# by a later migration (0028 removes the never-rendered activity i18n labels).
+# create_all() builds the *current* schema, so an adopted database has to get
+# them back before the upgrade can drop them again.
+COLUMNS_REMOVED_SINCE_0003 = (
+    ("study_available_activity_i18n", "label"),
+    ("study_available_activity_i18n", "short"),
+    ("study_available_activity_i18n", "vshort"),
+)
+
 CONSTRAINTS_ADDED_AFTER_0003 = (
     ("activities", "ix_activities_group_id"),
     ("activities", "uq_activity_client_uuid"),
@@ -279,6 +289,9 @@ def test_pre_alembic_database_can_be_adopted(scratch_database):
     for table, column in COLUMNS_ADDED_AFTER_0003:
         if column in scratch_database.columns(table):
             scratch_database.execute(f"ALTER TABLE {table} DROP COLUMN {column}")
+    for table, column in COLUMNS_REMOVED_SINCE_0003:
+        if table in scratch_database.tables() and column not in scratch_database.columns(table):
+            scratch_database.execute(f"ALTER TABLE {table} ADD COLUMN {column} VARCHAR(255)")
     existing_tables = scratch_database.tables()
     for table in TABLES_ADDED_AFTER_0003:
         if table in existing_tables:

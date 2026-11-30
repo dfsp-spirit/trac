@@ -415,9 +415,6 @@ def _ensure_available_catalog_from_activities_configs(
                         activity_id=activity_row.id,
                         language=language,
                         name=language_activity_info.get("name") or activity_item.name,
-                        label=language_activity_info.get("label"),
-                        short=language_activity_info.get("short"),
-                        vshort=language_activity_info.get("vshort"),
                         examples=language_activity_info.get("examples"),
                         color=language_activity_info.get("color"),
                         frequency_options=language_activity_info.get(

@@ -3,12 +3,14 @@
 from typing import List, Optional, Dict, Any, Set
 from pydantic import (
     BaseModel,
+    ValidationInfo,
     field_validator,
     model_validator,
     ConfigDict,
     PrivateAttr,
 )
 import json
+import unicodedata
 from pathlib import Path
 from functools import lru_cache
 
@@ -24,6 +26,17 @@ from ..formats import (
 # (`ActivityItem.reject_inline_frequency_options`) rather than misread - so the
 # floor stays at 1.
 OLDEST_READABLE_ACTIVITIES_SCHEMA_VERSION = 1
+
+
+def _fold_for_comparison(text: str) -> str:
+    """Case-, accent- and whitespace-insensitive form, for spotting duplicates.
+
+    Mirrors `fold()` in the frontend search, so "Weiß nicht mehr" and
+    "weiss nicht mehr" are recognised as the same term rather than stored twice.
+    """
+    decomposed = unicodedata.normalize("NFKD", str(text))
+    stripped = "".join(c for c in decomposed if not unicodedata.combining(c))
+    return stripped.replace("ß", "ss").casefold().strip()
 
 
 class FrequencyOption(BaseModel):
@@ -57,9 +70,12 @@ def _validated_frequency_options(
 class ActivityItem(BaseModel):
     name: str
     code: int
-    label: Optional[str] = None
-    short: Optional[str] = None
-    vshort: Optional[str] = None
+    # Extra phrases the activity search should also match, so a participant
+    # reaches the row by the words they would actually type ("tiktok" for
+    # "Social Media", "spazieren" for "Walking: outdoors"). Never rendered: the
+    # row is titled with `name`. On a child item the terms make the child
+    # findable in its own right.
+    search_terms: List[str] = []
     color: Optional[str] = None
     examples: Optional[str] = None
     # Name of a list in the file's `frequency_option_sets`. Several activities
@@ -77,11 +93,40 @@ class ActivityItem(BaseModel):
 
     model_config = ConfigDict(validate_assignment=True)
 
+    @field_validator("search_terms")
+    @classmethod
+    def validate_search_terms(cls, terms: List[str], info: ValidationInfo) -> List[str]:
+        """Trim, drop a repeated term, and refuse one that cannot add anything.
+
+        A term identical to the name is what the old `label` field filled up
+        with: it matches exactly where the name already matches, so it is noise
+        that looks like configuration and hides the entries that do work.
+        """
+        activity = (info.data or {}).get("name") or (info.data or {}).get("code")
+        cleaned: List[str] = []
+        seen: Set[str] = set()
+        for term in terms:
+            text = term.strip()
+            if not text:
+                raise ValueError(
+                    f"activity '{activity}' has an empty entry in search_terms"
+                )
+            key = _fold_for_comparison(text)
+            if key in seen:
+                continue
+            seen.add(key)
+            cleaned.append(text)
+        return cleaned
+
     @model_validator(mode="after")
-    def default_label_to_name(self) -> "ActivityItem":
-        """Default missing labels to the exact activity name."""
-        if self.label is None:
-            self.label = self.name
+    def reject_terms_that_repeat_the_name(self) -> "ActivityItem":
+        """A term identical to the activity name adds no reachable word."""
+        for term in self.search_terms:
+            if _fold_for_comparison(term) == _fold_for_comparison(self.name):
+                raise ValueError(
+                    f"activity '{self.name}' lists its own name as a search term; "
+                    "remove it, the name is searched anyway"
+                )
         return self
 
     @model_validator(mode="after")
@@ -109,6 +154,35 @@ class ActivityItem(BaseModel):
             return None
         text = v.strip()
         return text or None
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_removed_fields(cls, data: Any) -> Any:
+        """Refuse the fields dropped in schema version 3, naming the replacement.
+
+        `label` was inherited from an earlier frontend as a short title for a
+        horizontal timeline bar. No client ever rendered it, and no shipped
+        activities file set `short` or `vshort`; `label` had drifted into being
+        searched, which is what `search_terms` now says outright. Ignoring the
+        old keys would silently drop whatever an author put in them.
+        """
+        if not isinstance(data, dict):
+            return data
+        activity = data.get("name") or data.get("code")
+        if "label" in data:
+            raise ValueError(
+                f"activity '{activity}' sets 'label', which no longer exists. "
+                "It was never displayed; if it held words participants should be "
+                "able to search for, move them into "
+                '"search_terms": ["...", "..."] and delete the key.'
+            )
+        for removed in ("short", "vshort"):
+            if removed in data:
+                raise ValueError(
+                    f"activity '{activity}' sets '{removed}', which no longer "
+                    "exists: no client ever rendered it. Delete the key."
+                )
+        return data
 
     @model_validator(mode="before")
     @classmethod
@@ -407,9 +481,7 @@ def get_all_activity_codes(config: ActivitiesConfig) -> Dict[int, Dict[str, Any]
             # Store code with context
             codes_info[activity.code] = {
                 "name": activity.name,
-                "label": activity.label,
-                "short": activity.short,
-                "vshort": activity.vshort,
+                "search_terms": list(activity.search_terms),
                 "color": activity.color,
                 "examples": activity.examples,
                 "frequency_options": [

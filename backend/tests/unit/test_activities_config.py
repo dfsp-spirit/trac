@@ -2,12 +2,15 @@ import json
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
+from o_timeusediary_backend.formats import ACTIVITIES_SCHEMA_VERSION
 from o_timeusediary_backend.parsers.activities_config import (
     ActivitiesConfig,
     get_activity_codes_by_timeline,
     get_activity_codes_set,
     get_all_activity_codes,
+    load_activities_config,
     validate_multiple_activity_codes,
 )
 
@@ -68,20 +71,67 @@ def test_validate_multiple_activity_codes_reports_valid_and_invalid(tmp_path):
     }
 
 
-def test_activity_label_defaults_to_exact_name_when_missing():
+def test_search_terms_default_to_none_and_are_cleaned():
     payload = _example_activities_payload()
-    payload["timeline"]["primary"]["categories"][0]["activities"][0]["name"] = (
-        "Sleep EXACT"
-    )
-    payload["timeline"]["primary"]["categories"][0]["activities"][0]["childItems"][0][
-        "name"
-    ] = "Nap MixedCase"
+    activity = payload["timeline"]["primary"]["categories"][0]["activities"][0]
+    assert "search_terms" not in activity
 
     config = ActivitiesConfig(**payload)
-    all_codes = get_all_activity_codes(config)
+    assert get_all_activity_codes(config)[100]["search_terms"] == []
 
-    assert all_codes[100]["label"] == "Sleep EXACT"
-    assert all_codes[101]["label"] == "Nap MixedCase"
+
+def test_search_terms_are_trimmed_and_deduplicated():
+    payload = _example_activities_payload()
+    payload["timeline"]["primary"]["categories"][0]["activities"][0]["search_terms"] = [
+        "  tiktok ",
+        "TikTok",
+        "instagram",
+    ]
+
+    config = ActivitiesConfig(**payload)
+
+    assert get_all_activity_codes(config)[100]["search_terms"] == [
+        "tiktok",
+        "instagram",
+    ]
+
+
+def test_an_empty_search_term_is_rejected():
+    payload = _example_activities_payload()
+    payload["timeline"]["primary"]["categories"][0]["activities"][0]["search_terms"] = [
+        "   "
+    ]
+
+    with pytest.raises(ValidationError, match="empty entry in search_terms"):
+        ActivitiesConfig(**payload)
+
+
+def test_a_search_term_that_repeats_the_name_is_rejected():
+    """This is what the old `label` field filled up with: copies of the name."""
+    payload = _example_activities_payload()
+    activity = payload["timeline"]["primary"]["categories"][0]["activities"][0]
+    activity["name"] = "Soziale Medien"
+    activity["search_terms"] = ["soziale medien"]
+
+    with pytest.raises(ValidationError, match="lists its own name"):
+        ActivitiesConfig(**payload)
+
+
+@pytest.mark.parametrize(
+    "legacy_key,value,match",
+    [
+        ("label", "sleeping", "sets 'label'"),
+        ("short", "sleep", "sets 'short'"),
+        ("vshort", "slp", "sets 'vshort'"),
+    ],
+)
+def test_the_removed_activity_fields_are_refused_by_name(legacy_key, value, match):
+    """Silently ignoring them would drop whatever an author put in them."""
+    payload = _example_activities_payload()
+    payload["timeline"]["primary"]["categories"][0]["activities"][0][legacy_key] = value
+
+    with pytest.raises(ValidationError, match=match):
+        ActivitiesConfig(**payload)
 
 
 def test_rejects_third_level_activity_nesting():
@@ -214,6 +264,56 @@ def test_shipped_activity_configs_keep_the_app_name_for_the_legacy_app():
         "these activity configs are served to the old app but have no "
         f"general.app_name: {missing}"
     )
+
+
+def test_every_shipped_activity_config_parses_and_declares_its_version():
+    """The demo catalogues are the worked examples; they must load as documented.
+
+    `test_the_removed_activity_fields_are_refused_by_name` keeps the reader
+    honest about the dropped keys, and this keeps our own data from drifting back
+    into them - a file that still carried `label` would now fail to import.
+    """
+    backend_root = Path(__file__).resolve().parents[2]
+    configs = sorted(backend_root.glob("activities_*.json"))
+    assert len(configs) >= 10, f"expected the shipped catalogues, found {configs}"
+
+    for path in configs:
+        config = load_activities_config(str(path))
+        assert config.general.schema_version == ACTIVITIES_SCHEMA_VERSION, path.name
+
+
+def test_the_demo_catalogues_show_what_search_terms_are_for():
+    """Two worked examples per family, in the language of each file.
+
+    A study is multilingual, so the terms live in each language's file; a term in
+    the wrong language would be unreachable for the participants it is meant for.
+    """
+    backend_root = Path(__file__).resolve().parents[2]
+
+    # (file, code, expected terms) - the two shapes worth demonstrating: a phrase
+    # the name cannot spell, and an alias on a sub-activity.
+    expected = [
+        ("activities_ki_adults_de.json", 1249, ["weiß nicht mehr", "keine angabe"]),
+        ("activities_ki_adults_de.json", 1210, ["instagram", "tiktok", "whatsapp"]),
+        ("activities_ki_adults_en.json", 1249, ["do not remember", "no answer"]),
+        ("activities_ki_adults_sv.json", 1249, ["minns inte", "inget svar"]),
+        ("activities_newui_main.json", 1169, ["spazieren", "spaziergang"]),
+        ("activities_newui_main_en.json", 1169, ["going for a walk", "stroll"]),
+        ("activities_newui_main_sv.json", 1169, ["promenera", "promenad"]),
+    ]
+
+    for file_name, code, terms in expected:
+        config = load_activities_config(str(backend_root / file_name))
+        by_code = get_all_activity_codes(config)
+        assert code in by_code, f"{file_name} has no activity {code}"
+        assert by_code[code]["search_terms"] == terms, f"{file_name} activity {code}"
+
+    # A child item carries terms too: it is the row a participant reports, so it
+    # has to be findable on its own.
+    newui = load_activities_config(str(backend_root / "activities_newui_main.json"))
+    child = get_all_activity_codes(newui)[1169]
+    assert child["is_child"] is True
+    assert child["search_terms"]
 
 
 def test_rejects_a_code_that_appears_in_two_timelines():

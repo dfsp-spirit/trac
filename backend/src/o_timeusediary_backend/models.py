@@ -400,9 +400,6 @@ class StudyAvailableActivityI18n(SQLModel, table=True):
     activity_id: int = Field(foreign_key="study_available_activities.id", index=True)
     language: str = Field(index=True, sa_type=String(32))
     name: str = Field(index=True, sa_type=String(255))
-    label: Optional[str] = Field(default=None, sa_type=String(255))
-    short: Optional[str] = Field(default=None, sa_type=String(255))
-    vshort: Optional[str] = Field(default=None, sa_type=String(255))
     examples: Optional[str] = Field(default=None, sa_type=String(2048))
     color: Optional[str] = Field(default=None, sa_type=String(64))
     frequency_options: Optional[List[Dict[str, str]]] = Field(

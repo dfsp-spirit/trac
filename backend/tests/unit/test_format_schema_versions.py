@@ -58,7 +58,7 @@ def _minimal_activities() -> dict:
                             {
                                 "name": "Activity 100",
                                 "code": 100,
-                                "label": "activity-100",
+                                "search_terms": ["alias for 100"],
                                 "color": "#000000",
                                 "childItems": [],
                             }

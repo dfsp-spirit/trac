@@ -41,7 +41,7 @@ def _activities_config(max_overlap: int = 2, min_coverage: int = 0) -> dict:
                             {
                                 "name": f"Activity {code}",
                                 "code": code,
-                                "label": f"activity-{code}",
+                                "search_terms": [f"alias-{code}"],
                                 "color": "#000000",
                                 "childItems": [],
                             }
@@ -169,7 +169,7 @@ def _two_timeline_config(
                     {
                         "name": f"Parallel {code}",
                         "code": code,
-                        "label": f"parallel-{code}",
+                        "search_terms": [f"alias-{code}"],
                         "color": "#111111",
                         "childItems": [],
                     }

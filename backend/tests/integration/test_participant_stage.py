@@ -38,7 +38,7 @@ def _activities_config(min_coverage: int = 0) -> dict:
                             {
                                 "name": f"Activity {code}",
                                 "code": code,
-                                "label": f"activity-{code}",
+                                "search_terms": [f"alias-{code}"],
                                 "color": "#000000",
                                 "childItems": [],
                             }

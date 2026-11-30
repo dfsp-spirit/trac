@@ -40,7 +40,11 @@ from __future__ import annotations
 from typing import Any, Mapping, Optional
 
 STUDIES_CONFIG_SCHEMA_VERSION = 1
-ACTIVITIES_SCHEMA_VERSION = 2
+# 3: the activity field `label` became `search_terms` (a list), and the
+#    never-rendered `short`/`vshort` were dropped. A file that carries one of the
+#    old keys is refused by name (ActivityItem.reject_removed_fields), so the
+#    floor stays at 1: a v1/v2 file that does not use them means the same thing.
+ACTIVITIES_SCHEMA_VERSION = 3
 EXPORT_SCHEMA_VERSION = 1
 
 # Response header that carries the export schema version for delimited-text
