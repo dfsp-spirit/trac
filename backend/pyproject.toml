@@ -36,22 +36,12 @@ dependencies = [
     "python-dotenv>=1.0.0", # For environment variable management
     "gunicorn>=23.0.0", # Production WSGI server
     "jinja2>=3.1.6",
-    "pytest>=9.0.0",
-    "ruff>=0.16.8",
-    "watchdog>=6.0.0",
     "cryptography>=50.0.2",
 ]
 requires-python = ">=3.11"
 
 [project.scripts]
 tud = "o_timeusediary_backend.cli:main"
-
-[project.optional-dependencies]
-dev = [
-    "pytest>=7.0.0",
-    "black>=23.0.0",
-    "isort>=5.12.0",
-]
 
 [tool.pytest.ini_options]
 testpaths = ["tests/unit"]
@@ -61,11 +51,18 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [dependency-groups]
+# Development tooling. Kept out of [project] dependencies on purpose: everything
+# declared there is installed on the deployment server, is audited as runtime
+# surface, and would otherwise ship pytest and ruff to the institute running the
+# app. `uv sync` installs this group by default, so the developer workflow is
+# unchanged.
 dev = [
     "httpx>=0.28.1",
     "pre-commit>=4.6.0",
+    "pytest>=9.0.0",
     "pytest-asyncio>=1.3.0",
-    "watchdog>=4.0.0",
+    "ruff>=0.16.8",
+    "watchdog>=4.0.0", # auto-reload for the development gunicorn config
 ]
 
 [tool.hatch.build.targets.wheel]

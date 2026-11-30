@@ -372,6 +372,33 @@ Settings come from the `.env` file in the working directory; see
 [the main README](https://github.com/dfsp-spirit/trac#2-backend-configuration) for the ones a deployment
 must set.
 
+### Dependency vulnerabilities
+
+`./audit_dependencies.sh` fails when a dependency has a known vulnerability. It
+checks two sets, because they are attacked differently:
+
+* **`backend/`** — the packages that end up on the deployment server, audited
+  from `uv.lock` against the OSV advisory database with `uv audit`. It exits
+  non-zero on a finding, so it is the gate; nothing is exported and no temporary
+  environment is built, so what is audited is exactly what is deployed.
+* **`frontend/`** — the browser receives hand-written ES modules, so no npm
+  package is served to a participant; those are the test and lint tooling. Only
+  high and critical findings block.
+
+Everything declared in `[project] dependencies` is installed on the deployment
+server, so tooling belongs in `[dependency-groups] dev`. `uv sync` installs both
+by default, so the developer workflow does not change.
+
+The workflow `.github/workflows/dependency_audit.yml` runs the same script daily
+(because an advisory can be published without this repository changing) and on
+any change to a lockfile or manifest. It is deliberately not part of every pull
+request, so an upstream advisory cannot block unrelated work.
+
+When a finding cannot be fixed yet — no release, or blocked by a pin — record it
+in `extra_arguments` at the top of the script with the reason and a date to
+revisit. Upgrading is always the first answer: an ignore entry outliving its
+reason is worse than no gate at all.
+
 ### How to make a Release
 
 * record changes in `CHANGES` file
@@ -382,6 +409,7 @@ must set.
   `tests/unit/test_version_consistency.py` fails until the snapshot reports the
   new version, which is the reminder that the API diff was reviewed
 * create commit with the mentioned changes, with a commit message like 'Bump version to and log changes for v0.x.y'
+* run `./audit_dependencies.sh` and confirm it passes (or that every remaining finding is recorded with a reason in the script); paste the output into the release notes, since the institute running the server will be asked about vulnerabilities
 * manually run the GitHub Actions workflow `TUD Backend Integration Tests (DBMS Matrix, Manual)` and confirm postgres, mariadb, and mssql jobs pass
 * tag the commit with the new version_ `git tag v0.x.y <hash>`
 * run `git push --tags` to publish

@@ -1971,6 +1971,8 @@
     },
     "ValidationError": {
       "properties": {
+        "ctx": "object",
+        "input": "any",
         "loc": "array<integer | string>",
         "msg": "string",
         "type": "string"

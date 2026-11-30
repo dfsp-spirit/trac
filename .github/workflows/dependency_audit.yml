@@ -1,0 +1,50 @@
+name: TUD Dependency Audit
+
+# A dependency can become vulnerable without this repository changing, so the
+# audit runs on a schedule as well as on the changes that can introduce one.
+# It is not part of every pull request on purpose: an advisory published
+# upstream would otherwise block unrelated work, and the schedule catches it
+# within a day.
+
+on:
+  schedule:
+    - cron: '17 5 * * *'   # daily, off the hour to avoid the cron rush
+  workflow_dispatch:        # allow manual triggering
+  pull_request:
+    paths:
+      - 'backend/uv.lock'
+      - 'backend/pyproject.toml'
+      - 'frontend/package-lock.json'
+      - 'frontend/package.json'
+      - 'audit_dependencies.sh'
+      - '.github/workflows/dependency_audit.yml'
+  push:
+    branches: [ main, develop ]
+    paths:
+      - 'backend/uv.lock'
+      - 'backend/pyproject.toml'
+      - 'frontend/package-lock.json'
+      - 'frontend/package.json'
+      - 'audit_dependencies.sh'
+
+jobs:
+
+  audit:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v7
+
+    - name: Install uv
+      run: |
+        curl -LsSf https://astral.sh/uv/install.sh | sh
+        echo "$HOME/.cargo/bin" >> $GITHUB_PATH
+
+    - name: Set up Node.js for npm audit
+      uses: actions/setup-node@v5
+      with:
+        node-version: '22'
+
+    - name: Audit both dependency sets
+      run: ./audit_dependencies.sh
