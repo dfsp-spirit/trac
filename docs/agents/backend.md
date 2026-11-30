@@ -14,6 +14,16 @@
 - **One layout, one stylesheet, one script:** every admin page does {% raw %}`{% extends "admin_base.html" %}`{% endraw %} and sets {% raw %}`{% block nav %}{{ admin_nav('<page-id>', study) }}{% endblock %}`{% endraw %} from `templates/partials/admin_nav.html`. Styling lives in `static/admin.css` and shared JS helpers (`switchTab`, `adminFetch`, `setStatus`, `copyToClipboard`) in `static/admin.js`; both are mounted at `/static`. Pages must not carry their own `<style>` block - add the rule to `admin.css` behind a page-specific class instead, so the admin area keeps one look. `tests/integration/test_admin_ui_shell.py` enforces this.
 - **Shared brand layer:** `static/tokens.css` is a generated copy of `frontend/src/styles/tokens.css` (colour, type, spacing, radii, shadows) and is loaded before `admin.css`, so the portal and the participant app read as one product. Never edit the backend copy: change the source and run `npm run sync:admin-tokens` in `frontend/`; `tests/unit/admin_tokens_sync.test.js` fails on drift. Component styles and the semantic status colours stay in `admin.css`, which maps its legacy names (`--surface`, `--text`, `--muted`, `--border`) onto the tokens. Use `.text-ok` / `.text-warn` / `.text-danger` instead of inline colours, and `class="num"` on numeric `th`/`td` so counts align.
 - **Mobile layout:** the portal is desktop-first but has to stay usable on a phone, so all phone rules live in the single `@media (max-width: 768px)` block in `admin.css`. Use `class="table-container"` around every `<table>` (it owns the horizontal scroll and its edge shadow; a bare table inside `.study-section` is clipped by its `overflow: hidden`), `class="col-md-hide"` on `th`/`td` pairs for columns that only matter on a desktop (the value must remain reachable on the corresponding detail page), and `class="table-sticky-first"` when the first column identifies the row. Do not shrink form fields with inline `min-width`; give them a class and drop the minimum in the mobile block, because inline styles win over the stylesheet.
+- **Strict CSP, no inline handlers or styles:** admin pages must stay free of
+  `onclick=`-style attributes and `style="..."` attributes, and every inline
+  `<script>` block must carry `nonce="{% raw %}{{ request.state.csp_nonce }}{% endraw %}"`. The app
+  sets the policy for those pages itself (`api.add_csp_nonce`, `ADMIN_CSP`) and
+  nginx deliberately sends none for `/admin`, so one policy exists and it
+  carries the nonce. Wire page behaviour in the page's nonced script block or in
+  `static/admin.js` (delegated listeners; tab buttons use `data-tab="<panel id>"`,
+  data-driven widths use `data-fill-pct`). `tests/integration/test_admin_ui_shell.py`
+  fails on a regression, including a duplicate `class` attribute (the second one
+  is ignored by the browser, which silently breaks a selector).
 - Admin routes rely on HTTP Basic Auth and environment-driven credentials.
 - Request validation and constrained response models are required.
 - **HTML escaping:** admin pages are opened by authenticated administrators, so anything request- or store-controlled that reaches an HTML response must be escaped. Render a Jinja template (autoescaping is on) or escape explicitly with `html.escape()` - never interpolate values into HTML with an f-string (`HTMLResponse(content=f"...")`), and never add `|safe` to a template. `tests/unit/test_html_escaping_guards.py` fails on both shapes; `tests/integration/test_admin_html_escaping.py` verifies the behaviour of the admin study pages.
@@ -49,6 +59,30 @@
 - "Needs attention" also carries one deployment item: `_encryption_attention_detail()` returns a warning when a **proxy** study the caller can see exists and `TUD_FIELD_ENCRYPTION_KEYS` is missing or unusable. A deployment with no proxy study is not warned, because the key is optional then; the item links to `/admin/tools`, where the encryption check can be run.
 - `tests/integration/test_admin_scientist_scope.py` contains an exhaustive endpoint matrix that fails when a study-scoped route is added without protection.
 - See README.md, section "Study ownership and scientist accounts", for the user-facing behaviour and the explicit non-goals of this isolation.
+
+## Participant identity (alias vs supplied)
+
+A participant row has `participant_id` (the app key: URLs, API paths, logs,
+sessions, activities and AAD binding) and `supplied_participant_id` (what the
+study setup supplied: config list, admin paste box or roster upload).
+`studies.participant_id_policy` decides how the first is produced:
+
+- `alias` (default for a new study): `identity.generate_unique_participant_alias`
+  creates 25 random characters; the supplied id is stored separately and never
+  appears in a URL.
+- `as_supplied`: the supplied id is the app key and the URL token.
+
+All four identity entry points go through
+`participant_identity.ParticipantIdentityMap`, so re-uploading matches on
+`supplied_participant_id` and keeps the alias (and the links and AAD-bound
+ciphertext built on it). The policy is immutable once any participant exists
+(`ensure_policy_can_change`); an open study must use `alias`. Analysis exports
+carry both columns, the invitation CSV carries supplied id, app key and link, and
+the runtime-config backup carries the policy plus the alias mapping.
+
+The admin "Find by supplied ID" form is a POST that resolves the id server-side
+and redirects to `?participant=<alias>`, so the supplied id never reaches a URL,
+browser history or access log.
 
 ## Participant diary API (incremental)
 
@@ -342,8 +376,8 @@ is the only writer of the parent/child link.
 
 **Participant management.** The one-by-one "Add participants" box is hidden for
 proxy studies. The roster upload card shows the required long-format columns
-(`parent_id`, `subject_id`, `subject_name_encrypted`,
-`latest_possible_submission_at_encrypted`), reports extra columns as ignored,
+(`parent_id`, `subject_id`, `subject_name`,
+`latest_possible_submission_at`, all plain text), reports extra columns as ignored,
 and `assign-participants` refuses the study. Only parent rows get a join link:
 a child id is not a credential (`roles_for` / `proxy_participant_id`), so the
 table shows "via parent" for children. Child names are decrypted with
@@ -399,17 +433,26 @@ declare `study_participant_ids`, so a task in the study file has an empty
 `by_participant` group; import or generate the parent tokens after the roster
 upload.
 
-**Deadline.** `proxy_deadline_at` on the parent row narrows the study window:
-`study_availability(study, family=...)` returns `deadline_passed`, and
-`ensure_before_deadline` refuses saves, submits and skips.
+**Deadline.** `proxy_deadline_at_encrypted` on the parent row narrows the study
+window: `diary_access.family_deadline` decrypts it, `study_availability(study,
+family=...)` returns `deadline_passed`, and `ensure_before_deadline` refuses
+saves, submits and skips. It is never compared in SQL — a ciphertext cannot be —
+which is why it is read in Python for the one check per write.
 
-**Encryption.** Child names live in `subject_name_encrypted` (AES-256-GCM, `v1.`
-prefix, key from `TUD_FIELD_ENCRYPTION_KEYS`, first key encrypts and all keys
-decrypt). `display_names.participant_display_name()` is the only reader, so the
-plaintext exists only where it is needed. A missing or malformed key answers
-`503` with the variable to set (an app-level handler, so no request has to
-repeat it), which is what a roster upload and a parent's study-config request
-show instead of a bare "internal server error".
-`GET /api/admin/diagnostics/encryption`
-answers "can this deployment still read what it wrote?" without printing anything.
+**Encryption.** Two values are sealed: the child's name
+(`study_participants.subject_name_encrypted`) and the family deadline
+(`proxy_deadline_at_encrypted`), both AES-256-GCM with the `v1.` prefix and the
+key from `TUD_FIELD_ENCRYPTION_KEYS` (first key encrypts, all keys decrypt).
+Every token is bound to its row's `participant_id` as associated data, so a
+token moved between participants fails to decrypt instead of revealing another
+child's name. The roster arrives in plain text and the server does the sealing;
+`display_names.participant_display_name()` and `diary_access.family_deadline()`
+are the only readers, so plaintext exists only where it is needed. A missing or
+malformed key answers `503` with the variable to set, and an unreadable value
+answers `503` too rather than degrading a page or letting a write past an
+unknown deadline (both are app-level handlers, so no request repeats them).
+`GET /api/admin/diagnostics/encryption` answers "can this deployment still read
+what it wrote?" for names and deadlines without printing either. The runtime
+config backup carries both as ciphertext, bound to participant ids the same
+payload also carries, so a restore needs the key but no re-encryption.
 The design record is `dev_tools/plans/proxy_studies.md`.

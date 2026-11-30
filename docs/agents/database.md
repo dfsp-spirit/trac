@@ -70,6 +70,24 @@
   validation message appeared, or that a search found nothing). These signals
   are not linked to your answers."*
 
+## Participant identity (migration 0030)
+- `studies.participant_id_policy` is `alias` (new default) or `as_supplied`;
+  the CHECK keeps it to those two values. `study_participants.supplied_participant_id`
+  stores the id from study setup and is NULL for open studies.
+- A plain index (`ix_study_participants_supplied`) serves lookups; it is **not**
+  a UNIQUE constraint, because SQL Server permits only one NULL in a unique
+  constraint and every open-study row has no supplied id. The importers enforce
+  uniqueness within a study.
+- Migration 0030 backfills existing rows: a closed study's `participant_id` was
+  the supplied id, so it becomes `as_supplied` and the value is copied into
+  `supplied_participant_id`. An open study stays on the default `alias` with a
+  NULL supplied id, because its participant ids were always browser-generated
+  app keys and `as_supplied` is refused for open studies. Without the closed-study
+  copy, every existing invitation link would stop working.
+- The policy is immutable once a study has participants (`participant_identity.ensure_policy_can_change`);
+  no migration or endpoint changes it. A manual database edit would also have
+  to re-encrypt AAD-bound ciphertext.
+
 ## Participant sessions (migration 0024)
 - `participant_sessions` backs the opt-in inactivity timeout. One row per
   browser session: `study_id` (FK, `ON DELETE CASCADE`), the study-scoped
@@ -86,7 +104,7 @@
   contract migration, per the additive rule above.
 
 ## Migration Guardrail
-- **The 1.0 baseline is `0026_add_proxy_handoff_settings`.** Everything up to and
+- **The 1.0 baseline is `0029_encrypt_proxy_deadline`.** Everything up to and
   including it shaped a schema nobody had deployed, so a few of those
   `upgrade()` functions still drop a table or a column (`0010`), add and then
   drop one (`0013`/`0014`), or rely on "there is no production data yet"

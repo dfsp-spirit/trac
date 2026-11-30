@@ -141,6 +141,32 @@
   `tests/components/activitylist.spec.js` pins the height, the sticky offset
   and the count rules.
 
+## Search and match ranking (`domain/activityMatch.js`)
+- Searching is plain substring matching on case-, accent- and `ß`-folded text,
+  because the strings are the study's own translations. `fold()` is the single
+  place that normalises them, and the backend's duplicate check uses the same
+  rule, so "Weiß nicht mehr" and "weiss nicht mehr" are the same term.
+- The flattened catalogue keeps its searchable strings **apart** (`foldedName`,
+  `searchTerms`, `foldedExamples`, `foldedCategory`) instead of one concatenated
+  haystack. That is what lets the matcher say *why* a row matched
+  (`SearchHit.source`) and rank accordingly.
+- **Ranking is by source first**, then word-start, then position, then
+  alphabetical: `name` (the visible title) beats `term` (an authored
+  `search_terms` phrase), which beats `examples`, which beats `category`. An
+  alias can never push a row with an obvious title down the list - the defect a
+  concatenated haystack produced, where "essen" put an alias-only row above one
+  whose name contains the word.
+- A word start is the string start or any non-word character before the match,
+  so "telefon" starts a word inside "Soziale Kontakte (Telefon, Zoom)" and a name
+  with punctuation is not ranked worse than an alias written without it.
+- A sub-activity that matches by `name` **replaces** its parent row (the child is
+  the row the participant reports). A sub-activity's `search_terms` make it a hit
+  in its own right, with `source: 'term'`.
+- `ui/activitySearch.js` keeps the catalogue shape (`flattenCatalogue`) and
+  re-exports the matcher, so the parser and the lookups stay in one place while
+  the pure text logic sits in the domain. `tests/unit/activity-search.test.js`
+  pins the source ranking, the punctuation word-start and the child behaviour.
+
 ## Custom input (free text) in the activity form
 - `is_custom_input` is a property of a catalogue **row**, and a sub-activity is a
   row. The pilot study's "Sport in Innenräumen (z.B. Schwimmen, Kurse)" is a

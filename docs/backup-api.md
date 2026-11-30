@@ -386,6 +386,10 @@ Stability notes:
 `json` responses are `application/json` with a `metadata` + `data` envelope.
 `csv` responses are a file download (`Content-Disposition: attachment`); the
 paging state travels in the `X-*` headers, and an empty result is an empty file.
+These files carry **no** UTF-8 BOM, so a plain `csv.DictReader(open(path,
+encoding="utf-8"))` sees clean column names. (The admin UI's own downloads are
+BOM-prefixed instead, because a human opens those in Excel - see
+[api-contracts.md](api-contracts.md#delimited-text-downloads).)
 
 ### Format version
 

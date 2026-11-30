@@ -328,7 +328,8 @@ defines a single study.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `study_participant_ids` | `[string]` | No | List of pre-assigned participant IDs (for invite-only studies). Default: `[]`. |
+| `study_participant_ids` | `[string]` | No | List of pre-assigned **supplied** participant IDs (for invite-only studies). Default: `[]`. |
+| `participant_id_policy` | string | No | `alias` (default for a new study) or `as_supplied`. `alias` keeps the supplied id out of invitation links and server logs and uses a random 25-character app key; `as_supplied` uses the supplied id as the link token. Immutable once the study has participants. An open study must use `alias`. |
 | `allow_unlisted_participants` | boolean | No | If `true`, open study — any visitor can participate. If `false`, only IDs in `study_participant_ids` are allowed. Required to be `false` when using `external_tasks`. Default: `true`. |
 | `is_listed_publicly` | boolean | No | If `true`, the study appears on the entry page's study list, which visitors see when they open the diary without a study link. Only applies to open studies (`allow_unlisted_participants: true`) — listing an invite-only study is rejected. Only running, unpaused studies are listed. Default: `false`. |
 | `participant_display_names` | `{pid: name}` | No | Optional label per pre-defined participant, shown to the participant and available in study texts as `{display_name}`. Only for closed studies; every key must appear in `study_participant_ids`. See below. |
@@ -362,30 +363,37 @@ name, so the map must be absent or empty there. Unknown keys, invalid names and
 names for open studies all fail the import with a message naming the study and
 the offending value.
 
-##### Participant ID format
+##### Participant IDs and the alias policy
 
-Every participant ID follows one rule, enforced by the server and shown in the
-admin UI:
+A participant has two identities:
 
-- ASCII letters, digits, `_` and `-` only (`asfj3432hasfADsaf`, `k7Qm2XvR9pLw`,
-  `diary-01` are all valid)
-- at most 100 characters
+- `participant_id` is the **app key**: the value in invitation links, API paths,
+  server logs and every operational row. Under `participant_id_policy: alias`
+  (the default) it is a random 25-character string generated when the id is
+  imported.
+- `supplied_participant_id` is the id from study setup - the
+  `study_participant_ids` list, the admin paste box or the roster upload. It is
+  what a human recognises and what analysis exports carry beside the app key.
 
-The rule applies everywhere a participant ID enters the system: the
-`study_participant_ids` list in a config, `tud studies import`, the admin paste
-box, the participant roster upload, the external-task token CSV, and the `pid` in
-a participant-facing URL. An invalid ID is rejected with a message naming the
-offending value; nothing is imported. This also means an invitation link for an
-open study cannot introduce an arbitrary string — the app generates a
-25-character random ID (letters, digits, `_`, `-`; about 150 bits) when someone
-joins an open study.
+Under `alias`, the supplied id is stored but never appears in a URL. Under
+`as_supplied`, the supplied id becomes the app key and therefore the invitation
+link token; use that only when an integration reconstructs links from its own
+ids. The choice is stored per study and cannot change once the study has
+participants. An open study always uses `alias`: the browser-generated `pid`
+is the app key.
 
-**An ID in a closed study is a credential, so make it unpredictable.** Whoever
-has an invitation link can open that participant's diary; there is no separate
-password. `participant_01`, `bernd` or any other short, guessable value turns
-the link into a guessable login. Generate IDs with the same alphabet and length
-the app uses, and put the human-readable name in `participant_display_names` (or
-the roster's `display_name` column) where the label is needed.
+**The app key in a closed study is a credential.** Whoever has the invitation
+link can open that participant's diary; there is no separate password. With
+`alias` that is a 25-character random value (about 150 bits). With
+`as_supplied`, the supplied id must follow the URL-token rule below and should
+be unpredictable: `participant_01`, `bernd` or any other short, guessable value
+turns the link into a guessable login.
+
+`supplied_participant_id` is validated loosely under `alias` (trimmed,
+non-empty, at most 255 characters, no control characters), so institute ids
+with spaces or punctuation are accepted. Under `as_supplied`, the stricter
+URL-token rule applies: ASCII letters, digits, `_` and `-` only, at most 100
+characters. The admin UI states which rule is active.
 
 #### Day Configuration
 
@@ -860,15 +868,17 @@ https://your.domain.example.com/report/index.html?study=default&pid=Ey5NODuQktSH
 You do not have to assemble the list by hand. Open **Participant Management** in
 the admin panel, select the study and press **Invitation links: CSV** (or
 **TSV** for a tab-separated download). The download has one row per participant
-and exactly two columns:
+and three columns:
 
 | Column | Content |
 |---|---|
-| `pid` | The participant identifier. |
+| `supplied_participant_id` | The id from study setup, the one a human recognises. |
+| `participant_id` | The app key; under `alias` this is the random alias, under `as_supplied` it equals the supplied id. |
 | `invitation_link` | A ready-to-send link for that participant. |
 
 Links point into the participant frontend (`TUD_FRONTEND_URL`, for example
-`.../index.html?study=<name_short>&pid=<pid>`).
+`.../index.html?study=<name_short>&pid=<participant_id>`). The supplied id is
+therefore never part of a link.
 
 Because a `pid` link is what grants a participant access to a closed study, the
 file is generated on demand, marked non-cacheable, and the download is written to
@@ -881,9 +891,11 @@ the admin audit log. Share it only through a private channel.
 - **Paste IDs**: type or paste them into the box, separated by new lines, commas,
   semicolons or spaces.
 - **Upload a file**: upload a CSV or TSV with a header line. Two columns are
-  read: `pid` (required) and `display_name` (optional, the label shown to that
-  participant, e.g. a child's name; available to study texts as
-  `{display_name}`). Any other column is ignored (and counted in the result), so
+  read: `pid` (or `supplied_id`) and `display_name` (optional, the label shown
+  to that participant, e.g. a child's name; available to study texts as
+  `{display_name}`). The id column carries the **supplied** id; the app assigns
+  `participant_id` according to the study's `participant_id_policy`. Any other
+  column is ignored (and counted in the result), so
   a roster exported from another tool can be uploaded as-is. Tab, semicolon and
   comma are detected from the content, so German Excel exports work without
   conversion. Use **Validate file** to see the counts without writing anything.
@@ -902,8 +914,11 @@ Both report how many participants were added, how many already existed, and how
 many rows were duplicates. A single invalid ID rejects the whole file - an
 invitation list silently missing an invitee would be worse than an error.
 
-The participant table shows the name next to the participant ID, and its filter
-box matches both, so "Tim" finds the row without knowing the id.
+The participant table shows the app key and the supplied id next to the name.
+Its filter box matches the name and the app key, so "Tim" finds the row without
+knowing the alias. The separate **Find by supplied ID** form is a POST that
+resolves the id server-side and redirects to the alias-filtered page, so a
+supplied id never appears in a URL or an access log.
 
 The endpoint is `POST /api/admin/studies/<name_short>/import-participants`
 (multipart `file`, optional `?dry_run=true`).
@@ -1144,31 +1159,39 @@ Rules the config parser enforces:
 
 ### The roster
 
-The KI supplies one CSV/TSV file, one row per child, with the names and the
-deadline **encrypted** (the key is `TUD_FIELD_ENCRYPTION_KEYS`):
+The KI supplies one CSV/TSV file, one row per child, in **plain text**:
 
 ```
-parent_id,subject_id,subject_name_encrypted,latest_possible_submission_at_encrypted
+parent_id,subject_id,subject_name,latest_possible_submission_at
 ```
 
 Upload it under *Admin → Study → Participants → Upload roster*. The import is
 whole-file or nothing, supports a dry run, and can be repeated: re-uploading
 updates names and the deadline and unlinks children that left the file without
-deleting their data.
+deleting their data. The deadline must be an ISO 8601 instant with an explicit
+offset (`2027-06-01T12:00:00+02:00`, or `...Z`); a value without one is read as
+UTC.
 
-For demos and manual QA, `tud roster encrypt plain.csv` produces the encrypted
-form from a plaintext file; `backend/testdata/proxy/` holds ready-made examples
-and `backend/studies_config_proxy_demo.json` a demo study.
+The child's name and the deadline are **encrypted by the server before they are
+stored**, so neither is readable in the database, in a dump or in a backup. There
+is nothing to encrypt before uploading, and the file never has to leave the
+institute in a sealed form. Each sealed value is bound to the participant it
+belongs to, so a value copied onto another participant's row fails to decrypt
+instead of showing the wrong child's name.
+
+For demos and manual QA, `backend/testdata/proxy/` holds ready-made roster
+examples and `backend/studies_config_proxy_demo.json` a demo study.
 
 The backend needs `TUD_FIELD_ENCRYPTION_KEYS` configured before a roster upload
-can succeed: that is the key the names were sealed with, and a deployment
-without it cannot read them. Set it in `backend/.env` (the value in
-`.env.example` is the shared dev/test key that the encrypted files under
-`testdata/proxy/` were created with) and restart the backend. If the key is
-missing or malformed, the upload answers `503` with a message naming the
-variable instead of a generic server error; `GET /api/admin/diagnostics/encryption`
-(shown on the admin *Tools* page) reports whether the configured key can read the
-stored names.
+can succeed: that is the key the values are sealed with at rest. Set it in
+`backend/.env` (`.env.example` carries a shared development key) and restart the
+backend. If the key is missing or malformed, the request answers `503` with a
+message naming the variable instead of a generic server error. If it is present
+but wrong for the stored data, the request also answers `503` rather than serving
+a page without a name or letting a write past a deadline it cannot read.
+`GET /api/admin/diagnostics/encryption` (shown on the admin *Tools* page) reports
+whether the configured key can read the stored names **and deadlines**, and names
+the participants that failed.
 
 ### What a parent sees
 
@@ -1229,7 +1252,7 @@ activities share one definition instead of repeating it:
 
 ```json
 {
-  "general": { "language": "en", "schema_version": 2 },
+  "general": { "language": "en", "schema_version": 3 },
   "frequency_option_sets": {
     "less_than_weekly": [
       { "key": "bi-weekly", "label": "Every two weeks" },
@@ -1293,21 +1316,74 @@ Each activity item in a category can have these fields:
 |---|---|---|---|
 | `name` | string | **Yes** | Display name of the activity, e.g., `"Sleeping"`. |
 | `code` | integer | **Yes** | Unique numeric activity code. Must be unique across **all** timelines in the file. |
-| `label` | string | No | Short label shown on the timeline bar. Defaults to `name` if omitted. |
-| `short` | string | No | Abbreviated label for narrow viewports. |
-| `vshort` | string | No | Very short label (e.g., 3–4 characters). |
+| `search_terms` | `[string]` | No | Extra **search phrases**, never displayed. The activity search also matches them, so a participant can reach the row by the words they would actually type. Optional and empty by default. See [Search terms: what they are for](#search-terms-what-they-are-for). |
 | `color` | string | No | CSS color for the timeline bar, e.g., `"#A8D8EA"`. |
 | `examples` | string | No | Examples shown in the UI to help participants understand the activity, e.g., `"Eating, drinking, personal care"`. |
 | `is_custom_input` | boolean | No | If `true`, the participant can type a free-text custom description for this activity. Default: `false`. |
 | `custom_input_question` | string | No | Prompt shown as the label of the free-text field, e.g. `"What is your job?"`. Only allowed together with `is_custom_input: true`. When omitted, the client uses its localized generic question ("What did you do?"). Because each language has its own activities file, write the question in that language's file — no separate i18n map is needed. |
 | `frequency` | string | No | Name of an entry in the file's `frequency_option_sets`. The activity then offers those answers ("every two weeks", "monthly", …) as an optional field in the form, and the chosen key is stored with the entry. Omit it for activities that happen weekly. |
-| `childItems` | `[object]` | No | Array of child activities. When a parent activity is selected, the participant can optionally choose a more specific child activity. Child items use the same fields as parent activities (except they cannot have their own `childItems`). |
+| `childItems` | `[object]` | No | Array of child activities. When a parent activity is selected, the participant can optionally choose a more specific child activity. Child items use the same fields as parent activities (except they cannot have their own `childItems`). A child is titled by its `name`, and `search_terms` on a child make that child reachable on its own; `examples` on a child are not searched. |
 
 > **Note on activity codes**: Activity codes must be unique across all
 > timelines within a single activities file.  For multilingual studies, the
 > **same codes must appear in all language variants** — only the
-> human-readable fields (`name`, `label`, `examples`, etc.) should differ
+> human-readable fields (`name`, `search_terms`, `examples`, etc.) should differ
 > between languages.
+
+#### Search terms: what they are for
+
+`search_terms` is a list of extra phrases that the activity search matches. It is
+never displayed — the row keeps its `name` — so it exists to make a row findable
+by words the name cannot offer. Two situations make it worth setting:
+
+* **The phrase a person actually types.** The search is a plain substring match
+  on case- and accent-folded text, so punctuation in the name breaks it.
+  `"Walking: outdoors alone"` cannot be found by typing `walking outdoors`,
+  because the colon sits between the two words. The term
+  `"walking outdoors alone"` makes it findable.
+* **Words that are not in the name at all.** A participant looking for
+  `"Social Media"` types `tiktok` or `whatsapp`; somebody who forgot what they did
+  types `weiß nicht mehr` rather than `"Vergessen / Nicht angegeben"`.
+
+```json
+{
+  "name": "Social Media",
+  "code": 1210,
+  "search_terms": ["instagram", "tiktok", "whatsapp"]
+}
+```
+
+Guidance:
+
+* Write the terms in the language of that activities file. Each language has its
+  own file, and a German term in the English file is unreachable for the people
+  it is meant for.
+* Put in the words a participant would type, not a shortened copy of the name. A
+  term identical to the name is **rejected**: it matches exactly where the name
+  already matches, and it hides the entries that do work.
+* Two or three terms is usually enough; most activities need none. In the shipped
+  demonstration catalogues, two activities per file carry terms as worked
+  examples, so you can see the shape without inventing one.
+
+How the results are ordered: a row whose visible `name` matches always sorts
+above a row that matched only a search term, which in turn sorts above a row that
+matched only its `examples` or its category. So an alias can never push a row
+with an obvious title down the list.
+
+Two limits are worth knowing:
+
+* A term on a **child** activity makes that child findable, and the child is
+  offered as its own row (that is the row a participant reports). Terms on a child
+  do not make the parent match.
+* Terms never reach the stored diary, the data exports or the admin pages: a
+  diary entry records the activity `name` as it was when saved. Only a
+  configuration export carries them, because that is a copy of the activities file
+  itself.
+
+Upgrading an older file: schema version 3 renamed `label` (a single string) to
+`search_terms` (a list) and removed `short` and `vshort`, which no client ever
+rendered. A file that still carries one of those keys is refused with a message
+naming the replacement, rather than silently losing what was in it.
 
 ---
 
@@ -1323,7 +1399,6 @@ The most basic activity — a name, code, and color:
 {
   "name": "Sleeping",
   "code": 1101,
-  "label": "sleeping",
   "color": "#A8D8EA",
   "childItems": []
 }
@@ -1339,7 +1414,7 @@ description to specify details:
   "name": "Paid Work (please specify job)",
   "examples": "Including work from home",
   "code": 1120,
-  "label": "paid work (including at home)",
+  "search_terms": ["job", "office"],
   "color": "#FFB6C1",
   "is_custom_input": true,
   "custom_input_question": "What is your job?",
@@ -1361,19 +1436,18 @@ A parent activity that presents sub-options when selected:
 {
   "name": "Travelling",
   "code": 1110,
-  "label": "travelling",
   "color": "#98FB98",
   "childItems": [
     {
       "name": "Travelling: walking",
       "code": 1111,
-      "label": "travelling: walking",
+      "search_terms": ["on foot"],
       "color": "#98FB98"
     },
     {
       "name": "Travelling: cycle",
       "code": 1112,
-      "label": "travelling: cycle",
+      "search_terms": ["bicycle", "bike"],
       "color": "#90EE90"
     }
   ]
@@ -1389,7 +1463,6 @@ A child item that also allows free-text input:
   "name": "Console Gaming, alone (please specify game)",
   "code": 1221,
   "examples": "Playstation, Xbox, Nintendo Switch, etc",
-  "label": "Console Gaming, alone",
   "color": "#FFA500",
   "is_custom_input": true,
   "custom_input_question": "Which game?"
@@ -1410,7 +1483,6 @@ it:
 {
   "name": "Leisure / hobby (please specify)",
   "code": 1144,
-  "label": "hobby at home",
   "color": "#DDA0DD",
   "is_custom_input": true,
   "frequency": "less_than_weekly"
@@ -1453,14 +1525,12 @@ starting template for your own study.
             {
               "name": "Sleeping",
               "code": 100,
-              "label": "sleeping",
               "color": "#A8D8EA",
               "childItems": []
             },
             {
               "name": "Personal Care (please specify)",
               "code": 101,
-              "label": "personal care",
               "color": "#87CEEB",
               "is_custom_input": true,
               "childItems": []
@@ -1473,25 +1543,21 @@ starting template for your own study.
             {
               "name": "Travelling",
               "code": 200,
-              "label": "travelling",
               "color": "#98FB98",
               "childItems": [
                 {
                   "name": "Travelling: walking",
                   "code": 201,
-                  "label": "walking",
                   "color": "#98FB98"
                 },
                 {
                   "name": "Travelling: by car",
                   "code": 202,
-                  "label": "by car",
                   "color": "#90EE90"
                 },
                 {
                   "name": "Travelling: other (please specify)",
                   "code": 203,
-                  "label": "travelling: other",
                   "color": "#7CFC00",
                   "is_custom_input": true
                 }
@@ -1505,7 +1571,6 @@ starting template for your own study.
             {
               "name": "Paid Work (please specify job)",
               "code": 300,
-              "label": "paid work",
               "color": "#FFB6C1",
               "is_custom_input": true,
               "childItems": []
@@ -1513,19 +1578,16 @@ starting template for your own study.
             {
               "name": "Studying",
               "code": 301,
-              "label": "studying",
               "color": "#FFA07A",
               "childItems": [
                 {
                   "name": "Attending lectures",
                   "code": 302,
-                  "label": "lectures",
                   "color": "#FFA07A"
                 },
                 {
                   "name": "Self-study",
                   "code": 303,
-                  "label": "self-study",
                   "color": "#FFDAB9"
                 }
               ]
@@ -1538,7 +1600,6 @@ starting template for your own study.
             {
               "name": "Other Activity (please specify)",
               "code": 999,
-              "label": "other",
               "color": "#C0C0C0",
               "is_custom_input": true,
               "childItems": []
@@ -1546,7 +1607,6 @@ starting template for your own study.
             {
               "name": "Forgot / Unspecified",
               "code": 998,
-              "label": "unspecified",
               "color": "#C0C0C0",
               "childItems": []
             }
