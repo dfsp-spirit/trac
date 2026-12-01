@@ -2,8 +2,8 @@
  * The review step (D32): day states, *Edit* back to a day, the confirmation
  * step for a complete week, and the refusal for an incomplete one.
  *
- * Uses the prefilled fixture so the day states are known: `ready_01` has all
- * seven days complete, `ready_02` has Monday/Tuesday at ten hours and the rest
+ * Uses the prefilled fixture so the day states are known: `ready_01_kzglb13a` has all
+ * seven days complete, `ready_02_x1eeahlz` has Monday/Tuesday at ten hours and the rest
  * empty. Nothing is submitted here; the submit-and-lock flow is its own spec.
  */
 import { test, expect } from '@playwright/test';
@@ -16,7 +16,7 @@ test.describe('review modal', () => {
   test('shows open days, edits a day, and refuses an incomplete submit', async ({
     page,
   }) => {
-    await openDiary(page, 'ready_02', STUDY);
+    await openDiary(page, 'ready_02_x1eeahlz', STUDY);
     await page.locator('#submit-btn').click();
 
     await expect(page.locator(`${REVIEW}[open]`)).toBeVisible();
@@ -86,7 +86,7 @@ test.describe('review modal', () => {
   });
 
   test('the progress line and the menu open the same review', async ({ page }, testInfo) => {
-    await openDiary(page, 'ready_02', STUDY);
+    await openDiary(page, 'ready_02_x1eeahlz', STUDY);
 
     // Desktop: the progress line is the "am I done?" affordance and opens it too.
     test.skip(isPhone(testInfo), 'the progress line is desktop-only');
@@ -102,7 +102,7 @@ test.describe('review modal', () => {
   });
 
   test('the week is one column at every width, one strip per day', async ({ page }) => {
-    await openDiary(page, 'ready_02', STUDY);
+    await openDiary(page, 'ready_02_x1eeahlz', STUDY);
     await page.locator('#submit-btn').click();
     await expect(page.locator(`${REVIEW}[open]`)).toBeVisible();
 
@@ -119,7 +119,7 @@ test.describe('review modal', () => {
   test('a complete week is announced on the diary and turns the top bar black', async ({
     page,
   }) => {
-    await openDiary(page, 'tasks_02', 'newui_09_tasks');
+    await openDiary(page, 'tasks_02_zj2t0smv', 'newui_09_tasks');
 
     // Two cues, because nothing else on the page changes at that moment: the
     // banner above the timeline, and the top bar button becoming the action.
@@ -144,7 +144,7 @@ test.describe('review modal', () => {
   test('an incomplete diary has neither the banner nor a black top bar button', async ({
     page,
   }) => {
-    await openDiary(page, 'ready_02', STUDY);
+    await openDiary(page, 'ready_02_x1eeahlz', STUDY);
 
     await expect(page.locator('#timeline-notices .t-notice')).toHaveCount(0);
     const cta = page.locator('#submit-btn');
@@ -154,7 +154,7 @@ test.describe('review modal', () => {
   });
 
   test('a complete week reaches confirmation and can go back', async ({ page }) => {
-    await openDiary(page, 'tasks_02', 'newui_09_tasks');
+    await openDiary(page, 'tasks_02_zj2t0smv', 'newui_09_tasks');
     await page.locator('#submit-btn').click();
 
     await expect(page.locator(`${REVIEW} .t-review__day`)).toHaveCount(7);

@@ -3,8 +3,9 @@
  * the diary opens, a full week is filled, and submitting reaches the thanks page.
  *
  * Uses the `newui_10_walkthrough` fixture (consent + instructions + diary).
- * `walk_02` only checks the deep-link guard and stays reusable; `walk_01` is
- * submitted and is therefore one-way, like the ready_01 submit fixture.
+ * `walk_02_lxynl7d6` only checks the deep-link guard and stays reusable;
+ * `walk_01_ln7e12cf` is submitted and is therefore one-way, like the
+ * `ready_01_kzglb13a` submit fixture.
  */
 import { test, expect } from '@playwright/test';
 import {
@@ -25,7 +26,7 @@ async function currentHash(page) {
 test.describe('stage walk', () => {
   test('a deep link cannot skip ahead of the consent stage', async ({ page }) => {
     for (const hash of ['#/thanks', '#/diary']) {
-      await page.goto(`${BASE_URL}?study=${STUDY}&pid=walk_02${hash}`);
+      await page.goto(`${BASE_URL}?study=${STUDY}&pid=walk_02_lxynl7d6${hash}`);
       await expect.poll(() => currentHash(page)).toBe('#/consent');
       await expect(page.locator('.t-stage .t-page__title')).toBeVisible();
       await expect(page.locator('.t-shell')).toBeHidden();
@@ -35,14 +36,15 @@ test.describe('stage walk', () => {
 
   test('consent, instructions, diary, submit, thanks', async ({ page, request }) => {
     const before = await (
-      await request.get(`${participantsUrl(STUDY)}/walk_01/diary`)
+      await request.get(`${participantsUrl(STUDY)}/walk_01_ln7e12cf/diary`)
     ).json();
     test.skip(
       Boolean(before.study.submitted_at),
-      `${STUDY}/walk_01 is already submitted; delete and re-import the study to rerun`
+      `${STUDY}/walk_01_ln7e12cf is already submitted; ` +
+        'delete and re-import the study to rerun'
     );
 
-    await page.goto(`${BASE_URL}?study=${STUDY}&pid=walk_01`);
+    await page.goto(`${BASE_URL}?study=${STUDY}&pid=walk_01_ln7e12cf`);
     await expect.poll(() => currentHash(page)).toBe('#/consent');
 
     await page.locator('.t-page__actions .t-btn--primary').click();
@@ -76,7 +78,7 @@ test.describe('stage walk', () => {
     await expect(page.locator('#fab')).toBeHidden();
 
     const after = await (
-      await request.get(`${participantsUrl(STUDY)}/walk_01/diary`)
+      await request.get(`${participantsUrl(STUDY)}/walk_01_ln7e12cf/diary`)
     ).json();
     expect(after.study.submitted_at).toBeTruthy();
 

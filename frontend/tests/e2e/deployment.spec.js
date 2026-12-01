@@ -19,7 +19,7 @@ const FRONTEND_URL =
  */
 const CASES = [
   { study: 'newui_06_diary', participant: 'diary_02', stage: 'diary' },
-  { study: 'newui_07_consent', participant: 'consent_02', stage: 'consent' },
+  { study: 'newui_07_consent', participant: 'consent_02_o3uajgzf', stage: 'consent' },
 ];
 
 test.describe('frontend deployment', () => {

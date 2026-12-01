@@ -10,9 +10,9 @@
  *
  * Two participants, because the reason they exist differs:
  *
- *   - `skip_02` is only ever read, so the dialog can be opened on every engine
+ *   - `skip_02_fm6h8y1m` is only ever read, so the dialog can be opened on every engine
  *     even when the whole matrix runs against one database.
- *   - `skip_01` is skipped for good, so the last test guards on that and skips
+ *   - `skip_01_gduojutu` is skipped for good, so the last test guards on that and skips
  *     with the reset message after the first run (see the plan, 9.5).
  */
 import { test, expect } from '@playwright/test';
@@ -20,9 +20,9 @@ import { BASE_URL, studyConfigUrl } from './helpers.js';
 
 const STUDY = 'newui_11_skip';
 /** Read-only: this participant is never skipped. */
-const READ_PID = 'skip_02';
+const READ_PID = 'skip_02_fm6h8y1m';
 /** Written once: the confirmation test closes this diary for good. */
-const PID = 'skip_01';
+const PID = 'skip_01_gduojutu';
 const DIALOG = '#skip-dialog';
 
 /** @param {import('@playwright/test').Page} page */

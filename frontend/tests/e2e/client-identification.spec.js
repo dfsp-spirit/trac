@@ -14,7 +14,7 @@ import { test, expect } from '@playwright/test';
 import { ORIGIN, adminAuth, openDiary } from './helpers.js';
 
 const STUDY = 'newui_13_clientinfo';
-const CAPTURE_PID = 'client_01';
+const CAPTURE_PID = 'client_01_1um9ci1w';
 /** A study with identification switched off. */
 const CONTROL_STUDY = 'newui_06_diary';
 const CONTROL_PID = 'diary_02';

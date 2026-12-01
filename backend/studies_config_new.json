@@ -235,7 +235,7 @@
         "de": "Fixture: Keine Einwilligung erteilt."
       },
       "study_participant_ids": [
-        "paused_01"
+        "paused_01_g7ssndn4"
       ],
       "allow_unlisted_participants": false,
       "default_language": "de",
@@ -341,7 +341,7 @@
         "de": "Fixture: Keine Einwilligung erteilt."
       },
       "study_participant_ids": [
-        "ended_01"
+        "ended_01_4apc1ayc"
       ],
       "allow_unlisted_participants": false,
       "default_language": "de",
@@ -448,7 +448,7 @@
         "de": "Fixture: Keine Einwilligung erteilt."
       },
       "study_participant_ids": [
-        "notstarted_01"
+        "notstarted_01_jandn4m6"
       ],
       "allow_unlisted_participants": false,
       "default_language": "de",
@@ -555,8 +555,8 @@
         "de": "Fixture: Keine Einwilligung erteilt."
       },
       "study_participant_ids": [
-        "instructions_01",
-        "instructions_02"
+        "instructions_01_5rww72am",
+        "instructions_02_lej9uob4"
       ],
       "allow_unlisted_participants": false,
       "default_language": "de",
@@ -759,8 +759,8 @@
         "de": "Fixture: Keine Einwilligung erteilt."
       },
       "study_participant_ids": [
-        "consent_01",
-        "consent_02"
+        "consent_01_fjpnchg6",
+        "consent_02_o3uajgzf"
       ],
       "allow_unlisted_participants": false,
       "default_language": "de",
@@ -782,7 +782,7 @@
       "name_short": "newui_08_prefilled",
       "participant_id_policy": "as_supplied",
       "description": {
-        "de": "Fixture für Review, Abdeckung und Abgabe; ready_01 ist nach einer Abgabe fertig."
+        "de": "Fixture für Review, Abdeckung und Abgabe; ready_01_kzglb13a ist nach einer Abgabe fertig."
       },
       "allow_skip_timeuse": false,
       "save_browser_identification": false,
@@ -861,9 +861,9 @@
         "de": "Fixture: Keine Einwilligung erteilt."
       },
       "study_participant_ids": [
-        "ready_01",
-        "ready_02",
-        "ready_03"
+        "ready_01_kzglb13a",
+        "ready_02_x1eeahlz",
+        "ready_03_p4x201a1"
       ],
       "allow_unlisted_participants": false,
       "default_language": "de",
@@ -879,7 +879,7 @@
       "require_diary_before_external_tasks": false,
       "external_tasks": [],
       "activities_logged_by_userid": {
-        "ready_01": {
+        "ready_01_kzglb13a": {
           "monday": [{ "timeline": "primary", "activity_code": 1101, "start_minutes": 0, "end_minutes": 1440 }],
           "tuesday": [{ "timeline": "primary", "activity_code": 1101, "start_minutes": 0, "end_minutes": 1440 }],
           "wednesday": [{ "timeline": "primary", "activity_code": 1101, "start_minutes": 0, "end_minutes": 1440 }],
@@ -888,7 +888,7 @@
           "saturday": [{ "timeline": "primary", "activity_code": 1101, "start_minutes": 0, "end_minutes": 1440 }],
           "sunday": [{ "timeline": "primary", "activity_code": 1101, "start_minutes": 0, "end_minutes": 1440 }]
         },
-        "ready_02": {
+        "ready_02_x1eeahlz": {
           "monday": [{ "timeline": "primary", "activity_code": 1102, "start_minutes": 0, "end_minutes": 600 }],
           "tuesday": [{ "timeline": "primary", "activity_code": 1102, "start_minutes": 0, "end_minutes": 600 }]
         }
@@ -978,10 +978,10 @@
         "de": "Fixture: Keine Einwilligung erteilt."
       },
       "study_participant_ids": [
-        "tasks_01",
-        "tasks_02",
-        "tasks_03",
-        "tasks_04"
+        "tasks_01_d2mwr0p7",
+        "tasks_02_zj2t0smv",
+        "tasks_03_5yw14ixh",
+        "tasks_04_q33d6c8z"
       ],
       "allow_unlisted_participants": false,
       "default_language": "de",
@@ -1011,10 +1011,10 @@
             {
               "name": "survey_token",
               "by_participant": {
-                "tasks_01": "fixture-token-tasks-01",
-                "tasks_02": "fixture-token-tasks-02",
-                "tasks_03": "fixture-token-tasks-03",
-                "tasks_04": "fixture-token-tasks-04"
+                "tasks_01_d2mwr0p7": "fixture-token-tasks-01",
+                "tasks_02_zj2t0smv": "fixture-token-tasks-02",
+                "tasks_03_5yw14ixh": "fixture-token-tasks-03",
+                "tasks_04_q33d6c8z": "fixture-token-tasks-04"
               }
             }
           ],
@@ -1022,7 +1022,7 @@
         }
       ],
       "activities_logged_by_userid": {
-        "tasks_01": {
+        "tasks_01_d2mwr0p7": {
           "monday": [{ "timeline": "primary", "activity_code": 1101, "start_minutes": 0, "end_minutes": 1440 }],
           "tuesday": [{ "timeline": "primary", "activity_code": 1101, "start_minutes": 0, "end_minutes": 1440 }],
           "wednesday": [{ "timeline": "primary", "activity_code": 1101, "start_minutes": 0, "end_minutes": 1440 }],
@@ -1031,7 +1031,7 @@
           "saturday": [{ "timeline": "primary", "activity_code": 1101, "start_minutes": 0, "end_minutes": 1440 }],
           "sunday": [{ "timeline": "primary", "activity_code": 1101, "start_minutes": 0, "end_minutes": 1440 }]
         },
-        "tasks_02": {
+        "tasks_02_zj2t0smv": {
           "monday": [{ "timeline": "primary", "activity_code": 1101, "start_minutes": 0, "end_minutes": 1440 }],
           "tuesday": [{ "timeline": "primary", "activity_code": 1101, "start_minutes": 0, "end_minutes": 1440 }],
           "wednesday": [{ "timeline": "primary", "activity_code": 1101, "start_minutes": 0, "end_minutes": 1440 }],
@@ -1040,7 +1040,7 @@
           "saturday": [{ "timeline": "primary", "activity_code": 1101, "start_minutes": 0, "end_minutes": 1440 }],
           "sunday": [{ "timeline": "primary", "activity_code": 1101, "start_minutes": 0, "end_minutes": 1440 }]
         },
-        "tasks_03": {
+        "tasks_03_5yw14ixh": {
           "monday": [{ "timeline": "primary", "activity_code": 1101, "start_minutes": 0, "end_minutes": 1440 }],
           "tuesday": [{ "timeline": "primary", "activity_code": 1101, "start_minutes": 0, "end_minutes": 1440 }],
           "wednesday": [{ "timeline": "primary", "activity_code": 1101, "start_minutes": 0, "end_minutes": 1440 }],
@@ -1049,7 +1049,7 @@
           "saturday": [{ "timeline": "primary", "activity_code": 1101, "start_minutes": 0, "end_minutes": 1440 }],
           "sunday": [{ "timeline": "primary", "activity_code": 1101, "start_minutes": 0, "end_minutes": 1440 }]
         },
-        "tasks_04": {
+        "tasks_04_q33d6c8z": {
           "monday": [{ "timeline": "primary", "activity_code": 1101, "start_minutes": 0, "end_minutes": 1440 }],
           "tuesday": [{ "timeline": "primary", "activity_code": 1101, "start_minutes": 0, "end_minutes": 1440 }],
           "wednesday": [{ "timeline": "primary", "activity_code": 1101, "start_minutes": 0, "end_minutes": 1440 }],
@@ -1150,8 +1150,8 @@
         "de": "Fixture: Keine Einwilligung erteilt."
       },
       "study_participant_ids": [
-        "walk_01",
-        "walk_02"
+        "walk_01_ln7e12cf",
+        "walk_02_lxynl7d6"
       ],
       "allow_unlisted_participants": false,
       "default_language": "de",
@@ -1249,8 +1249,8 @@
       },
       "require_consent": false,
       "study_participant_ids": [
-        "skip_01",
-        "skip_02"
+        "skip_01_gduojutu",
+        "skip_02_fm6h8y1m"
       ],
       "allow_unlisted_participants": false,
       "default_language": "de",
@@ -1280,8 +1280,8 @@
             {
               "name": "survey_token",
               "by_participant": {
-                "skip_01": "fixture-token-skip-01",
-                "skip_02": "fixture-token-skip-02"
+                "skip_01_gduojutu": "fixture-token-skip-01",
+                "skip_02_fm6h8y1m": "fixture-token-skip-02"
               }
             }
           ],
@@ -1385,8 +1385,8 @@
         "en": "Fixture: No consent given."
       },
       "study_participant_ids": [
-        "lang_01",
-        "lang_02"
+        "lang_01_dtwc5xor",
+        "lang_02_860aobkt"
       ],
       "allow_unlisted_participants": false,
       "default_language": "de",
@@ -1499,8 +1499,8 @@
       },
       "require_consent": false,
       "study_participant_ids": [
-        "client_01",
-        "client_02"
+        "client_01_1um9ci1w",
+        "client_02_gg313i4s"
       ],
       "allow_unlisted_participants": false,
       "default_language": "de",
@@ -1591,7 +1591,7 @@
         }
       ],
       "study_participant_ids": [
-        "levels_01"
+        "levels_01_2zqknzmi"
       ],
       "allow_unlisted_participants": false,
       "default_language": "de",
@@ -1624,7 +1624,7 @@
             {
               "name": "survey_token",
               "by_participant": {
-                "levels_01": "fixture-token-levels-01"
+                "levels_01_2zqknzmi": "fixture-token-levels-01"
               }
             }
           ],
@@ -1645,7 +1645,7 @@
             {
               "name": "survey_token",
               "by_participant": {
-                "levels_01": "fixture-token-levels-02"
+                "levels_01_2zqknzmi": "fixture-token-levels-02"
               }
             }
           ],
@@ -1653,7 +1653,7 @@
         }
       ],
       "activities_logged_by_userid": {
-        "levels_01": {
+        "levels_01_2zqknzmi": {
           "monday": [{ "timeline": "primary", "activity_code": 1101, "start_minutes": 0, "end_minutes": 1440 }],
           "tuesday": [{ "timeline": "primary", "activity_code": 1101, "start_minutes": 0, "end_minutes": 1440 }],
           "wednesday": [{ "timeline": "primary", "activity_code": 1101, "start_minutes": 0, "end_minutes": 1440 }],
@@ -1743,7 +1743,7 @@
         "de": "Fixture: Das Tagebuch wurde abgegeben."
       },
       "study_participant_ids": [
-        "norecents_01"
+        "norecents_01_3k3x2l81"
       ],
       "allow_unlisted_participants": false,
       "default_language": "de",

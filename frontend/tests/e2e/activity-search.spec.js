@@ -298,7 +298,7 @@ test.describe('activity search', () => {
     // to 0, which must hide the section even though the day has an entry the
     // default limit would turn into a shortcut.
     const study = 'newui_16_no_recents';
-    const pid = 'norecents_01';
+    const pid = 'norecents_01_3k3x2l81';
     await clearActivities(request, pid, study);
 
     await openDiary(page, pid, study);

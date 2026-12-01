@@ -6,7 +6,7 @@
  * launch link, the "check again" button and the refusal-then-success of the
  * diary gate had no browser test at all.
  *
- * The flow is one-way: `tasks_01` is submitted and its task confirmed, so a
+ * The flow is one-way: `tasks_01_d2mwr0p7` is submitted and its task confirmed, so a
  * second local run skips with the reset message (see the plan, 9.5).
  *
  * The link is asserted, never followed - it leads to example.org.
@@ -15,7 +15,7 @@ import { test, expect } from '@playwright/test';
 import { BASE_URL, participantsUrl } from './helpers.js';
 
 const STUDY = 'newui_09_tasks';
-const PID = 'tasks_01';
+const PID = 'tasks_01_d2mwr0p7';
 const TASK_KEY = 'fixture_survey';
 const TOKEN = 'fixture-token-tasks-01';
 const REVIEW = '#review-dialog';

@@ -23,7 +23,7 @@ import { BASE_URL } from './helpers.js';
 const FIXTURES = [
   {
     study: 'newui_02_paused',
-    pid: 'paused_01',
+    pid: 'paused_01_g7ssndn4',
     studyName: 'Fixture: pausierte Studie',
     title: 'Die Studie ist derzeit pausiert',
     textPrefix: 'Bitte versuchen Sie es später',
@@ -31,7 +31,7 @@ const FIXTURES = [
   },
   {
     study: 'newui_03_ended',
-    pid: 'ended_01',
+    pid: 'ended_01_4apc1ayc',
     studyName: 'Fixture: beendete Studie',
     title: 'Die Erhebung ist beendet',
     textPrefix: 'Der Erhebungszeitraum endete am ',
@@ -39,7 +39,7 @@ const FIXTURES = [
   },
   {
     study: 'newui_04_not_started',
-    pid: 'notstarted_01',
+    pid: 'notstarted_01_jandn4m6',
     studyName: 'Fixture: noch nicht gestartete Studie',
     title: 'Die Erhebung hat noch nicht begonnen',
     textPrefix: 'Sie beginnt am ',

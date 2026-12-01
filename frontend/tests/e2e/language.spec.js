@@ -7,8 +7,8 @@
  * English, which makes the positive branch reachable: the app's chrome, the
  * study's own texts and the study's footer links all have to move together.
  *
- * Two participants: `lang_01` never consents, so the page tests can run on every
- * engine; `lang_02` consents once to reach the diary, where the day names are the
+ * Two participants: `lang_01_dtwc5xor` never consents, so the page tests can run on every
+ * engine; `lang_02_860aobkt` consents once to reach the diary, where the day names are the
  * thing that has to follow.
  */
 import { test, expect } from '@playwright/test';
@@ -16,9 +16,9 @@ import { BASE_URL, studyConfigUrl } from './helpers.js';
 
 const MULTI = 'newui_12_language';
 /** Read-only. */
-const READ_PID = 'lang_01';
+const READ_PID = 'lang_01_dtwc5xor';
 /** Consents once. */
-const SPEND_PID = 'lang_02';
+const SPEND_PID = 'lang_02_860aobkt';
 /** Single-language control: German-only, which is the D40 case. */
 const SINGLE = 'newui_06_diary';
 const SINGLE_PID = 'diary_02';

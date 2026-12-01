@@ -9,8 +9,8 @@
  * would cost five times as much for no additional finding.
  *
  * Two surfaces are only reachable by writing: `tasks` and the `thanks` page it
- * leads to. `newui_09_tasks/tasks_03` exists for exactly that - one participant,
- * spent once, so the other specs keep theirs.
+ * leads to. `newui_09_tasks/tasks_03_5yw14ixh` exists for exactly that - one
+ * participant, spent once, so the other specs keep theirs.
  */
 import { test, expect } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y.js';
@@ -27,7 +27,7 @@ import {
 const LEGS = new Set(['chromium', 'mobile-chrome']);
 /** The participant the writing scans use, and only they. */
 const SPEND_STUDY = 'newui_09_tasks';
-const SPEND_PID = 'tasks_03';
+const SPEND_PID = 'tasks_03_5yw14ixh';
 /** The diary participant every read-only scan uses. */
 const DIARY_PID = 'diary_02';
 
@@ -47,19 +47,25 @@ test.afterEach(async ({ request }) => {
 
 test.describe('accessibility', () => {
   test('the unavailable page', async ({ page }) => {
-    await page.goto(`${BASE_URL}?study=newui_02_paused&pid=paused_01&lang=de`);
+    await page.goto(
+      `${BASE_URL}?study=newui_02_paused&pid=paused_01_g7ssndn4&lang=de`
+    );
     await expect(page.locator('.t-page__title')).toBeVisible();
     await expectNoA11yViolations(page, 'unavailable');
   });
 
   test('the consent page', async ({ page }) => {
-    await page.goto(`${BASE_URL}?study=newui_07_consent&pid=consent_02&lang=de`);
+    await page.goto(
+      `${BASE_URL}?study=newui_07_consent&pid=consent_02_o3uajgzf&lang=de`
+    );
     await expect(page.locator('.t-page__title')).toBeVisible();
     await expectNoA11yViolations(page, 'consent');
   });
 
   test('the instructions page', async ({ page }) => {
-    await page.goto(`${BASE_URL}?study=newui_05_instructions&pid=instructions_01&lang=de`);
+    await page.goto(
+      `${BASE_URL}?study=newui_05_instructions&pid=instructions_01_5rww72am&lang=de`
+    );
     await expect(page.locator('.t-page__title')).toBeVisible();
     await expectNoA11yViolations(page, 'instructions');
   });
@@ -82,7 +88,7 @@ test.describe('accessibility', () => {
   test('the diary when every day is complete', async ({ page }) => {
     // The "ready to send" banner and the black top bar action - the only cue on a
     // phone, where the progress line does not exist.
-    await openDiary(page, 'tasks_02', 'newui_09_tasks');
+    await openDiary(page, 'tasks_02_zj2t0smv', 'newui_09_tasks');
     await expect(page.locator('#timeline-notices .t-notice')).toBeVisible();
     await expectNoA11yViolations(page, 'diary ready to submit');
   });
@@ -111,29 +117,30 @@ test.describe('accessibility', () => {
   });
 
   test('the review dialog', async ({ page }) => {
-    // `newui_08_prefilled/ready_02` has open days, which is the state most
-    // participants see - and unlike `ready_01` it is never submitted by another
-    // spec, so this scan does not depend on which leg runs first.
-    await openDiary(page, 'ready_02', 'newui_08_prefilled');
+    // `newui_08_prefilled/ready_02_x1eeahlz` has open days, which is the state
+    // most participants see - and unlike `ready_01_kzglb13a` it is never
+    // submitted by another spec, so this scan does not depend on which leg runs
+    // first.
+    await openDiary(page, 'ready_02_x1eeahlz', 'newui_08_prefilled');
     await page.locator('#submit-btn').click();
     await expect(page.locator('#review-dialog')).toHaveAttribute('open', '');
     await expectNoA11yViolations(page, 'review dialog');
   });
 
   test('the copy-day dialog', async ({ page }) => {
-    // `ready_02` again: days with entries, so the source receipt and the marked
-    // target chips are both on screen. Opened from a day heading, which exists on
-    // both legs (the rail does not).
-    await openDiary(page, 'ready_02', 'newui_08_prefilled');
+    // `ready_02_x1eeahlz` again: days with entries, so the source receipt and
+    // the marked target chips are both on screen. Opened from a day heading,
+    // which exists on both legs (the rail does not).
+    await openDiary(page, 'ready_02_x1eeahlz', 'newui_08_prefilled');
     await page.locator('#days .t-timeline-day[data-day-index="0"] [data-copy-day]').click();
     await expect(page.locator('#copy-day-dialog')).toHaveAttribute('open', '');
     await expectNoA11yViolations(page, 'copy dialog');
   });
 
   test('the skip dialog', async ({ page }) => {
-    // `skip_02` is the read-only half of that fixture: the dialog is scanned and
-    // cancelled, so the participant stays usable.
-    await openDiary(page, 'skip_02', 'newui_11_skip');
+    // `skip_02_fm6h8y1m` is the read-only half of that fixture: the dialog is
+    // scanned and cancelled, so the participant stays usable.
+    await openDiary(page, 'skip_02_fm6h8y1m', 'newui_11_skip');
     await page.locator('#menu-open').click();
     await page.locator('#menu-skip').click();
     await expect(page.locator('#skip-dialog')).toHaveAttribute('open', '');

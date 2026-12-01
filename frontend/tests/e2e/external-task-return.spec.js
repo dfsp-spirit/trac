@@ -10,14 +10,14 @@
  * The same visit carries the `return_url` from the invitation link, so this also
  * proves the closing page hands the participant back to the panel provider.
  *
- * One-way: `tasks_04` is submitted and confirmed here, so a second local run
+ * One-way: `tasks_04_q33d6c8z` is submitted and confirmed here, so a second local run
  * skips (delete and re-import the study to rerun).
  */
 import { test, expect } from '@playwright/test';
 import { BASE_URL, participantsUrl } from './helpers.js';
 
 const STUDY = 'newui_09_tasks';
-const PID = 'tasks_04';
+const PID = 'tasks_04_q33d6c8z';
 const TASK_KEY = 'fixture_survey';
 const TOKEN = 'fixture-token-tasks-04';
 const RETURN_URL = 'https://panel.example.org/study/finished?member=4711';

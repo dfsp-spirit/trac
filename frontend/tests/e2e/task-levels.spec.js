@@ -9,14 +9,14 @@
  * locked task must say so instead of offering a link that cannot work.
  *
  * The server decides both gates and reports `locked_reason` per task; the client
- * renders it. One-way: `levels_01` is submitted and both tasks are confirmed
+ * renders it. One-way: `levels_01_2zqknzmi` is submitted and both tasks are confirmed
  * here, so a second local run skips.
  */
 import { test, expect } from '@playwright/test';
 import { BASE_URL, participantsUrl } from './helpers.js';
 
 const STUDY = 'newui_15_task_levels';
-const PID = 'levels_01';
+const PID = 'levels_01_2zqknzmi';
 const FIRST_TOKEN = 'fixture-token-levels-01';
 const SECOND_TOKEN = 'fixture-token-levels-02';
 const REVIEW = '#review-dialog';

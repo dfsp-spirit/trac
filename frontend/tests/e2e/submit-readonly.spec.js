@@ -1,7 +1,7 @@
 /**
  * Submitting a complete week locks the diary.
  *
- * This is the one one-way fixture: `newui_08_prefilled/ready_01` cannot be
+ * This is the one one-way fixture: `newui_08_prefilled/ready_01_kzglb13a` cannot be
  * un-submitted, so a local rerun skips the test until the study is deleted and
  * re-imported. CI gets a fresh database per run.
  */
@@ -9,7 +9,7 @@ import { test, expect } from '@playwright/test';
 import { openDiary, participantsUrl } from './helpers.js';
 
 const STUDY = 'newui_08_prefilled';
-const PID = 'ready_01';
+const PID = 'ready_01_kzglb13a';
 const REVIEW = '#review-dialog';
 
 test('submits a complete week, locks the diary, and survives reload', async ({
