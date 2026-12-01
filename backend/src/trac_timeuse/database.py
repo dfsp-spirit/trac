@@ -1,8 +1,12 @@
 # database.py
+from functools import lru_cache
+
 from alembic import command as alembic_command
 from alembic.config import Config as AlembicConfig
+from alembic.script import ScriptDirectory
+from sqlalchemy import text
 from sqlmodel import create_engine, Session, select
-from typing import Generator
+from typing import Generator, Optional
 from .models import (
     Study,
     DayLabel,
@@ -115,6 +119,33 @@ def upgrade_db_schema(revision: str = "head") -> None:
 def show_db_current_revision() -> None:
     alembic_cfg = _alembic_config()
     alembic_command.current(alembic_cfg)
+
+
+@lru_cache(maxsize=1)
+def alembic_head_revision() -> str:
+    """The revision the migration scripts in this checkout expect.
+
+    Read from the files, not from the database, so the readiness probe can
+    compare what the code needs with what the database has.
+    """
+    script = ScriptDirectory.from_config(_alembic_config())
+    head = script.get_current_head()
+    if not head:
+        raise RuntimeError("The Alembic script directory has no head revision.")
+    return head
+
+
+def database_schema_revision(session: Session) -> Optional[str]:
+    """The revision the database is actually at, or None when unversioned.
+
+    A pre-Alembic database has no ``alembic_version`` table; the caller sees an
+    ``OperationalError``/``ProgrammingError``. Raising is deliberate: the
+    readiness probe turns it into "not ready" instead of guessing.
+    """
+    row = session.exec(text("SELECT version_num FROM alembic_version")).first()
+    if row is None or row[0] is None:
+        return None
+    return str(row[0])
 
 
 _STUDY_TEXT_FIELDS = (

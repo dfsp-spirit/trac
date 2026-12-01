@@ -155,9 +155,6 @@ class Study(SQLModel, table=True):
     # in an HttpOnly cookie; participants with cookies disabled cannot use the
     # study. See participant_sessions.py and README_CREATE_STUDY.md.
     inactivity_timeout_minutes: int = Field(default=0)
-    # Legacy column from the old client's two-phase countdown. It is no longer
-    # read, written or exported; kept until a later contract migration drops it.
-    inactivity_timeout_stress_time_left: int = Field(default=5)
     inactivity_page_custom_text: Optional[Dict[str, str]] = Field(
         default=None, sa_column=Column(JSON, nullable=True)
     )
@@ -523,6 +520,13 @@ class StudyParticipant(SQLModel, table=True):
         ),
         # "Who are this parent's children?" is asked on every participant request.
         Index("ix_study_participants_proxy", "study_id", "proxy_participant_id"),
+        # The extraction API polls `submitted=true&submitted_after=...`, which
+        # filters on the submission timestamp within one study.
+        Index(
+            "ix_study_participants_study_submitted",
+            "study_id",
+            "study_submitted_at",
+        ),
     )
 
     id: Optional[int] = Field(default=None, primary_key=True)
@@ -567,6 +571,14 @@ class StudyParticipant(SQLModel, table=True):
     consent_given: Optional[bool] = Field(default=None)
     consent_decided_at: Optional[datetime] = Field(
         default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+    # Hash of the consent text (the whole {language: text} map) at decision time.
+    # The text is part of the study config and may be corrected later; without
+    # this, a stored "consent given" cannot be tied to the wording it referred
+    # to. Nullable because consent studies created before this column, and
+    # studies without consent, have no revision to record.
+    consent_text_revision: Optional[str] = Field(
+        default=None, sa_type=String(64)
     )
     instructions_completed: bool = Field(default=False)
     instructions_completed_at: Optional[datetime] = Field(

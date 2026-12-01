@@ -268,6 +268,16 @@ forward-only and additive from the 1.0 baseline on, so a rollback means
 redeploying the previous release, which only works while the schema stayed
 additive - or restoring a database backup.
 
+A `pg_dump` alone is **not** a restorable backup of a proxy study. The child's
+name and the family deadline are sealed with `TUD_FIELD_ENCRYPTION_KEYS`; the
+database (and the runtime-config export, which deliberately carries ciphertext)
+is unreadable without the key that wrote it. Store the key set separately from
+the database, and keep every key that was ever used, because the first key
+encrypts while all configured keys decrypt. Losing the keys is unrecoverable.
+
+After `tud db upgrade`, confirm the deployment is really serving the schema:
+`/api/ready` returns `503` while the database revision differs from the release.
+
 ## 8. Updating a deployment
 
 ```bash

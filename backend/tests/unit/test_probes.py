@@ -13,6 +13,7 @@ from sqlalchemy import exc as sa_exc
 
 from trac_timeuse import __version__ as backend_version
 from trac_timeuse import api
+from trac_timeuse.database import alembic_head_revision
 
 
 class _UnreachableSession:
@@ -24,18 +25,32 @@ class _UnreachableSession:
         )
 
 
+_UNSET = object()
+
+
 class _RecordingSession:
-    def __init__(self):
+    def __init__(self, revision=_UNSET):
+        # Default: report the schema this checkout expects, so the probe passes.
+        self.revision = alembic_head_revision() if revision is _UNSET else revision
         self.statements = []
 
     def exec(self, statement, *args, **kwargs):
-        self.statements.append(str(statement))
-        return _OneRow()
+        sql = str(statement)
+        self.statements.append(sql)
+        if "alembic_version" in sql:
+            return _OneRow(self.revision)
+        return _OneRow(1)
 
 
 class _OneRow:
+    def __init__(self, value=1):
+        self._value = value
+
     def one(self):
-        return (1,)
+        return (self._value,)
+
+    def first(self):
+        return (self._value,)
 
 
 async def _get(path, session=None):
@@ -82,8 +97,35 @@ async def test_ready_succeeds_when_the_database_answers():
     assert response.json() == {
         "status": "ready",
         "database": "reachable",
+        "schema": "current",
         "tud_version": backend_version,
     }
+
+
+@pytest.mark.asyncio
+async def test_ready_fails_with_503_when_the_database_schema_is_outdated():
+    """New code against an un-upgraded database must not report ready."""
+    response = await _get(
+        "/api/ready", session=_RecordingSession(revision="0001_initial_schema")
+    )
+
+    assert response.status_code == 503
+    payload = response.json()
+    assert payload["status"] == "not_ready"
+    assert payload["database"] == "reachable"
+    assert payload["schema"] == "mismatch"
+    assert payload["schema_revision"] == "0001_initial_schema"
+    assert payload["schema_head"] == alembic_head_revision()
+
+
+@pytest.mark.asyncio
+async def test_ready_fails_with_503_when_the_database_is_unversioned():
+    response = await _get("/api/ready", session=_RecordingSession(revision=None))
+
+    assert response.status_code == 503
+    payload = response.json()
+    assert payload["schema"] == "mismatch"
+    assert payload["schema_revision"] is None
 
 
 @pytest.mark.asyncio

@@ -27,13 +27,13 @@ VERSIONS_DIR = Path(__file__).resolve().parents[2] / "alembic" / "versions"
 #: after it must be additive.
 #:
 #: Moving this line is the one edit that needs a reason, because it silently
-#: grandfathers every destructive step in between. It has moved twice while TRAC
-#: was unreleased: to 0028, which drops three columns no code read, and to 0029,
-#: which replaces the plaintext family deadline with a sealed one (a rename plus
-#: a semantic change). Both are exactly the kind of change that becomes
-#: impossible once a deployment holds data, so both belong in the schema 1.0
-#: ships with rather than in a post-release migration.
-BASELINE_REVISION = "0029_encrypt_proxy_deadline"
+#: grandfathers every destructive step in between. It has moved while TRAC was
+#: unreleased: to 0028 (three write-only columns dropped), 0029 (plaintext family
+#: deadline replaced by a sealed one) and 0032 (the write-only inactivity stress
+#: column dropped). All are exactly the kind of change that becomes impossible
+#: once a deployment holds data, so they belong in the schema 1.0 ships with
+#: rather than in a post-release migration.
+BASELINE_REVISION = "0032_drop_stress_time_left"
 
 #: `upgrade()` operations that destroy or move existing data.
 DESTRUCTIVE_OPS = {"drop_column", "drop_table", "rename_table", "rename_column"}

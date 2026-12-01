@@ -59,6 +59,7 @@ ROLE_BACKUP = "backup"
 _STUDY_SCOPED_PATH_PATTERNS = (
     re.compile(r"^/api/admin/studies/(?P<study_name_short>[^/]+)"),
     re.compile(r"^/api/admin/export/(?P<study_name_short>[^/]+)/activities"),
+    re.compile(r"^/api/admin/export/(?P<study_name_short>[^/]+)/participants"),
     re.compile(r"^/admin/study/(?P<study_name_short>[^/]+)"),
 )
 

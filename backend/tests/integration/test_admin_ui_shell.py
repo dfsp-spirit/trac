@@ -219,7 +219,7 @@ async def test_participant_page_is_grouped_into_tabs():
         assert f'id="{panel_id}"' in body, panel_id
     # Destructive actions live in the danger panel, not next to "Add participants".
     danger_start = body.index('id="pm-danger"')
-    assert "Delete users (and their tokens)" in body[danger_start:]
+    assert "Delete users (and their data and tokens)" in body[danger_start:]
 
 
 @pytest.mark.asyncio

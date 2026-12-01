@@ -32,6 +32,8 @@ from trac_timeuse.models import (  # noqa: E402
 from trac_timeuse.proxy_families import (  # noqa: E402
     ProxyResolutionError,
     family_children,
+    family_state_owner,
+    family_submitted_at,
     is_proxy_study,
     resolve_family,
 )
@@ -239,3 +241,43 @@ def test_display_name_decrypts_the_child_name(session, monkeypatch):
     assert participant_display_name(children[0]) == "Tom"
     # The ciphertext is what is stored, and it is not the name.
     assert children[0].subject_name_encrypted != "Tom"
+
+
+def _row(participant_id, *, parent=None, submitted=None):
+    return StudyParticipant(
+        study_id=1,
+        participant_id=participant_id,
+        proxy_participant_id=parent,
+        study_submitted_at=submitted,
+    )
+
+
+def test_family_submitted_at_is_the_last_childs_submission():
+    first = datetime(2026, 1, 1, 9, 0, tzinfo=UTC)
+    last = datetime(2026, 1, 2, 9, 0, tzinfo=UTC)
+    c1 = _row("c1", parent="p1", submitted=first)
+    c2 = _row("c2", parent="p1", submitted=last)
+
+    assert family_submitted_at([c1, c2]) == last
+    assert family_submitted_at([]) is None
+
+
+def test_family_submitted_at_is_none_while_a_child_is_open():
+    first = datetime(2026, 1, 1, 9, 0, tzinfo=UTC)
+    c1 = _row("c1", parent="p1", submitted=first)
+    c2 = _row("c2", parent="p1")
+
+    assert family_submitted_at([c1, c2]) is None
+
+
+def test_family_state_owner_maps_each_child_to_its_parent():
+    parent = _row("p1")
+    c1 = _row("c1", parent="p1")
+    c2 = _row("c2", parent="p1")
+    other_parent = _row("p2")
+
+    owner = family_state_owner([parent, c1, c2, other_parent])
+
+    assert owner == {"c1": parent, "c2": parent}
+    # Parents and unlinked rows own themselves; no mapping is needed for them.
+    assert family_state_owner([parent, other_parent]) == {}

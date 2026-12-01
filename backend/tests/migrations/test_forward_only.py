@@ -69,6 +69,7 @@ COLUMNS_ADDED_AFTER_0003 = (
     ("study_participants", "subject_name_encrypted"),
     ("study_participants", "proxy_deadline_at_encrypted"),
     ("study_participants", "supplied_participant_id"),
+    ("study_participants", "consent_text_revision"),
     ("timelines", "max_overlap"),
     ("activities", "client_uuid"),
     ("activities", "group_id"),
@@ -97,6 +98,7 @@ COLUMNS_REMOVED_SINCE_0003 = (
     ("study_available_activity_i18n", "label"),
     ("study_available_activity_i18n", "short"),
     ("study_available_activity_i18n", "vshort"),
+    ("studies", "inactivity_timeout_stress_time_left"),
 )
 
 CONSTRAINTS_ADDED_AFTER_0003 = (
@@ -111,6 +113,7 @@ CONSTRAINTS_ADDED_AFTER_0003 = (
     ("study_participants", "ck_study_participant_proxy_not_self"),
     ("study_participants", "ix_study_participants_proxy"),
     ("study_participants", "ix_study_participants_supplied"),
+    ("study_participants", "ix_study_participants_study_submitted"),
 )
 
 

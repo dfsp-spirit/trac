@@ -171,6 +171,19 @@ def study_text_revision(values: Mapping[str, Any]) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def consent_text_revision(values: Mapping[str, Any]) -> Optional[str]:
+    """Stable hash of the consent text a participant agreed to.
+
+    Only ``study_text_consent`` is hashed, so editing an unrelated study text
+    does not make existing consent look stale. Returns None when the study has
+    no consent text at all.
+    """
+    consent = values.get("study_text_consent")
+    if not isinstance(consent, Mapping) or not consent:
+        return None
+    return study_text_revision({"study_text_consent": dict(consent)})
+
+
 def missing_consent_languages(
     values: Mapping[str, Any], supported_languages: Sequence[str]
 ) -> List[str]:

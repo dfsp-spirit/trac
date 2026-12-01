@@ -99,16 +99,19 @@
 - `study_cleanup.delete_study_data` and the participant deletion/reset endpoints
   delete sessions explicitly as well as relying on the FK, matching the existing
   pattern for SQLite test runs without FK enforcement.
-- The old `studies.inactivity_timeout_stress_time_left` column remains in the
-  schema but is no longer read, written or exported. Dropping it is a separate
-  contract migration, per the additive rule above.
+- The old `studies.inactivity_timeout_stress_time_left` column was dropped by
+  migration `0032`; the 1.0 baseline moved to that revision so the column is gone
+  from the schema that ships.
+- `study_participants.consent_text_revision` (migration `0031`) stores a hash of
+  the consent text at the moment consent was given. It is set by the consent
+  endpoint and exported beside the other consent columns.
 
 ## Migration Guardrail
-- **The 1.0 baseline is `0029_encrypt_proxy_deadline`.** Everything up to and
-  including it shaped a schema nobody had deployed, so a few of those
-  `upgrade()` functions still drop a table or a column (`0010`), add and then
-  drop one (`0013`/`0014`), or rely on "there is no production data yet"
-  (`0013`). That period ends with the first pilot import.
+- **The 1.0 baseline is `0032_drop_stress_time_left`.** Everything up to
+  and including it shaped a schema nobody had deployed, so a few of those
+  `upgrade()` functions still drop a table or a column (`0010`, `0028`, `0032`),
+  add and then drop one (`0013`/`0014`), or rely on "there is no production data
+  yet" (`0013`). That period ends with the first pilot import.
 - **From the baseline on, `upgrade()` is additive.** Add columns nullable or with
   a server default, backfill in a separate migration, and drop the old column in
   a later release. `backend/tests/unit/test_migration_policy.py` reads the

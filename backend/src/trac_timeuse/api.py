@@ -100,6 +100,8 @@ from .models import (
     StudyAvailableActivityI18n,
 )
 from .database import (
+    alembic_head_revision,
+    database_schema_revision,
     get_session,
     ensure_external_task_assignments,
 )
@@ -181,7 +183,8 @@ from .proxy_families import (
     ProxyFamily,
     ProxyResolutionError,
     children_by_parent,
-    family_finished,
+    family_state_owner,
+    family_submitted_at,
     is_proxy_study,
     resolve_family,
     roles_for,
@@ -228,6 +231,7 @@ from .study_names import (
 from .study_texts import (
     STUDY_TEXT_FIELD_NAMES,
     canonical_study_text_values,
+    consent_text_revision,
     missing_consent_languages,
     study_text_revision,
     study_text_specs_payload,
@@ -1705,20 +1709,31 @@ def health_check():
 
 @app.get(
     "/api/ready",
-    responses={503: {"description": "The API cannot reach the database"}},
+    responses={
+        503: {
+            "description": (
+                "The API cannot serve: the database is unreachable or its schema "
+                "does not match this release"
+            )
+        }
+    },
 )
 def readiness_check(session: Session = Depends(get_session)):
-    """Readiness probe: the API can actually serve, which means it reaches the database.
+    """Readiness probe: the API can actually serve, database and schema included.
 
     Answers 503 while the database is unreachable so a load balancer or uptime
-    monitor sees the failure instead of a cheerful 200.
+    monitor sees the failure instead of a cheerful 200. It also compares the
+    database's Alembic revision with the one this checkout ships: new code
+    against an un-upgraded database is a deployment accident that would
+    otherwise stay invisible until the first request that touches a new column.
 
     @param session Database session dependency.
-    @returns A JSON object with the readiness status, database reachability and
-        backend version; 503 when the database cannot be queried.
+    @returns A JSON object with the readiness status, database reachability,
+        schema compatibility and backend version; 503 when either check fails.
     """
     try:
         session.exec(text("SELECT 1")).one()
+        schema_revision = database_schema_revision(session)
     except sa_exc.SQLAlchemyError as error:
         # Type only, never the message: driver errors can echo connect strings.
         logger.warning("Readiness probe failed: %s", type(error).__name__)
@@ -1730,9 +1745,47 @@ def readiness_check(session: Session = Depends(get_session)):
                 "tud_version": tud_version,
             },
         )
+
+    try:
+        schema_head = alembic_head_revision()
+    except Exception as error:  # noqa: BLE001 - a probe must never raise a 500
+        logger.error(
+            "Readiness probe could not read the expected schema revision: %s",
+            type(error).__name__,
+        )
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "not_ready",
+                "database": "reachable",
+                "schema": "unknown",
+                "tud_version": tud_version,
+            },
+        )
+
+    if schema_revision != schema_head:
+        logger.error(
+            "Readiness probe failed: database schema is at %r but this release "
+            "needs %r. Run 'tud db upgrade'.",
+            schema_revision,
+            schema_head,
+        )
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "not_ready",
+                "database": "reachable",
+                "schema": "mismatch",
+                "schema_revision": schema_revision,
+                "schema_head": schema_head,
+                "tud_version": tud_version,
+            },
+        )
+
     return {
         "status": "ready",
         "database": "reachable",
+        "schema": "current",
         "tud_version": tud_version,
     }
 
@@ -5780,9 +5833,12 @@ async def export_runtime_studies_config(
     identification, UX events, sessions and messages are excluded - each study
     has dedicated activity/participant exports for those.
 
-    Participant *enrolment* does travel (self-report ids, or a proxy study's
-    parent/child roster with sealed names and the family deadline), so a restore
-    can hand out the same invitation links. External-task tokens do not: every
+    Participant *enrolment* does travel for closed self-report studies (their
+    supplied ids, so a restore can hand out the same invitation links) and for
+    proxy studies (the parent/child roster with sealed names and the family
+    deadline). Open studies export no enrolment: their ids are browser-generated,
+    are never mailed, and exporting them would grow the backup without
+    preserving anything. External-task tokens do not travel: every
     token group is exported empty because a token is a credential, and the
     runtime assignments are not the config-time ones anyway. Generate or import
     tokens again on the target.
@@ -5859,6 +5915,14 @@ async def export_runtime_studies_config(
             .where(StudyParticipant.study_id == study.id)
             .order_by(StudyParticipant.participant_id)
         ).all()
+        # Enrolment travels only for closed, self-report studies: their ids are
+        # handed out (and mailed) by the institute, so a restore must keep them.
+        # A proxy study carries its roster instead. An open study's ids are
+        # browser-generated, never mailed, and can be thousands, so exporting
+        # them would grow the backup without preserving anything.
+        export_participant_enrolment = (
+            not is_proxy_study(study) and not study.allow_unlisted_participants
+        )
         activity_configs_for_study: Dict = {}
         if blob_by_lang:
             activity_configs_for_study.update(blob_by_lang)
@@ -5889,38 +5953,43 @@ async def export_runtime_studies_config(
                 "day_groups": list(study.day_groups or []),
                 # A proxy study's structure is the roster below, not a plain id
                 # list: an id list would be refused on import, because a
-                # config-file participant is neither a parent nor a child.
+                # config-file participant is neither a parent nor a child. An
+                # open study has no ids worth restoring (see above).
                 "study_participant_ids": (
-                    []
-                    if is_proxy_study(study)
-                    else [
+                    [
                         association.supplied_participant_id
                         or association.participant_id
                         for association in study_participants
                     ]
+                    if export_participant_enrolment
+                    else []
                 ),
                 # The app key of every supplied id. A restore that regenerated
                 # aliases would invalidate every mailed link and orphan the
                 # AAD-bound ciphertext, so the backup carries the mapping.
                 "participant_identities": (
-                    {}
-                    if is_proxy_study(study)
-                    else {
+                    {
                         (
                             association.supplied_participant_id
                             or association.participant_id
                         ): association.participant_id
                         for association in study_participants
                     }
+                    if export_participant_enrolment
+                    else {}
                 ),
                 # Part of the technical backup: a restore that lost the labels
                 # would show the wrong child's name in a chain. Never part of a
                 # data export - see the participant/activity exports.
-                "participant_display_names": {
-                    (association.supplied_participant_id or association.participant_id): association.display_name
-                    for association in study_participants
-                    if association.display_name
-                },
+                "participant_display_names": (
+                    {
+                        (association.supplied_participant_id or association.participant_id): association.display_name
+                        for association in study_participants
+                        if association.display_name
+                    }
+                    if export_participant_enrolment
+                    else {}
+                ),
                 # Part of the technical backup: a restore that flipped this
                 # would turn a proxy study into a self-report study.
                 "report_mode": study.report_mode,
@@ -8515,7 +8584,11 @@ async def remove_participant_from_study(
     current_admin: str = Depends(verify_admin),
     session: Session = Depends(get_session),
 ):
-    """Remove participant association from a study.
+    """Remove a participant from a study, including their reported data.
+
+    The roster row, its token assignments, its sessions and its activity rows
+    are removed together: a "deleted" participant must not keep appearing in the
+    activity exports or in the extraction API.
 
     @param study_name_short Study short name.
     @param participant_id Participant identifier.
@@ -8589,20 +8662,30 @@ async def remove_participant_from_study(
 
     session.delete(association)
     delete_participant_sessions(session, study.id, [participant_id])
+    deleted_activities = (
+        session.exec(
+            delete(Activity).where(
+                Activity.study_id == study.id,
+                Activity.participant_id == participant_id,
+            )
+        ).rowcount
+        or 0
+    )
     session.commit()
 
     logger.info(
-        f"Admin '{current_admin}' removed participant '{participant_id}' from study '{study_name_short}' (deleted_assignments={deleted_assignments})."
+        f"Admin '{current_admin}' removed participant '{participant_id}' from study '{study_name_short}' (deleted_activities={deleted_activities}, deleted_assignments={deleted_assignments})."
     )
     audit_admin_action(
         current_admin,
-        f"removed participant '{participant_id}' from study '{study_name_short}' (deleted_assignments={deleted_assignments})",
+        f"removed participant '{participant_id}' from study '{study_name_short}' (deleted_activities={deleted_activities}, deleted_assignments={deleted_assignments})",
     )
 
     return {
         "message": "Participant removed from study",
         "study_name_short": study_name_short,
         "participant_id": participant_id,
+        "deleted_activities": int(deleted_activities),
         "deleted_assignments": int(deleted_assignments),
     }
 
@@ -8614,13 +8697,18 @@ async def delete_multiple_participants_from_study(
     current_admin: str = Depends(verify_admin),
     session: Session = Depends(get_session),
 ):
-    """Remove multiple participants from a study and delete their token assignments.
+    """Remove multiple participants from a study and delete their data.
+
+    The roster row, its token assignments, its browser sessions and its reported
+    activities all go together: leaving the activity rows behind would keep
+    them in every export and in the extraction API after the participant was
+    "deleted", with no participant row left to join them to.
 
     @param study_name_short Study short name.
     @param payload Request body with list of participant IDs.
     @param current_admin Authenticated admin username.
     @param session Database session.
-    @returns Summary with deleted association and assignment counts.
+    @returns Summary with deleted activity, association and assignment counts.
     """
     study = session.exec(
         select(Study).where(Study.name_short == study_name_short)
@@ -8677,7 +8765,20 @@ async def delete_multiple_participants_from_study(
             )
 
     deleted_assignments = 0
+    deleted_activities = 0
     if found_pids:
+        # The diary is the participant's data; deleting the participant without
+        # it would leave rows that still show up in the exports.
+        deleted_activities = (
+            session.exec(
+                delete(Activity).where(
+                    Activity.study_id == study.id,
+                    Activity.participant_id.in_(found_pids),
+                )
+            ).rowcount
+            or 0
+        )
+
         external_task_ids = session.exec(
             select(StudyExternalTask.id).where(StudyExternalTask.study_id == study.id)
         ).all()
@@ -8718,22 +8819,25 @@ async def delete_multiple_participants_from_study(
     session.commit()
 
     logger.info(
-        "Admin '%s' deleted %d participants (assignments=%d) from study '%s'",
+        "Admin '%s' deleted %d participants (activities=%d, assignments=%d) from study '%s'",
         current_admin,
         len(found_pids),
+        deleted_activities,
         deleted_assignments,
         study_name_short,
     )
     audit_admin_action(
         current_admin,
         f"deleted {len(found_pids)} participants from study '{study_name_short}' "
-        f"(deleted_assignments={deleted_assignments}, not_found={len(not_found_pids)})",
+        f"(deleted_activities={deleted_activities}, "
+        f"deleted_assignments={deleted_assignments}, not_found={len(not_found_pids)})",
     )
 
     return {
         "message": "Participants removed from study",
         "study_name_short": study_name_short,
         "deleted_participants": len(found_pids),
+        "deleted_activities": int(deleted_activities),
         "deleted_assignments": int(deleted_assignments),
         "not_found": len(not_found_pids),
         "not_found_pids": not_found_pids,
@@ -9461,6 +9565,23 @@ async def delete_study(
     }
 
 
+def _validate_export_format(
+    format: Optional[str], *, default: str = "csv"
+) -> str:
+    """Normalize and validate the ``format`` query parameter of a data export.
+
+    Unknown values are a client error, not a silent fallback to CSV: a script
+    that asks for ``json`` and gets CSV would fail later, far from the cause.
+    """
+    normalized = (format or default).strip().lower()
+    if normalized not in {"csv", "json"}:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported format '{format}'. Use 'csv' or 'json'.",
+        )
+    return normalized
+
+
 @app.get("/api/admin/export/{study_name_short}/activities")
 async def export_study_activities(
     request: Request,
@@ -9496,6 +9617,7 @@ async def export_study_activities(
     @returns A file-download response containing exported activities for the study.
     """
 
+    format = _validate_export_format(format)
     logger.info(
         f"Admin '{current_admin}' requested export of activities for study '{study_name_short}' in format '{format}'"
     )
@@ -9537,6 +9659,16 @@ async def export_study_activities(
             select(StudyParticipant).where(StudyParticipant.study_id == study.id)
         ).all()
     }
+
+    # A proxy child's diary belongs to the child, but consent, instructions and
+    # the browser snapshot live on the parent (decision 14). Resolve the owning
+    # row once so the export does not report them as missing on every entry.
+    family_owner_by_child = (
+        family_state_owner(list(study_participant_by_id.values()))
+        if is_proxy_study(study)
+        else {}
+    )
+    participant_roles = roles_for(list(study_participant_by_id.values()), study)
 
     completion_map = _build_participant_completion_map(session, study)
 
@@ -9598,6 +9730,9 @@ async def export_study_activities(
                 if activity.participant_id in study_participant_by_id
                 else None
             ),
+            # parent / child / self. Derived from the roster, so a row cannot
+            # disagree with who actually filled in the diary.
+            "participant_role": participant_roles.get(activity.participant_id),
             "day_label": day_label.name,
             "day_label_index": day_label.display_order,
             "timeline_name": timeline.name,
@@ -9616,25 +9751,29 @@ async def export_study_activities(
         # never completed that step. Researchers can combine this with
         # participant_diary_completed_at to compute filling duration themselves.
         study_participant = study_participant_by_id.get(activity.participant_id)
+        state_owner = family_owner_by_child.get(activity.participant_id, study_participant)
         record["participant_instructions_completed_at"] = (
-            study_participant.instructions_completed_at.isoformat()
-            if study_participant and study_participant.instructions_completed_at
+            state_owner.instructions_completed_at.isoformat()
+            if state_owner and state_owner.instructions_completed_at
             else None
         )
 
         if study.require_consent:
             consent_decided_at = (
-                study_participant.consent_decided_at.isoformat()
-                if study_participant and study_participant.consent_decided_at
+                state_owner.consent_decided_at.isoformat()
+                if state_owner and state_owner.consent_decided_at
                 else None
             )
             record.update(
                 {
                     "study_requires_consent": True,
                     "participant_consent_given": (
-                        study_participant.consent_given if study_participant else None
+                        state_owner.consent_given if state_owner else None
                     ),
                     "participant_consent_decided_at": consent_decided_at,
+                    "participant_consent_text_revision": (
+                        state_owner.consent_text_revision if state_owner else None
+                    ),
                 }
             )
 
@@ -9728,11 +9867,11 @@ async def export_study_activities(
         current_admin,
         (
             f"downloaded activities export for study '{study_name_short}' "
-            f"(format={format.lower()}, records={len(export_data)}, include_metadata={include_metadata}, include_path={include_path})"
+            f"(format={format}, records={len(export_data)}, include_metadata={include_metadata}, include_path={include_path})"
         ),
     )
 
-    if format.lower() == "json":
+    if format == "json":
         return export_json(export_data, filename)
     else:
         return export_csv(export_data, filename, utf8_bom=True)
@@ -9765,7 +9904,9 @@ async def export_study_participants(
     (``client_*`` columns), because that data is captured once per participant:
     repeating it on every activity row would add columns without information.
     A study with ``save_browser_identification`` disabled gets no ``client_*``
-    columns at all.
+    columns at all. A proxy study stores the snapshot on the parent
+    (decision 14), so ``only_with_client_info`` selects parent rows and omits
+    the children whose diaries were filled in from that browser.
 
     Studies that allow skipping (``allow_skip_timeuse``) also get the three
     ``participant_skip*`` columns; ``study_submitted_at`` alone cannot tell a
@@ -9784,6 +9925,7 @@ async def export_study_participants(
     @param session Database session dependency.
     @returns A file-download response with one record per study participant.
     """
+    format = _validate_export_format(format)
     logger.info(
         f"Admin '{current_admin}' requested participant export for study '{study_name_short}' in format '{format}'"
     )
@@ -9821,12 +9963,23 @@ async def export_study_participants(
 
     completion_map = _build_participant_completion_map(session, study)
     roles = roles_for(study_participants, study)
+    # Consent and instructions are family-level in a proxy study (parent row),
+    # while the diary rows belong to the children.
+    family_owner_by_child = (
+        family_state_owner(study_participants) if is_proxy_study(study) else {}
+    )
 
     export_data = []
     for study_participant in study_participants:
+        state_owner = family_owner_by_child.get(
+            study_participant.participant_id, study_participant
+        )
         record: Dict[str, Any] = {
             "participant_id": study_participant.participant_id,
             "supplied_participant_id": study_participant.supplied_participant_id,
+            # The parent whose family this child belongs to; empty for parents
+            # and for self-report studies.
+            "proxy_participant_id": study_participant.proxy_participant_id,
             # parent / child / self. Derived from the roster, so it cannot
             # disagree with who actually fills in a diary.
             "participant_role": roles.get(study_participant.participant_id),
@@ -9841,11 +9994,11 @@ async def export_study_participants(
                 study_participant.created_at.isoformat()
             ),
             "participant_instructions_completed": bool(
-                study_participant.instructions_completed
+                state_owner.instructions_completed
             ),
             "participant_instructions_completed_at": (
-                study_participant.instructions_completed_at.isoformat()
-                if study_participant.instructions_completed_at
+                state_owner.instructions_completed_at.isoformat()
+                if state_owner.instructions_completed_at
                 else None
             ),
             "participant_study_submitted_at": (
@@ -9859,11 +10012,14 @@ async def export_study_participants(
             record.update(
                 {
                     "study_requires_consent": True,
-                    "participant_consent_given": study_participant.consent_given,
+                    "participant_consent_given": state_owner.consent_given,
                     "participant_consent_decided_at": (
-                        study_participant.consent_decided_at.isoformat()
-                        if study_participant.consent_decided_at
+                        state_owner.consent_decided_at.isoformat()
+                        if state_owner.consent_decided_at
                         else None
+                    ),
+                    "participant_consent_text_revision": (
+                        state_owner.consent_text_revision
                     ),
                 }
             )
@@ -9949,12 +10105,12 @@ async def export_study_participants(
         current_admin,
         (
             f"downloaded participant export for study '{study_name_short}' "
-            f"(format={format.lower()}, records={len(export_data)}, "
+            f"(format={format}, records={len(export_data)}, "
             f"only_with_client_info={only_with_client_info})"
         ),
     )
 
-    if format.lower() == "json":
+    if format == "json":
         return export_json(export_data, filename)
     else:
         return export_csv(export_data, filename, utf8_bom=True)
@@ -10031,13 +10187,7 @@ def _resolve_extract_study_filter(
 
 def _validate_extract_format(format: str) -> str:
     """Normalize and validate the ``format`` query parameter for extracts."""
-    normalized = (format or "json").strip().lower()
-    if normalized not in {"json", "csv"}:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unsupported format '{format}'. Use 'csv' or 'json'.",
-        )
-    return normalized
+    return _validate_export_format(format, default="json")
 
 
 def _encode_activity_cursor(study_id: int, participant_id: str) -> str:
@@ -10145,9 +10295,12 @@ async def admin_extract_studies(
 
     Returns one record per study containing the study metadata, its day labels,
     its timelines (including ``min_coverage``) and the per-language
-    ``activities_json_data`` blobs. Together with the id/key columns on the
-    participant and activity extracts this is enough to interpret the copied
-    diary rows without the source server.
+    ``activities_json_data`` blobs. ``report_mode`` and
+    ``participant_id_policy`` explain what the participant ids mean: a proxy
+    study's rows are parents and children, and an ``alias`` study's
+    ``participant_id`` is a generated app key rather than the supplied id.
+    Together with the id/key columns on the participant and activity extracts
+    this is enough to interpret the copied diary rows without the source server.
 
     JSON only: the payload is nested (lists of day labels/timelines/language
     blobs), which CSV cannot represent meaningfully.
@@ -10188,6 +10341,11 @@ async def admin_extract_studies(
                 "data_collection_start": current_study.data_collection_start.isoformat(),
                 "data_collection_end": current_study.data_collection_end.isoformat(),
                 "created_at": current_study.created_at.isoformat(),
+                # How the study is filled in and how the id columns relate:
+                # without these a copy cannot tell a parent/child role apart or
+                # know whether `participant_id` is the supplied id or an alias.
+                "report_mode": current_study.report_mode,
+                "participant_id_policy": current_study.participant_id_policy,
                 # Behavioural flags: needed to interpret what was shown to the
                 # participant (e.g. whether a consent step or a skip button
                 # existed at all).
@@ -10397,17 +10555,17 @@ async def admin_extract_participants(
 ):
     """Export one row per participant-per-study, including their completion status.
 
-    ``submitted`` mirrors ``study_submitted_at``: the participant pressed
-    "Finish", which the backend only allows once every day label meets its
-    timeline's ``min_coverage``. **Submission is the definition of "done"** -
-    external task confirmations are deliberately ignored here. From that moment
-    the diary is immutable (see the post-submission guards on the participant
-    write endpoints), so a submitted participant can be pulled exactly once and
-    the copy stays valid.
+    ``submitted`` mirrors completion: for a self-report participant or a proxy
+    child it is ``study_submitted_at``; for a proxy parent it is the moment the
+    last child finished (a parent never submits itself). **Submission is the
+    definition of "done"** - external task confirmations are deliberately
+    ignored here. From that moment the diary is immutable (see the
+    post-submission guards on the participant write endpoints), so a submitted
+    participant can be pulled exactly once and the copy stays valid.
 
     ``submitted_after`` makes the endpoint usable as a poll target: a script can
-    remember the newest ``study_submitted_at`` it has already copied and ask only
-    for what came after it.
+    remember the newest ``effective_submitted_at`` it has already copied and ask
+    only for what came after it.
 
     Participants who never logged an activity are included (they are the
     drop-outs); their day statuses are reported as ``empty``. An empty result is
@@ -10445,47 +10603,58 @@ async def admin_extract_participants(
         query = select(StudyParticipant).where(
             StudyParticipant.study_id == current_study.id
         )
-        if submitted is True:
-            query = query.where(StudyParticipant.study_submitted_at.is_not(None))
-        elif submitted is False:
-            query = query.where(StudyParticipant.study_submitted_at.is_(None))
 
         study_participants = session.exec(
             query.order_by(StudyParticipant.participant_id)
         ).all()
 
+        roles = roles_for(study_participants, current_study)
+        children_lookup = children_by_parent(study_participants)
+
+        selected: List[Tuple[StudyParticipant, Optional[str], Optional[datetime]]] = []
+        for study_participant in study_participants:
+            submitted_at = study_participant.study_submitted_at
+            # A parent never submits (decision 15); the family is done when its
+            # children are. The filter must therefore run on the derived state,
+            # not on the parent row's own NULL timestamp, or a finished family's
+            # parent would show up as "not submitted" forever.
+            children = children_lookup.get(study_participant.participant_id, [])
+            effective_submitted_at = (
+                family_submitted_at(children) if children else submitted_at
+            )
+            effective_submitted = effective_submitted_at is not None
+
+            if submitted is True and not effective_submitted:
+                continue
+            if submitted is False and effective_submitted:
+                continue
+            if cutoff is not None and (
+                effective_submitted_at is None
+                or _to_utc_naive(effective_submitted_at) < cutoff
+            ):
+                continue
+
+            selected.append(
+                (
+                    study_participant,
+                    roles.get(study_participant.participant_id),
+                    effective_submitted_at,
+                )
+            )
+
         completion_map = (
             _build_participant_completion_map(
                 session,
                 current_study,
-                [association.participant_id for association in study_participants],
+                [participant.participant_id for participant, _, _ in selected],
             )
-            if study_participants
+            if selected
             else {}
         )
 
-        roles = roles_for(study_participants, current_study)
-        children_lookup = children_by_parent(study_participants)
-
-        for study_participant in study_participants:
+        for study_participant, role, effective_submitted_at in selected:
             submitted_at = study_participant.study_submitted_at
-            role = roles.get(study_participant.participant_id)
-            # A parent never submits (decision 15); the family is done when its
-            # children are, which is what the extraction endpoint reports so the
-            # `submitted` filter and `submitted_after` polling stay usable.
-            family_done = (
-                family_finished(children_lookup.get(study_participant.participant_id, []))
-                if role == "parent"
-                else None
-            )
-            effective_submitted = (
-                bool(family_done) if family_done is not None else submitted_at is not None
-            )
-
-            if cutoff is not None and (
-                submitted_at is None or _to_utc_naive(submitted_at) < cutoff
-            ):
-                continue
+            effective_submitted = effective_submitted_at is not None
 
             completion = completion_map.get(study_participant.participant_id) or {}
             day_status = completion.get("day_status") or {}
@@ -10501,6 +10670,15 @@ async def admin_extract_participants(
                 "submitted": effective_submitted,
                 "study_submitted_at": (
                     submitted_at.isoformat() if submitted_at else None
+                ),
+                # For a proxy parent this is when the last child finished; for
+                # everyone else it equals study_submitted_at. This is the value
+                # `submitted_after` compares against, so it is also the watermark
+                # an incremental backup should keep.
+                "effective_submitted_at": (
+                    effective_submitted_at.isoformat()
+                    if effective_submitted_at
+                    else None
                 ),
                 "total_days": len(day_label_orders),
                 "days_with_data": completion.get("days_with_data", 0),
@@ -12132,6 +12310,12 @@ async def set_participant_consent(
 
     association.consent_given = payload.consent_given
     association.consent_decided_at = utc_now()
+    # Record which consent wording the participant answered, so a later edit to
+    # the study text cannot make the stored decision unattributable. The hash
+    # covers only the consent text, not the other study texts.
+    association.consent_text_revision = consent_text_revision(
+        canonical_study_text_values(study)
+    )
     session.commit()
 
     return {
@@ -12139,6 +12323,7 @@ async def set_participant_consent(
         "participant_id": participant_id,
         "consent_given": association.consent_given,
         "consent_decided_at": association.consent_decided_at,
+        "consent_text_revision": association.consent_text_revision,
         # Declining lands in `done`, agreeing in `instructions` or `diary` (D37).
         "stage": stages.stage_for_participant(session, study, participant_id).stage,
     }

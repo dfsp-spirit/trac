@@ -11,13 +11,16 @@ with plain inserts and no de-duplication.
 **Audience:** the team that runs the backup/extraction job. Everything you need
 is on this page; no TRAC internals required.
 
-**Status:** implemented and available starting from version 0.24.0.
+**Status:** implemented and available starting from version 1.0.0.
 
 Part of the TRAC documentation: [documentation home](index.md).
 
 Every example below is a **shortened response from a development installation**
 (study `default`), with only the long parts replaced by `...`.
-Field names and value formats are exactly what you will receive.
+Field names and value formats are exactly what you will receive. That includes
+the participant-identity split: every participant and activity row carries both
+`participant_id` (the app key) and `supplied_participant_id` (the id from study
+setup, `null` for open studies).
 
 ---
 
@@ -68,6 +71,15 @@ A participant counts as **done** when `submitted` is `true`, which mirrors the
 * Participants who never reported anything are still listed (they are the
   drop-outs). Their day statuses are `empty`, and of course this implies `submitted` is `false` for them.
 
+**Proxy studies.** In a proxy study a parent fills in one questionnaire per
+child, and only the children have diaries. A child is `submitted` when its own
+questionnaire is finished. A parent never submits itself: it reports
+`submitted: true` once **every** child is finished, and its
+`effective_submitted_at` is the moment the last child finished. That derived
+value is also what `submitted_after` compares against, so it is the watermark an
+incremental job should keep. For self-report participants and children,
+`effective_submitted_at` equals `study_submitted_at`.
+
 ---
 
 ## 4. `GET /api/admin/participants`
@@ -105,9 +117,13 @@ Shortened real response from our dev installation (study `default`):
       "study_name": "Default Weekly Study for Adults",
       "study_name_short": "default",
       "participant_id": "0266914862368672",
+      "supplied_participant_id": null,
+      "participant_role": "self",
+      "proxy_participant_id": null,
       "participant_study_created_at": "2026-09-30T14:19:19.355392+02:00",
       "submitted": true,
       "study_submitted_at": "2026-09-30T14:19:42.342417+02:00",
+      "effective_submitted_at": "2026-09-30T14:19:42.342417+02:00",
       "total_days": 7,
       "days_with_data": 7,
       "days_meeting_min_coverage": 7,
@@ -175,6 +191,8 @@ per day, so 7 rows in total):
       "study_name": "Default Weekly Study for Adults",
       "study_name_short": "default",
       "participant_id": "0593254952219715",
+      "supplied_participant_id": null,
+      "participant_role": "self",
       "day_label": "monday",
       "day_label_index": 0,
       "timeline_name": "primary",
@@ -273,13 +291,25 @@ Shortened real response from our dev installation:
       "created_at": "2026-08-17T11:51:25.267519+02:00",
       "require_consent": true,
       "allow_unlisted_participants": true,
+      "is_listed_publicly": false,
       "is_paused": false,
       "allow_skip_timeuse": true,
+      "allow_template_copy": true,
       "require_diary_before_external_tasks": false,
       "save_browser_identification": false,
+      "save_ux_events": false,
+      "hide_server_wide_links": false,
+      "inactivity_timeout_minutes": 0,
+      "report_mode": "self",
+      "participant_id_policy": "alias",
+      "activities_json_url": "db_blob://default/sv",
       "owner_usernames": null,
       // ... remaining behavioural flags + study_texts (consent, intro,
       // instructions, the three end texts, inactivity text)
+      "day_groups": [
+        { "key": "workdays", "names": { "en": "All work days", "de": "Alle Werktage" },
+          "days": ["monday", "tuesday", "wednesday", "thursday", "friday"] }
+      ],
       "day_labels": [
         { "name": "monday", "display_order": 0, "display_name": "Måndag",
           "display_names": { "en": "Monday", "sv": "Måndag", "de": "Montag" } },
@@ -340,11 +370,13 @@ the rows can be inserted straight into your own tables.
 Two details about the watermark, both verified against the live API:
 
 * `submitted_after` is an **inclusive** lower bound (`>=`). Re-using the latest
-  `study_submitted_at` as the next watermark therefore returns that one
+  `effective_submitted_at` as the next watermark therefore returns that one
   participant again - harmless, because pulling the same submitted rows again
   yields identical rows (upsert and you are done). We made it inclusive on
   purpose: with an exclusive bound you could permanently skip a participant who
-  happened to submit in the same microsecond as the watermark.
+  happened to submit in the same microsecond as the watermark. In a proxy study
+  the parent's `study_submitted_at` is empty; use `effective_submitted_at`,
+  which for a parent is when the last child finished.
 * If watermark bookkeeping is inconvenient at all, just re-query a generous
   window (e.g. `submitted_after` = a few days ago) and upsert. You will receive
   the same rows again rather than changed ones.

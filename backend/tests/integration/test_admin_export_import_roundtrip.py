@@ -729,3 +729,101 @@ async def test_runtime_export_is_lossless_for_every_backup_field():
                     f"{BASE_URL}/api/admin/studies/{study_name_short}",
                     auth=ADMIN_AUTH,
                 )
+
+
+@pytest.mark.asyncio
+async def test_runtime_export_omits_open_study_participants():
+    """An open study's ids are browser-generated, never mailed and unbounded.
+
+    Carrying them in the configuration backup would grow it without preserving
+    anything a restore needs, so the export leaves enrolment empty while the
+    closed-study tests above keep pinning that closed studies do carry it.
+    """
+    study_short = f"it_open_export_{uuid.uuid4().hex[:8]}"
+
+    async with httpx.AsyncClient(timeout=60.0) as client:
+        try:
+            import_response = await client.post(
+                f"{BASE_URL}/api/admin/studies/import-config",
+                auth=ADMIN_AUTH,
+                json={
+                    "mode": "create_only",
+                    "transaction_mode": "all_or_nothing",
+                    "studies": [
+                        {
+                            "name": "Open export study",
+                            "name_short": study_short,
+                            "allow_unlisted_participants": True,
+                            "is_listed_publicly": False,
+                            "participant_id_policy": "alias",
+                            "default_language": "en",
+                            "supported_languages": ["en"],
+                            "day_labels": [
+                                {
+                                    "name": "day1",
+                                    "display_order": 0,
+                                    "display_names": {"en": "Day 1"},
+                                }
+                            ],
+                            "activities_json_data": {
+                                "en": _load_activities_for_language("en")
+                            },
+                            "data_collection_start": "2024-01-01T00:00:00Z",
+                            "data_collection_end": "2030-12-31T23:59:59Z",
+                        }
+                    ],
+                },
+            )
+            assert import_response.status_code == 200, import_response.text
+            assert import_response.json()["summary"]["created"] == 1
+
+            # An open study materialises the participant row on the first write.
+            config = await client.get(
+                f"{BASE_URL}/api/studies/{study_short}/activities-config",
+                params={"participant_id": "open_p1"},
+            )
+            assert config.status_code == 200, config.text
+            timeline_key, timeline = next(iter(config.json()["timeline"].items()))
+            category = timeline["categories"][0]
+            activity = category["activities"][0]
+            saved = await client.post(
+                f"{BASE_URL}/api/studies/{study_short}/participants/open_p1/activities",
+                json={
+                    "items": [
+                        {
+                            "timeline_key": timeline_key,
+                            "activity_code": activity["code"],
+                            "activity_name": activity["name"],
+                            "category": category["name"],
+                            "start_minutes": 600,
+                            "end_minutes": 610,
+                            "day_label_indexes": [0],
+                        }
+                    ]
+                },
+            )
+            assert saved.status_code == 201, saved.text
+
+            # Sanity: the participant row exists and is visible in the data export.
+            participants = await client.get(
+                f"{BASE_URL}/api/admin/export/{study_short}/participants",
+                params={"format": "json"},
+                auth=ADMIN_AUTH,
+            )
+            assert participants.status_code == 200, participants.text
+            assert len(participants.json()["data"]) == 1
+
+            export_response = await client.get(
+                f"{BASE_URL}/api/admin/export/studies-runtime-config",
+                params={"study_name": study_short, "mode": "embedded_json"},
+                auth=ADMIN_AUTH,
+            )
+            assert export_response.status_code == 200, export_response.text
+            exported = export_response.json()["studies_config"]["studies"][0]
+            assert exported["study_participant_ids"] == []
+            assert exported["participant_identities"] == {}
+            assert exported["participant_display_names"] == {}
+        finally:
+            await client.delete(
+                f"{BASE_URL}/api/admin/studies/{study_short}", auth=ADMIN_AUTH
+            )

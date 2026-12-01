@@ -23,6 +23,7 @@ Identity vocabulary, because two ids now exist in one request:
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Dict, List, NamedTuple, Optional, Sequence
 
 from sqlmodel import Session, select
@@ -201,8 +202,44 @@ def children_by_parent(
     return grouped
 
 
-def family_finished(child_rows: Sequence[StudyParticipant]) -> bool:
-    """Whether a parent's children are all finished (decisions 15 + 17)."""
-    return bool(child_rows) and all(
-        row.study_submitted_at is not None for row in child_rows
-    )
+def family_submitted_at(
+    child_rows: Sequence[StudyParticipant],
+) -> Optional[datetime]:
+    """When the family finished, or None while any child is unfinished.
+
+    The parent never submits (decision 15), so its own
+    ``study_submitted_at`` stays NULL. The family's completion time is the
+    moment the last child finished, which is what an incremental backup needs
+    as its watermark.
+    """
+    if not child_rows:
+        return None
+    timestamps = [row.study_submitted_at for row in child_rows]
+    if any(timestamp is None for timestamp in timestamps):
+        return None
+    return max(timestamps)
+
+
+def family_state_owner(
+    participants: Sequence[StudyParticipant],
+) -> Dict[str, StudyParticipant]:
+    """Map each child's participant id to the parent row that owns family state.
+
+    Consent, instructions and the browser snapshot are written to the parent
+    (decision 14), never to a child. An export that read them from the child row
+    would report every questionnaire as "no consent, instructions not
+    completed", so the export resolves the owning parent first.
+    """
+    parent_by_id = {
+        row.participant_id: row
+        for row in participants
+        if row.proxy_participant_id is None
+    }
+    owner: Dict[str, StudyParticipant] = {}
+    for row in participants:
+        if not row.proxy_participant_id:
+            continue
+        parent = parent_by_id.get(row.proxy_participant_id)
+        if parent is not None:
+            owner[row.participant_id] = parent
+    return owner

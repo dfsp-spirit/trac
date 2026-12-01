@@ -156,6 +156,7 @@ async def test_public_endpoints_are_available_with_expected_structure():
         ready_data = ready_response.json()
         assert ready_data["status"] == "ready"
         assert ready_data["database"] == "reachable"
+        assert ready_data["schema"] == "current"
         assert "tud_version" in ready_data
 
         docs_redirect_response = await client.get(

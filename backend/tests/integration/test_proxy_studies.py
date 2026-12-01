@@ -78,6 +78,8 @@ def _study_config(
     external_tasks: list[dict] | None = None,
     allow_template_copy: bool = True,
     study_text_proxy_handoff: dict | None = None,
+    require_consent: bool = False,
+    study_text_instructions: dict | None = None,
 ) -> dict:
     study = {
         "name": f"Proxy {name_short}",
@@ -87,6 +89,7 @@ def _study_config(
         "is_listed_publicly": False,
         "allow_skip_timeuse": True,
         "allow_template_copy": allow_template_copy,
+        "require_consent": require_consent,
         "default_language": "en",
         "supported_languages": ["en"],
         "day_labels": [
@@ -107,6 +110,10 @@ def _study_config(
         study["external_tasks"] = external_tasks
     if study_text_proxy_handoff is not None:
         study["study_text_proxy_handoff"] = study_text_proxy_handoff
+    if study_text_instructions is not None:
+        study["study_text_instructions"] = study_text_instructions
+    if require_consent:
+        study["study_text_consent"] = {"en": "I agree to take part."}
     return {"studies": [study]}
 
 
@@ -117,6 +124,8 @@ async def _create_proxy_study(
     external_tasks: list[dict] | None = None,
     allow_template_copy: bool = True,
     study_text_proxy_handoff: dict | None = None,
+    require_consent: bool = False,
+    study_text_instructions: dict | None = None,
 ) -> str:
     name_short = f"it_proxy_{uuid.uuid4().hex[:8]}"
     response = await client.post(
@@ -133,6 +142,8 @@ async def _create_proxy_study(
                         external_tasks=external_tasks,
                         allow_template_copy=allow_template_copy,
                         study_text_proxy_handoff=study_text_proxy_handoff,
+                        require_consent=require_consent,
+                        study_text_instructions=study_text_instructions,
                     )
                 ).encode("utf-8"),
                 "application/json",
@@ -1046,3 +1057,165 @@ async def test_proxy_config_roundtrip_restores_the_family_but_no_answers_or_toke
                     await client.delete(
                         f"{BASE_URL}/api/admin/studies/{name}", auth=ADMIN_AUTH
                     )
+
+
+@pytest.mark.asyncio
+async def test_family_consent_and_instructions_reach_both_exports():
+    """Consent and instructions live on the parent, the diary rows on children."""
+    async with httpx.AsyncClient() as client:
+        study = await _create_proxy_study(
+            client,
+            require_consent=True,
+            study_text_instructions={"en": "Please fill in one day."},
+        )
+        try:
+            upload = await _upload_roster(
+                client,
+                study,
+                _roster("p1", [("c1", "Ada"), ("c2", "Bo")], _deadline()),
+            )
+            assert upload.status_code == 200, upload.text
+
+            consent = await client.post(
+                f"{BASE_URL}/api/studies/{study}/participants/p1/consent",
+                json={"consent_given": True},
+            )
+            assert consent.status_code == 200, consent.text
+            revision = consent.json()["consent_text_revision"]
+            assert revision
+
+            instructions = await client.post(
+                f"{BASE_URL}/api/studies/{study}/participants/p1/instructions/complete",
+                json={"completed": True},
+            )
+            assert instructions.status_code == 200, instructions.text
+
+            await _finish_family(client, study, children=2)
+
+            participants = await client.get(
+                f"{BASE_URL}/api/admin/export/{study}/participants",
+                params={"format": "json"},
+                auth=ADMIN_AUTH,
+            )
+            assert participants.status_code == 200, participants.text
+            by_id = {row["participant_id"]: row for row in participants.json()["data"]}
+            assert set(by_id) == {"p1", "c1", "c2"}
+            assert by_id["p1"]["participant_role"] == "parent"
+            assert by_id["p1"]["proxy_participant_id"] is None
+            for child in ("c1", "c2"):
+                row = by_id[child]
+                assert row["participant_role"] == "child"
+                assert row["proxy_participant_id"] == "p1"
+                # Family-level state is read from the parent, never the child.
+                assert row["participant_consent_given"] is True
+                assert row["participant_consent_text_revision"] == revision
+                assert row["participant_instructions_completed"] is True
+                assert row["participant_instructions_completed_at"]
+
+            activities = await client.get(
+                f"{BASE_URL}/api/admin/export/{study}/activities",
+                params={"format": "json"},
+                auth=ADMIN_AUTH,
+            )
+            assert activities.status_code == 200, activities.text
+            rows = activities.json()["data"]
+            assert rows
+            for row in rows:
+                assert row["participant_role"] == "child"
+                assert row["participant_consent_given"] is True
+                assert row["participant_consent_text_revision"] == revision
+                assert row["participant_instructions_completed_at"]
+        finally:
+            await client.delete(
+                f"{BASE_URL}/api/admin/studies/{study}", auth=ADMIN_AUTH
+            )
+
+
+@pytest.mark.asyncio
+async def test_extraction_reports_proxy_parents_through_their_family():
+    """`submitted` and `submitted_after` must use the derived family state."""
+    async with httpx.AsyncClient() as client:
+        study = await _create_proxy_study(client)
+        try:
+            upload = await _upload_roster(
+                client,
+                study,
+                _roster("p1", [("c1", "Ada"), ("c2", "Bo")], _deadline()),
+            )
+            assert upload.status_code == 200, upload.text
+            before = datetime.now(UTC)
+
+            # One child finished: the family is not done, so neither is the parent.
+            await _fill_one_day(client, study, "p1")
+            submit = await client.post(
+                f"{BASE_URL}/api/studies/{study}/participants/p1/diary/submit"
+            )
+            assert submit.status_code == 200, submit.text
+
+            unfinished = await client.get(
+                f"{BASE_URL}/api/admin/participants",
+                params={"study": study, "submitted": "false"},
+                auth=ADMIN_AUTH,
+            )
+            assert unfinished.status_code == 200, unfinished.text
+            assert {row["participant_id"] for row in unfinished.json()["data"]} == {
+                "p1",
+                "c2",
+            }
+
+            # Finish the second child: the parent now counts as submitted.
+            await _fill_one_day(client, study, "p1")
+            submit = await client.post(
+                f"{BASE_URL}/api/studies/{study}/participants/p1/diary/submit"
+            )
+            assert submit.status_code == 200, submit.text
+
+            finished = await client.get(
+                f"{BASE_URL}/api/admin/participants",
+                params={"study": study, "submitted": "true"},
+                auth=ADMIN_AUTH,
+            )
+            assert finished.status_code == 200, finished.text
+            by_id = {row["participant_id"]: row for row in finished.json()["data"]}
+            assert set(by_id) == {"p1", "c1", "c2"}
+            assert by_id["p1"]["study_submitted_at"] is None
+            assert by_id["p1"]["effective_submitted_at"]
+            for row in by_id.values():
+                assert row["submitted"] is True
+                assert row["effective_submitted_at"]
+
+            none_left = await client.get(
+                f"{BASE_URL}/api/admin/participants",
+                params={"study": study, "submitted": "false"},
+                auth=ADMIN_AUTH,
+            )
+            assert none_left.status_code == 200, none_left.text
+            assert none_left.json()["data"] == []
+
+            since_before = await client.get(
+                f"{BASE_URL}/api/admin/participants",
+                params={
+                    "study": study,
+                    "submitted": "true",
+                    "submitted_after": before.isoformat(),
+                },
+                auth=ADMIN_AUTH,
+            )
+            assert since_before.status_code == 200, since_before.text
+            assert len(since_before.json()["data"]) == 3
+
+            since_later = await client.get(
+                f"{BASE_URL}/api/admin/participants",
+                params={
+                    "study": study,
+                    "submitted": "true",
+                    "submitted_after": (before + timedelta(days=1)).isoformat(),
+                },
+                auth=ADMIN_AUTH,
+            )
+            assert since_later.status_code == 200, since_later.text
+            assert since_later.json()["data"] == []
+        finally:
+            await client.delete(
+                f"{BASE_URL}/api/admin/studies/{study}", auth=ADMIN_AUTH
+            )

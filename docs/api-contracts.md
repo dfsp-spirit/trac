@@ -19,6 +19,12 @@ runs it for the lifetime of the study.
 Everything else is internal: `/api/…` paths not listed above, `/static/…`,
 `/favicon.ico`, and the header names the frontend uses internally.
 
+`/api/health` answers for the process only. `/api/ready` answers for the whole
+service: it returns `503` when the database is unreachable **or** when the
+database's Alembic revision differs from the one this release ships, so a
+forgotten `tud db upgrade` is visible to a monitor instead of surfacing as 500s
+on the first request that touches a new column.
+
 ## How changes are allowed
 
 `/api` carries **no version segment**. The paths and their schemas are the
@@ -59,7 +65,7 @@ live in `backend/src/trac_timeuse/formats.py`):
 | Format | Constant | Where it appears |
 |---|---|---|
 | `studies_config` | `STUDIES_CONFIG_SCHEMA_VERSION` (1) | `studies_config.json`, the re-importable part of the runtime-config export |
-| activities file | `ACTIVITIES_SCHEMA_VERSION` (2) | `activities_*.json`, the activities blob |
+| activities file | `ACTIVITIES_SCHEMA_VERSION` (3) | `activities_*.json`, the activities blob |
 | data export | `EXPORT_SCHEMA_VERSION` (1) | JSON envelope (`metadata.schema_version`) and the `X-Export-Schema-Version` header for CSV/TSV |
 
 The reading policy is the same for all three:
@@ -79,12 +85,20 @@ does not need one, because additions are allowed by construction.
 ## The analysis exports
 
 `/api/admin/export/{study}/activities` (CSV or JSON) and
-`/api/admin/export/{study}/participants` (CSV) are what a study team analyses.
+`/api/admin/export/{study}/participants` (CSV or JSON) are what a study team analyses.
 Within one `EXPORT_SCHEMA_VERSION`:
 
-- **columns may be added**, never removed or renamed, and they are always
-  appended in a stable order (`export_csv` sorts field names),
-- new columns are nullable or empty for existing rows.
+- **columns may be added**, never removed or renamed for a given study
+  configuration, and they are always appended in a stable order (`export_csv`
+  sorts field names),
+- new columns are nullable or empty for existing rows,
+- **some columns depend on the study's settings.** A study that requires
+  consent carries `study_requires_consent`, `participant_consent_*`; a study
+  that allows skipping carries the `participant_skip*` columns; a study that
+  collects browser identification carries the `client_*` columns. Turning such a
+  setting off removes those columns from that study's future exports. That is a
+  study-configuration change, not a format change — scripts must not assume a
+  fixed header across studies, or across a setting change within one study.
 
 Since the participant identity split (migration 0030), the participant and
 activity exports and the extraction API always carry both
@@ -92,6 +106,12 @@ activity exports and the extraction API always carry both
 from study setup). Under `as_supplied` the two values are equal; the columns do
 not depend on the study's policy, because a conditional shape would break every
 analysis script.
+
+Proxy studies add `participant_role` (`parent` / `child` / `self`) to both
+exports, and the participant export also carries `proxy_participant_id` (the
+parent of a child row, empty for parents and self-report studies). Consent and
+instructions are family-level, so a child row reports the value stored on its
+parent.
 
 `backend/tests/integration/test_export_columns_are_stable.py` pins the exact
 column lists of both exports and of the extraction API's activity table. A

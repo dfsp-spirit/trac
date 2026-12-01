@@ -1,7 +1,9 @@
 import csv
+import json
 import os
 import uuid
 from io import StringIO
+from pathlib import Path
 
 import httpx
 import pytest
@@ -763,7 +765,7 @@ async def test_delete_multiple_participants_cascades_token_assignments():
 
 @pytest.mark.asyncio
 async def test_delete_users_section_visible_on_page():
-    """The 'Delete users (and their tokens)' section appears for a selected study."""
+    """The 'Delete users (and their data and tokens)' section appears for a selected study."""
     async with httpx.AsyncClient() as client:
         page = await client.get(
             f"{BASE_URL}/admin/participant-management",
@@ -771,7 +773,7 @@ async def test_delete_users_section_visible_on_page():
             auth=ADMIN_AUTH,
         )
         assert page.status_code == 200
-        assert "Delete users (and their tokens)" in page.text
+        assert "Delete users (and their data and tokens)" in page.text
         assert 'id="deleteUsersInput"' in page.text
         assert 'id="deleteUsersBtn"' in page.text
 
@@ -935,3 +937,131 @@ async def test_participant_ids_are_scoped_to_a_study():
 
     assert repeat.status_code == 400, repeat.text
     assert pid in repeat.json()["detail"]["existing_participant_ids"]
+
+
+async def _create_deletion_study(client: httpx.AsyncClient, study_short: str) -> dict:
+    """A closed self-report study with two pre-registered participants."""
+    backend_root = Path(__file__).resolve().parents[2]
+    activities = json.loads(
+        (backend_root / "activities_default.json").read_text(encoding="utf-8")
+    )
+    response = await client.post(
+        f"{BASE_URL}/api/admin/studies/import-config",
+        auth=ADMIN_AUTH,
+        json={
+            "mode": "create_only",
+            "transaction_mode": "all_or_nothing",
+            "studies": [
+                {
+                    "name": f"Deletion study {study_short}",
+                    "name_short": study_short,
+                    "allow_unlisted_participants": False,
+                    "participant_id_policy": "as_supplied",
+                    "study_participant_ids": ["del_p1", "del_p2"],
+                    "default_language": "en",
+                    "supported_languages": ["en"],
+                    "day_labels": [
+                        {
+                            "name": "day1",
+                            "display_order": 0,
+                            "display_names": {"en": "Day 1"},
+                        }
+                    ],
+                    "activities_json_data": {"en": activities},
+                    "data_collection_start": "2024-01-01T00:00:00Z",
+                    "data_collection_end": "2030-12-31T23:59:59Z",
+                }
+            ],
+        },
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def _seed_activity(client: httpx.AsyncClient, study: str, pid: str) -> None:
+    config = await client.get(
+        f"{BASE_URL}/api/studies/{study}/activities-config",
+        params={"participant_id": pid},
+    )
+    assert config.status_code == 200, config.text
+    timeline_key, timeline = next(iter(config.json()["timeline"].items()))
+    category = timeline["categories"][0]
+    activity = category["activities"][0]
+    saved = await client.post(
+        f"{BASE_URL}/api/studies/{study}/participants/{pid}/activities",
+        json={
+            "items": [
+                {
+                    "timeline_key": timeline_key,
+                    "activity_code": activity["code"],
+                    "activity_name": activity["name"],
+                    "category": category["name"],
+                    "start_minutes": 600,
+                    "end_minutes": 610,
+                    "day_label_indexes": [0],
+                }
+            ]
+        },
+    )
+    assert saved.status_code == 201, saved.text
+
+
+@pytest.mark.asyncio
+async def test_deleting_participants_deletes_their_activity_rows():
+    """A deleted participant must not keep appearing in the exports."""
+    study = f"it_delete_{uuid.uuid4().hex[:8]}"
+
+    async with httpx.AsyncClient(timeout=60.0) as client:
+        try:
+            await _create_deletion_study(client, study)
+            for pid in ("del_p1", "del_p2"):
+                await _seed_activity(client, study, pid)
+
+            before = await client.get(
+                f"{BASE_URL}/api/admin/export/{study}/activities",
+                params={"format": "json"},
+                auth=ADMIN_AUTH,
+            )
+            assert before.status_code == 200, before.text
+            assert {row["participant_id"] for row in before.json()["data"]} == {
+                "del_p1",
+                "del_p2",
+            }
+
+            bulk = await client.post(
+                f"{BASE_URL}/api/admin/studies/{study}/delete-participants",
+                json={"participant_ids": ["del_p1"]},
+                auth=ADMIN_AUTH,
+            )
+            assert bulk.status_code == 200, bulk.text
+            assert bulk.json()["deleted_participants"] == 1
+            assert bulk.json()["deleted_activities"] >= 1
+
+            after_bulk = await client.get(
+                f"{BASE_URL}/api/admin/export/{study}/activities",
+                params={"format": "json"},
+                auth=ADMIN_AUTH,
+            )
+            assert after_bulk.status_code == 200, after_bulk.text
+            assert [row["participant_id"] for row in after_bulk.json()["data"]] == [
+                "del_p2"
+            ]
+
+            single = await client.delete(
+                f"{BASE_URL}/api/admin/studies/{study}/participants/del_p2",
+                auth=ADMIN_AUTH,
+            )
+            assert single.status_code == 200, single.text
+            assert single.json()["deleted_activities"] >= 1
+
+            # Nothing left: the activity export now reports an empty study.
+            after_single = await client.get(
+                f"{BASE_URL}/api/admin/export/{study}/activities",
+                params={"format": "json"},
+                auth=ADMIN_AUTH,
+            )
+            assert after_single.status_code == 404
+        finally:
+            await client.delete(
+                f"{BASE_URL}/api/admin/studies/{study}", auth=ADMIN_AUTH
+            )

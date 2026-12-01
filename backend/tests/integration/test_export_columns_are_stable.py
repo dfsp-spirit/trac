@@ -62,6 +62,7 @@ ACTIVITIES_EXPORT_COLUMNS = [
     "participant_everything_completed_at",
     "participant_id",
     "participant_instructions_completed_at",
+    "participant_role",
     "participant_study_submitted_at",
     "participant_total_days",
     "path_activity",
@@ -99,6 +100,7 @@ PARTICIPANT_EXPORT_COLUMNS = [
     "participant_study_association_created_at",
     "participant_study_submitted_at",
     "participant_total_days",
+    "proxy_participant_id",
     "study_id",
     "study_name",
     "study_name_short",
@@ -310,6 +312,30 @@ async def test_the_extraction_api_keeps_its_columns():
                 "the extraction API is read by a script, which would see the "
                 "BOM as part of the first column name"
             )
+        finally:
+            await client.delete(
+                f"{BASE_URL}/api/admin/studies/{study_name_short}", auth=ADMIN_AUTH
+            )
+
+
+@pytest.mark.asyncio
+async def test_an_unknown_export_format_is_rejected():
+    """A typo must not silently produce a CSV download."""
+    async with httpx.AsyncClient(timeout=60.0) as client:
+        study_name_short = await _study_with_one_activity(client)
+        try:
+            for path in (
+                f"/api/admin/export/{study_name_short}/activities",
+                f"/api/admin/export/{study_name_short}/participants",
+                "/api/admin/activities",
+            ):
+                response = await client.get(
+                    f"{BASE_URL}{path}",
+                    params={"format": "xml"},
+                    auth=ADMIN_AUTH,
+                )
+                assert response.status_code == 400, (path, response.text)
+                assert "Unsupported format" in response.text, path
         finally:
             await client.delete(
                 f"{BASE_URL}/api/admin/studies/{study_name_short}", auth=ADMIN_AUTH

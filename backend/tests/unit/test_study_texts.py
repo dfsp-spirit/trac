@@ -10,6 +10,7 @@ import pytest
 from trac_timeuse.study_texts import (
     STUDY_TEXT_FIELD_NAMES,
     canonical_study_text_values,
+    consent_text_revision,
     missing_consent_languages,
     study_text_revision,
     study_text_values_from_object,
@@ -196,3 +197,25 @@ def test_missing_language_is_a_warning_in_restore_mode():
         in warning
         for warning in warnings
     )
+
+
+def test_consent_text_revision_tracks_only_the_consent_text():
+    values = _values()
+    revision = consent_text_revision(values)
+    assert revision
+
+    assert consent_text_revision(_values()) == revision
+
+    changed_other_text = _values()
+    changed_other_text["study_text_intro"] = {"en": "New intro", "sv": "Ny intro"}
+    assert consent_text_revision(changed_other_text) == revision
+
+    changed_consent = _values()
+    changed_consent["study_text_consent"] = {"en": "New consent", "sv": "Nytt"}
+    assert consent_text_revision(changed_consent) != revision
+
+
+def test_consent_text_revision_is_none_without_consent_text():
+    values = _values()
+    values["study_text_consent"] = None
+    assert consent_text_revision(values) is None

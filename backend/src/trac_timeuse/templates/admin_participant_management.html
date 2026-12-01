@@ -462,8 +462,8 @@
         </div>
 
         <div class="card">
-            <h2>Delete users (and their tokens) for study {{ selected_study.name_short }}</h2>
-            <div class="hint mb-xs">Remove participants from this study and delete ALL their assigned external-task tokens at once.<br /><b>WARNING: Deletions are irreversible. The participant exists only in this study, so removing them here also removes their study association.</b></div>
+            <h2>Delete users (and their data and tokens) for study {{ selected_study.name_short }}</h2>
+            <div class="hint mb-xs">Remove participants from this study and delete ALL their reported diary data and assigned external-task tokens at once.<br /><b>WARNING: Deletions are irreversible. The participant exists only in this study, so removing them here also removes their study association and their diary rows.</b></div>
             {% if selected_study_is_proxy %}
             <div class="hint mb-xs">In a proxy study, select a parent together with all of its children to remove the family. A parent with an unselected child is refused, so the child is never orphaned.</div>
             {% endif %}
@@ -623,7 +623,7 @@
                 return;
             }
 
-            if (!confirm(`Remove participant "${participantId}" from study "${studyName}"?`)) {
+            if (!confirm(`Delete participant "${participantId}" and their diary data from study "${studyName}"?\n\nThis action cannot be undone.`)) {
                 return;
             }
 
@@ -1270,7 +1270,7 @@
             });
         })();
 
-        // --- Delete users (and their tokens) ---
+        // --- Delete users (and their data and tokens) ---
         (function() {
             const inputEl = document.getElementById('deleteUsersInput');
             const deleteBtn = document.getElementById('deleteUsersBtn');
@@ -1292,7 +1292,7 @@
                     const participantIds = parseParticipantIds(inputEl.value);
                     if (!participantIds.length) { alert('Enter at least one participant ID.'); return; }
 
-                    if (!confirm(`Delete ${participantIds.length} participant(s) and their tokens from study "${studyName}"?\n\nThis action cannot be undone.`)) {
+                    if (!confirm(`Delete ${participantIds.length} participant(s), their diary data and their tokens from study "${studyName}"?\n\nThis action cannot be undone.`)) {
                         return;
                     }
 
@@ -1313,7 +1313,7 @@
                         const json = await resp.json().catch(() => ({}));
                         if (!resp.ok) throw new Error(json.detail || 'Delete failed');
 
-                        statusEl.textContent = `Deleted ${json.deleted_participants} participant(s) (${json.deleted_assignments} token assignment(s)).`;
+                        statusEl.textContent = `Deleted ${json.deleted_participants} participant(s) (${json.deleted_activities} activity row(s), ${json.deleted_assignments} token assignment(s)).`;
                         statusEl.style.color = 'var(--ok)';
                         if (json.not_found > 0) {
                             statusEl.textContent += ` Not found: ${json.not_found_pids.join(', ')}.`;

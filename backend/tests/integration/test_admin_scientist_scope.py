@@ -926,3 +926,49 @@ def test_every_study_scoped_endpoint_denies_foreign_scientist(
         f"{method} {path} returned {response.status_code} instead of 403 for a "
         f"scientist without access to the study: {response.text[:300]}"
     )
+
+
+@requires_two_scientists
+def test_scientist_cannot_export_a_foreign_studys_participant_data(scoped_studies):
+    """The participant export carries identities and device data.
+
+    It is the one study-scoped admin path without the study name in a matched
+    dependency pattern, so this pins the scope check for it.
+    """
+    study_a = scoped_studies["study_a"]
+    study_b = scoped_studies["study_b"]
+
+    with httpx.Client(timeout=60.0) as client:
+        for study in (study_a, study_b):
+            assigned = client.post(
+                f"{BASE_URL}/api/admin/studies/{study}/assign-participants",
+                json={"participant_ids": [f"it_scope_p_{uuid.uuid4().hex[:8]}"]},
+                auth=ADMIN_AUTH,
+            )
+            assert assigned.status_code == 200, assigned.text
+
+        own_export = client.get(
+            f"{BASE_URL}/api/admin/export/{study_a}/participants",
+            params={"format": "json"},
+            auth=SCIENTIST_A_AUTH,
+        )
+        _require_authenticated(own_export, SCIENTIST_A_AUTH)
+        assert own_export.status_code == 200, own_export.text
+
+        foreign_export = client.get(
+            f"{BASE_URL}/api/admin/export/{study_b}/participants",
+            params={"format": "json"},
+            auth=SCIENTIST_A_AUTH,
+        )
+        assert foreign_export.status_code == 403, foreign_export.text
+        assert foreign_export.json()["detail"]["code"] == "study_access_denied"
+
+        # The super admin keeps access to both.
+        assert (
+            client.get(
+                f"{BASE_URL}/api/admin/export/{study_b}/participants",
+                params={"format": "json"},
+                auth=ADMIN_AUTH,
+            ).status_code
+            == 200
+        )
