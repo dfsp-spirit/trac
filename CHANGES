@@ -1,8 +1,8 @@
 TRAC MPIAE Changes
 ===================
 
-Current WIP
-------------
+v0.31.0 -- Search keywords, PID aliases, and many improvements
+----------------------------------------------------------------
 - NEW: one age-based retention action for the opt-in auxiliary datasets. `POST /api/admin/studies/{study}/auxiliary-data/purge` (and a **Delete optional data** card in the study detail danger zone) deletes the unlinked usability signals and/or clears the browser/device snapshots older than a chosen number of days, with a mandatory preview (`dry_run` defaults to true) and per-dataset counts. Diary activities, consent and participant records are never touched. CLI: `tud data purge --datasets ux_events,client_info --days N [--study S] [--dry-run]`; `deployment/trac_timeuse_retention.{service,timer}.template` runs it daily. Clearing a browser snapshot is durable only while `save_browser_identification` is off, because the client re-posts on every load; the UI says so.
 - NEW: `save_ux_events` and `save_browser_identification` are now runtime settings (`PATCH /api/admin/studies/{study}/runtime-settings` and the study detail form), so collection can be stopped without re-importing the study. The UI warns that a change applies on the next participant page load and does not delete already collected data.
 - FIX: the per-participant reset endpoint now clears every per-participant state field, not only submission/consent/instructions: `client_info` and `client_info_captured_at`, the stored `consent_text_revision`, and `skipped_at`/`skip_reason_code`/`skip_note`. A reset could previously leave an active participant marked as skipped with no consent revision and an old browser snapshot. The response reports `client_info_cleared` and `skip_state_cleared`.
