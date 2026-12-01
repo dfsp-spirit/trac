@@ -326,11 +326,13 @@
       "unavailableTitle": "Diese Studie ist derzeit nicht verfügbar",
       "unavailableText": "Sie ist pausiert oder nimmt keine Daten mehr auf. Bitte wenden Sie sich an das Forschungsteam, wenn Sie eine Teilnahme erwartet haben.",
       "unavailablePausedTitle": "Die Studie ist derzeit pausiert",
-      "unavailablePausedText": "Bitte versuchen Sie es später über Ihren Einladungslink erneut.",
+      "unavailablePausedText": "Bitte versuchen Sie es später über Ihren Einladungslink erneut. Bereits gespeicherte Angaben bleiben erhalten.",
       "unavailableNotStartedTitle": "Die Erhebung hat noch nicht begonnen",
       "unavailableNotStartedText": "Sie beginnt am {{date}}. Bitte kommen Sie dann über Ihren Einladungslink zurück.",
       "unavailableEndedTitle": "Die Erhebung ist beendet",
-      "unavailableEndedText": "Der Erhebungszeitraum endete am {{date}}. Bitte wenden Sie sich an das Forschungsteam, wenn Sie Fragen haben.",
+      "unavailableEndedText": "Der Erhebungszeitraum endete am {{date}}. Bereits gespeicherte Angaben bleiben erhalten. Bitte wenden Sie sich an das Forschungsteam, wenn Sie Fragen haben.",
+      "unavailableDeadlineTitle": "Die Abgabefrist ist überschritten",
+      "unavailableDeadlineText": "Die Abgabefrist für diese Studie ist überschritten. Bereits gespeicherte Angaben bleiben erhalten, weitere Änderungen sind jedoch nicht mehr möglich.",
       "failedTitle": "Das hat nicht geklappt",
       "failedText": "Bitte prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
       "cookiesRequiredTitle": "Cookies erforderlich",
@@ -394,6 +396,7 @@
       "saveChanges": "Änderungen speichern",
       "delete": "Aktivität löschen",
       "noMatches": "Keine Aktivität passt zu „{{query}}“",
+      "matchedTerm": "Gefunden über „{{term}}“",
       "met": "Anforderung erfüllt",
       "toGo": "{{minutes}} Min. fehlen",
       "emptyDay": "noch nichts eingetragen"
@@ -403,7 +406,7 @@
       "chooseOption": "Option wählen",
       "what": "Was haben Sie gemacht?",
       "frequency": "Wie oft?",
-      "frequencyUnset": "Nicht angegeben",
+      "frequencyUnset": "Jede Woche (Standard)",
       "when": "Wann?",
       "day": "Tag",
       "start": "Beginn",
@@ -504,6 +507,22 @@
       "unavailable": {
         "title": "Studie nicht verfügbar",
         "text": "Bitte versuchen Sie es später erneut."
+      },
+      "unavailablePaused": {
+        "title": "Studie pausiert",
+        "text": "Die Studie ist derzeit pausiert, daher wurde Ihre letzte Änderung nicht gespeichert. Bereits gespeicherte Angaben bleiben erhalten. Bitte versuchen Sie es später über Ihren Einladungslink erneut."
+      },
+      "unavailableNotStarted": {
+        "title": "Die Erhebung hat noch nicht begonnen",
+        "text": "Die Erhebung hat noch nicht begonnen, daher wurde Ihre letzte Änderung nicht gespeichert. Bitte kommen Sie über Ihren Einladungslink zurück, sobald sie beginnt."
+      },
+      "unavailableEnded": {
+        "title": "Die Erhebung ist beendet",
+        "text": "Der Erhebungszeitraum ist beendet, daher wurde Ihre letzte Änderung nicht gespeichert. Bereits gespeicherte Angaben bleiben erhalten. Bitte wenden Sie sich an das Forschungsteam, wenn Sie Fragen haben."
+      },
+      "deadline": {
+        "title": "Frist überschritten",
+        "text": "Die Abgabefrist für diese Studie ist überschritten, daher wurde Ihre letzte Änderung nicht gespeichert. Bereits gespeicherte Angaben bleiben erhalten, weitere Änderungen sind jedoch nicht mehr möglich."
       }
     },
     "skip": {
@@ -526,6 +545,23 @@
       "cancel": "Weiter ausfüllen",
       "sending": "Wird übersprungen…",
       "failed": "Das Tagebuch konnte nicht übersprungen werden. Bitte versuchen Sie es erneut."
+    },
+    "proxyHandoff": {
+      "title": "Weiter: {{name}}",
+      "titleFallback": "Nächstes Kind",
+      "progress": "{{finished}} von {{total}} Kindern abgeschlossen",
+      "previousChild": "das vorherige Kind",
+      "nextChild": "das nächste Kind",
+      "defaultText": "Danke – das Tagebuch für {{previous_child}} ist abgeschlossen. Jetzt füllst du das Tagebuch für {{next_child}} aus.\n\nDu kannst die Einträge von {{previous_child}} übernehmen und vor dem Absenden anpassen – oder mit einem leeren Tagebuch beginnen. Durch das Übernehmen wird das Tagebuch für {{next_child}} nicht abgesendet; du prüfst es vor dem Absenden.",
+      "defaultTextNoCopy": "Danke – das Tagebuch für {{previous_child}} ist abgeschlossen. Jetzt füllst du das Tagebuch für {{next_child}} aus. Beginne mit einem leeren Tagebuch für {{next_child}}.",
+      "copy": "Einträge von {{name}} übernehmen",
+      "copying": "Wird übernommen…",
+      "blank": "Mit leerem Tagebuch beginnen",
+      "start": "Tagebuch für {{name}} beginnen",
+      "copyDisabled": "Das Übernehmen des vorherigen Tagebuchs ist für diese Studie nicht verfügbar.",
+      "noEntries": "Im Tagebuch für {{previous_child}} gibt es keine Einträge zum Übernehmen.",
+      "copyFailedTitle": "Einträge konnten nicht übernommen werden",
+      "copyFailedText": "Bitte versuche es erneut oder beginne mit einem leeren Tagebuch."
     }
   }
 }

@@ -1,0 +1,15 @@
+theme: minima
+title: TRAC documentation
+description: Time-use Research Activity Collector
+baseurl: "/trac"
+# These four are enabled by default on GitHub Pages, and are listed so
+# the site keeps working if that default ever changes: they are what
+# renders plain Markdown (no front matter, title from the first
+# heading, default layout) and rewrites relative .md links to .html.
+plugins:
+  - jekyll-optional-front-matter
+  - jekyll-default-layout
+  - jekyll-titles-from-headings
+  - jekyll-relative-links
+relative_links:
+  enabled: true

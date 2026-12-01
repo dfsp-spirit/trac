@@ -69,14 +69,38 @@ export function renderActivityList(host, { entries, recents = [], query, t, onCh
     // A custom shortcut is titled with the typed text, so the parent entry goes
     // where a matched sub-activity's parent goes: the hint.
     body.append(el('span', 't-activity__title', hit.label ?? (child ? child.name : entry.name)));
-    const hint = child || hit.label ? entry.name : entry.examples;
-    if (hint) body.append(el('span', 't-activity__hint', hint));
+    const context = child || hit.label ? entry.name : entry.examples;
+    // A term is never part of the title, so a row that matched only an authored
+    // phrase would otherwise appear for no reason. The matcher reports that as
+    // `source: 'term'`; the reason takes the hint line and the usual hint (a
+    // parent, or the examples) follows it, which keeps the row at two lines.
+    const reason =
+      hit.source === 'term' && hit.matchedTerm
+        ? t('diary.panel.matchedTerm', { term: hit.matchedTerm })
+        : null;
+    const hint = [reason, context].filter(Boolean).join(' · ');
+    if (hint) {
+      body.append(
+        el('span', `t-activity__hint${reason ? ' t-activity__hint--match' : ''}`, hint)
+      );
+    }
     button.append(body);
 
     if (!child && entry.children.length) {
       const end = el('span', 't-activity__end');
       end.setAttribute('aria-hidden', 'true');
       end.textContent = '›';
+      button.append(end);
+    }
+
+    // A row whose activity offers a frequency: the choice itself is made in the
+    // form, but the marker says there is one, so a participant who chose
+    // "monthly" last week is not surprised by the extra row. A sub-activity
+    // inherits its parent's options, so it carries the marker too.
+    if (entry.frequencyOptions.length) {
+      const end = el('span', 't-activity__end');
+      end.setAttribute('aria-hidden', 'true');
+      end.append(el('span', 't-activity__freq', '⟳'));
       button.append(end);
     }
 
@@ -130,6 +154,8 @@ export function renderActivityList(host, { entries, recents = [], query, t, onCh
       recents.map((recent) => ({
         entry: recent.entry,
         child: recent.child,
+        // A recent row is not a search result: it is offered because it was used.
+        source: /** @type {import('./activitySearch.js').MatchSource} */ ('name'),
         rank: 0,
         position: 0,
         label: recent.label ?? undefined,

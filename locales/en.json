@@ -326,11 +326,13 @@
       "unavailableTitle": "This study is not available right now",
       "unavailableText": "It is either paused or no longer collecting. Please contact the research team if you expected to take part.",
       "unavailablePausedTitle": "This study is paused right now",
-      "unavailablePausedText": "Please try again later using your invitation link.",
+      "unavailablePausedText": "Please try again later using your invitation link. Entries you already saved are kept.",
       "unavailableNotStartedTitle": "Data collection has not started yet",
       "unavailableNotStartedText": "It begins on {{date}}. Please come back with your invitation link then.",
       "unavailableEndedTitle": "Data collection has ended",
-      "unavailableEndedText": "The collection period ended on {{date}}. Please contact the research team if you have questions.",
+      "unavailableEndedText": "The collection period ended on {{date}}. Entries you already saved are kept. Please contact the research team if you have questions.",
+      "unavailableDeadlineTitle": "The submission deadline has passed",
+      "unavailableDeadlineText": "The submission deadline for this study has passed. Entries you already saved are kept, but no further changes can be saved.",
       "failedTitle": "That did not work",
       "failedText": "Please check your connection and try again.",
       "cookiesRequiredTitle": "Cookies required",
@@ -394,6 +396,7 @@
       "saveChanges": "Save changes",
       "delete": "Delete activity",
       "noMatches": "No activity matches “{{query}}”",
+      "matchedTerm": "Matched “{{term}}”",
       "met": "requirement met",
       "toGo": "{{minutes}} min to go",
       "emptyDay": "nothing added yet"
@@ -403,7 +406,7 @@
       "chooseOption": "Choose an option",
       "what": "What did you do?",
       "frequency": "How often?",
-      "frequencyUnset": "Not specified",
+      "frequencyUnset": "Every week (default)",
       "when": "When?",
       "day": "Day",
       "start": "Start",
@@ -504,6 +507,22 @@
       "unavailable": {
         "title": "Study unavailable",
         "text": "Please try again later."
+      },
+      "unavailablePaused": {
+        "title": "Study paused",
+        "text": "The study is paused right now, so your last change was not saved. Entries you already saved are kept. Please come back later using your invitation link."
+      },
+      "unavailableNotStarted": {
+        "title": "Data collection has not started yet",
+        "text": "The study is not collecting yet, so your last change was not saved. Please come back with your invitation link when it starts."
+      },
+      "unavailableEnded": {
+        "title": "Data collection has ended",
+        "text": "The collection period has ended, so your last change was not saved. Entries you already saved are kept. Please contact the research team if you have questions."
+      },
+      "deadline": {
+        "title": "Deadline passed",
+        "text": "The submission deadline for this study has passed, so your last change was not saved. Entries you already saved are kept, but no further changes can be saved."
       }
     },
     "skip": {
@@ -526,6 +545,23 @@
       "cancel": "Keep filling it in",
       "sending": "Skipping…",
       "failed": "Could not skip the diary. Please try again."
+    },
+    "proxyHandoff": {
+      "title": "Next: {{name}}",
+      "titleFallback": "Next child",
+      "progress": "{{finished}} of {{total}} children completed",
+      "previousChild": "the previous child",
+      "nextChild": "the next child",
+      "defaultText": "Thank you — the diary for {{previous_child}} is complete. You are now filling in the diary for {{next_child}}.\n\nYou can copy the entries from {{previous_child}} and change them before submitting, or start with an empty diary. Copying does not submit the diary for {{next_child}}; you will review it before submitting.",
+      "defaultTextNoCopy": "Thank you — the diary for {{previous_child}} is complete. You are now filling in the diary for {{next_child}}. Start with an empty diary for {{next_child}}.",
+      "copy": "Copy entries from {{name}}",
+      "copying": "Copying…",
+      "blank": "Start with an empty diary",
+      "start": "Start the diary for {{name}}",
+      "copyDisabled": "Copying the previous diary is not available for this study.",
+      "noEntries": "There are no entries to copy from the diary for {{previous_child}}.",
+      "copyFailedTitle": "Could not copy the entries",
+      "copyFailedText": "Please try again, or start with an empty diary."
     }
   }
 }

@@ -20,6 +20,7 @@ import { renderThanks } from './views/thanks.js';
 import { renderTasks } from './views/tasks.js';
 import { renderUnavailable } from './views/unavailable.js';
 import { renderStudyList } from './views/studyList.js';
+import { createProxyHandoff } from './proxyHandoff.js';
 
 /**
  * @param {{
@@ -31,9 +32,10 @@ import { renderStudyList } from './views/studyList.js';
  *     getStudyConfig: (language: string) => Promise<any>,
  *     giveConsent: (given: boolean) => Promise<{ stage: string }>,
  *     completeInstructions: () => Promise<{ stage: string }>,
+ *     copyPreviousQuestionnaire: () => Promise<any>,
  *   } | null,
  *   getLanguage: () => string,
- *   onEnterDiary: () => void,
+ *   onEnterDiary: (options: { reset: boolean }) => void,
  *   onSession?: (session: any) => void,
  * }} deps
  */
@@ -54,12 +56,16 @@ export function createStageMachine({
   let diaryMounted = false;
   let locked = false;
   let lastRefreshAt = 0;
+  /** The child whose questionnaire the mounted screen belongs to, '' outside proxy. */
+  /** @type {string | null} */
+  let activeSubject = null;
+  /** Set when the subject changed, so the diary screen is rebuilt from scratch. */
+  let pendingDiaryReset = false;
+  const proxyHandoff = createProxyHandoff({ host, t, api });
+  /** @param {any} payload The study-config payload. @returns {string} */
+  const subjectOf = (payload) => payload?.proxy?.active?.participant_id || '';
 
-  /**
-   * Move focus to the new page's heading. Replacing the content drops the
-   * previously focused control, so without this a keyboard or screen-reader user
-   * lands on <body> and hears nothing about the page they just entered.
-   */
+  /** Focus the new page's heading so a screen reader lands on its title. */
   function focusPage() {
     const title = host.querySelector('.t-page__title');
     if (title instanceof HTMLElement) {
@@ -73,17 +79,19 @@ export function createStageMachine({
     return api;
   }
 
-  /** @param {HTMLElement} node @param {boolean} show */
-  function showChrome(node, show) {
-    if (show) node.removeAttribute('hidden');
-    else node.hidden = true;
+  /** The diary's own visibility rule: its chrome is hidden by the stage, by a
+   *  submitted diary, and while the between-children page owns the screen. */
+  function applyChrome() {
+    const diary = shownRoute === ROUTE_DIARY && !proxyHandoff.active();
+    for (const node of diaryChrome) {
+      if (diary && !locked) node.removeAttribute('hidden');
+      else node.hidden = true;
+    }
   }
 
-  /** The diary's own visibility rule: its chrome is hidden by the stage, and by
-   *  a submitted diary. */
-  function applyChrome() {
-    const diary = shownRoute === ROUTE_DIARY;
-    for (const node of diaryChrome) showChrome(node, diary && !locked);
+  /** Leave the between-children page and mount the next child's diary. */
+  function startDiary() {
+    diaryMounted = false; pendingDiaryReset = true; render(ROUTE_DIARY);
   }
 
   /** @param {string} stage */
@@ -104,6 +112,14 @@ export function createStageMachine({
   async function refresh() {
     lastRefreshAt = Date.now();
     session = await requireApi().getStudyConfig(getLanguage());
+    const nextSubject = subjectOf(session);
+    // Submitting one child leaves the stage at `diary` again - for the next one.
+    // Without this the mounted screen keeps showing the previous child's entries.
+    if (activeSubject !== null && nextSubject !== activeSubject) {
+      pendingDiaryReset = true;
+      diaryMounted = false;
+    }
+    activeSubject = nextSubject;
     onSession?.(session);
     applyStage(session.stage);
   }
@@ -112,12 +128,19 @@ export function createStageMachine({
   function render(route) {
     shownRoute = route;
     const diary = route === ROUTE_DIARY;
+    if (diary && proxyHandoff.show(session, startDiary)) {
+      applyChrome();
+      host.hidden = false;
+      focusPage();
+      return;
+    }
     applyChrome();
     host.hidden = diary;
     if (diary) {
       if (!diaryMounted) {
         diaryMounted = true;
-        onEnterDiary();
+        onEnterDiary({ reset: pendingDiaryReset });
+        pendingDiaryReset = false;
       }
       return;
     }
@@ -183,6 +206,7 @@ export function createStageMachine({
    *   the cases where reloading cannot help (a missing invitation link).
    */
   function failPage(message, { title = t('diary.stage.failedTitle'), retry = true } = {}) {
+    proxyHandoff.clear();
     for (const node of diaryChrome) node.hidden = true;
     shownRoute = null;
     host.hidden = false;
@@ -200,6 +224,7 @@ export function createStageMachine({
     /** @param {any} loaded The study-config payload, which carries `stage`. */
     show(loaded) {
       session = loaded;
+      activeSubject = subjectOf(loaded);
       onSession?.(session);
       const requested = router.requested();
       // A deep link is honoured only when it names the stage the server reports,
@@ -232,6 +257,7 @@ export function createStageMachine({
      * @param {Array<{ name_short: string, name?: string | null, description?: string | null }>} studies
      */
     entry(studies) {
+      proxyHandoff.clear();
       for (const node of diaryChrome) node.hidden = true;
       shownRoute = null;
       host.hidden = false;

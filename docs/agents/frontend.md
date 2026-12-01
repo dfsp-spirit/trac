@@ -40,11 +40,20 @@
   `inactivity_page_custom_text` as `text`). The page is a separate entry point
   (`js/timeout-main.js`), has no shell and no API bootstrap, receives no study or
   participant identifier, and contains no invitation link. It renders the custom
-  text as plain text via `textContent`.
+  text as plain text via `textContent`, and hides the built-in invitation hint
+  when a custom text exists: the study's message is the whole message, and
+  showing both repeated the same instruction.
 - The server is the authority. A `401` with `session.required`,
   `session.expired` or `session.invalid` calls `chrome.expireSession()` through
   the `onSessionExpired` API hook, so a direct request or a cookie cleared in
   another tab still ends the app.
+- A write refused because the study is not collecting answers `403
+  study_unavailable` with `detail.reason` (`paused`, `not_started` or `ended`).
+  The `onStudyUnavailable` API hook re-reads the stage, so the participant lands
+  on the reason-specific unavailable page instead of a diary that keeps
+  rejecting saves (the mobile panel dialog is closed first). `ui/messages.js`
+  maps the same reason to the in-form notice, and a proxy family's
+  `deadline_passed` has its own text.
 - The timeout is a privacy guard, not authentication: reopening the invitation
   link starts a new session. Cookies are required; with `0` none are used.
 - `ui/sessionLifecycle.js` keeps all DOM and timer access; `data/request.js` owns
@@ -132,6 +141,39 @@
   `tests/components/activitylist.spec.js` pins the height, the sticky offset
   and the count rules.
 
+## Search and match ranking (`domain/activityMatch.js`)
+- Searching is plain substring matching on case-, accent- and `ß`-folded text,
+  because the strings are the study's own translations. `fold()` is the single
+  place that normalises them, and the backend's duplicate check uses the same
+  rule, so "Weiß nicht mehr" and "weiss nicht mehr" are the same term.
+- The flattened catalogue keeps its searchable strings **apart** (`foldedName`,
+  `searchTerms` as authored phrases and folded per match, `foldedExamples`,
+  `foldedCategory`) instead of one concatenated haystack. That is what lets the
+  matcher say *why* a row matched (`SearchHit.source`) and rank accordingly.
+- **Ranking is by source first**, then word-start, then position, then
+  alphabetical: `name` (the visible title) beats `term` (an authored
+  `search_terms` phrase), which beats `examples`, which beats `category`. An
+  alias can never push a row with an obvious title down the list - the defect a
+  concatenated haystack produced, where "essen" put an alias-only row above one
+  whose name contains the word.
+- A word start is the string start or any non-word character before the match,
+  so "telefon" starts a word inside "Soziale Kontakte (Telefon, Zoom)" and a name
+  with punctuation is not ranked worse than an alias written without it.
+- A sub-activity that matches by `name` **replaces** its parent row (the child is
+  the row the participant reports). A sub-activity's `search_terms` make it a hit
+  in its own right, with `source: 'term'`.
+- `ui/activitySearch.js` keeps the catalogue shape (`flattenCatalogue`) and
+  re-exports the matcher, so the parser and the lookups stay in one place while
+  the pure text logic sits in the domain. `tests/unit/activity-search.test.js`
+  pins the source ranking, the punctuation word-start and the child behaviour.
+- A hit keeps the authored phrase that matched (`SearchHit.matchedTerm`, set for
+  `source: 'term'` only). `ui/activityList.js` renders it in the row's existing
+  hint line (`diary.panel.matchedTerm`, localized) ahead of the parent/examples
+  hint and joins them with ` · `. A term is invisible by design, so this is the
+  only way a term-only row can explain itself; the line is clamped to one line
+  (`--match`) so an alias never pushes the row past the list's two-line height.
+  `source` is otherwise only a sort key.
+
 ## Custom input (free text) in the activity form
 - `is_custom_input` is a property of a catalogue **row**, and a sub-activity is a
   row. The pilot study's "Sport in Innenräumen (z.B. Schwimmen, Kurse)" is a
@@ -166,6 +208,37 @@
   visibility, the composed name, the refusal without text, the search prefill,
   the edit round-trip, and that the label follows the chosen row (own question,
   fallback, hidden for a plain row).
+
+## Frequency options in the activity form
+- A catalogue row may offer "how often" answers (`frequency_option_sets` in the
+  activities file, referenced by `frequency`); the resolved list reaches the
+  client as `frequency_options` and is stored per row as `frequency_key`.
+- **Most activities must not pay for it.** `frequencyField()` returns `null`
+  when the chosen entry offers nothing, so the form has no empty field and no
+  extra gap. Only the handful of rows that really repeat less often get a
+  control.
+- **It shares a line with its label and sits under the day.**
+  `t-field--inline` (label left, select right) is one 48px tap target; the
+  stacked field it replaced was 104px, which pushed the dialog past the fold on a
+  390x844 phone in create mode and turned the 38px a 375x667 edit form had to
+  spare into an 18px overflow. "How often" and "which day" answer the same
+  question, so the row belongs in the "when" fieldset directly below the day,
+  not at the end of the form where it also made an optional field the last thing
+  before the times.
+- **The empty option says what empty means**: "Jede Woche (Standard)" /
+  "Every week (default)" / "Varje vecka (standard)". "Nicht angegeben" read like
+  missing data and invited a guess.
+- **The answer stays visible.** A catalogue row that offers options carries a
+  `⟳` marker (`ui/activityList.js`), and a saved entry shows its label on the
+  timeline after the time range (`ui/timeline.js`, resolution via
+  `frequencyLabelLookup()`; a sub-activity resolves through its parent, like the
+  form's select). Without that, the field was write-only: stored, exported, and
+  impossible for the participant to check. A row of 45 minutes or less (one line,
+  time only) leaves it out; there is no width for it there.
+- Tests: `activityform.spec.js` (absent without options, one-line layout under
+  the day, default wording, save/edit round trip, sub-activity), `timeline.spec.js`
+  (label shown, unknown key and missing catalogue leave it out, one-line rows),
+  `activitylist.spec.js` (marker only on rows that offer options).
 
 ## Surroundings block in the activity form
 - On a phone the panel is a modal that covers the timeline, so the one fact a
@@ -395,6 +468,32 @@
 - Wording note: the sentence says "nothing to copy", not "no entries". A day whose
   only content is the previous night's tail shows a block but owns no rows, and
   telling that participant "this day has no entries" contradicts the screen.
+
+## Proxy studies: between children
+- The server stage stays `diary` when one child is submitted and the next one is
+  active. The client shows a **full between-children page**, not a dialog or a
+  notice: the parent is moving to a new questionnaire and the previous one is
+  already submitted and locked. `domain/proxyHandoff.js` decides (next child
+  exists, `finished_count >= 1`, `active.has_entries === false`, child not
+  handled in this tab); `ui/proxyHandoff.js` renders it with the same page frame
+  as consent/instructions.
+- The page names the finished child and the next child, says the previous diary
+  can no longer be changed, and offers **"Copy entries from <child>"** or
+  **"Start with an empty diary"**. The copy source is the server's
+  `proxy.copy_source` (last finished sibling with entries); `previous_child` is
+  named even when there is nothing to copy. Copying calls
+  `POST /template-copy` and refreshes the diary; a failed copy keeps the choice
+  on the page.
+- The stage machine sets `diaryMounted = false` when the active subject changes
+  and waits for the page's choice before `onEnterDiary({ reset: true })`. Without
+  that, the next child's name sat above the previous child's read-only entries.
+- Copying is a study setting (`allow_template_copy`, default on). The page text
+  is `study_text_proxy_handoff` (placeholders `{previous_child}`,
+  `{next_child}`) with localized `diary.proxyHandoff.*` defaults.
+- Tests: `tests/unit/proxy-handoff.test.js` for the condition,
+  `tests/components/proxyhandoff.spec.js` for the page states and
+  `tests/components/stagehandoff.spec.js` for the "do not mount the next diary
+  before the choice" ordering.
 
 ## Toast placement
 - Above 1200px the toast keeps the panel's width and stays tied to the panel it
