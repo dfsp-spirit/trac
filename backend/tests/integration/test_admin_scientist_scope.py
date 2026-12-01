@@ -59,6 +59,12 @@ def _require_authenticated(response: httpx.Response, auth) -> None:
         )
 
 
+def _attention_section(html: str) -> str:
+    """The "Needs attention" list only, so a match cannot come from elsewhere."""
+    start = html.index('class="attention-list"')
+    return html[start : html.index("</ul>", start)]
+
+
 def _load_activities_template() -> dict:
     backend_root = Path(__file__).resolve().parents[2]
     return json.loads(
@@ -724,6 +730,41 @@ def test_overview_completion_chart_is_scoped_to_the_caller(scoped_studies):
         assert admin_response.status_code == 200
         assert "Finished participants over time" in admin_response.text
         assert "across all studies" in admin_response.text
+
+
+@requires_two_scientists
+def test_overview_needs_attention_is_scoped_to_the_caller(scoped_studies):
+    """Both roles see the issues of the studies they may access, and no others.
+
+    Scientists were added to this block so they notice problems with their own
+    studies; a paused foreign study must stay invisible to them.
+    """
+    study_a = scoped_studies["study_a"]
+    study_b = scoped_studies["study_b"]
+
+    with httpx.Client(timeout=60.0) as client:
+        for name_short in (study_a, study_b):
+            pause = client.patch(
+                f"{BASE_URL}/api/admin/studies/{name_short}/pause", auth=ADMIN_AUTH
+            )
+            assert pause.status_code == 200, pause.text
+
+        scientist_page = client.get(f"{BASE_URL}/admin", auth=SCIENTIST_A_AUTH)
+        _require_authenticated(scientist_page, SCIENTIST_A_AUTH)
+        assert scientist_page.status_code == 200
+        assert "Needs attention" in scientist_page.text
+
+        scientist_attention = _attention_section(scientist_page.text)
+        own_item_start = scientist_attention.index(f"/admin/study/{study_a}")
+        own_item_end = scientist_attention.index("</li>", own_item_start)
+        assert "Paused" in scientist_attention[own_item_start:own_item_end]
+        assert study_b not in scientist_attention
+
+        admin_attention = _attention_section(
+            client.get(f"{BASE_URL}/admin", auth=ADMIN_AUTH).text
+        )
+        assert f"/admin/study/{study_a}" in admin_attention
+        assert f"/admin/study/{study_b}" in admin_attention
 
 
 @requires_two_scientists

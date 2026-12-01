@@ -464,19 +464,19 @@
                         </div>
 
                         <div class="window-control-field">
-                            <label for="runtime-step-{{ study.id }}"><strong>Time step (minutes)</strong></label>
+                            <label for="runtime-step-{{ study.id }}"><strong>Activity Time Steps</strong></label>
                             <select id="runtime-step-{{ study.id }}" disabled>
                                 {% for step in time_step_choices %}
                                 <option value="{{ step }}"{% if study.time_step_minutes == step %} selected{% endif %}>{{ step }}</option>
                                 {% endfor %}
                             </select>
-                            <p class="hint">The grid used by new entries and time edits. Stored times stay unchanged.</p>
+                            <p class="hint">The grid used by new activity entries and time edits. Stored times stay unchanged. Recommended value: 5 minutes. Values entered by users in OS-specific time pickers get rounded to this step size.</p>
                         </div>
 
                         <div class="window-control-field">
-                            <label for="runtime-min-duration-{{ study.id }}"><strong>Minimum duration (minutes)</strong></label>
+                            <label for="runtime-min-duration-{{ study.id }}"><strong>Minimum activity duration (minutes)</strong></label>
                             <input id="runtime-min-duration-{{ study.id }}" type="number" min="1" step="1" value="{{ study.min_duration_minutes }}" disabled>
-                            <p class="hint">Must be at least the time step and a multiple of it.</p>
+                            <p class="hint">The shortest activity duration that users can enter in the diary. Must be at least the time step and a multiple of it.</p>
                         </div>
 
                         <div class="window-control-field">
@@ -1243,19 +1243,19 @@
 
         function validateRuntimeTiming(settings) {
             if (!TIME_STEP_CHOICES.includes(settings.time_step_minutes)) {
-                return `Time step must be one of ${TIME_STEP_CHOICES.join(', ')}.`;
+                return `Activity time step must be one of ${TIME_STEP_CHOICES.join(', ')}.`;
             }
             if (!Number.isInteger(settings.min_duration_minutes) || settings.min_duration_minutes < 1) {
-                return 'Minimum duration must be a whole number of at least 1 minute.';
+                return 'Minimum activity duration must be a whole number of at least 1 minute.';
             }
             if (settings.min_duration_minutes < settings.time_step_minutes) {
-                return 'Minimum duration must be at least the time step.';
+                return 'Minimum activity duration must be at least the time step.';
             }
             if (settings.min_duration_minutes % settings.time_step_minutes !== 0) {
-                return 'Minimum duration must be a multiple of the time step.';
+                return 'Minimum activity duration must be a multiple of the time step.';
             }
             if (settings.min_duration_minutes > 1440) {
-                return 'Minimum duration must not exceed 1440 minutes.';
+                return 'Minimum activity duration must not exceed 1440 minutes.';
             }
             return null;
         }
