@@ -3,7 +3,10 @@ import uuid
 
 import httpx
 import pytest
+from sqlmodel import Session, select
 
+from trac_timeuse.database import engine
+from trac_timeuse.models import Study, StudyParticipant
 from trac_timeuse.settings import settings
 
 
@@ -116,6 +119,29 @@ async def test_admin_reset_participant_data_endpoint_resets_submission_and_flags
         assert cfg_before_reset["participant_has_completed_study"] is True
         assert cfg_before_reset["study_submitted_at"] is not None
 
+        # Seed the per-participant state the reset must also clear: a browser
+        # snapshot and a skip reason. The study may not collect browser data,
+        # but old rows can still exist (e.g. after the flag was turned off), and
+        # a reset must not leave either behind.
+        with Session(engine) as db:
+            study = db.exec(
+                select(Study).where(Study.name_short == study_name_short)
+            ).one()
+            association = db.exec(
+                select(StudyParticipant).where(
+                    StudyParticipant.study_id == study.id,
+                    StudyParticipant.participant_id == participant_id,
+                )
+            ).one()
+            association.client_info = {"user_agent": "it-reset-agent"}
+            association.client_info_captured_at = association.created_at
+            association.skipped_at = association.created_at
+            association.skip_reason_code = "no_time_and_effort"
+            association.skip_note = "seeded for the reset test"
+            assert association.consent_text_revision is not None
+            db.add(association)
+            db.commit()
+
         reset_response = await client.delete(
             f"{BASE_URL}/api/admin/studies/{study_name_short}/participants/{participant_id}/data",
             auth=ADMIN_AUTH,
@@ -128,6 +154,21 @@ async def test_admin_reset_participant_data_endpoint_resets_submission_and_flags
         assert "reset_external_task_assignment_rows" in reset_data
         assert reset_data["association_reset"] is True
         assert reset_data["submission_reset"] is True
+        assert reset_data["client_info_cleared"] is True
+        assert reset_data["skip_state_cleared"] is True
+
+        with Session(engine) as db:
+            association = db.exec(
+                select(StudyParticipant).where(
+                    StudyParticipant.participant_id == participant_id
+                )
+            ).one()
+            assert association.client_info is None
+            assert association.client_info_captured_at is None
+            assert association.consent_text_revision is None
+            assert association.skipped_at is None
+            assert association.skip_reason_code is None
+            assert association.skip_note is None
 
         activities_after_reset_response = await client.get(
             f"{BASE_URL}/api/studies/{study_name_short}/participants/{participant_id}/diary",
@@ -157,3 +198,5 @@ async def test_admin_reset_participant_data_endpoint_resets_submission_and_flags
         second_reset_data = second_reset_response.json()
         assert second_reset_data["deleted_activity_rows"] == 0
         assert second_reset_data["submission_reset"] is False
+        assert second_reset_data["client_info_cleared"] is False
+        assert second_reset_data["skip_state_cleared"] is False

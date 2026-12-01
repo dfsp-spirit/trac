@@ -402,3 +402,53 @@ async def test_overview_warns_about_a_timeout_in_an_open_study():
         assert f"/admin/study/{name_short}" not in _attention_section(page.text)
 
         await _delete_study(client, name_short)
+
+
+@pytest.mark.asyncio
+async def test_runtime_settings_can_toggle_auxiliary_data_collection():
+    name_short = f"it_runtime_aux_{uuid.uuid4().hex[:8]}"
+
+    async with httpx.AsyncClient() as client:
+        try:
+            await _import_study(client, _study_payload(name_short))
+            url = f"{BASE_URL}/api/admin/studies/{name_short}/runtime-settings"
+
+            enabled = await client.patch(
+                url,
+                json={
+                    "save_ux_events": True,
+                    "save_browser_identification": True,
+                },
+                auth=ADMIN_AUTH,
+            )
+            assert enabled.status_code == 200, enabled.text
+            settings_payload = enabled.json()["settings"]
+            assert settings_payload["save_ux_events"] is True
+            assert settings_payload["save_browser_identification"] is True
+
+            with Session(engine) as db:
+                study = db.exec(
+                    select(Study).where(Study.name_short == name_short)
+                ).one()
+                assert study.save_ux_events is True
+                assert study.save_browser_identification is True
+
+            # Disabling one flag must leave the other alone.
+            disabled = await client.patch(
+                url,
+                json={"save_ux_events": False},
+                auth=ADMIN_AUTH,
+            )
+            assert disabled.status_code == 200, disabled.text
+            assert disabled.json()["settings"]["save_ux_events"] is False
+            assert (
+                disabled.json()["settings"]["save_browser_identification"] is True
+            )
+            with Session(engine) as db:
+                study = db.exec(
+                    select(Study).where(Study.name_short == name_short)
+                ).one()
+                assert study.save_ux_events is False
+                assert study.save_browser_identification is True
+        finally:
+            await _delete_study(client, name_short)

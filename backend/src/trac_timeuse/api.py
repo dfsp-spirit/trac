@@ -105,6 +105,7 @@ from .database import (
     get_session,
     ensure_external_task_assignments,
 )
+from .data_retention import AUXILIARY_DATASETS, purge_auxiliary_data
 from .study_cleanup import delete_study_data
 from .participant_sessions import (
     delete_participant_sessions,
@@ -3316,10 +3317,23 @@ class UpdateStudyCollectionWindowRequest(BaseModel):
     data_collection_end: Optional[datetime] = None
 
 
+class AuxiliaryDataPurgeRequest(BaseModel):
+    """Delete the opt-in auxiliary datasets older than a retention window."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    datasets: List[str] = Field(default_factory=lambda: list(AUXILIARY_DATASETS))
+    older_than_days: int = Field(..., ge=1)
+    # Preview is the safe default; the UI sends false only after showing counts.
+    dry_run: bool = True
+
+
 STUDY_RUNTIME_SETTING_FIELDS = (
     "require_consent",
     "allow_skip_timeuse",
     "allow_template_copy",
+    "save_ux_events",
+    "save_browser_identification",
     "num_recent_activities_shown",
     "time_step_minutes",
     "min_duration_minutes",
@@ -3341,6 +3355,8 @@ class UpdateStudyRuntimeSettingsRequest(BaseModel):
     require_consent: Optional[bool] = None
     allow_skip_timeuse: Optional[bool] = None
     allow_template_copy: Optional[bool] = None
+    save_ux_events: Optional[bool] = None
+    save_browser_identification: Optional[bool] = None
     num_recent_activities_shown: Optional[int] = Field(default=None, ge=0)
     time_step_minutes: Optional[int] = Field(default=None, ge=1)
     min_duration_minutes: Optional[int] = Field(default=None, ge=1)
@@ -5315,6 +5331,11 @@ async def update_study_runtime_settings(
     Timing is validated as one pair, and enabling consent requires the consent
     text to be complete for every supported language. Existing consent flags are
     deliberately not reset (see README_CREATE_STUDY.md).
+
+    ``save_ux_events`` and ``save_browser_identification`` toggle the two
+    opt-in auxiliary collections. Disabling one stops new rows immediately and
+    leaves already collected data in place; use the auxiliary-data purge to
+    delete old data.
     """
     study = _get_study_or_404(session, study_name_short)
 
@@ -8854,9 +8875,10 @@ async def reset_participant_study_data(
     """Reset participant data scoped to one study.
 
     Deletes submitted activity rows for the participant in this study, deletes
-    external task assignments for this study, and resets the consent,
-    instructions and study-submission flags on the study-participant
-    association if present.  Clearing the submission makes the participant
+    external task assignments for this study, and resets every per-participant
+    state field on the study-participant association: consent (including the
+    stored consent-text revision), instructions, submission, skip state and the
+    stored browser/device snapshot. Clearing the submission makes the participant
     active again: a submitted participant is redirected away from the diary by
     the frontend (see ``_is_participant_study_complete``), so without this the
     reset would leave the participant unable to record anything.
@@ -8902,16 +8924,34 @@ async def reset_participant_study_data(
     association = _get_study_participant_association(session, study, participant_id)
     association_reset = False
     submission_reset = False
+    client_info_cleared = False
+    skip_state_cleared = False
     if association:
         # A submitted participant is redirected to the post-diary page by the
         # frontend, so resetting the data must also clear the submission flag --
         # otherwise the reset would leave the participant locked out of the diary.
         submission_reset = association.study_submitted_at is not None
+        # The reset is "all per-participant state", not only the diary: a
+        # leftover browser snapshot, a consent revision pointing at text the
+        # participant never re-approved, or a skip reason on an active diary
+        # would all describe a state that no longer exists.
+        client_info_cleared = association.client_info is not None
+        skip_state_cleared = (
+            association.skipped_at is not None
+            or association.skip_reason_code is not None
+            or association.skip_note is not None
+        )
         association.consent_given = None
         association.consent_decided_at = None
+        association.consent_text_revision = None
         association.instructions_completed = False
         association.instructions_completed_at = None
         association.study_submitted_at = None
+        association.skipped_at = None
+        association.skip_reason_code = None
+        association.skip_note = None
+        association.client_info = None
+        association.client_info_captured_at = None
         session.add(association)
         association_reset = True
 
@@ -8919,7 +8959,7 @@ async def reset_participant_study_data(
     session.commit()
 
     logger.info(
-        "Admin '%s' reset participant '%s' data in study '%s' (activities_deleted=%s, external_assignments_deleted=%s, association_reset=%s, submission_reset=%s).",
+        "Admin '%s' reset participant '%s' data in study '%s' (activities_deleted=%s, external_assignments_deleted=%s, association_reset=%s, submission_reset=%s, client_info_cleared=%s, skip_state_cleared=%s).",
         current_admin,
         participant_id,
         study_name_short,
@@ -8927,6 +8967,8 @@ async def reset_participant_study_data(
         reset_external_task_assignment_rows,
         association_reset,
         submission_reset,
+        client_info_cleared,
+        skip_state_cleared,
     )
     audit_admin_action(
         current_admin,
@@ -8935,7 +8977,9 @@ async def reset_participant_study_data(
             f"(activities_deleted={deleted_activity_rows}, "
             f"external_assignments_reset={reset_external_task_assignment_rows}, "
             f"association_reset={association_reset}, "
-            f"submission_reset={submission_reset})"
+            f"submission_reset={submission_reset}, "
+            f"client_info_cleared={client_info_cleared}, "
+            f"skip_state_cleared={skip_state_cleared})"
         ),
     )
 
@@ -8947,6 +8991,8 @@ async def reset_participant_study_data(
         "reset_external_task_assignment_rows": reset_external_task_assignment_rows,
         "association_reset": association_reset,
         "submission_reset": submission_reset,
+        "client_info_cleared": client_info_cleared,
+        "skip_state_cleared": skip_state_cleared,
     }
 
 
@@ -9535,6 +9581,74 @@ async def delete_study_participant_data(
         "deleted_external_task_assignments": int(deleted_assignments),
         "deleted_participant_associations": int(deleted_participant_associations),
     }
+
+
+@app.post("/api/admin/studies/{study_name_short}/auxiliary-data/purge")
+async def purge_study_auxiliary_data(
+    study_name_short: str,
+    payload: AuxiliaryDataPurgeRequest,
+    current_admin: str = Depends(verify_admin),
+    session: Session = Depends(get_session),
+):
+    """Delete opted-in auxiliary data older than ``older_than_days``.
+
+    This is the age-based retention control for the two datasets that are not
+    research data: the unlinked usability signals (``ux_events``) and the
+    browser/device snapshots on the participant rows (``client_info``). Diary
+    rows, participant associations, consent and study configuration are never
+    touched.
+
+    ``dry_run`` defaults to true, so a caller must ask explicitly to delete.
+    The response reports how many rows matched and how many were affected, per
+    dataset. Deleting a browser snapshot is durable only while the study does
+    not collect new ones: a participant who loads the app again while
+    ``save_browser_identification`` is on stores a fresh snapshot.
+
+    @param study_name_short Short name of the study.
+    @param payload Datasets, retention window and dry-run flag.
+    @param current_admin Authenticated admin username.
+    @param session Database session dependency.
+    @returns The cutoff and per-dataset counts; 400 for an invalid request.
+    """
+    study = _get_study_or_404(session, study_name_short)
+
+    try:
+        summary = purge_auxiliary_data(
+            session,
+            study=study,
+            datasets=payload.datasets,
+            older_than_days=payload.older_than_days,
+            dry_run=payload.dry_run,
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+    counts = " ".join(
+        f"{dataset}={summary[dataset]}"
+        for dataset in AUXILIARY_DATASETS
+        if dataset in summary
+    )
+    if payload.dry_run:
+        logger.info(
+            "Admin '%s' previewed auxiliary-data purge for study '%s' (%s).",
+            current_admin,
+            study_name_short,
+            counts,
+        )
+    else:
+        logger.info(
+            "Admin '%s' purged auxiliary data for study '%s' (%s).",
+            current_admin,
+            study_name_short,
+            counts,
+        )
+        audit_admin_action(
+            current_admin,
+            f"purged auxiliary data for study '{study_name_short}' "
+            f"(older_than_days={payload.older_than_days}, {counts})",
+        )
+
+    return summary
 
 
 @app.delete("/api/admin/studies/{study_name_short}")

@@ -483,6 +483,29 @@
                             <p class="hint">Adds or removes the skip entry in the participant menu.</p>
                         </div>
 
+                        <div class="window-control-field">
+                            <label class="settings-check" for="runtime-save-ux-{{ study.id }}">
+                                <input type="checkbox" id="runtime-save-ux-{{ study.id }}"{% if study.save_ux_events %} checked{% endif %} disabled>
+                                <strong>Collect usability signals</strong>
+                            </label>
+                            <p class="hint">
+                                Anonymous events (refused saves, empty searches, client errors) with no participant id.
+                                Turning this off stops collection immediately; data already stored is kept until it is
+                                deleted with <i>Delete optional data</i>.
+                            </p>
+                        </div>
+
+                        <div class="window-control-field">
+                            <label class="settings-check" for="runtime-save-client-info-{{ study.id }}">
+                                <input type="checkbox" id="runtime-save-client-info-{{ study.id }}"{% if study.save_browser_identification %} checked{% endif %} disabled>
+                                <strong>Collect browser/device data</strong>
+                            </label>
+                            <p class="hint">
+                                One snapshot per participant (user agent, platform, screen, time zone). Turning this off
+                                stops new snapshots; stored ones are kept until they are deleted with <i>Delete optional data</i>.
+                            </p>
+                        </div>
+
                         {% if study.report_mode == 'proxy' %}
                         <div class="window-control-field">
                             <label class="settings-check" for="runtime-allow-template-copy-{{ study.id }}">
@@ -561,6 +584,22 @@
                                 Removes all recorded participant data for this study (diary activities, external-task
                                 assignments, participant associations) while keeping the study itself and its
                                 configuration (days, available activities, timelines, external tasks) intact.
+                                Anonymous usability signals are not participant data and are kept; use
+                                <i>Delete optional data</i> to remove them.
+                            </p>
+                        </div>
+                        <div>
+                            <button type="button" class="danger-btn open-purge-aux-data-btn"
+                                data-study-name-short="{{ study.name_short }}"
+                                data-study-name="{{ study.name | e }}"
+                                data-save-ux-events="{{ 'true' if study.save_ux_events else 'false' }}"
+                                data-save-client-info="{{ 'true' if study.save_browser_identification else 'false' }}"
+                                disabled>
+                                Delete optional data
+                            </button>
+                            <p class="hint">
+                                Deletes only the opt-in usability signals and browser/device snapshots older than
+                                the chosen age. Diary activities, consent and participant records are kept.
                             </p>
                         </div>
                     </div>
@@ -613,6 +652,7 @@
             <p class="danger-modal-warning">This deletes ALL recorded participant data for this study and cannot be undone.</p>
             <p class="danger-modal-hint">Removed: diary activities, external-task assignments, and participant associations for this study.</p>
             <p class="danger-modal-hint">Kept: the study itself and its configuration (days, available activities, timelines, external tasks). Participants can rejoin afterwards.</p>
+            <p class="danger-modal-hint">Anonymous usability signals are not linked to participants and are <strong>not</strong> removed here. Use <i>Delete optional data</i> for those and for browser/device snapshots.</p>
             <p class="danger-modal-hint" id="deleteParticipantDataModalTarget"></p>
             <p class="danger-modal-hint">To confirm, type the study <strong>name_short</strong> exactly (case-sensitive):</p>
             <input id="deleteParticipantDataConfirmInput" class="danger-modal-input" type="text" autocomplete="off" spellcheck="false" placeholder="Type name_short to confirm">
@@ -621,6 +661,50 @@
                 <button type="button" id="deleteParticipantDataConfirmBtn" class="danger-btn" disabled>Delete participant data</button>
             </div>
             <div id="deleteParticipantDataModalStatus" class="danger-modal-status"></div>
+        </div>
+    </div>
+
+    <!-- Delete Optional Auxiliary Data Modal -->
+    <div id="purgeAuxDataModal" class="danger-modal" role="dialog" aria-modal="true" aria-labelledby="purgeAuxDataModalTitle">
+        <div class="danger-modal-card">
+            <h2 id="purgeAuxDataModalTitle" class="danger-modal-title">Delete optional data</h2>
+            <p class="danger-modal-warning">This deletes only the opt-in auxiliary data selected below. Diary activities, consent and participant records are kept. The deletion cannot be undone.</p>
+            <p class="danger-modal-hint" id="purgeAuxDataModalTarget"></p>
+
+            <div class="window-control-field">
+                <label class="settings-check" for="purge-dataset-ux">
+                    <input type="checkbox" id="purge-dataset-ux" checked>
+                    <strong>Usability signals (UX events)</strong>
+                </label>
+                <p class="hint" id="purge-dataset-ux-state"></p>
+            </div>
+            <div class="window-control-field">
+                <label class="settings-check" for="purge-dataset-client-info">
+                    <input type="checkbox" id="purge-dataset-client-info" checked>
+                    <strong>Browser/device data</strong>
+                </label>
+                <p class="hint" id="purge-dataset-client-info-state"></p>
+            </div>
+
+            <div class="window-control-field">
+                <label for="purge-older-than-days"><strong>Only data older than (days)</strong></label>
+                <input id="purge-older-than-days" type="number" min="1" step="1" value="90">
+                <p class="hint">The cutoff is computed from the server's current UTC time. UX rows use their receipt time; browser snapshots use their last capture time.</p>
+            </div>
+            <p class="danger-modal-hint" id="purgeAuxDataCollectionHint"></p>
+
+            <div class="danger-modal-actions">
+                <button type="button" class="secondary-btn" id="purgeAuxDataPreviewBtn">Preview</button>
+                <button type="button" class="secondary-btn" id="closePurgeAuxDataModalBtn">Cancel</button>
+            </div>
+            <div id="purgeAuxDataPreviewStatus" class="danger-modal-status"></div>
+
+            <p class="danger-modal-hint">To confirm a deletion, type the study <strong>name_short</strong> exactly (case-sensitive):</p>
+            <input id="purgeAuxDataConfirmInput" class="danger-modal-input" type="text" autocomplete="off" spellcheck="false" placeholder="Type name_short to confirm">
+            <div class="danger-modal-actions">
+                <button type="button" id="purgeAuxDataConfirmBtn" class="danger-btn" disabled>Delete optional data</button>
+            </div>
+            <div id="purgeAuxDataModalStatus" class="danger-modal-status"></div>
         </div>
     </div>
 {% endblock %}
@@ -986,6 +1070,216 @@
             }
         }
 
+        // --- Delete Optional Auxiliary Data modal ---
+        const purgeAuxDataModal = document.getElementById('purgeAuxDataModal');
+        const purgeAuxDataModalTarget = document.getElementById('purgeAuxDataModalTarget');
+        const purgeAuxDataCollectionHint = document.getElementById('purgeAuxDataCollectionHint');
+        const purgeAuxDatasetUx = document.getElementById('purge-dataset-ux');
+        const purgeAuxDatasetClientInfo = document.getElementById('purge-dataset-client-info');
+        const purgeAuxDatasetUxState = document.getElementById('purge-dataset-ux-state');
+        const purgeAuxDatasetClientInfoState = document.getElementById('purge-dataset-client-info-state');
+        const purgeAuxDaysInput = document.getElementById('purge-older-than-days');
+        const purgeAuxPreviewBtn = document.getElementById('purgeAuxDataPreviewBtn');
+        const purgeAuxPreviewStatus = document.getElementById('purgeAuxDataPreviewStatus');
+        const purgeAuxConfirmInput = document.getElementById('purgeAuxDataConfirmInput');
+        const purgeAuxConfirmBtn = document.getElementById('purgeAuxDataConfirmBtn');
+        const purgeAuxModalStatus = document.getElementById('purgeAuxDataModalStatus');
+        let purgeAuxContext = null;
+        let purgeAuxPreviewedParams = null;
+
+        function setPurgeAuxStatus(element, message, statusClass = '') {
+            if (!element) return;
+            element.textContent = message || '';
+            element.className = `danger-modal-status ${statusClass}`.trim();
+        }
+
+        function purgeAuxSelectedDatasets() {
+            const datasets = [];
+            if (purgeAuxDatasetUx && purgeAuxDatasetUx.checked) datasets.push('ux_events');
+            if (purgeAuxDatasetClientInfo && purgeAuxDatasetClientInfo.checked) datasets.push('client_info');
+            return datasets;
+        }
+
+        function purgeAuxReadDays() {
+            if (!purgeAuxDaysInput || purgeAuxDaysInput.value.trim() === '') return NaN;
+            const value = Number(purgeAuxDaysInput.value);
+            return Number.isInteger(value) ? value : NaN;
+        }
+
+        function invalidatePurgeAuxPreview(message) {
+            purgeAuxPreviewedParams = null;
+            if (purgeAuxConfirmBtn) purgeAuxConfirmBtn.disabled = true;
+            if (message) setPurgeAuxStatus(purgeAuxPreviewStatus, message);
+        }
+
+        function openPurgeAuxDataModal(studyNameShort, studyName, saveUxEvents, saveClientInfo) {
+            if (!purgeAuxDataModal) return;
+            purgeAuxContext = {
+                studyNameShort: String(studyNameShort),
+                studyName: String(studyName || ''),
+            };
+            if (purgeAuxDataModalTarget) {
+                purgeAuxDataModalTarget.innerHTML = `Target study: <strong>${purgeAuxContext.studyName}</strong> (<code>${purgeAuxContext.studyNameShort}</code>)`;
+            }
+            if (purgeAuxDatasetUx) purgeAuxDatasetUx.checked = true;
+            if (purgeAuxDatasetClientInfo) purgeAuxDatasetClientInfo.checked = true;
+            if (purgeAuxDaysInput) purgeAuxDaysInput.value = '90';
+            if (purgeAuxDatasetUxState) {
+                purgeAuxDatasetUxState.textContent = saveUxEvents
+                    ? 'This study is currently collecting UX signals.'
+                    : 'Not collecting at the moment; previously stored signals may still exist.';
+            }
+            if (purgeAuxDatasetClientInfoState) {
+                purgeAuxDatasetClientInfoState.textContent = saveClientInfo
+                    ? 'This study is currently collecting browser/device snapshots.'
+                    : 'Not collecting at the moment; stored snapshots may still exist.';
+            }
+            if (purgeAuxDataCollectionHint) {
+                purgeAuxDataCollectionHint.textContent = (saveUxEvents || saveClientInfo)
+                    ? 'Collection is still on: UX rows and browser snapshots will be stored again on the next participant page load. Disable the collection setting first if the deletion should be permanent.'
+                    : '';
+            }
+            if (purgeAuxConfirmInput) purgeAuxConfirmInput.value = '';
+            invalidatePurgeAuxPreview('');
+            setPurgeAuxStatus(purgeAuxPreviewStatus, 'Choose the datasets and age, then preview the counts.');
+            setPurgeAuxStatus(purgeAuxModalStatus, '');
+            purgeAuxDataModal.classList.add('open');
+            if (purgeAuxDaysInput) purgeAuxDaysInput.focus();
+        }
+
+        function closePurgeAuxDataModal() {
+            if (!purgeAuxDataModal) return;
+            purgeAuxDataModal.classList.remove('open');
+            purgeAuxContext = null;
+            purgeAuxPreviewedParams = null;
+            if (purgeAuxConfirmInput) purgeAuxConfirmInput.value = '';
+            if (purgeAuxConfirmBtn) purgeAuxConfirmBtn.disabled = true;
+            setPurgeAuxStatus(purgeAuxPreviewStatus, '');
+            setPurgeAuxStatus(purgeAuxModalStatus, '');
+        }
+
+        function updatePurgeAuxConfirmState() {
+            if (!purgeAuxContext || !purgeAuxConfirmInput || !purgeAuxConfirmBtn) return;
+            const matches = purgeAuxConfirmInput.value === purgeAuxContext.studyNameShort;
+            const previewed = purgeAuxPreviewedParams !== null;
+            purgeAuxConfirmBtn.disabled = !(matches && previewed);
+            if (!previewed) {
+                setPurgeAuxStatus(purgeAuxModalStatus, 'Run the preview before deleting.');
+                return;
+            }
+            if (!purgeAuxConfirmInput.value) {
+                setPurgeAuxStatus(purgeAuxModalStatus, 'Type the exact name_short to enable deletion.');
+                return;
+            }
+            if (!matches) {
+                setPurgeAuxStatus(purgeAuxModalStatus, 'Typed value does not match the required name_short.', 'error');
+                return;
+            }
+            setPurgeAuxStatus(purgeAuxModalStatus, 'Name confirmed. You can now delete the selected data.', 'ok');
+        }
+
+        async function previewPurgeAuxData() {
+            if (!purgeAuxContext) return;
+            const datasets = purgeAuxSelectedDatasets();
+            if (!datasets.length) {
+                invalidatePurgeAuxPreview('Select at least one dataset.');
+                setPurgeAuxStatus(purgeAuxPreviewStatus, 'Select at least one dataset.', 'error');
+                return;
+            }
+            const days = purgeAuxReadDays();
+            if (!Number.isInteger(days) || days < 1) {
+                invalidatePurgeAuxPreview('The age must be a whole number of at least 1 day.');
+                setPurgeAuxStatus(purgeAuxPreviewStatus, 'The age must be a whole number of at least 1 day.', 'error');
+                return;
+            }
+            if (purgeAuxPreviewBtn) purgeAuxPreviewBtn.disabled = true;
+            invalidatePurgeAuxPreview('');
+            setPurgeAuxStatus(purgeAuxPreviewStatus, 'Counting matching rows...');
+            try {
+                const response = await fetch(
+                    `${ADMIN_ROOT_PATH}/api/admin/studies/${encodeURIComponent(purgeAuxContext.studyNameShort)}/auxiliary-data/purge`,
+                    {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ datasets, older_than_days: days, dry_run: true }),
+                    }
+                );
+                const payload = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    setPurgeAuxStatus(purgeAuxPreviewStatus, payload.detail || 'Preview failed.', 'error');
+                    return;
+                }
+                const ux = payload.ux_events || null;
+                const clientInfo = payload.client_info || null;
+                const total = (ux ? ux.matched : 0) + (clientInfo ? clientInfo.matched : 0);
+                if (total === 0) {
+                    purgeAuxPreviewedParams = null;
+                    if (purgeAuxConfirmBtn) purgeAuxConfirmBtn.disabled = true;
+                    setPurgeAuxStatus(
+                        purgeAuxPreviewStatus,
+                        `Nothing older than ${days} day(s) at cutoff ${payload.cutoff}. Delete is disabled.`
+                    );
+                    return;
+                }
+                const parts = [];
+                if (ux) parts.push(`${ux.matched} UX event row(s)`);
+                if (clientInfo) parts.push(`${clientInfo.matched} browser snapshot(s)`);
+                purgeAuxPreviewedParams = { datasets, older_than_days: days };
+                setPurgeAuxStatus(
+                    purgeAuxPreviewStatus,
+                    `Cutoff ${payload.cutoff}: would delete ${parts.join(' and ')}.`,
+                    'ok'
+                );
+                updatePurgeAuxConfirmState();
+            } catch (error) {
+                setPurgeAuxStatus(purgeAuxPreviewStatus, `Request failed: ${error.message}`, 'error');
+            } finally {
+                if (purgeAuxPreviewBtn) purgeAuxPreviewBtn.disabled = false;
+            }
+        }
+
+        async function deletePurgeAuxData() {
+            if (!purgeAuxContext || !purgeAuxPreviewedParams || !purgeAuxConfirmInput || !purgeAuxConfirmBtn) return;
+            if (purgeAuxConfirmInput.value !== purgeAuxContext.studyNameShort) {
+                setPurgeAuxStatus(purgeAuxModalStatus, 'Typed value does not match the required name_short.', 'error');
+                purgeAuxConfirmBtn.disabled = true;
+                return;
+            }
+            purgeAuxConfirmBtn.disabled = true;
+            purgeAuxConfirmBtn.textContent = 'Deleting...';
+            setPurgeAuxStatus(purgeAuxModalStatus, 'Deleting the selected data...');
+            try {
+                const response = await fetch(
+                    `${ADMIN_ROOT_PATH}/api/admin/studies/${encodeURIComponent(purgeAuxContext.studyNameShort)}/auxiliary-data/purge`,
+                    {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ ...purgeAuxPreviewedParams, dry_run: false }),
+                    }
+                );
+                const payload = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    setPurgeAuxStatus(purgeAuxModalStatus, payload.detail || 'Deletion failed.', 'error');
+                    purgeAuxConfirmBtn.textContent = 'Delete optional data';
+                    updatePurgeAuxConfirmState();
+                    return;
+                }
+                const uxDeleted = payload.ux_events ? payload.ux_events.deleted : 0;
+                const clientInfoCleared = payload.client_info ? payload.client_info.cleared : 0;
+                setPurgeAuxStatus(
+                    purgeAuxModalStatus,
+                    `Deleted ${uxDeleted} UX event row(s) and cleared ${clientInfoCleared} browser snapshot(s). Reloading...`,
+                    'ok'
+                );
+                purgeAuxPreviewedParams = null;
+                setTimeout(() => { window.location.reload(); }, 900);
+            } catch (error) {
+                setPurgeAuxStatus(purgeAuxModalStatus, `Request failed: ${error.message}`, 'error');
+                purgeAuxConfirmBtn.textContent = 'Delete optional data';
+                updatePurgeAuxConfirmState();
+            }
+        }
+
         function formatDateUtc(dateObj) { return dateObj.toISOString().slice(0, 10); }
 
         function showWindowStatus(studyId, message, isError = false) {
@@ -1193,6 +1487,24 @@
             if (deleteParticipantDataModal) deleteParticipantDataModal.addEventListener('click', (event) => { if (event.target === deleteParticipantDataModal) closeDeleteParticipantDataModal(); });
             document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && deleteParticipantDataModal && deleteParticipantDataModal.classList.contains('open')) closeDeleteParticipantDataModal(); });
 
+            document.querySelectorAll('.open-purge-aux-data-btn').forEach((button) => {
+                button.addEventListener('click', () => openPurgeAuxDataModal(
+                    button.dataset.studyNameShort,
+                    button.dataset.studyName,
+                    button.dataset.saveUxEvents === 'true',
+                    button.dataset.saveClientInfo === 'true'
+                ));
+            });
+            document.getElementById('closePurgeAuxDataModalBtn')?.addEventListener('click', closePurgeAuxDataModal);
+            if (purgeAuxDataPreviewBtn) purgeAuxDataPreviewBtn.addEventListener('click', previewPurgeAuxData);
+            if (purgeAuxConfirmInput) purgeAuxConfirmInput.addEventListener('input', updatePurgeAuxConfirmState);
+            if (purgeAuxConfirmBtn) purgeAuxConfirmBtn.addEventListener('click', deletePurgeAuxData);
+            if (purgeAuxDatasetUx) purgeAuxDatasetUx.addEventListener('change', () => invalidatePurgeAuxPreview('Selection changed. Run the preview again.'));
+            if (purgeAuxDatasetClientInfo) purgeAuxDatasetClientInfo.addEventListener('change', () => invalidatePurgeAuxPreview('Selection changed. Run the preview again.'));
+            if (purgeAuxDaysInput) purgeAuxDaysInput.addEventListener('input', () => invalidatePurgeAuxPreview('Age changed. Run the preview again.'));
+            if (purgeAuxDataModal) purgeAuxDataModal.addEventListener('click', (event) => { if (event.target === purgeAuxDataModal) closePurgeAuxDataModal(); });
+            document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && purgeAuxDataModal && purgeAuxDataModal.classList.contains('open')) closePurgeAuxDataModal(); });
+
             const url = new URL(window.location.href);
             const requestedTabId = url.searchParams.get('tab');
             if (requestedTabId) {
@@ -1259,8 +1571,10 @@
             const requireConsent = runtimeSettingsElement(studyId, 'require-consent');
             const allowSkip = runtimeSettingsElement(studyId, 'allow-skip');
             const allowTemplateCopy = runtimeSettingsElement(studyId, 'allow-template-copy');
+            const saveUx = runtimeSettingsElement(studyId, 'save-ux');
+            const saveClientInfo = runtimeSettingsElement(studyId, 'save-client-info');
             const hideLinks = runtimeSettingsElement(studyId, 'hide-links');
-            if (!recent || !step || !minDuration || !timeout || !requireConsent || !allowSkip || !hideLinks) {
+            if (!recent || !step || !minDuration || !timeout || !requireConsent || !allowSkip || !saveUx || !saveClientInfo || !hideLinks) {
                 return null;
             }
             return {
@@ -1269,6 +1583,8 @@
                 allow_template_copy: allowTemplateCopy
                     ? allowTemplateCopy.checked
                     : INITIAL_RUNTIME_SETTINGS.allow_template_copy,
+                save_ux_events: saveUx.checked,
+                save_browser_identification: saveClientInfo.checked,
                 num_recent_activities_shown: readIntegerField(recent),
                 time_step_minutes: Number(step.value),
                 min_duration_minutes: readIntegerField(minDuration),
@@ -1342,6 +1658,13 @@
             const timingChanged = 'time_step_minutes' in payload || 'min_duration_minutes' in payload;
             if (timingChanged && !window.confirm(
                 'Changing the time grid affects new entries and future edits. Existing diary entries keep their stored times. Continue?'
+            )) {
+                showRuntimeSettingsStatus(studyId, 'Save cancelled.');
+                return;
+            }
+            const collectionChanged = 'save_ux_events' in payload || 'save_browser_identification' in payload;
+            if (collectionChanged && !window.confirm(
+                'Changing an optional data collection setting takes effect on the next participant page load. Already collected data is not deleted. Continue?'
             )) {
                 showRuntimeSettingsStatus(studyId, 'Save cancelled.');
                 return;

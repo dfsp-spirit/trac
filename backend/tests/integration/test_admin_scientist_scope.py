@@ -972,3 +972,34 @@ def test_scientist_cannot_export_a_foreign_studys_participant_data(scoped_studie
             ).status_code
             == 200
         )
+
+
+@requires_two_scientists
+def test_scientist_cannot_purge_a_foreign_studys_auxiliary_data(scoped_studies):
+    study_a = scoped_studies["study_a"]
+    study_b = scoped_studies["study_b"]
+
+    with httpx.Client(timeout=60.0) as client:
+        own = client.post(
+            f"{BASE_URL}/api/admin/studies/{study_a}/auxiliary-data/purge",
+            json={
+                "datasets": ["ux_events", "client_info"],
+                "older_than_days": 30,
+                "dry_run": True,
+            },
+            auth=SCIENTIST_A_AUTH,
+        )
+        _require_authenticated(own, SCIENTIST_A_AUTH)
+        assert own.status_code == 200, own.text
+
+        foreign = client.post(
+            f"{BASE_URL}/api/admin/studies/{study_b}/auxiliary-data/purge",
+            json={
+                "datasets": ["ux_events", "client_info"],
+                "older_than_days": 30,
+                "dry_run": True,
+            },
+            auth=SCIENTIST_A_AUTH,
+        )
+        assert foreign.status_code == 403, foreign.text
+        assert foreign.json()["detail"]["code"] == "study_access_denied"

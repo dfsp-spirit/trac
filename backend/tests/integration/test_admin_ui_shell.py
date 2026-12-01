@@ -371,3 +371,26 @@ async def test_admin_pages_run_under_a_strict_content_security_policy(page_path)
         if "src=" in tag or "application/json" in tag:
             continue
         assert f'nonce="{nonce}"' in tag, f"inline script without the response nonce: {tag}"
+
+
+@pytest.mark.asyncio
+async def test_study_detail_exposes_auxiliary_collection_and_retention_controls():
+    """The opt-in datasets can be toggled and purged from the same page."""
+    async with httpx.AsyncClient(timeout=60.0) as client:
+        response = await client.get(f"{BASE_URL}/admin/study/default", auth=ADMIN_AUTH)
+
+    assert response.status_code == 200, response.text
+    body = response.text
+    for element_id in (
+        "runtime-save-ux-",
+        "runtime-save-client-info-",
+        "purgeAuxDataModal",
+        "purge-dataset-ux",
+        "purge-dataset-client-info",
+        "purge-older-than-days",
+        "purgeAuxDataPreviewBtn",
+        "purgeAuxDataConfirmBtn",
+    ):
+        assert element_id in body, element_id
+    assert "Delete optional data" in body
+    assert "save_ux_events" in body and "save_browser_identification" in body

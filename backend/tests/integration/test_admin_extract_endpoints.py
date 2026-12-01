@@ -142,6 +142,14 @@ async def test_backup_account_is_denied_on_every_other_admin_route():
             assert response.status_code == 403, (path, response.text)
             assert response.json()["detail"]["code"] == "extraction_only_account"
 
+        purge = await client.post(
+            f"{BASE_URL}/api/admin/studies/default/auxiliary-data/purge",
+            json={"datasets": ["ux_events"], "older_than_days": 30},
+            auth=BACKUP_AUTH,
+        )
+        assert purge.status_code == 403, purge.text
+        assert purge.json()["detail"]["code"] == "extraction_only_account"
+
 
 @pytest.mark.asyncio
 async def test_submitted_participant_can_be_found_and_extracted():

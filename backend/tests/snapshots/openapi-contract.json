@@ -379,6 +379,24 @@
         }
       }
     },
+    "/api/admin/studies/{study_name_short}/auxiliary-data/purge": {
+      "post": {
+        "operation_id": "purge_study_auxiliary_data_api_admin_studies__study_name_short__auxiliary_data_purge_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
     "/api/admin/studies/{study_name_short}/available-activities-summary": {
       "get": {
         "operation_id": "get_available_activities_summary_api_admin_studies__study_name_short__available_activities_summary_get",
@@ -1384,6 +1402,16 @@
         "participant_ids"
       ]
     },
+    "AuxiliaryDataPurgeRequest": {
+      "properties": {
+        "datasets": "array<string>",
+        "dry_run": "boolean",
+        "older_than_days": "integer"
+      },
+      "required": [
+        "older_than_days"
+      ]
+    },
     "Body_Admin_Participant_Lookup_By_Supplied_ID_admin_participant_management_lookup_post": {
       "properties": {
         "per_page": "integer",
@@ -1987,6 +2015,8 @@
         "min_duration_minutes": "integer | null",
         "num_recent_activities_shown": "integer | null",
         "require_consent": "boolean | null",
+        "save_browser_identification": "boolean | null",
+        "save_ux_events": "boolean | null",
         "time_step_minutes": "integer | null"
       }
     },

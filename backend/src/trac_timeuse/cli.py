@@ -133,6 +133,46 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Report how many rows would be deleted, without deleting them.",
     )
 
+    data_parser = subparsers.add_parser(
+        "data", help="Auxiliary data retention commands"
+    )
+    data_subparsers = data_parser.add_subparsers(dest="data_command")
+
+    data_purge_parser = data_subparsers.add_parser(
+        "purge",
+        help=(
+            "Delete opt-in auxiliary data (UX signals and/or browser snapshots) "
+            "older than the retention window"
+        ),
+    )
+    data_purge_parser.add_argument(
+        "--datasets",
+        default="ux_events,client_info",
+        help=(
+            "Comma-separated datasets to purge: ux_events, client_info. "
+            "Default: both."
+        ),
+    )
+    data_purge_parser.add_argument(
+        "--days",
+        type=int,
+        default=None,
+        help=(
+            "Keep data newer than this many days "
+            "(default: TUD_UX_EVENT_RETENTION_DAYS, 90)"
+        ),
+    )
+    data_purge_parser.add_argument(
+        "--study",
+        default=None,
+        help="Only purge this study (name_short). Default: all studies.",
+    )
+    data_purge_parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Report how many rows would be affected, without deleting them.",
+    )
+
     return parser
 
 
@@ -143,16 +183,27 @@ def _csv_cell(value: str) -> str:
     return text
 
 
-def _run_ux_events_purge(
-    days: int | None, study_name_short: str | None, dry_run: bool
+def _parse_dataset_names(raw: str) -> list[str]:
+    return [part.strip() for part in (raw or "").split(",") if part.strip()]
+
+
+def _run_data_purge(
+    datasets_raw: str,
+    days: int | None,
+    study_name_short: str | None,
+    dry_run: bool,
 ) -> int:
-    from datetime import datetime, timedelta, timezone
+    """Age-based deletion of the opt-in auxiliary datasets.
 
-    from sqlmodel import Session, delete, select
+    Shared by ``tud data purge`` and the older ``tud ux-events purge``. The
+    admin endpoint uses the same helper; this command is the server-wide path
+    and the one a scheduled timer should call.
+    """
+    from sqlmodel import Session, select
 
+    from .data_retention import AUXILIARY_DATASETS, purge_auxiliary_data
     from .database import engine
-    from .models import Study, UxEvent
-    from .settings import settings
+    from .models import Study
 
     retention_days = settings.ux_event_retention_days if days is None else days
     if retention_days <= 0:
@@ -161,38 +212,63 @@ def _run_ux_events_purge(
         )
         return 1
 
-    cutoff = datetime.now(timezone.utc) - timedelta(days=retention_days)
-    with Session(engine) as session:
-        statement = delete(UxEvent).where(UxEvent.received_at < cutoff)
-        if study_name_short:
-            study = session.exec(
-                select(Study).where(Study.name_short == study_name_short)
-            ).first()
-            if study is None:
-                print(f"Study '{study_name_short}' not found.")
-                return 1
-            statement = statement.where(UxEvent.study_id == study.id)
+    datasets = _parse_dataset_names(datasets_raw)
+    totals = {dataset: {"matched": 0, "affected": 0} for dataset in AUXILIARY_DATASETS}
 
-        if dry_run:
-            count_statement = select(UxEvent).where(UxEvent.received_at < cutoff)
-            if study_name_short:
-                count_statement = count_statement.where(UxEvent.study_id == study.id)
-            affected = len(session.exec(count_statement).all())
-            print(
-                f"Dry run: {affected} signal row(s) older than {retention_days} day(s) "
-                f"would be deleted{'' if not study_name_short else f' for study {study_name_short}'}."
-            )
+    with Session(engine) as session:
+        query = select(Study).order_by(Study.name_short)
+        if study_name_short:
+            query = query.where(Study.name_short == study_name_short)
+        studies = session.exec(query).all()
+        if study_name_short and not studies:
+            print(f"Study '{study_name_short}' not found.")
+            return 1
+        if not studies:
+            print("No studies found; nothing to purge.")
             return 0
 
-        result = session.execute(statement)
-        session.commit()
-        affected = result.rowcount if result.rowcount is not None else 0
+        try:
+            for study in studies:
+                summary = purge_auxiliary_data(
+                    session,
+                    study=study,
+                    datasets=datasets,
+                    older_than_days=retention_days,
+                    dry_run=dry_run,
+                )
+                for dataset in AUXILIARY_DATASETS:
+                    if dataset not in summary:
+                        continue
+                    totals[dataset]["matched"] += summary[dataset]["matched"]
+                    key = "deleted" if dataset == "ux_events" else "cleared"
+                    totals[dataset]["affected"] += summary[dataset][key]
+        except ValueError as error:
+            print(str(error))
+            return 1
 
-    print(
-        f"Deleted {affected} signal row(s) older than {retention_days} day(s)"
-        f"{'' if not study_name_short else f' for study {study_name_short}'}."
-    )
+    scope = "all studies" if not study_name_short else f"study {study_name_short}"
+    ux = totals["ux_events"]
+    client_info = totals["client_info"]
+    if dry_run:
+        print(
+            f"Dry run: {ux['matched']} UX row(s) and {client_info['matched']} "
+            f"browser snapshot(s) older than {retention_days} day(s) would be "
+            f"affected ({scope})."
+        )
+    else:
+        print(
+            f"Deleted {ux['affected']} UX row(s) and cleared "
+            f"{client_info['affected']} browser snapshot(s) older than "
+            f"{retention_days} day(s) ({scope})."
+        )
     return 0
+
+
+def _run_ux_events_purge(
+    days: int | None, study_name_short: str | None, dry_run: bool
+) -> int:
+    """Backwards-compatible UX-only entry point; delegates to the shared purge."""
+    return _run_data_purge("ux_events", days, study_name_short, dry_run)
 
 
 def _get_db_counts() -> dict[str, int]:
@@ -527,6 +603,9 @@ def main(argv: list[str] | None = None) -> int:
             assume_yes=args.yes,
         )
 
+
+    if args.command == "data" and args.data_command == "purge":
+        return _run_data_purge(args.datasets, args.days, args.study, args.dry_run)
 
     if args.command == "ux-events" and args.ux_command == "purge":
         return _run_ux_events_purge(args.days, args.study, args.dry_run)

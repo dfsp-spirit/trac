@@ -96,7 +96,9 @@ Set at least:
 
 Optional, and only if the deployment uses them: `TUD_API_SCIENTISTS`,
 `TUD_API_BACKUP_USERS`, `TUD_FIELD_ENCRYPTION_KEYS` (required for proxy studies,
-and unrecoverable if lost), `TUD_EXTERNAL_TASK_HMAC_SECRETS`.
+and unrecoverable if lost), `TUD_EXTERNAL_TASK_HMAC_SECRETS`,
+`TUD_UX_EVENT_RETENTION_DAYS` (default 90; used by `tud data purge` and the
+retention timer).
 
 Install the unit and start it:
 
@@ -277,6 +279,39 @@ encrypts while all configured keys decrypt. Losing the keys is unrecoverable.
 
 After `tud db upgrade`, confirm the deployment is really serving the schema:
 `/api/ready` returns `503` while the database revision differs from the release.
+
+### Optional data retention
+
+UX signals (`save_ux_events`) and browser/device snapshots
+(`save_browser_identification`) are opt-in and are not research data. Delete
+them by age, either per study in the admin UI (**Delete optional data**) or
+server-wide with the CLI:
+
+```bash
+cd /opt/tud-backend/backend
+sudo -u tuduser .venv/bin/tud data purge --datasets ux_events,client_info --days 90 --dry-run
+sudo -u tuduser .venv/bin/tud data purge --datasets ux_events,client_info --days 90
+```
+
+`--days` defaults to `TUD_UX_EVENT_RETENTION_DAYS` (90). `--study <name_short>`
+limits the run, and `--dry-run` only reports counts. Diary data, consent and
+participant records are never touched.
+
+To run it daily, install the bundled timer (edit the retention window in the
+service unit if the institute's policy differs):
+
+```bash
+sudo cp deployment/trac_timeuse_retention.service.template /etc/systemd/system/trac_timeuse_retention.service
+sudo cp deployment/trac_timeuse_retention.timer.template /etc/systemd/system/trac_timeuse_retention.timer
+sudo systemctl daemon-reload
+sudo systemctl enable --now trac_timeuse_retention.timer
+systemctl list-timers trac_timeuse_retention.timer
+```
+
+Clearing browser snapshots is durable only while `save_browser_identification`
+is off: the client posts on every load, so a returning participant stores a
+fresh snapshot. Disable the collection flag in the study's runtime settings
+first if the deletion should be permanent.
 
 ## 8. Updating a deployment
 

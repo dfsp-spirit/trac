@@ -548,3 +548,55 @@ def test_cli_studies_list_prints_one_csv_row_per_study(monkeypatch, capsys):
         "b_open,false,open,2,3",
         "c_proxy,true,closed,0,0",
     ]
+
+
+def test_cli_data_purge_dispatch(monkeypatch):
+    called = {}
+
+    def _fake_run_data_purge(datasets_raw, days, study_name_short, dry_run):
+        called.update(
+            datasets=datasets_raw,
+            days=days,
+            study=study_name_short,
+            dry_run=dry_run,
+        )
+        return 0
+
+    monkeypatch.setattr(cli, "_run_data_purge", _fake_run_data_purge)
+
+    exit_code = cli.main(
+        [
+            "data",
+            "purge",
+            "--datasets",
+            "ux_events,client_info",
+            "--days",
+            "30",
+            "--study",
+            "demo",
+            "--dry-run",
+        ]
+    )
+
+    assert exit_code == 0
+    assert called == {
+        "datasets": "ux_events,client_info",
+        "days": 30,
+        "study": "demo",
+        "dry_run": True,
+    }
+
+
+def test_cli_ux_events_purge_dispatch(monkeypatch):
+    called = {}
+
+    def _fake_run_ux_events_purge(days, study_name_short, dry_run):
+        called.update(days=days, study=study_name_short, dry_run=dry_run)
+        return 0
+
+    monkeypatch.setattr(cli, "_run_ux_events_purge", _fake_run_ux_events_purge)
+
+    exit_code = cli.main(["ux-events", "purge", "--days", "7"])
+
+    assert exit_code == 0
+    assert called == {"days": 7, "study": None, "dry_run": False}

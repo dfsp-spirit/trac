@@ -197,7 +197,11 @@ participant-facing behaviour without re-importing the study:
 
 `require_consent`, `allow_skip_timeuse`, `num_recent_activities_shown`,
 `time_step_minutes`, `min_duration_minutes`, `inactivity_timeout_minutes`,
-`hide_server_wide_links`.
+`hide_server_wide_links`, `save_ux_events`, `save_browser_identification`.
+
+Turning either collection flag off stops new data immediately; already stored
+data is kept until it is purged. The admin page warns when a collection setting
+changes, because the new value applies on the next participant page load.
 
 - The request is partial (`model_dump(exclude_unset=True, exclude_none=True)`);
   omitted fields stay unchanged. Unknown fields are rejected.
@@ -245,6 +249,13 @@ call entirely when the study has the flag off (it answers `saved: false`).
   nulls. The activities export carries none of it: the values are per
   participant, so join on `participant_id`. `only_with_client_info=true` is a 400
   on a study that does not collect the data.
+- **Retention:** `POST /api/admin/studies/{s}/auxiliary-data/purge` (or
+  `tud data purge`) clears `client_info`/`client_info_captured_at` older than
+  the chosen age while keeping the participant row. Clearing is durable only
+  while `save_browser_identification` is off: the client posts on every load, so
+  a returning participant stores a fresh snapshot. The flag is toggleable through
+  the runtime settings. `DELETE …/participants/{pid}/data` (reset) also clears
+  the snapshot for one participant.
 
 ## Usability signals (`save_ux_events`)
 
@@ -282,8 +293,12 @@ answer "where do participants get stuck?" without observing *who* got stuck.
   `/admin/ux-signals/export.csv?study_name_short=…&dataset=queries|blocked|…`.
   The "searches that found nothing" table is the alias shortlist for
   `activities_*.json`.
-- **Retention:** `TUD_UX_EVENT_RETENTION_DAYS` (default 90) and
-  `tud ux-events purge [--days N] [--study S] [--dry-run]`.
+- **Retention:** `TUD_UX_EVENT_RETENTION_DAYS` (default 90). Per study:
+  `POST /api/admin/studies/{s}/auxiliary-data/purge` (the study detail page has
+  a "Delete optional data" action with a preview); server-wide:
+  `tud data purge`, which `deployment/trac_timeuse_retention.{service,timer}.template`
+  runs daily. The same action can clear browser/device snapshots; the two
+  datasets are selected independently.
 
 ## Skipping the diary (`allow_skip_timeuse`)
 
