@@ -1886,6 +1886,8 @@ textarea {
     list-style: none;
 }
 
+/* Every kind looks the same; the kind stays in the class list as a hook, but
+   no kind gets a coloured accent. */
 .attention-item {
     display: flex;
     align-items: baseline;
@@ -1894,26 +1896,6 @@ textarea {
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
-}
-
-.attention-item--paused {
-    border-left: 3px solid var(--warn);
-}
-
-.attention-item--ended {
-    border-left: 3px solid var(--danger-strong);
-}
-
-.attention-item--ending {
-    border-left: 3px solid #4f46e5;
-}
-
-.attention-item--config {
-    border-left: 3px solid var(--danger-strong);
-}
-
-.attention-item--timeout {
-    border-left: 3px solid var(--warn);
 }
 
 .legal-links {
