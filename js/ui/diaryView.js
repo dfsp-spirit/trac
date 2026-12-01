@@ -14,7 +14,6 @@ import { icon } from './dom.js';
 import { renderDiaryNotice } from './diaryNotice.js';
 import { renderDayNav, watchDayInView } from './dayNav.js';
 import { renderDayRail } from './dayRail.js';
-import { frequencyLabelLookup } from './activitySearch.js';
 import { minutesAtViewportTop, renderTimeline } from './timeline.js';
 
 /** @typedef {(key: string, params?: Record<string, string | number>) => string} Translator */
@@ -71,10 +70,9 @@ export function createDiaryView({
    *   revision: number,
    *   currentDay: number,
    *   locked: boolean,
-   *   catalogue: any,
-   * }} view `catalogue` is where the words for a stored frequency key live.
+   * }} view
    */
-  function render({ diary, language, revision, currentDay, locked, catalogue }) {
+  function render({ diary, language, revision, currentDay, locked }) {
     lastDiary = diary;
     const upToDate =
       timelineHost.childElementCount > 0 &&
@@ -82,12 +80,7 @@ export function createDiaryView({
       timelineHost.dataset.revision === String(revision);
 
     if (!upToDate) {
-      sections = renderTimeline(timelineHost, {
-        diary,
-        language,
-        t,
-        frequencyLabel: frequencyLabelLookup(catalogue),
-      });
+      sections = renderTimeline(timelineHost, { diary, language, t });
       timelineHost.dataset.language = language;
       timelineHost.dataset.revision = String(revision);
       stopSpy?.();

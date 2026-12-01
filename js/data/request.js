@@ -28,15 +28,6 @@ function codeFromDetail(detail) {
   return null;
 }
 
-/** @param {unknown} detail @returns {string | null} */
-function reasonFromDetail(detail) {
-  if (detail && typeof detail === 'object' && 'reason' in detail) {
-    const reason = /** @type {{ reason?: unknown }} */ (detail).reason;
-    return typeof reason === 'string' ? reason : null;
-  }
-  return null;
-}
-
 /** @param {string | null} code */
 export function isSessionErrorCode(code) {
   return (
@@ -52,14 +43,13 @@ export function isSessionErrorCode(code) {
  * @param {{
  *   onError?: (info: { method: string, route: string, status: number, code?: string | null }) => void,
  *   onSessionExpired?: (info: { code: string }) => void,
- *   onStudyUnavailable?: (info: { code: string, reason: string | null }) => void,
  * }} [hooks]
  * @returns {(url: string, options?: RequestInit) => Promise<any>}
  */
 export function createRequest(
   baseUrl,
   participantId,
-  { onError, onSessionExpired, onStudyUnavailable } = {}
+  { onError, onSessionExpired } = {}
 ) {
   /**
    * The route without the participant id, so nothing that identifies a person
@@ -111,13 +101,6 @@ export function createRequest(
       const code = codeFromDetail(detail);
       if (response.status === 401 && isSessionErrorCode(code)) {
         onSessionExpired?.({ code: /** @type {string} */ (code) });
-      }
-      // A refused write is a rule, not a broken connection: tell the stage
-      // machine so it can show the reason instead of leaving the participant on
-      // a diary that keeps rejecting saves. Writes only, because a plain GET
-      // study-config answers 403 by design and reacting there would loop.
-      if (code === 'study_unavailable' && method !== 'GET') {
-        onStudyUnavailable?.({ code, reason: reasonFromDetail(detail) });
       }
       // A coded 4xx is a rule the participant was told about; only the rest is
       // an error in the sense of "something is broken".

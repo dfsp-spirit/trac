@@ -326,13 +326,11 @@
       "unavailableTitle": "Studien är inte tillgänglig just nu",
       "unavailableText": "Den är pausad eller tar inte längre emot data. Kontakta forskargruppen om du hade väntat dig att delta.",
       "unavailablePausedTitle": "Studien är pausad just nu",
-      "unavailablePausedText": "Försök igen senare med din inbjudningslänk. Uppgifter du redan har sparat finns kvar.",
+      "unavailablePausedText": "Försök igen senare med din inbjudningslänk.",
       "unavailableNotStartedTitle": "Datainsamlingen har inte börjat än",
       "unavailableNotStartedText": "Den börjar den {{date}}. Kom tillbaka med din inbjudningslänk då.",
       "unavailableEndedTitle": "Datainsamlingen är avslutad",
-      "unavailableEndedText": "Insamlingsperioden avslutades den {{date}}. Uppgifter du redan har sparat finns kvar. Kontakta forskargruppen om du har frågor.",
-      "unavailableDeadlineTitle": "Inlämningsfristen har passerat",
-      "unavailableDeadlineText": "Inlämningsfristen för den här studien har passerat. Uppgifter du redan har sparat finns kvar, men inga fler ändringar kan sparas.",
+      "unavailableEndedText": "Insamlingsperioden avslutades den {{date}}. Kontakta forskargruppen om du har frågor.",
       "failedTitle": "Det gick inte",
       "failedText": "Kontrollera din anslutning och försök igen.",
       "cookiesRequiredTitle": "Cookies krävs",
@@ -405,7 +403,7 @@
       "chooseOption": "Välj ett alternativ",
       "what": "Vad gjorde du?",
       "frequency": "Hur ofta?",
-      "frequencyUnset": "Varje vecka (standard)",
+      "frequencyUnset": "Ej angivet",
       "when": "När?",
       "day": "Dag",
       "start": "Start",
@@ -506,22 +504,6 @@
       "unavailable": {
         "title": "Studien är inte tillgänglig",
         "text": "Försök igen senare."
-      },
-      "unavailablePaused": {
-        "title": "Studien är pausad",
-        "text": "Studien är pausad just nu, så din senaste ändring sparades inte. Uppgifter du redan har sparat finns kvar. Försök igen senare med din inbjudningslänk."
-      },
-      "unavailableNotStarted": {
-        "title": "Datainsamlingen har inte börjat än",
-        "text": "Studien samlar inte in data än, så din senaste ändring sparades inte. Kom tillbaka med din inbjudningslänk när den börjar."
-      },
-      "unavailableEnded": {
-        "title": "Datainsamlingen är avslutad",
-        "text": "Insamlingsperioden är avslutad, så din senaste ändring sparades inte. Uppgifter du redan har sparat finns kvar. Kontakta forskargruppen om du har frågor."
-      },
-      "deadline": {
-        "title": "Tidsfristen har passerat",
-        "text": "Inlämningsfristen för den här studien har passerat, så din senaste ändring sparades inte. Uppgifter du redan har sparat finns kvar, men inga fler ändringar kan sparas."
       }
     },
     "skip": {
@@ -544,23 +526,6 @@
       "cancel": "Fortsätt fylla i",
       "sending": "Hoppar över…",
       "failed": "Dagboken kunde inte hoppas över. Försök igen."
-    },
-    "proxyHandoff": {
-      "title": "Nästa: {{name}}",
-      "titleFallback": "Nästa barn",
-      "progress": "{{finished}} av {{total}} barn klara",
-      "previousChild": "det föregående barnet",
-      "nextChild": "nästa barn",
-      "defaultText": "Tack – dagboken för {{previous_child}} är klar. Nu fyller du i dagboken för {{next_child}}.\n\nDu kan kopiera posterna från {{previous_child}} och anpassa dem innan du skickar in, eller börja med en tom dagbok. Kopieringen skickar inte in dagboken för {{next_child}}; du granskar den innan du skickar in.",
-      "defaultTextNoCopy": "Tack – dagboken för {{previous_child}} är klar. Nu fyller du i dagboken för {{next_child}}. Börja med en tom dagbok för {{next_child}}.",
-      "copy": "Kopiera poster från {{name}}",
-      "copying": "Kopierar…",
-      "blank": "Börja med en tom dagbok",
-      "start": "Börja med dagboken för {{name}}",
-      "copyDisabled": "Det går inte att kopiera den föregående dagboken i den här studien.",
-      "noEntries": "Det finns inga poster att kopiera från dagboken för {{previous_child}}.",
-      "copyFailedTitle": "Det gick inte att kopiera posterna",
-      "copyFailedText": "Försök igen eller börja med en tom dagbok."
     }
   }
 }

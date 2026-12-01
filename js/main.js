@@ -87,11 +87,13 @@ export function mount({ root, params }) {
   } = handles;
 
   const wide = window.matchMedia('(min-width: 1200px)');
+
   let copy = /** @type {ReturnType<typeof createCopyDay> | null} */ (null); // wired below
+
   const api = studyName && participantId
     ? createApi(config.apiBaseUrl, studyName, participantId, {
-        onError: (info) => signals.track('api.error', info), onSessionExpired: () => chrome.expireSession(),
-        onStudyUnavailable: () => { panels.closeDialogs(); void stageMachine.refresh().catch(() => {}); },
+        onError: (info) => signals.track('api.error', info),
+        onSessionExpired: () => chrome.expireSession(),
       })
     : null;
 
@@ -164,7 +166,7 @@ export function mount({ root, params }) {
     t,
     api,
     getLanguage: () => store.get().language,
-    onEnterDiary: ({ reset } = { reset: false }) => void actions?.load({ resetDay: reset }),
+    onEnterDiary: () => void actions?.load(),
     onSession: (session) => (chrome.apply(session), signals.onSession(session)),
   });
 

@@ -1,7 +1,7 @@
 # Backend Agent Documentation
 
 ## Tech Stack & Runtime
-- FastAPI backend under `backend/src/trac_timeuse/`.
+- FastAPI backend under `backend/src/o_timeusediary_backend/`.
 - Project tooling managed via `uv` in `backend/pyproject.toml`.
 - Typical local test command base: `cd backend && uv run pytest`.
 
@@ -10,20 +10,10 @@
 - `root_path` assumptions must stay consistent with deployment config.
 
 ## Admin & Security
-- Admin portal templates are under `backend/src/trac_timeuse/templates/`.
+- Admin portal templates are under `backend/src/o_timeusediary_backend/templates/`.
 - **One layout, one stylesheet, one script:** every admin page does {% raw %}`{% extends "admin_base.html" %}`{% endraw %} and sets {% raw %}`{% block nav %}{{ admin_nav('<page-id>', study) }}{% endblock %}`{% endraw %} from `templates/partials/admin_nav.html`. Styling lives in `static/admin.css` and shared JS helpers (`switchTab`, `adminFetch`, `setStatus`, `copyToClipboard`) in `static/admin.js`; both are mounted at `/static`. Pages must not carry their own `<style>` block - add the rule to `admin.css` behind a page-specific class instead, so the admin area keeps one look. `tests/integration/test_admin_ui_shell.py` enforces this.
 - **Shared brand layer:** `static/tokens.css` is a generated copy of `frontend/src/styles/tokens.css` (colour, type, spacing, radii, shadows) and is loaded before `admin.css`, so the portal and the participant app read as one product. Never edit the backend copy: change the source and run `npm run sync:admin-tokens` in `frontend/`; `tests/unit/admin_tokens_sync.test.js` fails on drift. Component styles and the semantic status colours stay in `admin.css`, which maps its legacy names (`--surface`, `--text`, `--muted`, `--border`) onto the tokens. Use `.text-ok` / `.text-warn` / `.text-danger` instead of inline colours, and `class="num"` on numeric `th`/`td` so counts align.
 - **Mobile layout:** the portal is desktop-first but has to stay usable on a phone, so all phone rules live in the single `@media (max-width: 768px)` block in `admin.css`. Use `class="table-container"` around every `<table>` (it owns the horizontal scroll and its edge shadow; a bare table inside `.study-section` is clipped by its `overflow: hidden`), `class="col-md-hide"` on `th`/`td` pairs for columns that only matter on a desktop (the value must remain reachable on the corresponding detail page), and `class="table-sticky-first"` when the first column identifies the row. Do not shrink form fields with inline `min-width`; give them a class and drop the minimum in the mobile block, because inline styles win over the stylesheet.
-- **Strict CSP, no inline handlers or styles:** admin pages must stay free of
-  `onclick=`-style attributes and `style="..."` attributes, and every inline
-  `<script>` block must carry `nonce="{% raw %}{{ request.state.csp_nonce }}{% endraw %}"`. The app
-  sets the policy for those pages itself (`api.add_csp_nonce`, `ADMIN_CSP`) and
-  nginx deliberately sends none for `/admin`, so one policy exists and it
-  carries the nonce. Wire page behaviour in the page's nonced script block or in
-  `static/admin.js` (delegated listeners; tab buttons use `data-tab="<panel id>"`,
-  data-driven widths use `data-fill-pct`). `tests/integration/test_admin_ui_shell.py`
-  fails on a regression, including a duplicate `class` attribute (the second one
-  is ignored by the browser, which silently breaks a selector).
 - Admin routes rely on HTTP Basic Auth and environment-driven credentials.
 - Request validation and constrained response models are required.
 - **HTML escaping:** admin pages are opened by authenticated administrators, so anything request- or store-controlled that reaches an HTML response must be escaped. Render a Jinja template (autoescaping is on) or escape explicitly with `html.escape()` - never interpolate values into HTML with an f-string (`HTMLResponse(content=f"...")`), and never add `|safe` to a template. `tests/unit/test_html_escaping_guards.py` fails on both shapes; `tests/integration/test_admin_html_escaping.py` verifies the behaviour of the admin study pages.
@@ -31,13 +21,9 @@
 - **Invitation-link export:** `/api/admin/studies/{s}/export-invitation-links` returns one row per participant with exactly `pid,invitation_link` - no participant data, consent state or external-task tokens, because those belong to exports with a different audience. Links point into the participant frontend; reuse `_build_frontend_study_join_url` rather than formatting URLs again. A `pid` link is a participant credential, so the response sets `Cache-Control: no-store` and the download is audited. It passes explicit rows to `tabular_export()` and not `export_csv()`, which sorts column names and would put the link before the `pid`.
 - **Participant ids:** `participant_ids.py` is the only place that defines what an id may look like (`[A-Za-z0-9_-]+`, at most 100 characters). Never write a second regex or a local `strip()` loop: import `normalize_participant_ids` (bulk input) or `validate_participant_id` (single value) and let it raise. `api_deps/participant_identity.py` wraps the rule into a 400 with the offending value, because the global validation handler deliberately reduces pydantic errors to "Invalid request data". Enforced in the paste box, `/import-participants`, the token imports, the study-config import (`_validate_import_study_payload`, the CLI model `CfgFileStudy`), and every participant-facing route, so an open study cannot store an arbitrary string from a URL.
 - **Study texts:** `study_texts.py` owns the editable text registry (`STUDY_TEXT_FIELD_SPECS`), the per-language completeness rules, canonicalization of the legacy string `description`, and the content-hash revision used by the admin editor. The CLI parser (`CfgFileStudy`), the admin upload/import path (`_validate_import_study_payload`) and the text PATCH endpoint must all call `validate_study_text_values`; do not add a fourth text policy. The editor is the **Texts** page per study (`templates/admin_study_texts.html` + `static/admin_study_texts.js`), and its field list comes from `study_text_specs_payload()`. The CLI and editor keep `require_complete_translations=True`; the admin upload/create helpers pass `False` because they also restore exports of legacy rows with partial maps. In that mode missing translations become `text_warnings` (surfaced as `text_translation_warning`) instead of errors.
-- **Runtime config export is a *configuration* contract, not a data backup:** treat its outer envelope (`{studies_config, activities, ...}`) as stable. The admin file-validation upload accepts that envelope and unwraps it; the inner `studies_config` is the bare importable shape. `tests/integration/test_admin_export_import_roundtrip.py::test_runtime_export_is_lossless_for_every_backup_field` exports, imports with only `name`/`name_short` changed, exports again and asserts full equality. When adding a backup-relevant `Study` field, add it to `export_runtime_studies_config` and to that kitchen-sink test.
-  - Included: study settings/texts, day labels and groups, activities definitions, **enrolment structure** (self-report ids + display names, or a proxy `proxy_roster` with sealed child names and the family deadline) and external-task *definitions*.
-  - Excluded on purpose: logged activities, participant progress (consent, instructions, submitted/skipped diaries), browser identification, UX events, sessions, messages, `owner_usernames`, ids/timestamps, and **all external-task tokens and assignments**. Do not read `StudyExternalTask.tokens` or the assignment rows into the payload.
-  - Tokens: every token group is exported with an empty value (`by_participant: {}` for a closed study, `open_pool: []` for an open one) via `_export_outbound_token_groups`. The parser accepts an empty map/pool as "no tokens yet", but still refuses a *partial* `by_participant` map. On import `get_external_task_callback_tokens` returns no tokens, so no assignments are created - the target generates or imports tokens again. `tests/integration/test_proxy_studies.py::test_proxy_config_roundtrip_restores_the_family_but_no_answers_or_tokens` pins this (export must not change when answers or tokens are added; a proxy task must round-trip).
-  - A restore creates a **fresh** study: the roster exists, but no diary state is copied.
+- **Runtime config export:** treat the runtime-config export as a backup contract, including its outer envelope (`{studies_config, activities, ...}`). The admin file-validation upload accepts that envelope and unwraps it; the inner `studies_config` is the bare importable shape. `tests/integration/test_admin_export_import_roundtrip.py::test_runtime_export_is_lossless_for_every_backup_field` exports, imports with only `name`/`name_short` changed, exports again and asserts full equality. When adding a backup-relevant `Study` field, add it to `export_runtime_studies_config` and to that kitchen-sink test. `owner_usernames`, ids/timestamps and recorded participant data are intentionally excluded.
 - **Study `name_short`:** `study_names.py` is the only place that defines the technical study identifier (`[a-z0-9_]{2,50}`, trimmed). It is enforced in `CfgFileStudy` (CLI/config), in `_validate_import_study_payload` (which normalizes the payload in place, covering `import-config` and the file-validation create flow) and in `rename_study` via `api_deps/study_identity.py`. Do not re-derive it: the admin rename form and the file-validation clash resolver render the same rule text and pattern from this module. Note it is *not* the pid rule - pids allow `-` and mixed case, study names must not, so a value that is a valid pid can still be an invalid `name_short`. The file-validation flow accepts `study_name_short_override`; it is applied after the uploaded study is selected and overrides only `name_short`, so the rest of the file remains authoritative.
-- **Roster upload:** `POST /api/admin/studies/{s}/import-participants` reads a CSV/TSV file, uses only the `pid` column (case-insensitive header match; other columns are reported as ignored) and rejects the whole file when one id is invalid. `tabular_files.parse_delimited_upload` detects tab/semicolon/comma from the header line, tolerates a UTF-8 BOM and CRLF, and is the place to extend if another delimited format appears. Assignment itself goes through `apply_participant_assignment`, shared with `assign-participants`, so counts cannot drift between paste and upload; `dry_run=true` reports the counts without writing. For a proxy study the endpoint switches to the long-format parent/child roster (below); `assign-participants` is refused there because the parent/child link can only come from the file, and the external-token importer may only target existing parent rows.
+- **Roster upload:** `POST /api/admin/studies/{s}/import-participants` reads a CSV/TSV file, uses only the `pid` column (case-insensitive header match; other columns are reported as ignored) and rejects the whole file when one id is invalid. `tabular_files.parse_delimited_upload` detects tab/semicolon/comma from the header line, tolerates a UTF-8 BOM and CRLF, and is the place to extend if another delimited format appears. Assignment itself goes through `apply_participant_assignment`, shared with `assign-participants`, so counts cannot drift between paste and upload; `dry_run=true` reports the counts without writing.
 - **Download formats:** every admin table download takes `?format=csv` (default) or `?format=tsv`, typed as `ExportFormat` so FastAPI rejects anything else and documents the values. `tabular_export()` owns the dialect: delimiter, media type (`text/csv` / `text/tab-separated-values`), filename extension and the `X-Export-Schema-Version` header. Add a format to `EXPORT_DIALECTS` rather than branching on it at a call site, and never hard-code `text/csv` or a `.csv` filename in a route.
 - **Participant page pagination:** `/admin/participant-management` pages in SQL. `q` becomes a LIKE-escaped `ilike` on the participant id, `page`/`per_page` become `LIMIT`/`OFFSET`, an out-of-range `page` clamps to the last page, and the order is `COALESCE(last activity, created_at) DESC, participant_id` so the most recently active rows come first and pages never overlap or skip tied rows. External-task assignments, participant records, activity counts and min-coverage day counts are loaded only for the visible page - in a fixed number of queries, never one per row (`_get_days_meeting_min_coverage_bulk`). The table also carries the per-participant join links (`?pid=...`) into the frontend.
 - **One participant roster:** this table is the only per-participant view. The study detail page shows aggregate counters (total / in progress / submitted / skipped / consent denied) plus a link here; it must not grow a second roster or a second copy of the join links.
@@ -54,39 +40,12 @@
 - Owner management endpoints: `PATCH /api/admin/studies/{s}/owners` (replace the list; used for "make unowned") and `POST`/`DELETE /api/admin/studies/{s}/owners/{username}` (per-owner, idempotent, one audit entry per change). `DELETE` intentionally does not require a configured scientist, so stale entries can be cleaned up; scientists cannot remove themselves.
 - The owner UI is the "Study Owners" block in the danger zone of the study detail page (inside the locked `edit-section-body`; `toggleEditSection()` re-renders it so the self-lock survives unlocking). JS entry points: `addStudyOwner`, `removeStudyOwner`, `makeStudyUnowned`. Super admins cannot be owners (they already have full access), so only the configured scientists are offered.
 - The admin overview ends with an **Admin Users** section (`admin_directory.py`, super admins only): every account from the three env lists plus what each scientist manages (owned ∪ granted). It also reports *stale owners* - study owner entries naming an account that is no longer a configured scientist - because only a super admin can clean those up. The view model is built **only** when `identity.is_super_admin` and the template block is wrapped in {% raw %}`{% if admin_directory %}`{% endraw %}, so a scientist's page has no markup and no data at all; passwords never leave `settings`.
-- **Overview vs Studies:** `/admin` is the dashboard (statistics, server message, cumulative completion chart, "needs attention", recent activities, exports); `/admin/studies` is the full study list with client-side search and status filter. Both build their rows through `_build_studies_data()`, so counts and status cannot drift between the two pages. The completion chart comes from `_build_completion_progress()` over one joined `StudyParticipant` → `Study` query (one cumulative line per study plus the total) and is scoped to the caller's studies, so scientists see their own without a second query.
-- The overview **ends** with a **Legal links** section for both roles: the deployment's `TUD_IMPRINT_URL` / `TUD_PRIVACY_URL` (or "not configured"). They are deliberately not per study - a study can only hide them (`hide_server_wide_links`) or add its own `footer_links`, so there is no study tab for them.
-- "Needs attention" also carries one deployment item: `_encryption_attention_detail()` returns a warning when a **proxy** study the caller can see exists and `TUD_FIELD_ENCRYPTION_KEYS` is missing or unusable. A deployment with no proxy study is not warned, because the key is optional then; the item links to `/admin/tools`, where the encryption check can be run.
 - `tests/integration/test_admin_scientist_scope.py` contains an exhaustive endpoint matrix that fails when a study-scoped route is added without protection.
 - See README.md, section "Study ownership and scientist accounts", for the user-facing behaviour and the explicit non-goals of this isolation.
 
-## Participant identity (alias vs supplied)
-
-A participant row has `participant_id` (the app key: URLs, API paths, logs,
-sessions, activities and AAD binding) and `supplied_participant_id` (what the
-study setup supplied: config list, admin paste box or roster upload).
-`studies.participant_id_policy` decides how the first is produced:
-
-- `alias` (default for a new study): `identity.generate_unique_participant_alias`
-  creates 25 random characters; the supplied id is stored separately and never
-  appears in a URL.
-- `as_supplied`: the supplied id is the app key and the URL token.
-
-All four identity entry points go through
-`participant_identity.ParticipantIdentityMap`, so re-uploading matches on
-`supplied_participant_id` and keeps the alias (and the links and AAD-bound
-ciphertext built on it). The policy is immutable once any participant exists
-(`ensure_policy_can_change`); an open study must use `alias`. Analysis exports
-carry both columns, the invitation CSV carries supplied id, app key and link, and
-the runtime-config backup carries the policy plus the alias mapping.
-
-The admin "Find by supplied ID" form is a POST that resolves the id server-side
-and redirects to `?participant=<alias>`, so the supplied id never reaches a URL,
-browser history or access log.
-
 ## Participant diary API (incremental)
 
-`backend/src/trac_timeuse/api_diary.py` is the participant-facing write
+`backend/src/o_timeusediary_backend/api_diary.py` is the participant-facing write
 path. It replaces "delete the whole day, insert a snapshot" with one row per
 activity, addressed by `client_uuid`.
 
@@ -183,12 +142,6 @@ session; with the default 0 they behave exactly as before.
 - **Not authentication:** the invitation link remains the credential. Reopening
   it starts a new session; the timeout protects an idle tab and rejects direct
   API use after inactivity. It does not prove who is at the keyboard.
-- **Open studies:** `allow_unlisted_participants` + a timeout greater than 0 is
-  a trap - an open study hands out a throwaway id, so there is no invitation
-  link to reopen and the participant must start over while the unfinished diary
-  stays. `_build_study_attention` reports it as `kind: "timeout"` on the
-  overview ("Timeout on open study", suggesting 0) and may accompany a
-  collection-state reason. The default stays 0 (off) for every study.
 
 ## Admin runtime settings
 
@@ -367,92 +320,3 @@ markup driven by `static/admin_messages.js`. Texts are rendered as plain text
   only reason it can do that safely is the client-side exemption for unchanged
   times (see `docs/agents/frontend.md`).
 
-## Proxy studies (parent/child)
-
-A study has a `report_mode`: `self` (the participant fills in their own diary) or
-`proxy` (a parent fills in one questionnaire per child). A proxy study is always
-closed and gets its participants from the KI's long-format roster upload, which
-is the only writer of the parent/child link.
-
-**Participant management.** The one-by-one "Add participants" box is hidden for
-proxy studies. The roster upload card shows the required long-format columns
-(`parent_id`, `subject_id`, `subject_name`,
-`latest_possible_submission_at`, all plain text), reports extra columns as ignored,
-and `assign-participants` refuses the study. Only parent rows get a join link:
-a child id is not a credential (`roles_for` / `proxy_participant_id`), so the
-table shows "via parent" for children. Child names are decrypted with
-`display_names.participant_display_name`, the same reader as the exports.
-
-**Removing a parent.** The self-referential FK has no `ON DELETE` action on
-purpose, so deleting a parent on its own is refused (HTTP 409) rather than
-cascading or orphaning; the table replaces its Remove button with "Parent of N
-children". The bulk delete endpoint can remove a parent together with all of its
-children in one request (it deletes the children first), and refuses a parent
-with an unselected child, listing the missing ids. Otherwise remove the children
-first, or re-import the roster to change the family.
-
-**Two identities per request.** The id in the URL is the *credential* (the
-parent); the row the diary belongs to is the *subject* (the active child). The
-server derives the subject from the roster and the children's completion state -
-the client never sends it. `ParticipantContext` carries both
-(`credential`, `participant_id`, `family`), sessions are keyed by the credential,
-and consent/instructions are written to the parent's row.
-
-**Enforcement lives in three places**, because three code paths resolve a
-participant id: `api_deps/participant_context.py` (the diary and session routers,
-and through `require_participant_session` also consent, instructions,
-client-info, skip, submit and the external-task endpoints), and the inline checks
-in `study-config` and `activities-config`. A child's id is refused everywhere
-(`proxy_not_allowed`); the rules themselves live in `proxy_families.py`.
-
-**Sequence.** A family is finished when every child has `study_submitted_at`
-(submitted or skipped). `stages.stage_for_family` turns that into the parent's
-stage, so no new stage value and no new client route exists.
-
-**Between children.** `study-config` sends `proxy.active.has_entries`,
-`proxy.previous_child` (the last finished sibling, named even when it has
-nothing to copy) and `proxy.copy_source` (that sibling only when it has entries
-and `allow_template_copy` is on). The client shows a full between-children page
-for an empty next child; the server stage stays `diary`. Copying goes through
-`POST /template-copy`, which uses the same last-finished source and refuses when
-`allow_template_copy` is off (`template_copy.disabled`). The page text is
-`study_text_proxy_handoff` with `{previous_child}` and `{next_child}`
-placeholders, or the frontend's localized default. `allow_template_copy` is a
-study boolean (default true) and a runtime setting; turning it off removes only
-the copy button, never the page.
-
-**External tasks.** Tasks belong to the parent, not to a child: `study-config`,
-launch and confirm use the parent's `study_external_task_assignments`, so there
-is one task set per parent. `_is_external_tasks_locked_for_family` applies the
-`require_diary_before_external_tasks` rule to the family - tasks open once every
-child is finished, and a family that skipped everything stays locked, exactly
-as `stage_for_family` decides. The admin token importer, generator, export and
-reseed paths filter to parent rows (`proxy_participant_id IS NULL`), so a child
-can never receive an assignment. A proxy study is always closed and cannot
-declare `study_participant_ids`, so a task in the study file has an empty
-`by_participant` group; import or generate the parent tokens after the roster
-upload.
-
-**Deadline.** `proxy_deadline_at_encrypted` on the parent row narrows the study
-window: `diary_access.family_deadline` decrypts it, `study_availability(study,
-family=...)` returns `deadline_passed`, and `ensure_before_deadline` refuses
-saves, submits and skips. It is never compared in SQL — a ciphertext cannot be —
-which is why it is read in Python for the one check per write.
-
-**Encryption.** Two values are sealed: the child's name
-(`study_participants.subject_name_encrypted`) and the family deadline
-(`proxy_deadline_at_encrypted`), both AES-256-GCM with the `v1.` prefix and the
-key from `TUD_FIELD_ENCRYPTION_KEYS` (first key encrypts, all keys decrypt).
-Every token is bound to its row's `participant_id` as associated data, so a
-token moved between participants fails to decrypt instead of revealing another
-child's name. The roster arrives in plain text and the server does the sealing;
-`display_names.participant_display_name()` and `diary_access.family_deadline()`
-are the only readers, so plaintext exists only where it is needed. A missing or
-malformed key answers `503` with the variable to set, and an unreadable value
-answers `503` too rather than degrading a page or letting a write past an
-unknown deadline (both are app-level handlers, so no request repeats them).
-`GET /api/admin/diagnostics/encryption` answers "can this deployment still read
-what it wrote?" for names and deadlines without printing either. The runtime
-config backup carries both as ciphertext, bound to participant ids the same
-payload also carries, so a restore needs the key but no re-encryption.
-The design record is `dev_tools/plans/proxy_studies.md`.

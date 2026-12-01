@@ -23,7 +23,7 @@ export const TASK_OPEN = 'open';
 /** A task the server says is closed, with the reason it gave. */
 export const TASK_LOCKED = 'locked';
 
-/** Callback parameters, per `dev_tools/plans/external-tasks-v2.md` §5. */
+/** Callback parameters, per `docs/external-tasks-v2-spec.md` §5. */
 const TASK_KEY_PARAMS = ['callback_task_key', 'task_key'];
 const TOKEN_PARAMS = ['callback_token', 'token'];
 

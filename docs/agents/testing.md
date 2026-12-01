@@ -51,15 +51,8 @@
 ## Environment Notes
 - Recommended local integration topology uses nginx/dev reverse proxy to mirror deployed routing.
 - E2E tests require the app services to be running before invocation, started with `--test-db`.
-- **Pages deploy:** `deploy_frontend_ghpages.yml` copies `frontend/src/` to the root of the
-  `gh-pages` branch, `docs/` to `/docs/`, and the two root guides (`README_CREATE_STUDY.md`,
-  `README_DEVELOPMENT.md`) next to them, so `../README_*.md` links inside `docs/` resolve on the
-  site the way they do on GitHub. `README.md` is deliberately not copied: `jekyll-readme-index`
-  would turn it into `index.html` and overwrite the app's entry page. The step also writes
-  `_config.yml` (theme + `baseurl` + the four GitHub-Pages default plugins) because the branch is
-  regenerated on every deploy. `docs/index.md` is the documentation home.
-- **Jekyll and Liquid:** GitHub Pages builds the branch with Jekyll, which runs Liquid over every
-  markdown file first. A doc must wrap Liquid-looking snippets (Jinja {% raw %}`{% block %}`{% endraw %} tags, locale {% raw %}`{{placeholders}}`{% endraw %}) in Jekyll's `raw` / `endraw` tags;
+- **Pages deploy:** `deploy_frontend_ghpages.yml` copies `frontend/src/` and `docs/` to the
+  `gh-pages` branch, where GitHub Pages builds the site with Jekyll. Jekyll runs Liquid over every
+  markdown file first, so a doc must wrap Liquid-looking snippets (Jinja {% raw %}`{% block %}`{% endraw %} tags, locale {% raw %}`{{placeholders}}`{% endraw %}) in Jekyll's `raw` / `endraw` tags;
   otherwise the build fails with `Liquid syntax error: Unknown tag` or the snippet silently vanishes.
-  The workflow validates `docs/` and both copied guides before pushing, so a broken doc never
-  reaches `gh-pages`.
+  The workflow validates `docs/` before pushing, so a broken doc never reaches `gh-pages`.

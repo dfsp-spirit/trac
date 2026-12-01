@@ -2,13 +2,12 @@
 /**
  * The `unavailable` stage (D37, D39): the study is not collecting right now.
  *
- * One page, four different situations, and the server says which one it is in
+ * One page, three different situations, and the server says which one it is in
  * `unavailable_reason`:
  *
- *   - `paused`        the study is paused inside its collection window
- *   - `not_started`   the window has not opened yet - say when it does
- *   - `ended`         the window is over - say when it ended, and who to ask
- *   - `deadline_passed` a proxy family's own cut-off has passed
+ *   - `paused`      the study is paused inside its collection window
+ *   - `not_started` the window has not opened yet - say when it does
+ *   - `ended`       the window is over - say when it ended, and who to ask
  *
  * Telling a participant who arrived a week early to "contact the research team"
  * is wrong, which is why the reason exists instead of one generic sentence. If
@@ -50,12 +49,6 @@ function copyFor(session, t) {
         text: t('diary.stage.unavailableEndedText', { date }),
       };
     }
-  }
-  if (session.unavailable_reason === 'deadline_passed') {
-    return {
-      title: t('diary.stage.unavailableDeadlineTitle'),
-      text: t('diary.stage.unavailableDeadlineText'),
-    };
   }
   return {
     title: t('diary.stage.unavailableTitle'),

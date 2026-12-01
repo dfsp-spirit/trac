@@ -2,7 +2,7 @@
 
 ## Stack
 - PostgreSQL persistence layer.
-- SQLModel/SQLAlchemy ORM models in `backend/src/trac_timeuse/models.py`.
+- SQLModel/SQLAlchemy ORM models in `backend/src/o_timeusediary_backend/models.py`.
 - Schema helper scripts in `database/`.
 
 ## Backend portability (the DBMS matrix must stay green)
@@ -21,35 +21,7 @@
 ## Seeding / Hydration
 - Study config source: `backend/studies_config.json`.
 - Activity source files: `backend/activities_*.json`.
-- Study rows are created only by an explicit import (`tud studies import`, or
-  the admin import endpoints). Backend startup is API-only: it validates the
-  configuration and applies nothing, so a stale database is never silently
-  updated at boot.
-- An import is idempotent for a study that already exists: it fills in what the
-  config defines (texts, day groups, day-label names, the activity catalogue,
-  external tasks, the configured participants) and applies a corrected display
-  name. It never deletes participants or logged activities.
-
-## Frequency options in the activities file
-- Activities that happen less often than weekly offer "how often" answers
-  (`frequency_options` on the stored row, `frequency_options` in the i18n
-  tables). The keys are the same in every language of a study; only the labels
-  are translated, and `studies_config` import refuses a mismatch.
-- **The list is written once per file** under a top-level
-  `frequency_option_sets` map, and an activity names the list:
-  `"frequency": "less_than_weekly"`. Repeating the same block on every activity
-  was the error-prone version: `activities_newui_main*.json` carried the
-  identical three options on three activities.
-- `parsers/activities_config.py` resolves the name into the activity's options
-  while the file is parsed, so hydration, `/activities-config`, the export and
-  `api_deps/frequency.py` keep seeing a plain `frequency_options` list - the
-  reference never leaves the parser.
-- An unknown set name fails the parse with the activity's name and code, and a
-  key that is still written inline under an activity is refused by name instead
-  of being ignored. Both are startup/import errors, not a quietly missing
-  dropdown.
-- `ACTIVITIES_SCHEMA_VERSION` is 2. A version 1 file without frequency data
-  still means exactly what it did, so the readable floor stays at 1.
+- Startup hydration inserts missing records; it does not auto-migrate existing study schema/state.
 
 ## Participant-observation flags in the study config
 - `save_browser_identification` (device snapshot, per participant) and
@@ -61,32 +33,12 @@
 - `save_ux_events` writes to `ux_events` (migration 0016), which carries no
   participant id: study, random per-load id, event name, timestamps, language,
   app version and a bounded JSON `props`. Read it through `/admin/ux-signals`,
-  never through a join to `activities`. The retention purge
-  (`tud ux-events purge`) filters on `received_at` alone, which is why that
-  column has its own index (0027) - the study-first indexes cannot serve it.
+  never through a join to `activities`.
 - Both flags are observation of participants, so they belong in the study's
   consent text. Suggested sentence for a consent-requiring study: *"To improve
   the diary, the app records anonymous usage signals (for example which
   validation message appeared, or that a search found nothing). These signals
   are not linked to your answers."*
-
-## Participant identity (migration 0030)
-- `studies.participant_id_policy` is `alias` (new default) or `as_supplied`;
-  the CHECK keeps it to those two values. `study_participants.supplied_participant_id`
-  stores the id from study setup and is NULL for open studies.
-- A plain index (`ix_study_participants_supplied`) serves lookups; it is **not**
-  a UNIQUE constraint, because SQL Server permits only one NULL in a unique
-  constraint and every open-study row has no supplied id. The importers enforce
-  uniqueness within a study.
-- Migration 0030 backfills existing rows: a closed study's `participant_id` was
-  the supplied id, so it becomes `as_supplied` and the value is copied into
-  `supplied_participant_id`. An open study stays on the default `alias` with a
-  NULL supplied id, because its participant ids were always browser-generated
-  app keys and `as_supplied` is refused for open studies. Without the closed-study
-  copy, every existing invitation link would stop working.
-- The policy is immutable once a study has participants (`participant_identity.ensure_policy_can_change`);
-  no migration or endpoint changes it. A manual database edit would also have
-  to re-encrypt AAD-bound ciphertext.
 
 ## Participant sessions (migration 0024)
 - `participant_sessions` backs the opt-in inactivity timeout. One row per
@@ -104,32 +56,6 @@
   contract migration, per the additive rule above.
 
 ## Migration Guardrail
-- **The 1.0 baseline is `0029_encrypt_proxy_deadline`.** Everything up to and
-  including it shaped a schema nobody had deployed, so a few of those
-  `upgrade()` functions still drop a table or a column (`0010`), add and then
-  drop one (`0013`/`0014`), or rely on "there is no production data yet"
-  (`0013`). That period ends with the first pilot import.
-- **From the baseline on, `upgrade()` is additive.** Add columns nullable or with
-  a server default, backfill in a separate migration, and drop the old column in
-  a later release. `backend/tests/unit/test_migration_policy.py` reads the
-  revision files and fails on `drop_column`, `drop_table`, `rename_table` or
-  `rename_column` in any `upgrade()` after the baseline, and on a second head or
-  an unreachable revision. Changing that policy is a deliberate edit to that
-  test, not an accident in a migration.
-- **Data invariants live in the database too.** The parser and the endpoints
-  validate the study time grid (`time_step_minutes` in 5/10/15/20/30/60,
-  `min_duration_minutes` a multiple of it and ≤ 1440), the day window
-  (`day_start_minutes` 0–1439), activity duration and overlap, proxy self-links
-  and report mode; 0027 repeats the first two and the skip state
-  (`skip_reason_code` only with `skipped_at`) as CHECK constraints. A new
-  invariant that matters for correctness belongs in the model and in a
-  migration, not only in one endpoint.
-- **Deleting a study is explicit.** `study_cleanup.delete_study_data` deletes
-  every table that has a `study_id` column, including the ones whose foreign key
-  also cascades, because SQLite test runs do not enforce foreign keys.
-  `backend/tests/unit/test_study_cleanup.py` derives its table list from the
-  SQLAlchemy metadata, so a new study-scoped table fails it until the cleanup
-  deletes it.
 - Existing studies keyed by `name_short` are not auto-synchronized from JSON edits.
 - Non-trivial changes require explicit migration/admin intervention.
 - **Forward-only**: migrations only go forwards. `downgrade()` bodies are not a
@@ -154,12 +80,6 @@
   `db downgrade`. The Alembic CLI cannot be used directly either, because
   `alembic.ini` ships no URL - the URL is injected from `TUD_DATABASE_URL` in
   `database._alembic_config()`.
-- A new **column on a table that already existed at 0003** also belongs in
-  `COLUMNS_ADDED_AFTER_0003` in `tests/migrations/test_forward_only.py`. The
-  pre-Alembic adoption test builds the current schema with `create_all()` and
-  then drops everything later revisions added; an unlisted column survives, and
-  the `ADD COLUMN` that re-adds it fails with "already exists". Tables added
-  later go in `TABLES_ADDED_AFTER_0003` (see the banner section).
 
 ## Banner messages (migration 0022)
 - `server_message` holds the single server-wide banner and has **no

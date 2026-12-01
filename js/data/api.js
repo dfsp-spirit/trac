@@ -16,7 +16,6 @@ export { ApiError } from './request.js';
  * @param {{
  *   onError?: (info: { method: string, route: string, status: number, code?: string | null }) => void,
  *   onSessionExpired?: (info: { code: string }) => void,
- *   onStudyUnavailable?: (info: { code: string, reason: string | null }) => void,
  * }} [hooks] `onError` sees the failures a participant cannot do anything about
  *   (5xx, network, an unmapped 4xx). A 4xx with a machine code is a rule the UI
  *   explains inline, so it is reported as a refusal instead - see
@@ -26,14 +25,13 @@ export function createApi(
   baseUrl,
   studyName,
   participantId,
-  { onError, onSessionExpired, onStudyUnavailable } = {}
+  { onError, onSessionExpired } = {}
 ) {
   const studyRoot = `${baseUrl}/studies/${encodeURIComponent(studyName)}`;
   const diaryRoot = `${studyRoot}/participants/${encodeURIComponent(participantId)}`;
   const request = createRequest(baseUrl, participantId, {
     onError,
     onSessionExpired,
-    onStudyUnavailable,
   });
 
   return {
@@ -148,7 +146,7 @@ export function createApi(
 
     /**
      * Redeem the confirmation a provider returned the participant with
-     * (`dev_tools/plans/external-tasks-v2.md` §5).
+     * (`docs/external-tasks-v2-spec.md` §5).
      *
      * Idempotent: the server treats a second confirmation of the same task as a
      * success, so a reload of the callback URL is not an error.
@@ -227,17 +225,6 @@ export function createApi(
         method: 'POST',
         body: JSON.stringify(body),
       }),
-
-    /**
-     * Seed an empty proxy questionnaire from a finished sibling's diary.
-     *
-     * Refused by the server unless the target is empty and the study is a proxy
-     * study, so the client can offer it optimistically.
-     *
-     * @returns {Promise<{ copied: number, group_id: string, source_participant_id: string }>}
-     */
-    copyPreviousQuestionnaire: () =>
-      request(`${diaryRoot}/template-copy`, { method: 'POST' }),
 
     /**
      * Lock the diary. Idempotent, so a retry after a lost response is harmless.
