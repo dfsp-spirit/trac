@@ -255,6 +255,7 @@ async def test_study_detail_page_separates_configuration_from_status():
         "participants-default",
         "externaltasks-default",
         "daylabels-default",
+        "daygroups-default",
         "cfgactivities-default",
     ):
         assert f'data-tab="{tab_id}"' in config_section, tab_id
@@ -267,11 +268,25 @@ async def test_study_detail_page_separates_configuration_from_status():
         "participants-default",
         "externaltasks-default",
         "daylabels-default",
+        "daygroups-default",
         "cfgactivities-default",
     ):
         assert f'id="{panel_id}"' in config_section, panel_id
     for panel_id in ("progress-default", "activities-default"):
         assert f'id="{panel_id}"' in status_section, panel_id
+
+    # Day groups from the config file (the copy-day shortcuts) are visible next
+    # to the day labels they reference.
+    daygroups_start = config_section.index('id="daygroups-default"')
+    daygroups_end = config_section.index("<!-- Cfg Activities -->", daygroups_start)
+    daygroups_panel = config_section[daygroups_start:daygroups_end]
+    assert "Day groups (2)" in config_section
+    assert "<code>workdays</code>" in daygroups_panel
+    assert "All work days" in daygroups_panel
+    assert "Alle Werktage" in daygroups_panel
+    assert "monday <span" in daygroups_panel
+    assert "(Måndag)" in daygroups_panel
+    assert "<code>weekend</code>" in daygroups_panel
 
     # Exactly one panel per group is visible on load.
     assert config_section.count('class="tab-panel active"') == 1

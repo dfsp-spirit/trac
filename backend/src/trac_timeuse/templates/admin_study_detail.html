@@ -61,13 +61,15 @@
         <section class="study-section" data-tab-group data-tab-persist>
             <div class="study-header">
                 <h2>View study configuration</h2>
-                <p class="study-section-hint">Static setup of this study: timelines, participants, external tasks, day labels and the activity catalog of the config file.</p>
+                <p class="study-section-hint">Static setup of this study: timelines, participants, external tasks, day labels, day groups and the activity catalog of the config file.</p>
             </div>
+            {% set day_groups = study.day_groups or [] %}
             <div class="tabs">
                 <button class="tab active" data-tab="timelines-{{ study.name_short }}">Timelines ({{ timeline_stats|length }})</button>
                 <button class="tab" data-tab="participants-{{ study.name_short }}">Participants ({{ participant_count }})</button>
                 <button class="tab" data-tab="externaltasks-{{ study.name_short }}">External tasks ({{ external_task_count }})</button>
                 <button class="tab" data-tab="daylabels-{{ study.name_short }}">Day labels ({{ day_labels|length }})</button>
+                <button class="tab" data-tab="daygroups-{{ study.name_short }}">Day groups ({{ day_groups|length }})</button>
                 <button class="tab" data-tab="cfgactivities-{{ study.name_short }}">Cfg file activities ({{ total_activities_cfg }})</button>
             </div>
             <div class="tab-content">
@@ -200,6 +202,40 @@
                             </tbody>
                         </table>
                     </div>
+                </div>
+
+                <!-- Day Groups -->
+                <div id="daygroups-{{ study.name_short }}" class="tab-panel">
+                    {% if day_groups %}
+                    <p class="section-note">
+                        One-click target groups of the diary's copy-day dialog, defined by <code>day_groups</code> in the config file.
+                    </p>
+                    <div class="table-container">
+                        <table>
+                            <thead><tr><th>Key</th><th>Names</th><th>Days</th></tr></thead>
+                            <tbody>
+                                {% for group in day_groups %}
+                                <tr>
+                                    <td><code>{{ group.key }}</code></td>
+                                    <td>
+                                        {% for language, group_name in (group.names or {}).items() %}
+                                        <div><span class="muted text-sm">{{ language|upper }}:</span> {{ group_name }}</div>
+                                        {% endfor %}
+                                    </td>
+                                    <td>
+                                        {% for day_name in group.days or [] %}
+                                        {% set day_label = (day_labels|selectattr('name', 'equalto', day_name)|list|first) %}
+                                        <div>{{ day_name }}{% if day_label and day_label.display_name and day_label.display_name != day_name %} <span class="muted">({{ day_label.display_name }})</span>{% endif %}</div>
+                                        {% endfor %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="empty-state"><p>No day groups configured for this study.</p></div>
+                    {% endif %}
                 </div>
 
                 <!-- Cfg Activities -->
