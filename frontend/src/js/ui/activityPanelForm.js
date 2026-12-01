@@ -13,22 +13,10 @@ import { newUuid } from '../domain/uuid.js';
 import { renderActivityForm } from './activityForm.js';
 import { createEntrySlot } from './entrySlot.js';
 import { describeError, describeSkipped } from './messages.js';
+import { el } from './dom.js';
+import { createParallelNodes } from './parallelAction.js';
 
 /** @typedef {(key: string, params?: Record<string, string | number>) => string} Translator */
-
-/**
- * @template {keyof HTMLElementTagNameMap} K
- * @param {K} tag
- * @param {string | null} [className]
- * @param {string | null} [text]
- * @returns {HTMLElementTagNameMap[K]}
- */
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text != null) node.textContent = text;
-  return node;
-}
 
 /**
  * @param {{
@@ -46,6 +34,7 @@ function el(tag, className, text) {
  *     hide: () => void,
  *   },
  *   onDone: (intent?: 'close' | 'another' | 'deleted') => void,
+ *   onAddParallel: (activity: import('../domain/diary.js').ApiActivity) => void,
  *   onRefused?: (refusal: { stage: 'activity_save' | 'multi_day', codes: string[] }) => void,
  *   getCurrentDay: () => number,
  *   getAnchorMinutes: (dayIndex: number) => number,
@@ -67,6 +56,7 @@ export function createFormController(deps) {
     onDelete,
     toast,
     onDone,
+    onAddParallel,
     onRefused,
     getCurrentDay,
     getAnchorMinutes,
@@ -106,6 +96,15 @@ export function createFormController(deps) {
     if (activity) secondary.hidden = true;
 
     foot.append(primary, secondary);
+    foot.append(
+      ...createParallelNodes({
+        activity,
+        diary: getDiary(),
+        t,
+        language,
+        onAdd: onAddParallel,
+      })
+    );
 
     if (activity) {
       const remove = el('button', 't-btn t-btn--ghost t-btn--block', t('diary.panel.delete'));

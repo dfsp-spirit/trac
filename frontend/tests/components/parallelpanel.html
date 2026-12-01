@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>mount: activity panel parallel flow</title>
+    <link rel="stylesheet" href="/src/styles/tokens.css" />
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/components.css" />
+    <link rel="stylesheet" href="/src/styles/panel.css" />
+  </head>
+  <body>
+    <!-- `#root` is the fixture convention (tests/components/fixture.js); the
+         panel itself is mounted below it. -->
+    <div id="root">
+    <!-- The panel template from index.html, with the same slots the component
+         looks up. -->
+    <section class="t-activity-panel" id="panel">
+      <div class="t-activity-panel__head" data-slot="head">
+        <div class="t-activity-panel__titlebar">
+          <button class="t-icon-btn" type="button" data-slot="back" hidden
+                  aria-label="Zurück">
+            <svg class="t-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+          </button>
+          <h2 data-slot="title"></h2>
+          <button class="t-icon-btn" type="button" data-slot="close" aria-label="Schließen">
+            <svg class="t-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <p class="t-hint" data-slot="context" hidden></p>
+        <div class="t-search" data-slot="search">
+          <label class="t-search__field">
+            <span class="t-vh">Aktivitäten suchen</span>
+            <input class="t-input" type="search" autocomplete="off" placeholder="Aktivitäten suchen">
+          </label>
+          <button class="t-icon-btn" type="button" data-slot="search-clear" hidden
+                  aria-label="Suche löschen">
+            <svg class="t-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="t-activity-panel__body" data-slot="content"></div>
+      <div class="t-activity-panel__foot" data-slot="actions" hidden></div>
+    </section>
+    </div>
+    <!--
+      Query parameters:
+        max   the study's max_overlap (default 2)
+    -->
+    <script type="module">
+      import { context, param } from './fixture.js';
+      import { createActivityPanel } from '/src/js/ui/activityPanel.js';
+
+      const { t } = await context('de');
+      const maxOverlap = Number(param('max', '2'));
+
+      const day = (index) => ({
+        index,
+        name: `day-${index}`,
+        display_name: `Tag ${index + 1}`,
+        display_names: { de: `Tag ${index + 1}` },
+        has_data: false,
+        coverage_minutes: 0,
+        meets_requirement: false,
+      });
+      const source = {
+        client_uuid: 'a',
+        day_label_index: 0,
+        start_minutes: 480,
+        end_minutes: 540,
+        activity_code: 1101,
+        activity_name: 'Schlafen',
+        category: 'Alltag',
+        color: '#A8D8EA',
+        parent_activity_code: null,
+        frequency_key: null,
+        timeline_key: 'primary',
+      };
+      const diary = {
+        schema_version: 1,
+        study: {
+          name_short: 'fixture',
+          name: 'Fixture',
+          default_language: 'de',
+          day_start_minutes: 0,
+          num_recent_activities_shown: 0,
+          time_step_minutes: 10,
+          min_duration_minutes: 10,
+          submitted_at: null,
+        },
+        timeline: {
+          key: 'primary',
+          display_name: 'Hauptaktivität',
+          min_coverage: 0,
+          max_overlap: maxOverlap,
+        },
+        days: Array.from({ length: 7 }, (_, index) => day(index)),
+        day_groups: [],
+        activities: [source],
+      };
+      const catalogue = {
+        general: { version: '1' },
+        timeline: {
+          primary: {
+            name: 'Hauptaktivität',
+            mode: 'single-choice',
+            min_coverage: 0,
+            max_overlap: maxOverlap,
+            categories: [
+              {
+                name: 'Alltag',
+                activities: [
+                  { code: 1101, name: 'Schlafen', color: '#A8D8EA' },
+                  { code: 1102, name: 'Ausruhen', color: '#B0E0E6' },
+                ],
+              },
+            ],
+          },
+        },
+      };
+
+      const created = [];
+      const panel = createActivityPanel({
+        host: document.getElementById('panel'),
+        t,
+        language: 'de',
+        getDiary: () => diary,
+        getCatalogue: () => catalogue,
+        getTimelineKeys: () => ['primary'],
+        onCreate: async (body) => {
+          created.push(body);
+          return { results: [{ status: 'added' }], activities: [] };
+        },
+        onUpdate: async () => ({}),
+        onDelete: async () => {},
+        toast: { show: () => {}, hide: () => {} },
+        onFinished: () => {},
+        getCurrentDay: () => 0,
+        getAnchorMinutes: () => 480,
+        signals: { track: () => {}, trackSearch: () => {} },
+      });
+      panel.openEdit(source);
+
+      window.__panel = { panel, created: () => created };
+      window.__done = true;
+    </script>
+  </body>
+</html>

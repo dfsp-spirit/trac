@@ -3,6 +3,7 @@ TRAC MPIAE Changes
 
 Current WIP
 -----------
+- NEW: an activity's edit form now offers **At the same time…**, which opens the ordinary activity catalogue with the source activity's day and time range carried into the chosen form. The catalogue title and context line say what is being added to, back/Escape return to the source edit before leaving the panel, and the action is absent when the study's `max_overlap` is 1 and disabled with the conflicting time named when the source range already has no free lane. The new visit path is reported as `source: parallel` in the usability signals.
 
 
 v0.31.0 -- Search keywords, PID aliases, and many improvements

@@ -388,6 +388,10 @@
     },
     "panel": {
       "chooseActivity": "Aktivität wählen",
+      "chooseParallel": "Was haben Sie gleichzeitig gemacht?",
+      "parallelContext": "Gleichzeitig mit {{name}} · {{range}}",
+      "sameTime": "Gleichzeitig…",
+      "parallelBlocked": "Zu dieser Zeit sind bereits {{max}} Aktivitäten eingetragen ({{when}}).",
       "recent": "Zuletzt verwendet",
       "addActivity": "Aktivität hinzufügen",
       "editActivity": "Aktivität bearbeiten",

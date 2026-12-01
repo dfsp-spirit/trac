@@ -86,6 +86,22 @@ def test_activity_codes_are_not_part_of_any_property():
         assert "parent_activity_code" not in props
 
 
+def test_parallel_is_a_form_source_and_outcome():
+    opened = ux.clean_event(
+        {"name": "activity.form.opened", "props": {"source": "parallel"}}, now=NOW
+    )
+    assert opened["props"] == {"source": "parallel"}
+
+    closed = ux.clean_event(
+        {
+            "name": "activity.form.closed",
+            "props": {"outcome": "parallel", "source": "parallel"},
+        },
+        now=NOW,
+    )
+    assert closed["props"] == {"outcome": "parallel", "source": "parallel"}
+
+
 def test_search_query_is_folded_and_capped():
     event = ux.clean_event(
         {"name": "search.no_result", "props": {"query": "  FRÜHSTÜCK   mit Ärger  "}},

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>mount: add-parallel action</title>
+    <!-- The action sits in the panel footer, so the footer's own layout is
+         part of what is being mounted. -->
+    <link rel="stylesheet" href="/src/styles/tokens.css" />
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/components.css" />
+    <link rel="stylesheet" href="/src/styles/panel.css" />
+  </head>
+  <body>
+    <div id="root" class="t-activity-panel__foot"></div>
+    <!--
+      Query parameters:
+        case   free | full | none  (default: free)
+    -->
+    <script type="module">
+      import { context, param } from './fixture.js';
+      import { createParallelNodes } from '/src/js/ui/parallelAction.js';
+
+      const { root, t } = await context('de');
+      const scenario = param('case', 'free');
+      const source = {
+        client_uuid: 'a',
+        day_label_index: 0,
+        start_minutes: 480,
+        end_minutes: 540,
+        activity_code: 1101,
+        activity_name: 'Schlafen',
+        parent_activity_code: null,
+      };
+      const partner = {
+        ...source,
+        client_uuid: 'b',
+        activity_code: 1102,
+        activity_name: 'Ausruhen',
+      };
+      const diary = {
+        study: { day_start_minutes: 0 },
+        timeline: { min_coverage: 0, max_overlap: scenario === 'none' ? 1 : 2 },
+        days: [{ index: 0, name: 'monday', display_name: 'Montag' }],
+        activities: scenario === 'free' || scenario === 'none' ? [source] : [source, partner],
+      };
+
+      let added = false;
+      const nodes = createParallelNodes({
+        activity: source,
+        diary,
+        t,
+        language: 'de',
+        onAdd: () => {
+          added = true;
+        },
+      });
+      root.append(...nodes);
+
+      window.__parallel = { count: nodes.length, added: () => added };
+      window.__done = true;
+    </script>
+  </body>
+</html>
