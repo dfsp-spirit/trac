@@ -283,6 +283,14 @@
   boundaries beside it are not hidden. `max_overlap` is *not* a form validation:
   it only decides in `ui/nudgeController.js` whether an auto-suggested multi-day
   fill is worth proposing.
+- **An overlap can be started from the activity it overlaps.** `ui/parallelAction.js`
+  puts "At the same time…" on the edit footer when `max_overlap >= 2`; it opens
+  the ordinary catalogue with the source's day and range carried into the form.
+  `domain/parallel.js` decides whether a lane is free: the action is absent when
+  the study records no overlap, and stays visible with the conflicting time
+  named when the source range is already full. The catalogue keeps its own step
+  (title and context change, back/Escape return to the source edit), and the
+  visit is reported as `source: parallel`.
 - An "An Schlafen anschließen (06:00)" chip sits under the rows when the start is
   within `SNAP_MAX_MINUTES` of the previous edge. The chip keeps the chosen
   length and only moves the start.

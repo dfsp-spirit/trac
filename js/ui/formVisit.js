@@ -19,7 +19,7 @@ import { durationBucket } from '../domain/uxEvents.js';
 export function createFormVisit({ track, now = () => Date.now() }) {
   let openedAt = 0;
   let open = false;
-  /** @type {'search' | 'catalogue' | 'recent' | 'custom' | 'edit'} */
+  /** @type {'search' | 'catalogue' | 'recent' | 'custom' | 'edit' | 'parallel'} */
   let source = 'catalogue';
   let isCustom = false;
   let hasOptions = false;
@@ -32,20 +32,24 @@ export function createFormVisit({ track, now = () => Date.now() }) {
      *   editing: boolean,
      *   groupKind?: 'recent' | 'catalogue',
      *   query?: string,
+     *   parallel?: boolean,
      * }} start `child` is the sub-activity the form opens with; it can be a
      *   custom input itself, which is the same kind of visit as a custom entry's.
+     *   `parallel` marks the catalogue that was opened from "At the same time".
      */
-    begin({ entry, child = null, editing, groupKind = 'catalogue', query = '' }) {
+    begin({ entry, child = null, editing, groupKind = 'catalogue', query = '', parallel = false }) {
       const isCustomRow = Boolean(entry?.isCustomInput || child?.customInput);
       source = editing
         ? 'edit'
-        : isCustomRow
-          ? 'custom'
-          : groupKind === 'recent'
-            ? 'recent'
-            : query
-              ? 'search'
-              : 'catalogue';
+        : parallel
+          ? 'parallel'
+          : isCustomRow
+            ? 'custom'
+            : groupKind === 'recent'
+              ? 'recent'
+              : query
+                ? 'search'
+                : 'catalogue';
       isCustom = isCustomRow;
       hasOptions = (entry?.children?.length ?? 0) > 0;
       openedAt = now();
@@ -53,7 +57,7 @@ export function createFormVisit({ track, now = () => Date.now() }) {
       track?.('activity.form.opened', { source, is_custom_input: isCustom });
     },
 
-    /** @param {'saved' | 'cancelled' | 'deleted'} outcome */
+    /** @param {'saved' | 'cancelled' | 'deleted' | 'parallel'} outcome */
     end(outcome) {
       if (!open) return;
       open = false;

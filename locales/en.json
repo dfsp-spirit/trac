@@ -388,6 +388,10 @@
     },
     "panel": {
       "chooseActivity": "Choose an activity",
+      "chooseParallel": "What else were you doing?",
+      "parallelContext": "At the same time as {{name}} · {{range}}",
+      "sameTime": "At the same time…",
+      "parallelBlocked": "This time already has {{max}} activities ({{when}}).",
       "recent": "Used recently",
       "addActivity": "Add activity",
       "editActivity": "Edit activity",

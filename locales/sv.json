@@ -388,6 +388,10 @@
     },
     "panel": {
       "chooseActivity": "Välj en aktivitet",
+      "chooseParallel": "Vad gjorde du samtidigt?",
+      "parallelContext": "Samtidigt som {{name}} · {{range}}",
+      "sameTime": "Samtidigt…",
+      "parallelBlocked": "Den här tiden har redan {{max}} aktiviteter ({{when}}).",
       "recent": "Senast använd",
       "addActivity": "Lägg till aktivitet",
       "editActivity": "Redigera aktivitet",
