@@ -364,7 +364,8 @@ so it uses the project environment, e.g. `uv run tud db upgrade`.
 | `tud studies list` | Print one CSV row per study: short name, proxy flag, open/closed state, participant count, activities logged. |
 | `tud studies export-runtime-config [--output <file>]` | Write the configuration backup ZIP (the same content as `GET /api/admin/export/studies-runtime-config`). |
 | `tud studies delete <name_short> [--dry-run] [--yes]` | Delete a study and all data that belongs to it. |
-| `tud ux-events purge [--days <n>] [--study <name_short>] [--dry-run]` | Delete usability signals older than the retention window (default `TUD_UX_EVENT_RETENTION_DAYS`, 90). |
+| `tud data purge [--datasets ux_events,client_info] [--days <n>] [--study <name_short>] [--dry-run]` | Delete the opt-in auxiliary data older than the retention window (default `TUD_UX_EVENT_RETENTION_DAYS`, 90): unlinked usability signals and browser/device snapshots. Diary data and participant records are untouched. This is the server-wide path the retention timer calls; the admin UI has the same action per study. |
+| `tud ux-events purge [--days <n>] [--study <name_short>] [--dry-run]` | Backwards-compatible UX-only shorthand for `tud data purge --datasets ux_events`. |
 
 Settings come from the `.env` file in the working directory; see
 [`backend/.env.example`](https://github.com/dfsp-spirit/trac/blob/main/backend/.env.example) for the full list and
