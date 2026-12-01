@@ -16,8 +16,11 @@ BASE_SCHEME = os.getenv("TUD_BASE_SCHEME", "http://localhost:3000")
 BASE_URL = f"{BASE_SCHEME}/" + settings.rootpath.strip("/")
 ADMIN_AUTH = (settings.admin_username, settings.admin_password)
 
-OLD = datetime.now(UTC) - timedelta(days=40)
-RECENT = datetime.now(UTC) - timedelta(days=5)
+# Some DBMSes (MariaDB DATETIME) keep whole seconds; timestamp fixtures must
+# round-trip exactly on every supported backend.
+NOW = datetime.now(UTC).replace(microsecond=0)
+OLD = NOW - timedelta(days=40)
+RECENT = NOW - timedelta(days=5)
 DATASETS_BOTH = ["ux_events", "client_info"]
 
 

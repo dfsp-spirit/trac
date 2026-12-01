@@ -1143,7 +1143,10 @@ async def test_extraction_reports_proxy_parents_through_their_family():
                 _roster("p1", [("c1", "Ada"), ("c2", "Bo")], _deadline()),
             )
             assert upload.status_code == 200, upload.text
-            before = datetime.now(UTC)
+            # MariaDB DATETIME keeps whole seconds, so the watermark must
+            # too; otherwise the truncated submission timestamp can be
+            # just below a microsecond-precision cutoff.
+            before = datetime.now(UTC).replace(microsecond=0)
 
             # One child finished: the family is not done, so neither is the parent.
             await _fill_one_day(client, study, "p1")
