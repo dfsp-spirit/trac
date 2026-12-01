@@ -394,3 +394,5 @@ async def test_study_detail_exposes_auxiliary_collection_and_retention_controls(
         assert element_id in body, element_id
     assert "Delete optional data" in body
     assert "save_ux_events" in body and "save_browser_identification" in body
+    warning = "Turning this on may require privacy consent and ethics approval."
+    assert body.count(warning) == 2
