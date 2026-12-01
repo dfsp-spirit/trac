@@ -1316,7 +1316,7 @@ Each activity item in a category can have these fields:
 |---|---|---|---|
 | `name` | string | **Yes** | Display name of the activity, e.g., `"Sleeping"`. |
 | `code` | integer | **Yes** | Unique numeric activity code. Must be unique across **all** timelines in the file. |
-| `search_terms` | `[string]` | No | Extra **search phrases**, never displayed. The activity search also matches them, so a participant can reach the row by the words they would actually type. Optional and empty by default. See [Search terms: what they are for](#search-terms-what-they-are-for). |
+| `search_terms` | `[string]` | No | Extra **search phrases**. The activity search also matches them, so a participant can reach the row by the words they would actually type. They never replace the row's title: the phrase that caused a match is shown on the row's hint line when it is the only reason the row appears. Optional and empty by default. See [Search terms: what they are for](#search-terms-what-they-are-for). |
 | `color` | string | No | CSS color for the timeline bar, e.g., `"#A8D8EA"`. |
 | `examples` | string | No | Examples shown in the UI to help participants understand the activity, e.g., `"Eating, drinking, personal care"`. |
 | `is_custom_input` | boolean | No | If `true`, the participant can type a free-text custom description for this activity. Default: `false`. |
@@ -1332,9 +1332,12 @@ Each activity item in a category can have these fields:
 
 #### Search terms: what they are for
 
-`search_terms` is a list of extra phrases that the activity search matches. It is
-never displayed — the row keeps its `name` — so it exists to make a row findable
-by words the name cannot offer. Two situations make it worth setting:
+`search_terms` is a list of extra phrases that the activity search matches. The
+row keeps its `name`; a matched phrase is only shown as a short hint on that row,
+and only when it is the sole reason the row matched (`Matched “…”`, in the
+participant's language), so the match never looks accidental. The field therefore
+exists to make a row findable by words the name cannot offer. Two situations make
+it worth setting:
 
 * **The phrase a person actually types.** The search is a plain substring match
   on case- and accent-folded text, so punctuation in the name breaks it.
@@ -1375,7 +1378,9 @@ Two limits are worth knowing:
 * A term on a **child** activity makes that child findable, and the child is
   offered as its own row (that is the row a participant reports). Terms on a child
   do not make the parent match.
-* Terms never reach the stored diary, the data exports or the admin pages: a
+* Only the phrase that matched is shown, never the whole list, and a row whose
+  visible `name` also matches is explained by that name and keeps its usual hint.
+  Terms never reach the stored diary, the data exports or the admin pages: a
   diary entry records the activity `name` as it was when saved. Only a
   configuration export carries them, because that is a copy of the activities file
   itself.

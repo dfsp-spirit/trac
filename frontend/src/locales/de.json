@@ -396,6 +396,7 @@
       "saveChanges": "Änderungen speichern",
       "delete": "Aktivität löschen",
       "noMatches": "Keine Aktivität passt zu „{{query}}“",
+      "matchedTerm": "Gefunden über „{{term}}“",
       "met": "Anforderung erfüllt",
       "toGo": "{{minutes}} Min. fehlen",
       "emptyDay": "noch nichts eingetragen"

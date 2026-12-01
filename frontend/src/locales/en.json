@@ -396,6 +396,7 @@
       "saveChanges": "Save changes",
       "delete": "Delete activity",
       "noMatches": "No activity matches “{{query}}”",
+      "matchedTerm": "Matched “{{term}}”",
       "met": "requirement met",
       "toGo": "{{minutes}} min to go",
       "emptyDay": "nothing added yet"

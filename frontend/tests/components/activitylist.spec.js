@@ -121,3 +121,66 @@ test('marks the rows that offer a frequency, and only those', async ({ page }) =
     page.locator('[data-activity-code="1101"] .t-activity__freq')
   ).toHaveCount(0);
 });
+
+/**
+ * A search term is not part of the title, so a row that matched only an
+ * authored phrase would otherwise look like an unexplained result. It says
+ * which phrase matched on the hint line the row already has - no extra line,
+ * and only when the term is the sole reason the row appears.
+ */
+test('a row that matched only a search term says which phrase matched', async ({ page }) => {
+  await open(page, '?q=errands');
+
+  const row = page.locator('[data-activity-code="1104"]');
+  await expect(row.locator('.t-activity__title')).toHaveText('Activities of daily living');
+  await expect(row.locator('.t-activity__hint')).toHaveText('Matched “errands”');
+  await expect(row.locator('.t-activity__hint')).toHaveClass(/t-activity__hint--match/);
+});
+
+test('the matched term shares the hint line with examples or the parent', async ({ page }) => {
+  // A term match still shows the row's usual hint, in the same line: the reason
+  // explains the row, the hint says what the activity is.
+  await open(page, '?q=nap');
+  await expect(page.locator('[data-activity-code="1102"] .t-activity__hint')).toHaveText(
+    'Matched “nap” · Lunch break'
+  );
+
+  // A child that matched by its own term keeps its parent as context.
+  await open(page, '?q=netflix');
+  const child = page.locator('[data-activity-code="1141"]');
+  await expect(child.locator('.t-activity__title')).toHaveText('Watching TV: streaming');
+  await expect(child.locator('.t-activity__hint')).toHaveText(
+    'Matched “netflix” · Watching TV'
+  );
+});
+
+test('the explaining hint stays on one line, inside the two-line row height', async ({
+  page,
+}) => {
+  await open(page, '?q=errands');
+
+  const row = page.locator('[data-activity-code="1104"]');
+  const hint = row.locator('.t-activity__hint');
+  const style = await hint.evaluate((node) => {
+    const computed = getComputedStyle(node);
+    return {
+      whiteSpace: computed.whiteSpace,
+      overflow: computed.overflow,
+      textOverflow: computed.textOverflow,
+    };
+  });
+  expect(style).toEqual({ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' });
+
+  const height = await row.evaluate((node) => node.getBoundingClientRect().height);
+  expect(height).toBeLessThanOrEqual(70);
+});
+
+test('a visible name match carries no explanation', async ({ page }) => {
+  await open(page, '?q=sleep');
+
+  const row = page.locator('[data-activity-code="1101"]');
+  await expect(row.locator('.t-activity__title')).toHaveText('Sleeping');
+  // Nothing to explain, so the row keeps its normal (empty here) hint line.
+  await expect(row.locator('.t-activity__hint')).toHaveCount(0);
+  await expect(page.locator('.t-activity__hint--match')).toHaveCount(0);
+});

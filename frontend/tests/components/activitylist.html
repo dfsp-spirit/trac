@@ -39,8 +39,19 @@
                 name: '1. General activities & daily life',
                 activities: [
                   { code: 1101, name: 'Sleeping', color: '#A8D8EA' },
-                  { code: 1102, name: 'Resting', examples: 'Lunch break', color: '#B0E0E6' },
-                  { code: 1104, name: 'Activities of daily living', color: '#87CEEB' },
+                  {
+                    code: 1102,
+                    name: 'Resting',
+                    examples: 'Lunch break',
+                    search_terms: ['nap'],
+                    color: '#B0E0E6',
+                  },
+                  {
+                    code: 1104,
+                    name: 'Activities of daily living',
+                    search_terms: ['errands'],
+                    color: '#87CEEB',
+                  },
                 ],
               },
               {
@@ -59,7 +70,20 @@
               },
               {
                 name: '6. Digital media',
-                activities: [{ code: 1140, name: 'Watching TV', color: '#C0C0FF' }],
+                activities: [
+                  {
+                    code: 1140,
+                    name: 'Watching TV',
+                    color: '#C0C0FF',
+                    childItems: [
+                      {
+                        code: 1141,
+                        name: 'Watching TV: streaming',
+                        search_terms: ['netflix'],
+                      },
+                    ],
+                  },
+                ],
               },
             ],
           },

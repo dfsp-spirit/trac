@@ -10,7 +10,7 @@
  * Searching is on the *localized* strings the study shipped.
  */
 import { generalTimelineSettings } from '../domain/timelines.js';
-import { fold, foldedTerms } from '../domain/activityMatch.js';
+import { authoredTerms, fold } from '../domain/activityMatch.js';
 
 /** @typedef {import('../domain/activityMatch.js').CatalogueChild} CatalogueChild */
 /** @typedef {import('../domain/activityMatch.js').CatalogueEntry} CatalogueEntry */
@@ -64,7 +64,7 @@ export function flattenCatalogue(catalogue, timelineKeys = null) {
           (/** @type {any} */ child) => ({
             code: Number(child.code),
             name: String(child.name),
-            searchTerms: foldedTerms(child.search_terms),
+            searchTerms: authoredTerms(child.search_terms),
             // A sub-activity can be a custom input in its own right; dropping
             // this flag here is what made the form skip its text field.
             customInput: Boolean(child.is_custom_input),
@@ -85,7 +85,7 @@ export function flattenCatalogue(catalogue, timelineKeys = null) {
           customInputQuestion: customInputQuestion(activity.custom_input_question),
           children,
           frequencyOptions,
-          searchTerms: foldedTerms(activity.search_terms),
+          searchTerms: authoredTerms(activity.search_terms),
           foldedName: fold(activity.name),
           foldedExamples: fold(activity.examples || ''),
           foldedCategory: fold(category.name),

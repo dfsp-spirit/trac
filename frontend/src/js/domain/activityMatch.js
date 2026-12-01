@@ -26,7 +26,8 @@
  * @typedef {Object} CatalogueChild
  * @property {number} code
  * @property {string} name
- * @property {string[]} searchTerms Folded extra phrases from the config.
+ * @property {string[]} searchTerms Authored extra phrases from the config,
+ *   folded at match time so a hit can show the phrase the study wrote.
  * @property {boolean} customInput
  * @property {string | null} customInputQuestion
  */
@@ -44,8 +45,9 @@
  *   free text; null means the client's localized default.
  * @property {CatalogueChild[]} children
  * @property {Array<{ key: string, label: string }>} frequencyOptions
- * @property {string[]} searchTerms Folded extra phrases from the config's
- *   `search_terms`; never rendered, only matched.
+ * @property {string[]} searchTerms Authored extra phrases from the config's
+ *   `search_terms`, folded at match time. Never part of the row's title; only
+ *   the phrase that caused a match is shown, and only as the row's hint.
  * @property {string} foldedName
  * @property {string} foldedExamples
  * @property {string} foldedCategory
@@ -56,6 +58,10 @@
  * @property {CatalogueEntry} entry The catalogue row this hit belongs to.
  * @property {CatalogueChild | null} child The matched sub-activity, if the hit is one.
  * @property {MatchSource} source Which field matched; the sort key before rank.
+ * @property {string} [matchedTerm] The authored phrase that matched, for
+ *   `source: 'term'` only. The row's visible title did not match (and the
+ *   examples/category were not consulted), so this is the only thing that can
+ *   explain the row.
  * @property {number} rank 0 for a word-start match, 1 for an inner match.
  * @property {number} position Where the match starts in the folded text.
  * @property {string} [label] Title override: a custom shortcut shows the typed text.
@@ -78,14 +84,17 @@ export function fold(value) {
 }
 
 /**
- * Fold an authored list of search terms, dropping empties.
+ * Keep the authored search phrases as written, dropping blanks.
+ *
+ * Folding happens at match time: a hit that matched only an alias has to print
+ * the phrase the study wrote, not its normalized form.
  *
  * @param {unknown} value
  * @returns {string[]}
  */
-export function foldedTerms(value) {
+export function authoredTerms(value) {
   if (!Array.isArray(value)) return [];
-  return value.map((term) => fold(term)).filter(Boolean);
+  return value.map((term) => String(term).trim()).filter(Boolean);
 }
 
 /**
@@ -112,16 +121,17 @@ function locate(haystack, needle) {
 const SOURCE_ORDER = { name: 0, term: 1, examples: 2, category: 3 };
 
 /**
- * The first term in a list that matches the needle, with where it matched.
+ * The first authored term in a list that matches the needle, with where it
+ * matched and the phrase as the study wrote it.
  *
- * @param {string[]} terms Folded terms.
+ * @param {string[]} terms Authored phrases.
  * @param {string} needle Folded query.
- * @returns {{ rank: number, position: number } | null}
+ * @returns {{ rank: number, position: number, matchedTerm: string } | null}
  */
 function locateInList(terms, needle) {
   for (const term of terms) {
-    const found = locate(term, needle);
-    if (found) return found;
+    const found = locate(fold(term), needle);
+    if (found) return { ...found, matchedTerm: term };
   }
   return null;
 }

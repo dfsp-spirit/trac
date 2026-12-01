@@ -147,9 +147,9 @@
   place that normalises them, and the backend's duplicate check uses the same
   rule, so "Weiß nicht mehr" and "weiss nicht mehr" are the same term.
 - The flattened catalogue keeps its searchable strings **apart** (`foldedName`,
-  `searchTerms`, `foldedExamples`, `foldedCategory`) instead of one concatenated
-  haystack. That is what lets the matcher say *why* a row matched
-  (`SearchHit.source`) and rank accordingly.
+  `searchTerms` as authored phrases and folded per match, `foldedExamples`,
+  `foldedCategory`) instead of one concatenated haystack. That is what lets the
+  matcher say *why* a row matched (`SearchHit.source`) and rank accordingly.
 - **Ranking is by source first**, then word-start, then position, then
   alphabetical: `name` (the visible title) beats `term` (an authored
   `search_terms` phrase), which beats `examples`, which beats `category`. An
@@ -166,6 +166,13 @@
   re-exports the matcher, so the parser and the lookups stay in one place while
   the pure text logic sits in the domain. `tests/unit/activity-search.test.js`
   pins the source ranking, the punctuation word-start and the child behaviour.
+- A hit keeps the authored phrase that matched (`SearchHit.matchedTerm`, set for
+  `source: 'term'` only). `ui/activityList.js` renders it in the row's existing
+  hint line (`diary.panel.matchedTerm`, localized) ahead of the parent/examples
+  hint and joins them with ` · `. A term is invisible by design, so this is the
+  only way a term-only row can explain itself; the line is clamped to one line
+  (`--match`) so an alias never pushes the row past the list's two-line height.
+  `source` is otherwise only a sort key.
 
 ## Custom input (free text) in the activity form
 - `is_custom_input` is a property of a catalogue **row**, and a sub-activity is a

@@ -136,13 +136,17 @@ test('a search term makes a phrase findable that the name cannot spell', () => {
   assert.deepEqual(filterEntries(entries, 'walking outdoors').map((e) => e.code), [300]);
   assert.deepEqual(filterEntries(entries, 'phone call').map((e) => e.code), [301]);
 
-  // A term is matched, never rendered: the row is still titled with the name,
-  // and the terms survive only as folded search data.
+  // A term never becomes the row title: the entry keeps its name, and the
+  // authored phrase survives so the hit can explain the match on the row.
   const walking = entries.find((entry) => entry.code === 300);
   assert.equal(walking.name, 'Walking: outdoors alone');
   assert.deepEqual(walking.searchTerms, ['walking outdoors alone']);
   assert.equal('label' in walking, false);
   assert.equal('haystack' in walking, false);
+
+  const [hit] = searchHits(entries, 'walking outdoors');
+  assert.equal(hit.source, 'term');
+  assert.equal(hit.matchedTerm, 'walking outdoors alone');
 });
 
 test('a search term on a sub-activity makes the sub-activity findable', () => {
@@ -176,6 +180,9 @@ test('a search term on a sub-activity makes the sub-activity findable', () => {
   assert.equal(hits.length, 1);
   assert.equal(hits[0].child.code, 4001);
   assert.equal(hits[0].source, 'term');
+  // The row that explains itself is the child, so the child's own phrase is
+  // what it shows.
+  assert.equal(hits[0].matchedTerm, 'bicycle');
   // The parent row is not offered as well: the child is the answer.
   assert.deepEqual(filterEntries(entries, 'cycle').map((e) => e.code), [400]);
 });
@@ -214,6 +221,31 @@ test('a visible name match outranks an alias of another activity', () => {
     hits.map((hit) => hit.source),
     ['name', 'term']
   );
+  // Only the alias-only row needs to say why it is there.
+  assert.equal(hits[0].matchedTerm, undefined);
+  assert.equal(hits[1].matchedTerm, 'eating');
+});
+
+test('a term hit keeps the authored spelling for the row hint', () => {
+  // The query is folded for matching; the explanation must show the phrase as
+  // the study wrote it, not the normalized form.
+  const catalogue = {
+    timeline: {
+      primary: {
+        categories: [
+          {
+            name: 'Work',
+            activities: [{ code: 210, name: 'Paid work', search_terms: ['Büro'] }],
+          },
+        ],
+      },
+    },
+  };
+  const { entries } = flattenCatalogue(catalogue);
+
+  const [hit] = searchHits(entries, 'buro');
+  assert.equal(hit.source, 'term');
+  assert.equal(hit.matchedTerm, 'Büro');
 });
 
 test('an example or a category match ranks below every term match', () => {

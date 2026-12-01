@@ -396,6 +396,7 @@
       "saveChanges": "Spara ändringar",
       "delete": "Ta bort aktivitet",
       "noMatches": "Ingen aktivitet matchar ”{{query}}”",
+      "matchedTerm": "Hittades via ”{{term}}”",
       "met": "kravet uppfyllt",
       "toGo": "{{minutes}} min kvar",
       "emptyDay": "inget tillagt än"
