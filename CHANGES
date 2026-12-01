@@ -1,6 +1,10 @@
 TRAC MPIAE Changes
 ===================
 
+Current WIP
+-----------
+
+
 v0.31.0 -- Search keywords, PID aliases, and many improvements
 ----------------------------------------------------------------
 - NEW: one age-based retention action for the opt-in auxiliary datasets. `POST /api/admin/studies/{study}/auxiliary-data/purge` (and a **Delete optional data** card in the study detail danger zone) deletes the unlinked usability signals and/or clears the browser/device snapshots older than a chosen number of days, with a mandatory preview (`dry_run` defaults to true) and per-dataset counts. Diary activities, consent and participant records are never touched. CLI: `tud data purge --datasets ux_events,client_info --days N [--study S] [--dry-run]`; `deployment/trac_timeuse_retention.{service,timer}.template` runs it daily. Clearing a browser snapshot is durable only while `save_browser_identification` is off, because the client re-posts on every load; the UI says so.
