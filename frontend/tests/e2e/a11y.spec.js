@@ -116,6 +116,31 @@ test.describe('accessibility', () => {
     await expectNoA11yViolations(page, 'shortcut list');
   });
 
+  test('the instructions re-read dialog', async ({ page }) => {
+    // `instructions_02_lej9uob4` is the unspent participant of the only fixture
+    // with instructions text. A re-run may already have finished its
+    // instructions page; the diary is what this scan needs either way.
+    await page.goto(
+      `${BASE_URL}?study=newui_05_instructions&pid=instructions_02_lej9uob4&lang=de`
+    );
+    // The route lands after the study-config request.
+    await expect
+      .poll(async () =>
+        ['#/diary', '#/instructions'].includes(
+          await page.evaluate(() => window.location.hash)
+        )
+      )
+      .toBe(true);
+    if ((await page.evaluate(() => window.location.hash)) === '#/instructions') {
+      await page.locator('.t-page__actions .t-btn--primary').click();
+    }
+    await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/diary');
+    await page.locator('#menu-open').click();
+    await page.locator('#menu-instructions').click();
+    await expect(page.locator('#instructions-dialog')).toHaveAttribute('open', '');
+    await expectNoA11yViolations(page, 'instructions dialog');
+  });
+
   test('the review dialog', async ({ page }) => {
     // `newui_08_prefilled/ready_02_x1eeahlz` has open days, which is the state
     // most participants see - and unlike `ready_01_kzglb13a` it is never

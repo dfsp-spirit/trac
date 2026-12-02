@@ -136,6 +136,14 @@
         </button>
       </div>
       <ul class="t-drawer__section" aria-label="Actions" data-i18n-aria-label="diary.shell.menuActions">
+        <!-- Reading the instructions again opens a read-only modal over the
+             diary (ui/instructionsDialog.js): it never marks them completed and
+             never leaves this page. Only offered while the diary is the stage
+             and the study has instructions text (shellChrome.apply). -->
+        <li id="menu-instructions-item" hidden>
+          <button class="t-drawer__item" type="button" id="menu-instructions"
+                  data-i18n="diary.stage.instructionsTitle">Instructions</button>
+        </li>
         <li><button class="t-drawer__item" type="button" id="menu-shortcuts" aria-keyshortcuts="?"
                     data-i18n="diary.shell.keyboardShortcuts">Keyboard shortcuts</button></li>
         <!-- Reviewing needs the diary, which is why both of these are hidden

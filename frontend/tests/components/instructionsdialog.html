@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>mount: instructions dialog</title>
+    <link rel="stylesheet" href="/src/styles/tokens.css" />
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/components.css" />
+    <link rel="stylesheet" href="/src/styles/dialogs.css" />
+    <link rel="stylesheet" href="/src/styles/page.css" />
+  </head>
+  <body>
+    <button id="opener" type="button">open</button>
+    <div id="root"></div>
+    <!--
+      Query parameters:
+        title  0 withholds the study's own title, so the translated fallback is
+               used.
+        empty  1 ships no instructions text, so the dialog must refuse to open.
+    -->
+    <script type="module">
+      import { context, flag, session } from './fixture.js';
+      import { createInstructionsDialog } from '/src/js/ui/instructionsDialog.js';
+
+      const { root, t } = await context('de');
+      const empty = flag('empty');
+      const withTitle = flag('title', true);
+
+      const dialog = createInstructionsDialog({
+        root,
+        t,
+        getSession: () =>
+          session({
+            stage: 'diary',
+            study_text_instructions_title: withTitle ? 'Fixture: Anleitung' : null,
+            study_text_instructions: empty
+              ? ''
+              : '# Fixture: Anleitung\n\n1. Aktivität wählen.\n2. Zeitraum festlegen.\n\n#### Hinweis\n\nAlle Angaben sind fiktiv.',
+          }),
+      });
+
+      document.getElementById('opener')?.addEventListener('click', () => {
+        window.__opened = dialog.open();
+      });
+
+      window.__dialog = dialog;
+      window.__done = true;
+    </script>
+  </body>
+</html>

@@ -10,10 +10,12 @@
  */
 import { config } from '../config.js';
 import { documentTitle, forWhomLabel } from '../domain/displayName.js';
+import { canShowInstructions } from '../domain/instructions.js';
 import { offersLanguageChoice, studyLanguageOptions } from '../domain/language.js';
 import { canSkipDiary } from '../domain/skip.js';
 import { createDrawer } from './drawer.js';
 import { restrictLanguageOptions } from './i18n-dom.js';
+import { createInstructionsDialog } from './instructionsDialog.js';
 import { createLegalLinks } from './legalLinks.js';
 import { createSessionLifecycle, isTimedStage } from './sessionLifecycle.js';
 import { createSkipDialog } from './skipDialog.js';
@@ -31,6 +33,8 @@ import { createSkipDialog } from './skipDialog.js';
  *     menuCopyItem: HTMLElement | null,
  *     menuReview: HTMLElement | null,
  *     menuReviewItem: HTMLElement | null,
+ *     menuInstructions: HTMLElement | null,
+ *     menuInstructionsItem: HTMLElement | null,
  *     menuPagesBlock: HTMLElement | null,
  *     menuPages: HTMLElement | null,
  *     footer: HTMLElement | null,
@@ -100,6 +104,19 @@ export function createShellChrome({
     skipDialog.open();
   };
   shell.menuSkip?.addEventListener('click', onSkipClick);
+
+  // Reading the instructions again is a read-only modal: the drawer closes, the
+  // diary stays mounted and its stage is untouched (issue #179).
+  const instructionsDialog = createInstructionsDialog({
+    root: shell.root,
+    t,
+    getSession: () => session,
+  });
+  const onInstructionsClick = () => {
+    closeMenu();
+    instructionsDialog.open();
+  };
+  shell.menuInstructions?.addEventListener('click', onInstructionsClick);
 
   // Copying a day is a diary action: the entry is only there while the diary is
   // the current stage (apply() sets that).
@@ -186,6 +203,9 @@ export function createShellChrome({
       legal.render(session);
       if (shell.menuSkipItem) shell.menuSkipItem.hidden = !canSkipDiary(session);
       const inDiary = session?.stage === 'diary';
+      if (shell.menuInstructionsItem) {
+        shell.menuInstructionsItem.hidden = !canShowInstructions(session);
+      }
       if (shell.menuCopyItem) shell.menuCopyItem.hidden = !inDiary;
       if (shell.menuReviewItem) shell.menuReviewItem.hidden = !inDiary;
     },
@@ -214,9 +234,11 @@ export function createShellChrome({
       shell.menuSkip?.removeEventListener('click', onSkipClick);
       shell.menuCopy?.removeEventListener('click', onCopyClick);
       shell.menuReview?.removeEventListener('click', onReviewClick);
+      shell.menuInstructions?.removeEventListener('click', onInstructionsClick);
       sessionLifecycle.destroy();
       drawer?.destroy();
       skipDialog.destroy();
+      instructionsDialog.destroy();
       legal.destroy();
     },
   };

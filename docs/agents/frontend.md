@@ -615,6 +615,13 @@
   `study-config` payload (`study_text_*`), already resolved to the selected
   language. Views render them as Markdown through `domain/markdown.js`; do not
   add a second copy of the text to the locale files.
+- The instructions stay readable while the diary is the stage: the drawer's
+  "Anleitung" / "Instructions" entry opens `ui/instructionsDialog.js`, a
+  read-only modal over the diary. It does not mark anything completed and does
+  not change the stage, and it renders the study Markdown with
+  `headingOffset: 2` because the dialog title is the `h2`. `domain/instructions.js`
+  decides when the entry exists (diary stage plus non-empty text), so a study
+  without instructions text gets no entry.
 
 ## Entry page
 - Opening `frontend/` without a study in the URL is not a failure: `ui/boot.js` asks `GET /api/listed_public_studies?lang=<lang>` and `ui/views/studyList.js` renders one link per study (`ui/stageMachine.js` hides the diary chrome for it, like the other non-diary pages). The server decides what may appear - studies with `is_listed_publicly: true` that are also open, running and not paused - so the list never offers a study the diary would refuse.
