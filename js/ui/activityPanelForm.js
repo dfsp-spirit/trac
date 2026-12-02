@@ -13,8 +13,7 @@ import { newUuid } from '../domain/uuid.js';
 import { renderActivityForm } from './activityForm.js';
 import { createEntrySlot } from './entrySlot.js';
 import { describeError, describeSkipped } from './messages.js';
-import { el } from './dom.js';
-import { createParallelNodes } from './parallelAction.js';
+import { createFormFooter } from './activityFooter.js';
 
 /** @typedef {(key: string, params?: Record<string, string | number>) => string} Translator */
 
@@ -33,7 +32,7 @@ import { createParallelNodes } from './parallelAction.js';
  *     show: (message: string, action?: { label?: string, run?: () => void | Promise<void> }) => void,
  *     hide: () => void,
  *   },
- *   onDone: (intent?: 'close' | 'another' | 'deleted') => void,
+ *   onDone: (intent?: 'close' | 'another' | 'deleted' | 'parallel', detail?: { activity: import('../domain/diary.js').ApiActivity }) => void,
  *   onAddParallel: (activity: import('../domain/diary.js').ApiActivity) => void,
  *   onRefused?: (refusal: { stage: 'activity_save' | 'multi_day', codes: string[] }) => void,
  *   getCurrentDay: () => number,
@@ -73,51 +72,20 @@ export function createFormController(deps) {
   // read it at the moment the form opens.
   const getTiming = () => timingFor(getDiary());
   const entrySlot = createEntrySlot({ getCurrentDay, getAnchorMinutes, getTiming });
+  const footer = createFormFooter({
+    foot,
+    t,
+    language,
+    getDiary,
+    getEditing: () => editing,
+    getSelection: () => (form ? form.selection() : null),
+    onSubmit: (then) => void submit(then),
+    onAddParallel,
+    onDelete,
+    onDone,
+  });
 
-  /** @param {import('../domain/diary.js').ApiActivity | null} activity */
-  function renderFoot(activity) {
-    foot.replaceChildren();
-
-    const primary = el(
-      'button',
-      't-btn t-btn--primary t-btn--block',
-      activity ? t('diary.panel.saveChanges') : t('diary.panel.addToTimeline')
-    );
-    primary.type = 'button';
-    primary.addEventListener('click', () => void submit('close'));
-
-    // Only the dialog host needs this: a phone cannot tap the next gap while the
-    // panel covers the timeline. The docked column stays open and keeps the gaps
-    // in view, so the button is hidden there (panel.css, D29).
-    const secondary = el('button', 't-btn t-btn--secondary t-btn--block', t('diary.panel.addAnother'));
-    secondary.type = 'button';
-    secondary.dataset.slot = 'save-another';
-    secondary.addEventListener('click', () => void submit('another'));
-    if (activity) secondary.hidden = true;
-
-    foot.append(primary, secondary);
-    foot.append(
-      ...createParallelNodes({
-        activity,
-        diary: getDiary(),
-        t,
-        language,
-        onAdd: onAddParallel,
-      })
-    );
-
-    if (activity) {
-      const remove = el('button', 't-btn t-btn--ghost t-btn--block', t('diary.panel.delete'));
-      remove.type = 'button';
-      remove.addEventListener('click', async () => {
-        await onDelete(activity);
-        onDone('deleted');
-      });
-      foot.append(remove);
-    }
-  }
-
-  /** @param {'close' | 'another'} then */
+  /** @param {'close' | 'another' | 'parallel'} then */
   async function submit(then) {
     if (!form) return;
     const result = form.read();
@@ -197,6 +165,19 @@ export function createFormController(deps) {
           endMinutes: values.end_minutes,
         });
       }
+      // "Save and add at the same time": the source is stored, so the panel can
+      // continue with its real row - the sibling is offered at the range just
+      // saved, not at a range the participant has to retype on a phone.
+      if (then === 'parallel') {
+        const source =
+          created.find(
+            (/** @type {any} */ row) => row.day_label_index === values.day_label_index
+          ) || created[0];
+        if (source) {
+          onDone('parallel', { activity: source });
+          return;
+        }
+      }
       onDone(then);
     } catch (error) {
       const failure = /** @type {{ code?: string, detail?: Record<string, unknown> }} */ (error);
@@ -251,6 +232,9 @@ export function createFormController(deps) {
         mode: activity ? 'edit' : 'create',
         activity,
         timing: timingFor(diary),
+        // A create-mode range decides whether a sibling fits, and it changes
+        // with every committed time.
+        onSelectionChange: () => footer.refreshParallel(),
       });
       // Enter saves (D31). Two reasons it is spelled out rather than left to the
       // browser: there is no submit button to be the default action, so implicit
@@ -263,7 +247,8 @@ export function createFormController(deps) {
         event.preventDefault();
         void submit('close');
       });
-      renderFoot(activity);
+      footer.render(activity);
+      footer.refreshParallel();
     },
 
     /**

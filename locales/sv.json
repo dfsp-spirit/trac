@@ -292,7 +292,10 @@
       "confirmYes": "Ja, skicka in",
       "confirmNo": "Inte än, fortsätt kontrollera",
       "sending": "Skickar …",
-      "largestGap": "Största luckan:"
+      "largestGap": "Största luckan:",
+      "requirement": "Varje dag behöver minst {{duration}} aktiviteter.",
+      "noRequirement": "Den här studien har inget dagligt minimum – det räcker att varje dag har minst en post.",
+      "parallelAllowed": "Om du gjorde två saker samtidigt kan du registrera båda (t.ex. lyssna på musik på spårvagnen)."
     },
     "shortcuts": {
       "title": "Tangentbordsgenvägar",
@@ -403,7 +406,8 @@
       "matchedTerm": "Hittades via ”{{term}}”",
       "met": "kravet uppfyllt",
       "toGo": "{{minutes}} min kvar",
-      "emptyDay": "inget tillagt än"
+      "emptyDay": "inget tillagt än",
+      "sameTimeSave": "Spara och lägg till samtidigt…"
     },
     "form": {
       "option": "Vilken variant?",

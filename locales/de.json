@@ -292,7 +292,10 @@
       "confirmYes": "Ja, absenden",
       "confirmNo": "Noch nicht, weiter prüfen",
       "sending": "Wird gesendet …",
-      "largestGap": "Größte Lücke:"
+      "largestGap": "Größte Lücke:",
+      "requirement": "Für jeden Tag sind mindestens {{duration}} Aktivitäten nötig.",
+      "noRequirement": "Diese Studie hat kein Tagesminimum — es genügt, wenn jeder Tag mindestens einen Eintrag hat.",
+      "parallelAllowed": "Wenn Sie zwei Dinge gleichzeitig gemacht haben, können Sie beide eintragen (z. B. Musik hören in der Tram)."
     },
     "shortcuts": {
       "title": "Tastenkürzel",
@@ -403,7 +406,8 @@
       "matchedTerm": "Gefunden über „{{term}}“",
       "met": "Anforderung erfüllt",
       "toGo": "{{minutes}} Min. fehlen",
-      "emptyDay": "noch nichts eingetragen"
+      "emptyDay": "noch nichts eingetragen",
+      "sameTimeSave": "Speichern und gleichzeitig…"
     },
     "form": {
       "option": "Welche Variante?",

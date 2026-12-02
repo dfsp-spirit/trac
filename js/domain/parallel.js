@@ -1,11 +1,16 @@
 // @ts-check
 /**
- * Whether another activity can be recorded at the same time as an existing one.
+ * Whether another activity can be recorded at the same time as a range.
  *
- * The button and the save path must agree, so this wraps the same
- * `overlapViolation` rule the form uses. The source activity is part of
- * `existing`: a sibling always shares its range with it, which is exactly what
- * the validator counts.
+ * Two questions, one rule:
+ *
+ *  - an activity that is already stored (`checkParallelSibling`),
+ *  - a range about to be saved (`checkParallelForPending`), where the source
+ *    itself becomes one of the activities sharing the time.
+ *
+ * Both wrap the same `overlapViolation` the form uses, so the action and the
+ * save path cannot disagree. A sibling always shares the range with its source,
+ * which is exactly what the validator counts.
  */
 import { toTimedActivity } from './diary.js';
 import { timingFor } from './timing.js';
@@ -15,32 +20,26 @@ import { overlapViolation } from './validation.js';
  * @typedef {{ allowed: true }
  *   | { allowed: false, reason: 'not_allowed' }
  *   | { allowed: false, reason: 'full', meta: Record<string, unknown> }} ParallelSiblingResult
+ * @typedef {{ dayIndex: number, startMinutes: number, endMinutes: number }} DayRange
+ * @typedef {import('./diary.js').ApiActivity} ApiActivity
+ * @typedef {{ id: string, dayIndex: number, startMinutes: number, endMinutes: number, activityCode: string | number }} CodedRange
  */
 
 /**
- * A sibling uses the source activity's exact range, so the question is only
- * whether one more activity may cover those minutes.
- *
- * @param {import('./diary.js').ApiActivity} activity
- * @param {import('./diary.js').ApiDiary} diary
+ * @param {{
+ *   range: DayRange,
+ *   existing: CodedRange[],
+ *   diary: import('./diary.js').ApiDiary,
+ *   maxOverlap: number,
+ * }} input Day-relative minutes, the axis `overlapViolation` speaks.
  * @returns {ParallelSiblingResult}
  */
-export function checkParallelSibling(activity, diary) {
-  // Match `validateActivity`'s default: a payload without the setting still
-  // allows the historical two lanes.
-  const maxOverlap = diary.timeline.max_overlap ?? 2;
-  if (!(maxOverlap >= 2)) return { allowed: false, reason: 'not_allowed' };
-
-  const dayStart = diary.study.day_start_minutes || 0;
-  const timed = toTimedActivity(activity, dayStart);
+function decide({ range, existing, diary, maxOverlap }) {
   const result = overlapViolation({
     // A fresh id: using the source's uuid would exclude it from the count and
     // under-report by exactly one lane.
-    candidate: { ...timed, id: 'new', activityCode: activity.activity_code },
-    existing: diary.activities.map((item) => ({
-      ...toTimedActivity(item, dayStart),
-      activityCode: item.activity_code,
-    })),
+    candidate: { ...range, id: 'new', activityCode: 0 },
+    existing,
     maxOverlap,
     step: timingFor(diary).step,
   });
@@ -48,4 +47,64 @@ export function checkParallelSibling(activity, diary) {
   return result.ok
     ? { allowed: true }
     : { allowed: false, reason: 'full', meta: result.meta || {} };
+}
+
+/**
+ * @param {import('./diary.js').ApiDiary} diary
+ * @returns {{ maxOverlap: number, dayStart: number, rows: CodedRange[] }}
+ */
+function storedRows(diary) {
+  const dayStart = diary.study.day_start_minutes || 0;
+  return {
+    // Match `validateActivity`'s default: a payload without the setting still
+    // allows the historical two lanes.
+    maxOverlap: diary.timeline.max_overlap ?? 2,
+    dayStart,
+    rows: diary.activities.map((item) => ({
+      ...toTimedActivity(item, dayStart),
+      activityCode: item.activity_code,
+    })),
+  };
+}
+
+/**
+ * A sibling uses the source activity's exact stored range, so the question is
+ * only whether one more activity may cover those minutes.
+ *
+ * @param {ApiActivity} activity
+ * @param {import('./diary.js').ApiDiary} diary
+ * @returns {ParallelSiblingResult}
+ */
+export function checkParallelSibling(activity, diary) {
+  const { maxOverlap, dayStart, rows } = storedRows(diary);
+  if (!(maxOverlap >= 2)) return { allowed: false, reason: 'not_allowed' };
+  return decide({
+    range: toTimedActivity(activity, dayStart),
+    existing: rows,
+    diary,
+    maxOverlap,
+  });
+}
+
+/**
+ * The same question for a range that has not been saved yet: once it is stored,
+ * would one more activity fit beside it?
+ *
+ * The pending range counts as an activity of its own, so a range that already
+ * touches another entry leaves no lane at an overlap limit of two - which is
+ * why the create-mode action is not offered there.
+ *
+ * @param {DayRange} range Day-relative, as the form's own selection.
+ * @param {import('./diary.js').ApiDiary} diary
+ * @returns {ParallelSiblingResult}
+ */
+export function checkParallelForPending(range, diary) {
+  const { maxOverlap, rows } = storedRows(diary);
+  if (!(maxOverlap >= 2)) return { allowed: false, reason: 'not_allowed' };
+  return decide({
+    range,
+    existing: [...rows, { ...range, id: 'pending-source', activityCode: 0 }],
+    diary,
+    maxOverlap,
+  });
 }

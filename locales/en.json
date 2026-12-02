@@ -292,7 +292,10 @@
       "confirmYes": "Yes, submit",
       "confirmNo": "Not yet, keep checking",
       "sending": "Sending…",
-      "largestGap": "Largest gap:"
+      "largestGap": "Largest gap:",
+      "requirement": "Each day needs at least {{duration}} of activities.",
+      "noRequirement": "This study has no daily minimum — each day needs at least one entry.",
+      "parallelAllowed": "If you did two things at once, you can record both (e.g. listening to music while riding the tram)."
     },
     "shortcuts": {
       "title": "Keyboard shortcuts",
@@ -403,7 +406,8 @@
       "matchedTerm": "Matched “{{term}}”",
       "met": "requirement met",
       "toGo": "{{minutes}} min to go",
-      "emptyDay": "nothing added yet"
+      "emptyDay": "nothing added yet",
+      "sameTimeSave": "Save and add at the same time…"
     },
     "form": {
       "option": "Which one?",

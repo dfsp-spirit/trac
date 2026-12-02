@@ -48,7 +48,7 @@ export function createShortcutsDialog({ root, t, isEnabled, onToggle }) {
   dialog.id = 'shortcuts-dialog';
 
   const head = el('div', 't-modal__head');
-  const titles = el('div');
+  const titles = el('div', 't-modal__titles');
   const title = el('h2');
   title.id = 'shortcuts-title';
   titles.append(title);
