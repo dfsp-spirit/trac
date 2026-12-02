@@ -258,7 +258,9 @@
     "timeline": {
       "continuesNextDay": "fortsätter efter midnatt",
       "gap": "Inget tillagt · {{start}} – {{end}}",
-      "dayActivities": "Aktiviteter på {{day}}"
+      "dayActivities": "Aktiviteter på {{day}}",
+      "parallelChip": "Samtidigt",
+      "parallelChipLabel": "Samtidigt: lägg till en aktivitet samtidigt som {{name}}"
     },
     "rail": {
       "complete": "klar",

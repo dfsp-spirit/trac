@@ -302,6 +302,17 @@
   every committed time change and simply disappears while no sibling would fit.
   The write path stays in `ui/activityPanelForm.js` - the footer only reports the
   intent (`submit('parallel')`).
+- **Desktop gets the same action on the block itself.** `ui/timelineItems.js`
+  renders a small "Gleichzeitig" chip in the corner of a block when
+  `domain/parallel.js#parallelAllowedIds()` says a sibling fits; it appears on
+  hover and on `:focus-within`, so the keyboard reaches it right after the entry,
+  and it is `display: none` below 1200px - on a phone it would sit on the tap that
+  opens the entry, and the form footer already carries the action there. The chip
+  is only rendered on two-line blocks: a one-line row (45 minutes or less) puts its
+  time where the chip would sit, so hovering would hide the time behind it. It is
+  a sibling of `.t-event__btn`, never a child (nested buttons), and the click is
+  routed by `ui/panelController.js#openFromEvent` through `openParallel()`, which
+  is the same flow and the same back stack as the footer action.
 - An "An Schlafen anschließen (06:00)" chip sits under the rows when the start is
   within `SNAP_MAX_MINUTES` of the previous edge. The chip keeps the chosen
   length and only moves the start.

@@ -1,0 +1,50 @@
+/**
+ * The desktop "+ parallel" chip on a timeline block.
+ *
+ * The component suite pins where the chip appears; this spec proves the wiring a
+ * participant meets: hovering an entry offers it, clicking it lands in the same
+ * parallel catalogue the edit footer opens, and back returns to that entry's
+ * edit form. Phone widths never show it, so those projects are skipped.
+ */
+import { test, expect } from '@playwright/test';
+import {
+  addSchlafen,
+  clearActivities,
+  isPhone,
+  openDiary,
+} from './helpers.js';
+
+const PID = 'diary_01';
+
+test.describe('parallel chip', () => {
+  test.beforeEach(async ({ request }) => clearActivities(request, PID));
+  test.afterEach(async ({ request }) => clearActivities(request, PID));
+
+  test('opens the parallel catalogue for the hovered entry', async ({ page }, testInfo) => {
+    test.skip(isPhone(testInfo), 'the chip is a desktop affordance');
+
+    await openDiary(page, PID);
+    await addSchlafen(page, { start: 480, end: 540 });
+
+    const block = page.locator('.t-event').first();
+    const chip = block.locator('.t-parallel-chip');
+    await expect(chip).toHaveCount(1);
+
+    await block.locator('.t-event__btn').hover();
+    await expect(chip).toBeVisible();
+    await chip.click();
+
+    await expect(page.locator('[data-slot="title"]')).toHaveText(
+      'Was haben Sie gleichzeitig gemacht?'
+    );
+    await expect(page.locator('[data-slot="context"]')).toContainText(
+      'Gleichzeitig mit Schlafen · 08:00 – 09:00'
+    );
+
+    // Back from the parallel catalogue lands on the entry's edit form, the same
+    // place the footer action returns to.
+    await page.locator('[data-slot="back"]').click();
+    await expect(page.locator('#form-start')).toHaveValue('08:00');
+    await expect(page.locator('[data-slot="title"]')).toHaveText('Aktivität bearbeiten');
+  });
+});

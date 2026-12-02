@@ -9,6 +9,7 @@
  * `onDayInView`, and the caller decides what to do with it.
  */
 import { progress } from '../domain/diary.js';
+import { parallelAllowedIds } from '../domain/parallel.js';
 import { timingFor } from '../domain/timing.js';
 import { icon } from './dom.js';
 import { renderDiaryNotice } from './diaryNotice.js';
@@ -87,6 +88,8 @@ export function createDiaryView({
         language,
         t,
         frequencyLabel: frequencyLabelLookup(catalogue),
+        // A submitted diary is read-only: no action is offered on its blocks.
+        parallelIds: locked ? new Set() : parallelAllowedIds(diary),
       });
       timelineHost.dataset.language = language;
       timelineHost.dataset.revision = String(revision);

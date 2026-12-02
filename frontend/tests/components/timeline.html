@@ -19,13 +19,23 @@
       The catalogue is what turns a key into words; without it nothing is shown.
       `?catalogue=0` mounts the timeline the way a caller that has no catalogue
       does.
+
+      Query parameters:
+        catalogue=0   no frequency label
+        overlap=N     the study's max_overlap (default 2); the parallel chips are
+                      rendered from the same set the app uses, so `overlap=1`
+                      shows none
     -->
     <script type="module">
       import { frequencyLabelLookup } from '/src/js/ui/activitySearch.js';
       import { renderTimeline } from '/src/js/ui/timeline.js';
+      import { parallelAllowedIds } from '/src/js/domain/parallel.js';
 
       const params = new URLSearchParams(window.location.search);
-      const t = (key, params) => (params ? `${key}:${params.minutes}` : key);
+      const t = (key, values) => {
+        if (!values) return key;
+        return `${key}:${values.name ?? values.minutes}`;
+      };
 
       /** @param {string} id @param {number} start @param {number} end @param {string | null} key */
       const activity = (id, start, end, key) => ({
@@ -45,7 +55,7 @@
       const diary = {
         schema_version: 1,
         study: { day_start_minutes: 0, submitted_at: null },
-        timeline: { min_coverage: 1440, max_overlap: 2 },
+        timeline: { min_coverage: 1440, max_overlap: Number(params.get('overlap') || '2') },
         days: [
           {
             index: 0,
@@ -95,6 +105,7 @@
         t,
         frequencyLabel:
           params.get('catalogue') === '0' ? undefined : frequencyLabelLookup(catalogue),
+        parallelIds: parallelAllowedIds(diary),
       });
 
       window.__done = true;

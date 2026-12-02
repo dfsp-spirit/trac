@@ -235,6 +235,39 @@ html:has(dialog[open]) { overflow: hidden; }
 /* Crosses midnight: square, dashed edge where it continues */
 .t-event--cont-after .t-event__btn { border-bottom-style: dashed; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .t-event--cont-before .t-event__btn { border-top-style: dashed; border-top-left-radius: 0; border-top-right-radius: 0; }
+/* The desktop "parallel" chip on a block: appears on hover and on focus, so the
+   keyboard reaches it in the same order the eye does. Below 1200px it is not
+   rendered at all - on a phone the chip would sit on top of the tap that opens
+   the entry, and the footer of the form carries the same action. */
+.t-parallel-chip { display: none; }
+@media (min-width: 1200px) {
+  .t-parallel-chip {
+    position: absolute;
+    inset-block-start: 4px;
+    inset-inline-end: calc(2px + var(--space-1));
+    display: inline-flex;
+    align-items: center;
+    min-height: 22px;
+    padding: 0 var(--space-2);
+    border: 1.5px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s ease-in;
+  }
+  /* Visible while the pointer is over the block, or while anything in the block
+     has focus - so Tab reaches it right after the entry itself. */
+  .t-event:hover .t-parallel-chip,
+  .t-event:focus-within .t-parallel-chip { opacity: 1; pointer-events: auto; }
+  .t-parallel-chip:active { background: var(--surface-300); }
+}
 .t-gap { inset-inline: 0; }
 .t-gap__btn { display: flex; align-items: center; justify-content: flex-start; gap: 6px; padding: 0 var(--space-2); width: 100%; height: 100%; min-height: 28px; border: 1.5px dashed var(--line-strong); border-radius: var(--radius-sm); background: transparent; color: var(--ink-muted); font-size: 0.875rem; line-height: 1.125rem; cursor: pointer; }
 .t-gap__btn .t-icon { width: 16px; height: 16px; }

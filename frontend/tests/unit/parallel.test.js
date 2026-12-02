@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkParallelForPending, checkParallelSibling } from '../../src/js/domain/parallel.js';
+import {
+  checkParallelForPending,
+  checkParallelSibling,
+  parallelAllowedIds,
+} from '../../src/js/domain/parallel.js';
 
 /** @param {Record<string, any>} [overrides] */
 function activity(overrides = {}) {
@@ -129,4 +133,28 @@ test('a study that allows no overlap never offers an unsaved sibling', () => {
     allowed: false,
     reason: 'not_allowed',
   });
+});
+
+// ---------------------------------------------------------------------------
+// The set the timeline uses to decide which blocks offer the action
+// ---------------------------------------------------------------------------
+
+test('every entry with a free lane is offered, and only those', () => {
+  const alone = activity({ client_uuid: 'a', start_minutes: 480, end_minutes: 540 });
+  const pairA = activity({ client_uuid: 'b', start_minutes: 600, end_minutes: 660 });
+  const pairB = activity({ client_uuid: 'c', start_minutes: 630, end_minutes: 690 });
+  const allowed = parallelAllowedIds(diary([alone, pairA, pairB]));
+  assert.deepEqual([...allowed], ['a']);
+});
+
+test('a study that records no overlap offers nothing', () => {
+  const allowed = parallelAllowedIds(diary([activity()], 1));
+  assert.equal(allowed.size, 0);
+});
+
+test('a third lane is offered again when the study allows three', () => {
+  const a = activity({ client_uuid: 'a', start_minutes: 480, end_minutes: 540 });
+  const b = activity({ client_uuid: 'b', start_minutes: 480, end_minutes: 540 });
+  const allowed = parallelAllowedIds(diary([a, b], 3));
+  assert.deepEqual([...allowed], ['a', 'b']);
 });
