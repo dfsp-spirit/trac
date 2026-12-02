@@ -367,7 +367,7 @@
       "submittedTitle": "Your diary is submitted",
       "submittedText": "The research team has it. You can still read it, but not change it.",
       "locked": "Submitted. The diary can be read, not changed.",
-      "parallelHintTitle": "Did you do two things at once?",
+      "parallelHintTitle": "Some things happen at the same time",
       "parallelHintText": "You can record both. Tap an entry and choose “At the same time…”, or add one here.",
       "parallelHintAction": "Add at the same time…",
       "parallelHintDismiss": "Dismiss hint"

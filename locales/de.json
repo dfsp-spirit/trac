@@ -367,7 +367,7 @@
       "submittedTitle": "Dein Tagebuch ist abgeschickt",
       "submittedText": "Das Forschungsteam hat es erhalten. Du kannst es noch lesen, aber nicht mehr ändern.",
       "locked": "Abgeschickt. Das Tagebuch ist lesbar, aber nicht mehr änderbar.",
-      "parallelHintTitle": "Hast du zwei Dinge gleichzeitig gemacht?",
+      "parallelHintTitle": "Manche Dinge passieren gleichzeitig",
       "parallelHintText": "Du kannst beides erfassen. Tippe auf einen Eintrag und wähle „Gleichzeitig…“, oder füge es hier hinzu.",
       "parallelHintAction": "Gleichzeitig hinzufügen…",
       "parallelHintDismiss": "Hinweis schließen"
