@@ -74,22 +74,45 @@ test.describe('day strip', () => {
     expect(inner.width).toBeCloseTo((60 / 1440) * 100, 3);
   });
 
-  test('the range being configured gets a row of its own', async ({ page }) => {
+  test('the range being configured takes the lane it would land in', async ({ page }) => {
     await open(page, 'pending');
 
-    const rows = page.locator('.t-daystrip__row');
-    await expect(rows).toHaveCount(2);
-    await expect(rows.nth(1)).toHaveClass(/t-daystrip__row--pending/);
+    // 12:00-13:00 does not overlap the 08:00-09:00 entry, so it shares lane 0:
+    // the strip keeps one row instead of claiming a second activity.
+    await expect(page.locator('.t-daystrip__row')).toHaveCount(1);
+    await expect(page.locator('.t-daystrip__seg')).toHaveCount(2);
 
-    // 12:00-13:00, in its own row rather than an activity colour.
     const [pending] = await segments(page, '.t-daystrip__seg--pending');
     expect(pending.left).toBeCloseTo(50, 3);
     expect(pending.width).toBeCloseTo((60 / 1440) * 100, 3);
   });
 
+  test('editing a parallel entry does not add a third lane', async ({ page }) => {
+    await open(page, 'edited');
+
+    // One partner stays on screen (09:00-10:00) and the edited range
+    // (08:00-11:00) is drawn over it: two lanes, as the day really has them.
+    await expect(page.locator('.t-daystrip__row')).toHaveCount(2);
+
+    const [pending] = await segments(page, '.t-daystrip__seg--pending');
+    expect(pending.left).toBeCloseTo((480 / 1440) * 100, 3);
+    expect(pending.width).toBeCloseTo((180 / 1440) * 100, 3);
+
+    const [partner] = await segments(page, '.t-daystrip__seg:not(.t-daystrip__seg--pending)');
+    expect(partner.left).toBeCloseTo((540 / 1440) * 100, 3);
+    expect(partner.width).toBeCloseTo((60 / 1440) * 100, 3);
+
+    // Lane 0 holds the edited range, lane 1 the partner.
+    const lane0 = await segments(page, '.t-daystrip__row:nth-child(1) .t-daystrip__seg');
+    const lane1 = await segments(page, '.t-daystrip__row:nth-child(2) .t-daystrip__seg');
+    expect(lane0).toHaveLength(1);
+    expect(lane1).toHaveLength(1);
+  });
+
   test('a range that runs past midnight stops at the day boundary', async ({ page }) => {
     await open(page, 'midnight');
 
+    await expect(page.locator('.t-daystrip__row')).toHaveCount(1);
     // 23:00 + 2h: the tail belongs to tomorrow's strip, as the timeline splits it.
     const [pending] = await segments(page, '.t-daystrip__seg--pending');
     expect(pending.left).toBeCloseTo((1380 / 1440) * 100, 3);
@@ -124,10 +147,10 @@ test.describe('day strip', () => {
     await expect(bar).toHaveCSS('background-color', 'rgb(17, 17, 17)');
   });
 
-  test('no pending range means no pending row', async ({ page }) => {
+  test('no pending range means no pending bar', async ({ page }) => {
     await open(page, 'single');
 
-    await expect(page.locator('.t-daystrip__row--pending')).toHaveCount(0);
+    await expect(page.locator('.t-daystrip__seg--pending')).toHaveCount(0);
     await expect(page.locator('.t-daystrip__row')).toHaveCount(1);
   });
 });

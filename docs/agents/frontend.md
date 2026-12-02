@@ -321,10 +321,10 @@
 - **What it answers.** On a phone the activity panel is a modal over the
   timeline, so while choosing times the participant cannot see the day they are
   placing into. `ui/dayStrip.js` draws it under the day select: light grey for
-  "nothing recorded", the study's own activity colour where something is, and a
-  row of its own for the range currently in the two time fields. It is a glance,
-  not a reading surface - the surroundings block above still says in words what
-  is around the range.
+  "nothing recorded", the study's own activity colour where something is, and the
+  range currently in the two time fields in the lane it would land in. It is a
+  glance, not a reading surface - the surroundings block above still says in words
+  what is around the range.
 - **Percentages, not cells.** Measured on the real surfaces: 288 px for a whole
   day on the narrowest phone (320 px viewport, full-screen dialog), 347 px in the
   desktop panel column, 361 px on a 393 px phone. The shortest entry (the
@@ -333,21 +333,24 @@
   exact at any width and the component costs one node per activity instead of 144
   cells. Never add a gap between slots: at 2 px a 1 px gutter would be half a
   slot.
-- **Rows follow the data.** `layoutDay()` already packs lanes exactly as the
-  timeline does, so a day with two overlapping entries grows a second row and the
-  two views cannot disagree about what overlaps. `maxRows` exists only for a
+- **Rows follow the data.** Lanes are packed with `assignLanes(segmentsForDay())`,
+  exactly as the timeline does, so a day with two overlapping entries grows a
+  second row and the two views cannot disagree about what overlaps. The range
+  being configured is packed *with* the stored activities, not appended as a row
+  of its own: editing one of two parallel entries would otherwise draw three
+  lanes and claim an activity that does not exist. `maxRows` exists only for a
   caller that cannot afford growth; the form passes nothing (dynamic).
-- **The pending range is a row, not an outline.** A minimum-length range is
+- **The pending range is a bar, not an outline.** A minimum-length range is
   2 px wide (and `min-width: 2px` keeps it visible at a 5-minute step), so a
-  1.5 px outline around it would be wider than the range. Its own 4 px row in
-  `--ink` is unambiguous at any length and cannot claim an activity colour. The bar
-  breathes between `--ink` and `--surface-300` (2 s, `ease-in-out`, alternate) so
-  "this one is yours" needs no reading. The range is the full grey ramp on
-  purpose: at 4 px tall - 2 px wide for a short entry - a one-step change is
-  invisible, and the light end still sits below the row's own `--surface-100`
-  track, so the bar dims instead of looking deleted. It is the app's only animation, and
-  `base.css` stops it for `prefers-reduced-motion`, where the static black bar in
-  its own row already carries the distinction.
+  1.5 px outline around it would be wider than the range itself. Its 4 px bar in
+  `--ink` is unambiguous at any length and cannot claim an activity colour. The
+  bar breathes between `--ink` and `--surface-300` (2 s, `ease-in-out`,
+  alternate) so "this one is yours" needs no reading. The range is the full grey
+  ramp on purpose: at 4 px tall - 2 px wide for a short entry - a one-step change
+  is invisible, and the light end still sits below the row's own `--surface-200`
+  track, so the bar dims instead of looking deleted. It is the app's only
+  animation, and `base.css` stops it for `prefers-reduced-motion`, where the
+  static black bar already carries the distinction.
 - **`aria-hidden`.** Everything the strip shows is stated elsewhere in text
   (surroundings, duration line), and colour alone may not be the only carrier of
   information (WCAG 1.4.1), so it stays out of the accessibility tree and the tab
@@ -357,8 +360,8 @@
   returns a node and has no lifecycle; a caller rebuilds it when its data changes
   (the form does it from `refreshDerived()`, which already runs after every
   committed time or day change). The entry being edited is filtered out of
-  `records` - the pending row shows where it is going, and drawing it twice would
-  make the day look busier than validation sees it. The rail uses the plain
+  `records` - the pending bar takes its lane, and drawing it twice would make the
+  day look busier than validation sees it. The rail uses the plain
   coverage picture from `ui/coverageStrip.js` (`appendCoverageRuns`), the review
   the coloured one; do not fork either drawing code.
 - Guarded by `tests/components/daystrip.spec.js` (arithmetic, lanes, clipping,
