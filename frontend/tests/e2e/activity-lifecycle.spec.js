@@ -104,12 +104,13 @@ test.describe('activity lifecycle', () => {
       await expect(page.locator('.t-activity').first()).toBeVisible();
       await expect(page.locator('#dialog-host')).toHaveAttribute('open', '');
     } else {
-      // Create mode on desktop has one action: the same markup as the phone
-      // (the panel is host-agnostic), hidden by panel.css. Delete only appears
-      // when editing.
+      // Create mode on desktop shows the save action and the "at the same
+      // time" control; the phone-only "add another" is hidden by panel.css,
+      // and delete only appears when editing.
       await expect(another).toHaveCount(1);
       await expect(another).toBeHidden();
-      await expect(actions.locator('button:visible')).toHaveCount(1);
+      await expect(actions.locator('[data-slot="add-parallel"]')).toBeVisible();
+      await expect(actions.locator('button:visible')).toHaveCount(2);
       await actions.locator('.t-btn--primary').click();
       await expect(page.locator('.t-activity').first()).toBeVisible();
     }
