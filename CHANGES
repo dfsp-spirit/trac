@@ -4,9 +4,11 @@ TRAC MPIAE Changes
 
 Current WIP
 ------------
+- NEW: allow re-visiting instructions text from help in menu, in modal. implements #179
+- NEW: allow adding external tasks at run-time in admin interface
 - NEW: `tud studies export-results-csv --out-dir <dir> [--study <name_short> ...] [--no-metadata] [--no-path]` writes `<name_short>_activities.csv` and `<name_short>_participants.csv` for one or several studies (default: all) without a running server. The row builders moved out of the two admin export endpoints into `build_study_activity_export_rows` / `build_study_participant_export_rows`, which the endpoints and the CLI both call, so the portal download and the command cannot drift apart. Columns are sorted and the files carry a UTF-8 BOM, like the admin downloads. Studies without participants or activities are reported and skipped.
 - NEW: when a study's stored activities configuration cannot be read (for example a payload written before the schema-3 change that still carries the removed activity `label`), the admin study page now explains what is wrong and how to fix it (re-import the study, or refresh its activities file) and alternatively offers deletion.
-- NEW: allow re-visiting instructions text from help in menu, in modal. implements #179
+
 
 
 v0.32.0 -- Make option to add parallel activities more obvious, other fixes
