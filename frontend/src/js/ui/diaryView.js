@@ -84,14 +84,17 @@ export function createDiaryView({
     /** @type {Set<string>} */
     const parallelIds = locked ? new Set() : parallelAllowedIds(diary);
     const parallelUsed = hasParallelEntries(diary);
-    const parallelCandidates = diary.activities.filter((activity) =>
-      parallelIds.has(activity.client_uuid)
-    );
-    const parallelActivity = locked || parallelUsed
-      ? null
-      : parallelCandidates.find((activity) => activity.day_label_index === currentDay) ??
-        parallelCandidates[0] ??
-        null;
+    // The inline hint waits for a second entry: after the first one it is often
+    // sleep, where "did you do something at the same time?" has an obvious no.
+    const parallelCandidates =
+      diary.activities.length >= 2
+        ? diary.activities
+            .filter((activity) => parallelIds.has(activity.client_uuid))
+            .sort((a, b) =>
+              String(b.created_at || '').localeCompare(String(a.created_at || ''))
+            )
+        : [];
+    const parallelActivity = locked || parallelUsed ? null : parallelCandidates[0] ?? null;
     const upToDate =
       timelineHost.childElementCount > 0 &&
       timelineHost.dataset.language === language &&

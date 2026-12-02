@@ -55,21 +55,30 @@ test.describe('parallel chip', () => {
     await expect(page.locator('[data-slot="title"]')).toHaveText('Aktivität bearbeiten');
   });
 
-  test('offers the parallel hint after the first entry on a phone', async ({ page }, testInfo) => {
+  test('offers the general parallel hint after the second entry on a phone', async ({ page }, testInfo) => {
     test.skip(!isPhone(testInfo), 'the inline hint is a phone affordance');
 
     await openDiary(page, PID);
     await addSchlafen(page, { start: 480, end: 540 });
 
+    // One entry is often sleep, where the prompt would have an obvious "no".
+    await expect(page.locator('.t-notice--parallel-hint')).toHaveCount(0);
+
+    await addSchlafen(page, { start: 600, end: 660 });
+
     const hint = page.locator('.t-notice--parallel-hint');
     await expect(hint).toBeVisible();
-    await expect(hint).toContainText('Hast du zwei Dinge gleichzeitig gemacht?');
+    await expect(hint).toContainText('Manche Dinge passieren gleichzeitig');
+    await expect(hint).toContainText('Gleichzeitig hinzufügen…');
 
     await hint.locator('[data-slot="parallel-hint-action"]').click();
     await expect(page.locator('[data-slot="title"]')).toHaveText(
       'Was haben Sie gleichzeitig gemacht?'
     );
-    await expect(page.locator('[data-slot="context"]')).toContainText('Gleichzeitig mit Schlafen');
+    // The second (most recent) entry is the source, not the first one.
+    await expect(page.locator('[data-slot="context"]')).toContainText(
+      'Gleichzeitig mit Schlafen · 10:00 – 11:00'
+    );
   });
 
   test('lets a phone dismiss the parallel hint', async ({ page }, testInfo) => {
@@ -77,6 +86,7 @@ test.describe('parallel chip', () => {
 
     await openDiary(page, PID);
     await addSchlafen(page, { start: 480, end: 540 });
+    await addSchlafen(page, { start: 600, end: 660 });
 
     const hint = page.locator('.t-notice--parallel-hint');
     await expect(hint).toBeVisible();
