@@ -7,9 +7,9 @@
  */
 import { test, expect } from '@playwright/test';
 
-/** @param {import('@playwright/test').Page} page @param {number} [max] */
-async function open(page, max = 2) {
-  await page.goto(`parallelpanel.html?max=${max}`);
+/** @param {import('@playwright/test').Page} page @param {number} [max] @param {string} [mode] */
+async function open(page, max = 2, mode = 'edit') {
+  await page.goto(`parallelpanel.html?max=${max}&mode=${mode}`);
   await page.waitForFunction(() => window.__done === true);
 }
 
@@ -92,4 +92,52 @@ test('does not offer the action when the study allows no overlap', async ({ page
 
   await expect(title(page)).toHaveText('Aktivität bearbeiten');
   await expect(page.locator('[data-slot="add-parallel"]')).toHaveCount(0);
+});
+
+test('a new entry saves first, then offers the same time to the next one', async ({ page }) => {
+  await open(page, 2, 'create');
+
+  await expect(title(page)).toHaveText('Aktivität hinzufügen');
+  const action = page.locator('[data-slot="add-parallel"]');
+  await expect(action).toBeVisible();
+  await expect(action).toHaveText('Speichern und gleichzeitig…');
+
+  await action.click();
+
+  // The entry was written, and the panel continues in the parallel catalogue
+  // with its times - no trip back to the timeline.
+  const created = await page.evaluate(() => window.__panel.created());
+  expect(created).toHaveLength(1);
+  await expect(title(page)).toHaveText('Was haben Sie gleichzeitig gemacht?');
+  await expect(page.locator('[data-slot="context"]')).toContainText(
+    'Gleichzeitig mit Schlafen · 10:00 – 11:00'
+  );
+
+  await page.locator('.t-activity[data-activity-code="1102"]').click();
+  await expect(page.locator('#form-start')).toHaveValue('10:00');
+  await expect(page.locator('#form-end')).toHaveValue('11:00');
+});
+
+test('a new entry that already overlaps offers no sibling', async ({ page }) => {
+  await open(page, 2, 'overlap');
+
+  await expect(title(page)).toHaveText('Aktivität hinzufügen');
+  await expect(page.locator('#form-start')).toHaveValue('08:20');
+  // Both lanes are taken by the stored entry and the one being placed.
+  await expect(page.locator('[data-slot="add-parallel"]')).toHaveCount(0);
+});
+
+test('the create-mode action appears and disappears with the chosen time', async ({ page }) => {
+  await open(page, 2, 'create');
+  await expect(page.locator('[data-slot="add-parallel"]')).toHaveCount(1);
+
+  // The stored entry is 08:00-09:00. Placing the new one there leaves one lane
+  // for both and none for a sibling, so the action goes away.
+  await page.locator('#form-start').fill('08:00');
+  await page.locator('#form-end').fill('09:00');
+  await expect(page.locator('[data-slot="add-parallel"]')).toHaveCount(0);
+
+  await page.locator('#form-start').fill('10:00');
+  await page.locator('#form-end').fill('11:00');
+  await expect(page.locator('[data-slot="add-parallel"]')).toHaveCount(1);
 });

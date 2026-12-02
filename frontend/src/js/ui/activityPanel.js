@@ -12,7 +12,7 @@ import { createFormController } from './activityPanelForm.js';
 import { createCatalogueStep } from './activityCatalogue.js';
 import { createFormVisit } from './formVisit.js';
 import { must } from './dom.js';
-import { panelContextText } from './panelContext.js';
+import { renderPanelContext } from './panelContext.js';
 
 /** @typedef {(key: string, params?: Record<string, string | number>) => string} Translator */
 
@@ -66,13 +66,8 @@ export function createActivityPanel(deps) {
   const backButton = must(host, '[data-slot="back"]', 'button');
   const content = must(host, '[data-slot="content"]', 'div');
   const foot = must(host, '[data-slot="actions"]', 'div');
-  /** @type {'catalogue' | 'form'} */
-  let mode = 'catalogue';
-  /**
-   * The source activity and the catalogue entry that returns to its edit form.
-   * @type {{ entry: import('./activitySearch.js').CatalogueEntry,
-   *   activity: import('../domain/diary.js').ApiActivity } | null}
-   */
+  /** @type {'catalogue' | 'form'} */ let mode = 'catalogue';
+  /** The source activity and the entry that returns to its edit form. @type {{ entry: import('./activitySearch.js').CatalogueEntry, activity: import('../domain/diary.js').ApiActivity } | null} */
   let parallel = null;
   const visit = createFormVisit({ track: (name, props) => signals?.track(name, props) });
   const catalogue = createCatalogueStep({
@@ -91,7 +86,7 @@ export function createActivityPanel(deps) {
   function updateContext() {
     const diary = getDiary();
     if (!diary) return;
-    const text = panelContextText({
+    renderPanelContext(contextLine, {
       diary,
       mode,
       parallel,
@@ -99,9 +94,6 @@ export function createActivityPanel(deps) {
       language,
       t,
     });
-    if (!text) return;
-    contextLine.textContent = text;
-    contextLine.hidden = false;
   }
 
   function showCatalogue({ preserveScroll = false } = {}) {
@@ -206,13 +198,21 @@ export function createActivityPanel(deps) {
     toast,
     onRefused: (refusal) => signals?.track('diary.blocked', refusal),
     onAddParallel: enterParallel,
-    onDone: (intent) => {
+    onDone: (intent, detail) => {
       visit.end(intent === 'deleted' ? 'deleted' : 'saved');
       // The sibling was saved; the next entry is an ordinary one unless the
       // participant explicitly asked for another.
       parallel = null;
+      // "Save and add at the same time" continues in this panel: the stored
+      // entry is the source, so no round trip through the timeline is needed.
+      if (intent === 'parallel' && detail?.activity) {
+        enterParallel(detail.activity);
+        return;
+      }
       showCatalogue();
-      onFinished?.(intent === 'deleted' ? 'close' : intent);
+      onFinished?.(
+        intent === 'deleted' || intent === 'parallel' ? 'close' : intent
+      );
     },
     getCurrentDay,
     getAnchorMinutes,

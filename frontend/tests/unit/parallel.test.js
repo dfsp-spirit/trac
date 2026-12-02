@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkParallelSibling } from '../../src/js/domain/parallel.js';
+import { checkParallelForPending, checkParallelSibling } from '../../src/js/domain/parallel.js';
 
 /** @param {Record<string, any>} [overrides] */
 function activity(overrides = {}) {
@@ -86,4 +86,47 @@ test('a cross-midnight tail counts on the next day', () => {
   if (result.allowed) return;
   assert.equal(result.meta.dayIndex, 1);
   assert.equal(result.meta.minutesSinceDayStart, 0);
+});
+
+// ---------------------------------------------------------------------------
+// A range that has not been saved yet (the create-mode action)
+// ---------------------------------------------------------------------------
+
+test('an unsaved range that fits alone can take a sibling', () => {
+  const range = { dayIndex: 0, startMinutes: 600, endMinutes: 660 };
+  assert.deepEqual(checkParallelForPending(range, diary([])), { allowed: true });
+});
+
+test('a neighbour that only touches the unsaved range does not take its lane', () => {
+  const touching = activity({
+    client_uuid: 'b',
+    activity_code: 1102,
+    start_minutes: 540,
+    end_minutes: 600,
+  });
+  const range = { dayIndex: 0, startMinutes: 480, endMinutes: 540 };
+  assert.deepEqual(checkParallelForPending(range, diary([touching])), { allowed: true });
+});
+
+test('an unsaved range that overlaps an entry leaves no second lane', () => {
+  const existing = activity({ client_uuid: 'b', activity_code: 1102, start_minutes: 480, end_minutes: 540 });
+  const range = { dayIndex: 0, startMinutes: 500, endMinutes: 560 };
+  const result = checkParallelForPending(range, diary([existing]));
+  assert.equal(result.allowed, false);
+  if (result.allowed) return;
+  assert.equal(result.meta.count, 3);
+});
+
+test('an unsaved range on a day with no entries never nudges the neighbour day', () => {
+  const elsewhere = activity({ day_label_index: 1, start_minutes: 600, end_minutes: 660 });
+  const range = { dayIndex: 0, startMinutes: 600, endMinutes: 660 };
+  assert.deepEqual(checkParallelForPending(range, diary([elsewhere])), { allowed: true });
+});
+
+test('a study that allows no overlap never offers an unsaved sibling', () => {
+  const range = { dayIndex: 0, startMinutes: 600, endMinutes: 660 };
+  assert.deepEqual(checkParallelForPending(range, diary([], 1)), {
+    allowed: false,
+    reason: 'not_allowed',
+  });
 });

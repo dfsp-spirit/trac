@@ -4,6 +4,10 @@ TRAC MPIAE Changes
 Current WIP
 -----------
 - NEW: an activity's edit form now offers **At the same time…**, which opens the ordinary activity catalogue with the source activity's day and time range carried into the chosen form. The catalogue title and context line say what is being added to, back/Escape return to the source edit before leaving the panel, and the action is absent when the study's `max_overlap` is 1 and disabled with the conflicting time named when the source range already has no free lane. The new visit path is reported as `source: parallel` in the usability signals.
+- NEW: the same flow is offered **while the entry is being created** (`Speichern und gleichzeitig…`): it saves the entry and continues in the catalogue with the range just saved, so on a phone the participant does not have to reopen the timeline block. The action appears only while a second activity would actually fit beside the chosen time (it disappears as soon as the range leaves no free lane), and the write path stays in one place.
+- NEW: the review states the study's requirement once above the days - "Each day needs at least 8 h of activities", or that a day only needs one entry when `min_coverage` is 0 - and mentions that two activities at once may be recorded when the study allows an overlap. Nothing else in the diary names the requirement; the rail and the progress line only say how far from it a day is.
+- FIX: the close button of the review and keyboard-shortcut dialogs sat in the middle of the head, right after the title, instead of in its corner. The title column (title plus the review's step note) did not take the head's free space; `.t-modal__titles` now does, and a component test pins the corner position at phone width.
+- FIX: `activity.form.closed` and `activity.form.opened` accept the parallel visit (`parallel`) as a source/outcome on both sides, so the new flow is not dropped from the usability signals.
 
 
 v0.31.0 -- Search keywords, PID aliases, and many improvements

@@ -1,34 +1,67 @@
 // @ts-check
 /**
- * The "At the same time…" control on an activity's edit form.
+ * The "at the same time" control in an activity form's footer.
  *
- * It is only rendered when the study allows an overlap. When the source range
- * already has no free lane (it is itself part of an overlap), the control stays
- * visible but disabled with the conflicting time named, so the participant
- * learns the rule instead of discovering it after filling in a form.
+ * Two modes, because the same idea is offered at two moments:
+ *
+ *  - `edit`   - the ranges are already stored; the control is always shown when
+ *    the study allows an overlap, and says which time is full otherwise.
+ *  - `create` - nothing is stored yet; the control saves the entry first, so it
+ *    is only offered when a sibling would actually fit beside it.
+ *
+ * A control that cannot do what it says is worse than none: the create mode
+ * therefore hides itself instead of being disabled, while the edit mode can be
+ * honest about the exact minute that is full.
  */
-import { checkParallelSibling } from '../domain/parallel.js';
+import { checkParallelForPending, checkParallelSibling } from '../domain/parallel.js';
 import { button, el } from './dom.js';
 import { parallelBlockedText } from './parallelText.js';
 
 /**
  * @param {{
- *   activity: import('../domain/diary.js').ApiActivity | null,
+ *   mode?: 'edit' | 'create',
+ *   activity?: import('../domain/diary.js').ApiActivity | null,
+ *   range?: { dayIndex: number, startMinutes: number, endMinutes: number } | null,
  *   diary: import('../domain/diary.js').ApiDiary | null,
  *   t: (key: string, params?: Record<string, string | number>) => string,
  *   language: string,
- *   onAdd: (activity: import('../domain/diary.js').ApiActivity) => void,
+ *   onAdd: () => void,
  * }} input
- * @returns {HTMLElement[]} Empty when the study records no overlap.
+ * @returns {HTMLElement[]} Empty when the study records no overlap, or when a
+ *   not-yet-saved range leaves no free lane.
  */
-export function createParallelNodes({ activity, diary, t, language, onAdd }) {
-  if (!activity || !diary) return [];
-  const availability = checkParallelSibling(activity, diary);
-  if (!availability.allowed && availability.reason === 'not_allowed') return [];
+export function createParallelNodes({
+  mode = 'edit',
+  activity = null,
+  range = null,
+  diary,
+  t,
+  language,
+  onAdd,
+}) {
+  if (!diary) return [];
+  if (mode === 'edit' && !activity) return [];
+  if (mode === 'create' && !range) return [];
 
-  const control = button('secondary', t('diary.panel.sameTime'), () => {
-    if (availability.allowed) onAdd(activity);
-  });
+  const availability = mode === 'edit'
+    ? checkParallelSibling(/** @type {import('../domain/diary.js').ApiActivity} */ (activity), diary)
+    : checkParallelForPending(/** @type {{ dayIndex: number, startMinutes: number, endMinutes: number }} */ (range), diary);
+
+  if (!availability.allowed) {
+    // No overlap in this study at all: the concept does not apply.
+    if (availability.reason === 'not_allowed') return [];
+    // Not saved yet, so there is nothing to explain: the action simply does not
+    // exist for this range.
+    if (mode === 'create') return [];
+  }
+
+  const control = button(
+    'secondary',
+    t(mode === 'create' ? 'diary.panel.sameTimeSave' : 'diary.panel.sameTime'),
+    () => {
+      if (availability.allowed) onAdd();
+    }
+  );
   control.dataset.slot = 'add-parallel';
   /** @type {HTMLElement[]} */
   const nodes = [control];
@@ -42,7 +75,7 @@ export function createParallelNodes({ activity, diary, t, language, onAdd }) {
       't-hint',
       parallelBlockedText({
         diary,
-        activity,
+        activity: /** @type {import('../domain/diary.js').ApiActivity} */ (activity),
         meta: availability.meta,
         language,
         t,

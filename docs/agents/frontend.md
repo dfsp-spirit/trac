@@ -291,6 +291,15 @@
   named when the source range is already full. The catalogue keeps its own step
   (title and context change, back/Escape return to the source edit), and the
   visit is reported as `source: parallel`.
+- **The same flow is offered while the entry is being created.** On a phone the
+  edit panel is one tap further away than the save button, so the create footer
+  carries "Save and add at the same time…" (`ui/activityFooter.js`): it stores the
+  entry and continues in the catalogue with the range just saved. Because nothing
+  is stored yet, the availability comes from `checkParallelForPending()`, which
+  counts the pending range as one of the activities; the control is re-rendered on
+  every committed time change and simply disappears while no sibling would fit.
+  The write path stays in `ui/activityPanelForm.js` - the footer only reports the
+  intent (`submit('parallel')`).
 - An "An Schlafen anschließen (06:00)" chip sits under the rows when the start is
   within `SNAP_MAX_MINUTES` of the previous edge. The chip keeps the chosen
   length and only moves the start.
@@ -391,6 +400,15 @@
   That list repeated the timeline row by row and made the review a long copy of
   the page behind it (several screens on a phone); the timeline is already the
   detail view and *Ändern* opens it on that day.
+- **The requirement is stated once, above the days** (`ui/reviewModal.js`,
+  `renderLead`). Nothing else in the app names it: the rail and the progress line
+  only say how far from it a day is. A study with `min_coverage` 0 still requires
+  something on every day (`meetsRequirement` refuses a day without entries), so
+  that case says "each day needs at least one entry" instead of implying that
+  nothing is needed. The same paragraph mentions that two activities at once may
+  be recorded, but only when `max_overlap >= 2` - it is the one place a
+  participant learns the parallel option exists on the review screen. The lead
+  belongs to the week and is hidden on the confirmation step.
 - Each day's picture is the **coloured, one-row-per-lane strip**
   (`ui/dayStrip.js`, `aria-hidden`), the same component the add-activity form
   uses - not the single-line coverage bar. At review size both scan equally

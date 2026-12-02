@@ -41,3 +41,23 @@ export function panelContextText({ diary, mode, parallel, dayIndex, language, t 
       : t('diary.panel.emptyDay');
   return `${dayLabel(summary, language)}: ${state}`;
 }
+
+/**
+ * Write the context line, or leave it as it is when there is nothing to say.
+ *
+ * @param {HTMLElement} node
+ * @param {{
+ *   diary: import('../domain/diary.js').ApiDiary,
+ *   mode: 'catalogue' | 'form',
+ *   parallel: { activity: import('../domain/diary.js').ApiActivity } | null,
+ *   dayIndex: number,
+ *   language: string,
+ *   t: (key: string, params?: Record<string, string | number>) => string,
+ * }} input
+ */
+export function renderPanelContext(node, input) {
+  const text = panelContextText(input);
+  if (!text) return;
+  node.textContent = text;
+  node.hidden = false;
+}

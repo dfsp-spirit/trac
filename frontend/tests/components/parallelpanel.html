@@ -45,6 +45,7 @@
     <!--
       Query parameters:
         max   the study's max_overlap (default 2)
+        mode  edit (default) | create | overlap
     -->
     <script type="module">
       import { context, param } from './fixture.js';
@@ -52,6 +53,7 @@
 
       const { t } = await context('de');
       const maxOverlap = Number(param('max', '2'));
+      const scenario = param('mode', 'edit');
 
       const day = (index) => ({
         index,
@@ -128,7 +130,11 @@
         getTimelineKeys: () => ['primary'],
         onCreate: async (body) => {
           created.push(body);
-          return { results: [{ status: 'added' }], activities: [] };
+          const item = body.items[0];
+          return {
+            results: [{ status: 'added' }],
+            activities: [{ ...source, ...item, client_uuid: 'saved-source' }],
+          };
         },
         onUpdate: async () => ({}),
         onDelete: async () => {},
@@ -138,7 +144,24 @@
         getAnchorMinutes: () => 480,
         signals: { track: () => {}, trackSearch: () => {} },
       });
-      panel.openEdit(source);
+      /** @param {number} code */
+      const choose = (code) => {
+        document
+          .querySelector(`.t-activity[data-activity-code="${code}"]`)
+          ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      };
+
+      if (scenario === 'create') {
+        // A minute of a free evening: the entry is about to be placed there.
+        panel.openHere({ dayIndex: 0, anchorMinutes: 600 });
+        choose(1101);
+      } else if (scenario === 'overlap') {
+        // A range that already touches the stored entry, so no sibling fits.
+        panel.open({ dayIndex: 0, startMinutes: 500, endMinutes: 560 });
+        choose(1101);
+      } else {
+        panel.openEdit(source);
+      }
 
       window.__panel = { panel, created: () => created };
       window.__done = true;
