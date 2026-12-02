@@ -1,8 +1,9 @@
 /* The compact day strip (ui/dayStrip.js): one 4px row per lane of a day, light
-   grey where nothing is recorded, the study's activity colour otherwise, plus
-   one row for the range being configured. A glance, not a reading surface - it
-   is aria-hidden and carries no labels, because the panel already names what is
-   around the selected time.
+   grey where nothing is recorded, the study's activity colour otherwise, and the
+   range being configured drawn in the lane it would land in - so an edited entry
+   appears where the day already has it, not one row further down. A glance, not
+   a reading surface - it is aria-hidden and carries no labels, because the panel
+   already names what is around the selected time.
 
    Tokens only, no ids, no colour literals. Height is deliberately tiny: the
    whole strip is 9px for a day without overlaps, 14px with two lanes. */
@@ -22,12 +23,6 @@
   overflow: hidden;
 }
 
-/* The pending range gets its own row on a slightly lighter track, so "where it
-   would land" never reads as one more activity. */
-.t-daystrip__row--pending {
-  background: var(--surface-100);
-}
-
 .t-daystrip__seg {
   position: absolute;
   inset-block: 0;
@@ -35,7 +30,7 @@
 }
 
 .t-daystrip__seg--pending {
-  /* A minimum-length row must stay visible even at a 5-minute step (1 px on a
+  /* A minimum-length bar must stay visible even at a 5-minute step (1 px on a
      320 px phone); the bar is the form's "where this goes" cue. */
   min-width: 2px;
   background-color: var(--ink);

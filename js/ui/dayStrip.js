@@ -14,13 +14,21 @@
  * at any width and costs one node per activity instead of 144.
  *
  * Row count is dynamic: a day with two activities running in parallel gets two
- * rows, a day without gets one. `layoutDay` already packs the lanes the same way
- * the timeline does, so the strip and the diary never disagree about overlaps.
+ * rows, a day without gets one. The lanes are packed by the same rule the
+ * timeline uses, so the strip and the diary never disagree about overlaps.
+ *
+ * The range being configured is packed with the stored activities, not drawn in
+ * a row of its own: an edited entry whose partner stays on screen must appear in
+ * the lane it occupies in the day, or the picture claims a third parallel
+ * activity that does not exist.
  */
 import { isColour } from '../domain/color.js';
-import { layoutDay } from '../domain/geometry.js';
+import { assignLanes, segmentsForDay } from '../domain/geometry.js';
 import { MINUTES_PER_DAY } from '../domain/time.js';
 import { el } from './dom.js';
+
+/** The synthetic record that carries the pending range into the lane packing. */
+const PENDING_ID = '__pending-range__';
 
 /**
  * @typedef {import('../domain/geometry.js').TimedRecord & { color?: string | null }} StripRecord
@@ -33,13 +41,23 @@ import { el } from './dom.js';
  *   pending?: { start: number, end: number } | null,
  *   maxRows?: number,
  * }} input `pending` is the range the participant is configuring right now. It
- *   gets a row of its own: at 2 px per 10 minutes an outline around the range
- *   would be wider than the range itself, and reusing an activity colour for it
- *   would claim a colour the study never defined.
+ *   takes the lane where it would land, so an edit shows the entry where the day
+ *   actually has it. It keeps its own look - the breathing black bar - rather
+ *   than an activity colour, which would claim a colour the study never defined.
  * @returns {HTMLElement}
  */
 export function buildDayStrip({ records, dayIndex, pending = null, maxRows = Infinity }) {
-  const { segments } = layoutDay(records || [], dayIndex);
+  const pendingRange = clampToDayRange(pending);
+  const all = [...(records || [])];
+  if (pendingRange) {
+    all.push({
+      id: PENDING_ID,
+      dayIndex,
+      startMinutes: pendingRange.start,
+      endMinutes: pendingRange.end,
+    });
+  }
+  const segments = assignLanes(segmentsForDay(all, dayIndex));
   const lanes = segments.reduce((most, segment) => Math.max(most, segment.laneCount), 1);
   const rowCount = Math.max(1, Math.min(lanes, maxRows));
 
@@ -60,30 +78,39 @@ export function buildDayStrip({ records, dayIndex, pending = null, maxRows = Inf
 
   for (const segment of segments) {
     const row = rows[Math.min(segment.lane, rowCount - 1)];
+    if (segment.record.id === PENDING_ID) {
+      row.append(segmentNode(segment.start, segment.end, null, 't-daystrip__seg--pending'));
+      continue;
+    }
     // Geometry carries the record through untouched; only the colour is ours.
     const record = /** @type {StripRecord} */ (segment.record);
     row.append(segmentNode(segment.start, segment.end, record.color));
-  }
-
-  const pendingStart = clampToDay(pending?.start);
-  const pendingEnd = clampToDay(pending?.end);
-  if (pendingStart !== null && pendingEnd !== null && pendingEnd > pendingStart) {
-    const row = el('div', 't-daystrip__row t-daystrip__row--pending');
-    row.append(segmentNode(pendingStart, pendingEnd, null, 't-daystrip__seg--pending'));
-    root.append(row);
   }
 
   return root;
 }
 
 /**
- * Minutes clipped to the day. An entry that runs past midnight belongs to the
- * next day's strip, exactly as the timeline splits it.
+ * The pending range clipped to this day. An entry that runs past midnight
+ * belongs to the next day's strip, exactly as the timeline splits it.
  *
+ * @param {{ start: number, end: number } | null | undefined} pending
+ * @returns {{ start: number, end: number } | null} null when nothing of the
+ *   range is visible on this day
+ */
+function clampToDayRange(pending) {
+  if (!pending) return null;
+  const start = clampMinute(pending.start);
+  const end = clampMinute(pending.end);
+  if (start === null || end === null || end <= start) return null;
+  return { start, end };
+}
+
+/**
  * @param {number | undefined} minutes
  * @returns {number | null} null when the value is not a usable minute
  */
-function clampToDay(minutes) {
+function clampMinute(minutes) {
   if (typeof minutes !== 'number' || !Number.isFinite(minutes)) return null;
   return Math.max(0, Math.min(MINUTES_PER_DAY, minutes));
 }
