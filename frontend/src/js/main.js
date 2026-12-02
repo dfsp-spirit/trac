@@ -162,6 +162,7 @@ export function mount({ root, params }) {
     // Everything that only makes sense inside the diary.
     diaryChrome: [dayNav, progressNote, submitBtn, fab, shell],
     t,
+    tCount,
     api,
     getLanguage: () => store.get().language,
     onEnterDiary: ({ reset } = { reset: false }) => void actions?.load({ resetDay: reset }),
@@ -201,6 +202,7 @@ export function mount({ root, params }) {
       if (index !== store.get().currentDay) store.set({ currentDay: index });
     },
     onTimelineRendered: () => panels.refresh(),
+    onAddParallel: (activity) => panels.openParallel(activity),
   });
   viewRef = view;
 

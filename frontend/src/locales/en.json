@@ -258,7 +258,10 @@
     "timeline": {
       "continuesNextDay": "continues after midnight",
       "gap": "Nothing added · {{start}} – {{end}}",
-      "dayActivities": "Activities on {{day}}"
+      "dayActivities": "Activities on {{day}}",
+      "parallelChip": "+ Parallel",
+      "parallelChipLabel": "Parallel: add an activity at the same time as {{name}}",
+      "parallelChipHint": "Add something you did at the same time as this."
     },
     "rail": {
       "complete": "complete",
@@ -292,7 +295,10 @@
       "confirmYes": "Yes, submit",
       "confirmNo": "Not yet, keep checking",
       "sending": "Sending…",
-      "largestGap": "Largest gap:"
+      "largestGap": "Largest gap:",
+      "requirement": "Each day needs at least {{duration}} of activities.",
+      "noRequirement": "This study has no daily minimum — each day needs at least one entry.",
+      "parallelAllowed": "If you did two things at once, you can record both (e.g. listening to music while riding the tram)."
     },
     "shortcuts": {
       "title": "Keyboard shortcuts",
@@ -349,7 +355,8 @@
     "entry": {
       "title": "Available studies",
       "lead": "Choose a study to take part in.",
-      "listLabel": "Studies"
+      "listLabel": "Studies",
+      "requestedStudyNotFound": "No active, public study with the requested name was found."
     },
     "progress": {
       "summary": "{{done}} of {{total}} days complete"
@@ -359,7 +366,11 @@
       "readyText": "You can send your diary now.",
       "submittedTitle": "Your diary is submitted",
       "submittedText": "The research team has it. You can still read it, but not change it.",
-      "locked": "Submitted. The diary can be read, not changed."
+      "locked": "Submitted. The diary can be read, not changed.",
+      "parallelHintTitle": "Some things happen at the same time",
+      "parallelHintText": "You can record both. Tap an entry and choose “At the same time…”, or add one here.",
+      "parallelHintAction": "Add at the same time…",
+      "parallelHintDismiss": "Dismiss hint"
     },
     "copy": {
       "title": "Copy a day",
@@ -388,6 +399,10 @@
     },
     "panel": {
       "chooseActivity": "Choose an activity",
+      "chooseParallel": "What else were you doing?",
+      "parallelContext": "At the same time as {{name}} · {{range}}",
+      "sameTime": "At the same time…",
+      "parallelBlocked": "This time already has {{max}} activities ({{when}}).",
       "recent": "Used recently",
       "addActivity": "Add activity",
       "editActivity": "Edit activity",
@@ -399,7 +414,8 @@
       "matchedTerm": "Matched “{{term}}”",
       "met": "requirement met",
       "toGo": "{{minutes}} min to go",
-      "emptyDay": "nothing added yet"
+      "emptyDay": "nothing added yet",
+      "sameTimeSave": "Save and add at the same time…"
     },
     "form": {
       "option": "Which one?",

@@ -32,9 +32,11 @@
   `POST /session/touch`. There is deliberately **no countdown, progress bar or
   seconds display**; a ticking clock pressures participants and costs timeline
   space.
-- The only visible hint is the static privacy note in the drawer
-  (`#session-note`), rendered from `diary.session.idleNote_one/_other`. It names
-  the duration but does not update.
+- Visible hints are static and never tick. The consent and instructions pages
+  carry an app-owned note above their actions (`ui/inactivityNote.js`, rendered
+  from `diary.session.idleNote_one/_other`), framed so it reads as the app's
+  voice and not as part of the study's Markdown. The drawer keeps `#session-note`
+  for the timed stages. They name the duration but do not update.
 - On expiry the app calls `DELETE /session` best-effort and uses
   `location.replace` to `timeout.html?lang=…` (plus the study's optional
   `inactivity_page_custom_text` as `text`). The page is a separate entry point
@@ -283,6 +285,47 @@
   boundaries beside it are not hidden. `max_overlap` is *not* a form validation:
   it only decides in `ui/nudgeController.js` whether an auto-suggested multi-day
   fill is worth proposing.
+- **An overlap can be started from the activity it overlaps.** `ui/parallelAction.js`
+  puts "At the same time…" on the edit footer when `max_overlap >= 2`; it opens
+  the ordinary catalogue with the source's day and range carried into the form.
+  `domain/parallel.js` decides whether a lane is free: the action is absent when
+  the study records no overlap, and stays visible with the conflicting time
+  named when the source range is already full. The catalogue keeps its own step
+  (title and context change, back/Escape return to the source edit), and the
+  visit is reported as `source: parallel`.
+- **The same flow is offered while the entry is being created.** On a phone the
+  edit panel is one tap further away than the save button, so the create footer
+  carries "Save and add at the same time…" (`ui/activityFooter.js`): it stores the
+  entry and continues in the catalogue with the range just saved. Because nothing
+  is stored yet, the availability comes from `checkParallelForPending()`, which
+  counts the pending range as one of the activities; the control is re-rendered on
+  every committed time change and simply disappears while no sibling would fit.
+  The write path stays in `ui/activityPanelForm.js` - the footer only reports the
+  intent (`submit('parallel')`).
+- **Desktop gets the same action on the block itself.** `ui/timelineItems.js`
+  renders a small "Gleichzeitig" chip in the corner of a block when
+  `domain/parallel.js#parallelAllowedIds()` says a sibling fits; it appears on
+  hover and on `:focus-within`, so the keyboard reaches it right after the entry,
+  and it is `display: none` below 1200px - on a phone it would sit on the tap that
+  opens the entry, and the form footer already carries the action there. The chip
+  is only rendered on two-line blocks: a one-line row (45 minutes or less) puts its
+  time where the chip would sit, so hovering would hide the time behind it. Until
+  the diary contains a parallel entry, hovering the block also reveals the
+  explanation `diary.timeline.parallelChipHint`; once the timeline itself shows
+  the result, the explanation is not rendered. It is
+  a sibling of `.t-event__btn`, never a child (nested buttons), and the click is
+  routed by `ui/panelController.js#openFromEvent` through `openParallel()`, which
+  is the same flow and the same back stack as the footer action.
+- **Every width gets an inline second-entry hint.** `ui/diaryNotice.js` uses the
+  space above the timeline after the second entry, while the study allows an
+  overlap and no parallel entry exists yet: "Some things happen at the same time"
+  names the edit-footer action and offers a direct "Add at the same time…"
+  button. Waiting for the second entry avoids the common first entry (sleep)
+  where the prompt has an obvious "no", and the button uses the most recently
+  added entry with a free lane as its source. On desktop it complements the
+  hover chip; both disappear once a parallel entry exists. The hint can be
+  dismissed for the page, and `domain/parallel.js#hasParallelEntries()` is the
+  shared "used once" test.
 - An "An Schlafen anschließen (06:00)" chip sits under the rows when the start is
   within `SNAP_MAX_MINUTES` of the previous edge. The chip keeps the chosen
   length and only moves the start.
@@ -304,10 +347,10 @@
 - **What it answers.** On a phone the activity panel is a modal over the
   timeline, so while choosing times the participant cannot see the day they are
   placing into. `ui/dayStrip.js` draws it under the day select: light grey for
-  "nothing recorded", the study's own activity colour where something is, and a
-  row of its own for the range currently in the two time fields. It is a glance,
-  not a reading surface - the surroundings block above still says in words what
-  is around the range.
+  "nothing recorded", the study's own activity colour where something is, and the
+  range currently in the two time fields in the lane it would land in. It is a
+  glance, not a reading surface - the surroundings block above still says in words
+  what is around the range.
 - **Percentages, not cells.** Measured on the real surfaces: 288 px for a whole
   day on the narrowest phone (320 px viewport, full-screen dialog), 347 px in the
   desktop panel column, 361 px on a 393 px phone. The shortest entry (the
@@ -316,21 +359,24 @@
   exact at any width and the component costs one node per activity instead of 144
   cells. Never add a gap between slots: at 2 px a 1 px gutter would be half a
   slot.
-- **Rows follow the data.** `layoutDay()` already packs lanes exactly as the
-  timeline does, so a day with two overlapping entries grows a second row and the
-  two views cannot disagree about what overlaps. `maxRows` exists only for a
+- **Rows follow the data.** Lanes are packed with `assignLanes(segmentsForDay())`,
+  exactly as the timeline does, so a day with two overlapping entries grows a
+  second row and the two views cannot disagree about what overlaps. The range
+  being configured is packed *with* the stored activities, not appended as a row
+  of its own: editing one of two parallel entries would otherwise draw three
+  lanes and claim an activity that does not exist. `maxRows` exists only for a
   caller that cannot afford growth; the form passes nothing (dynamic).
-- **The pending range is a row, not an outline.** A minimum-length range is
+- **The pending range is a bar, not an outline.** A minimum-length range is
   2 px wide (and `min-width: 2px` keeps it visible at a 5-minute step), so a
-  1.5 px outline around it would be wider than the range. Its own 4 px row in
-  `--ink` is unambiguous at any length and cannot claim an activity colour. The bar
-  breathes between `--ink` and `--surface-300` (2 s, `ease-in-out`, alternate) so
-  "this one is yours" needs no reading. The range is the full grey ramp on
-  purpose: at 4 px tall - 2 px wide for a short entry - a one-step change is
-  invisible, and the light end still sits below the row's own `--surface-100`
-  track, so the bar dims instead of looking deleted. It is the app's only animation, and
-  `base.css` stops it for `prefers-reduced-motion`, where the static black bar in
-  its own row already carries the distinction.
+  1.5 px outline around it would be wider than the range itself. Its 4 px bar in
+  `--ink` is unambiguous at any length and cannot claim an activity colour. The
+  bar breathes between `--ink` and `--surface-300` (2 s, `ease-in-out`,
+  alternate) so "this one is yours" needs no reading. The range is the full grey
+  ramp on purpose: at 4 px tall - 2 px wide for a short entry - a one-step change
+  is invisible, and the light end still sits below the row's own `--surface-200`
+  track, so the bar dims instead of looking deleted. It is the app's only
+  animation, and `base.css` stops it for `prefers-reduced-motion`, where the
+  static black bar already carries the distinction.
 - **`aria-hidden`.** Everything the strip shows is stated elsewhere in text
   (surroundings, duration line), and colour alone may not be the only carrier of
   information (WCAG 1.4.1), so it stays out of the accessibility tree and the tab
@@ -340,8 +386,8 @@
   returns a node and has no lifecycle; a caller rebuilds it when its data changes
   (the form does it from `refreshDerived()`, which already runs after every
   committed time or day change). The entry being edited is filtered out of
-  `records` - the pending row shows where it is going, and drawing it twice would
-  make the day look busier than validation sees it. The rail uses the plain
+  `records` - the pending bar takes its lane, and drawing it twice would make the
+  day look busier than validation sees it. The rail uses the plain
   coverage picture from `ui/coverageStrip.js` (`appendCoverageRuns`), the review
   the coloured one; do not fork either drawing code.
 - Guarded by `tests/components/daystrip.spec.js` (arithmetic, lanes, clipping,
@@ -383,6 +429,15 @@
   That list repeated the timeline row by row and made the review a long copy of
   the page behind it (several screens on a phone); the timeline is already the
   detail view and *Ändern* opens it on that day.
+- **The requirement is stated once, above the days** (`ui/reviewModal.js`,
+  `renderLead`). Nothing else in the app names it: the rail and the progress line
+  only say how far from it a day is. A study with `min_coverage` 0 still requires
+  something on every day (`meetsRequirement` refuses a day without entries), so
+  that case says "each day needs at least one entry" instead of implying that
+  nothing is needed. The same paragraph mentions that two activities at once may
+  be recorded, but only when `max_overlap >= 2` - it is the one place a
+  participant learns the parallel option exists on the review screen. The lead
+  belongs to the week and is hidden on the confirmation step.
 - Each day's picture is the **coloured, one-row-per-lane strip**
   (`ui/dayStrip.js`, `aria-hidden`), the same component the add-activity form
   uses - not the single-line coverage bar. At review size both scan equally
@@ -564,6 +619,7 @@
 ## Entry page
 - Opening `frontend/` without a study in the URL is not a failure: `ui/boot.js` asks `GET /api/listed_public_studies?lang=<lang>` and `ui/views/studyList.js` renders one link per study (`ui/stageMachine.js` hides the diary chrome for it, like the other non-diary pages). The server decides what may appear - studies with `is_listed_publicly: true` that are also open, running and not paused - so the list never offers a study the diary would refuse.
 - The entry page creates no identity: each link carries only `study` (plus the current `lang`). The participant id is generated by `ui/identity.js` when the link is followed, which is why opening the page cannot add a participant.
+- A study name in the URL that cannot be joined (unknown `study`, or a `study_name` hint) falls back to the same entry page, with the notice `diary.entry.requestedStudyNotFound` above the list. The name is only used to explain the miss; it never creates an identity.
 - An empty list falls back to the `diary.stage.noInvitation*` page, and a failed request to the usual failure page with *Try again*. Guards: `tests/e2e/entry-page.spec.js`, `tests/e2e/failure-page.spec.js`, `tests/e2e/a11y.spec.js`.
 
 ## Banner messages

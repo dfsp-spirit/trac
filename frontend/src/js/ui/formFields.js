@@ -204,3 +204,19 @@ export function frequencyField(options, t, selectedKey = null) {
   if (selectedKey) select.value = selectedKey;
   return { element: inlineField(t('diary.form.frequency'), 'form-frequency', select), select };
 }
+
+/**
+ * The receipt at the top of the form: the activity's colour and its name, so a
+ * sub-activity or a custom label never leaves "what am I editing?" open.
+ *
+ * @param {{ name: string, color?: string | null }} entry
+ * @returns {HTMLElement}
+ */
+export function chosenEntry(entry) {
+  const node = el('div', 't-chosen');
+  const swatch = el('span', 't-pat');
+  swatch.setAttribute('aria-hidden', 'true');
+  if (entry.color) swatch.style.background = entry.color;
+  node.append(swatch, el('span', 't-chosen__text', entry.name));
+  return node;
+}

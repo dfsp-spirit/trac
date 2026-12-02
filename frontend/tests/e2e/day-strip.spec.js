@@ -3,9 +3,9 @@
  *
  * The component has its own mount tests; this spec proves the wiring a
  * participant actually meets: the strip sits under the day dropdown, it paints
- * what the day already holds, it shows the range being configured in its own
- * row, and both follow the fields - a new time moves the bar, a new day repaints
- * the strip.
+ * what the day already holds, it draws the range being configured in the lane it
+ * would land in, and both follow the fields - a new time moves the bar, a new
+ * day repaints the strip.
  *
  * `newui_06_diary/diary_01` lands straight in the diary. Activities are cleared
  * through the public API before and after, so repeated local runs start from the
@@ -67,9 +67,9 @@ test.describe('day strip in the add-activity form', () => {
     await expect(strip(page)).toBeVisible();
     await expect(strip(page)).toHaveAttribute('aria-hidden', 'true');
 
-    // An empty day: one lane row, plus the row for the range being configured.
-    await expect(strip(page).locator('.t-daystrip__row')).toHaveCount(2);
-    await expect(strip(page).locator('.t-daystrip__row--pending')).toHaveCount(1);
+    // An empty day: one lane row, with the range being configured in it.
+    await expect(strip(page).locator('.t-daystrip__row')).toHaveCount(1);
+    await expect(strip(page).locator('.t-daystrip__seg--pending')).toHaveCount(1);
     await expect(
       strip(page).locator('.t-daystrip__seg:not(.t-daystrip__seg--pending)')
     ).toHaveCount(0);
@@ -83,9 +83,13 @@ test.describe('day strip in the add-activity form', () => {
 
     await save(page);
 
-    // Reopen: the saved entry is now in the day, and the new range in its row.
+    // Reopen: the saved entry is now in the day, and a new range in a free part
+    // of it shares that lane instead of adding a row.
     await chooseActivity(page, 1102);
-    await expect(strip(page).locator('.t-daystrip__row')).toHaveCount(2);
+    await setTime(page, '#form-start', 700);
+    await setTime(page, '#form-end', 760);
+    await expect(strip(page).locator('.t-daystrip__row')).toHaveCount(1);
+    await expect(strip(page).locator('.t-daystrip__seg')).toHaveCount(2);
     const saved = await bar(page, '.t-daystrip__seg:not(.t-daystrip__seg--pending)');
     expect(saved.left).toBeCloseTo((480 / 1440) * 100, 2);
     expect(saved.width).toBeCloseTo((60 / 1440) * 100, 2);
@@ -102,20 +106,37 @@ test.describe('day strip in the add-activity form', () => {
     await addActivity(page, 1102, { start: 510, end: 570 });
 
     await chooseActivity(page, 1104);
-
-    // Two lanes for the overlap, plus the row for the range being configured.
-    await expect(strip(page).locator('.t-daystrip__row')).toHaveCount(3);
+    // A range in the free evening: it shares lane 0 of the existing pair, so the
+    // strip keeps the day's two lanes instead of growing a third.
+    await setTime(page, '#form-start', 700);
+    await setTime(page, '#form-end', 760);
+    await expect(strip(page).locator('.t-daystrip__row')).toHaveCount(2);
     await expect(
       strip(page).locator('.t-daystrip__seg:not(.t-daystrip__seg--pending)')
     ).toHaveCount(2);
 
     // The surrounding entries belong to this day only: another day is empty
-    // apart from the pending row.
+    // apart from the range being configured, in its single row.
     await page.locator('#form-day').selectOption('1');
-    await expect(strip(page).locator('.t-daystrip__row')).toHaveCount(2);
+    await expect(strip(page).locator('.t-daystrip__row')).toHaveCount(1);
     await expect(
       strip(page).locator('.t-daystrip__seg:not(.t-daystrip__seg--pending)')
     ).toHaveCount(0);
-    await expect(strip(page).locator('.t-daystrip__row--pending')).toHaveCount(1);
+    await expect(strip(page).locator('.t-daystrip__seg--pending')).toHaveCount(1);
+  });
+
+  test('editing one of two parallel entries keeps the day at two lanes', async ({ page }) => {
+    await openDiary(page, PID);
+
+    await addActivity(page, 1101, { start: 480, end: 540 });
+    await addActivity(page, 1102, { start: 510, end: 570 });
+
+    // The edit form excludes the entry being edited and draws its range as the
+    // pending bar; the partner stays. Before, that pending bar got a row of its
+    // own and the day looked as if three activities ran in parallel.
+    await page.locator('.t-event__btn').first().click();
+    await expect(page.locator('#form-start')).toHaveValue('08:00');
+    await expect(strip(page).locator('.t-daystrip__row')).toHaveCount(2);
+    await expect(strip(page).locator('.t-daystrip__seg--pending')).toHaveCount(1);
   });
 });

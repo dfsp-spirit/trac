@@ -139,7 +139,16 @@
                 {
                   "name": "Motorisiert (z.B. ÖPNV, Auto)",
                   "code": 1114,
-                  "color": "#7CFC00"
+                  "color": "#7CFC00",
+                  "search_terms": [
+                    "Taxi",
+                    "Mofa",
+                    "Moped",
+                    "Bus",
+                    "Bahn",
+                    "Motorrad",
+                    "Motorroller"
+                  ]
                 },
                 {
                   "name": "Sonstiges",

@@ -271,6 +271,21 @@ test('the entry path is named precisely', () => {
   assert.deepEqual(sources, ['catalogue', 'edit', 'custom', 'recent']);
 });
 
+test('the catalogue opened from an activity has its own entry path', () => {
+  const sources = [];
+  const outcomes = [];
+  const visit = createFormVisit({
+    track: (name, props) => {
+      if (name === 'activity.form.opened') sources.push(props.source);
+      if (name === 'activity.form.closed') outcomes.push(props.outcome);
+    },
+  });
+  visit.begin({ entry: {}, editing: false, parallel: true });
+  visit.end('parallel');
+  assert.deepEqual(sources, ['parallel']);
+  assert.deepEqual(outcomes, ['parallel']);
+});
+
 test('an open without a close reports nothing - that is the abandonment case', () => {
   const events = [];
   const visit = createFormVisit({ track: (name) => events.push(name) });

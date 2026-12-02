@@ -15,6 +15,7 @@ import { formatClock } from '../domain/time.js';
 import { review } from '../domain/review.js';
 import { describeError } from './messages.js';
 import { renderReviewList } from './reviewList.js';
+import { durationText } from './formFields.js';
 
 /** @typedef {(key: string, params?: Record<string, string | number>) => string} Translator */
 
@@ -68,7 +69,7 @@ export function createReviewModal({ root, t, onEdit, onSubmit }) {
   backButton.setAttribute('data-i18n-aria-label', 'diary.review.back');
   backButton.append(icon('M15 6l-6 6 6 6'));
 
-  const titles = el('div');
+  const titles = el('div', 't-modal__titles');
   const title = el('h2');
   title.id = 'review-title';
   const stepNote = el('span', 't-modal__step');
@@ -82,8 +83,11 @@ export function createReviewModal({ root, t, onEdit, onSubmit }) {
 
   const body = el('div', 't-modal__body');
   const noticeHost = el('div');
+  // What the study asks for, said once, before the per-day numbers that assume
+  // it. The diary never states the target; only how far from it a day is.
+  const lead = el('div', 't-review__requirement');
   const content = el('div');
-  body.append(noticeHost, content);
+  body.append(noticeHost, lead, content);
 
   const foot = el('div', 't-modal__foot');
   dialog.append(head, body, foot);
@@ -116,11 +120,39 @@ export function createReviewModal({ root, t, onEdit, onSubmit }) {
     noticeHost.replaceChildren();
   }
 
+  /**
+   * "Each day needs at least 8 h of activities." - and, when the study allows
+   * it, that two things at once may be recorded.
+   *
+   * A study with `min_coverage` 0 still requires *something* on every day: a day
+   * without a single entry is not complete (`meetsRequirement`), so the sentence
+   * says that instead of implying that nothing is needed.
+   */
+  function renderLead() {
+    if (!diary) return;
+    lead.hidden = false;
+    const required = diary.timeline.min_coverage || 0;
+    const nodes = [
+      el(
+        'p',
+        null,
+        required > 0
+          ? t('diary.review.requirement', { duration: durationText(t, required) })
+          : t('diary.review.noRequirement')
+      ),
+    ];
+    if ((diary.timeline.max_overlap ?? 2) >= 2) {
+      nodes.push(el('p', 't-hint', t('diary.review.parallelAllowed')));
+    }
+    lead.replaceChildren(...nodes);
+  }
+
   function renderReview() {
     if (!model || !diary) return;
     backButton.hidden = true;
     title.textContent = t('diary.review.title');
     stepNote.textContent = t('diary.review.step', { current: 1, total: 2 });
+    renderLead();
 
     const dayStart = diary.study.day_start_minutes || 0;
     renderReviewList(content, {
@@ -166,6 +198,8 @@ export function createReviewModal({ root, t, onEdit, onSubmit }) {
     backButton.hidden = false;
     title.textContent = t('diary.review.confirmTitle');
     stepNote.textContent = t('diary.review.step', { current: 2, total: 2 });
+    // The requirement belongs to the week, not to the final confirmation.
+    lead.hidden = true;
 
     const prose = el('div', 't-prose');
     prose.append(el('p', null, t('diary.review.confirmText', { total: model.totalDays })));

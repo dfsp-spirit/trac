@@ -64,4 +64,24 @@ test.describe('entry page', () => {
     await expect(page.locator('.t-page__title')).toHaveText('That did not work');
     await expect(page.locator('.t-page__actions button')).toHaveText('Try again');
   });
+
+  test('names a requested study that is not available', async ({ page }) => {
+    await page.goto(`${BASE_URL}?study=no_such_public_study&lang=en`);
+
+    await expect(page.locator('.t-page__title')).toHaveText('Available studies');
+    await expect(page.locator('.t-entry__notice')).toHaveText(
+      'No active, public study with the requested name was found.'
+    );
+    await expect(page.locator('.t-study-list')).toBeVisible();
+  });
+
+  test('remembers a study_name hint without joining it', async ({ page }) => {
+    await page.goto(`${BASE_URL}?study_name=no_such_public_study&lang=en`);
+
+    await expect(page.locator('.t-page__title')).toHaveText('Available studies');
+    await expect(page.locator('.t-entry__notice')).toHaveText(
+      'No active, public study with the requested name was found.'
+    );
+    await expect(page.locator('.t-study-list')).toBeVisible();
+  });
 });

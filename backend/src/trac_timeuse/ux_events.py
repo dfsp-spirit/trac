@@ -65,8 +65,8 @@ EVENT_PROPS: Dict[str, Tuple[str, ...]] = {
 ENUM_PROPS: Dict[str, Tuple[str, ...]] = {
     "stage": ("consent", "instructions", "diary", "review", "done", "task"),
     "viewport_class": ("phone", "tablet", "desktop"),
-    "source": ("search", "catalogue", "recent", "custom", "edit"),
-    "outcome": ("saved", "cancelled", "deleted"),
+    "source": ("search", "catalogue", "recent", "custom", "edit", "parallel"),
+    "outcome": ("saved", "cancelled", "deleted", "parallel"),
     "duration_bucket": ("lt10s", "10to30s", "30to60s", "1to3m", "gt3m"),
     "kind": ("js", "promise"),
     "method": ("GET", "POST", "PATCH", "PUT", "DELETE"),

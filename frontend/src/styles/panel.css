@@ -37,6 +37,11 @@
   background: var(--bg);
 }
 
+/* The add-parallel control (and, when a time is full, its one-line reason) is
+   re-rendered on every committed change in the create mode, so it gets a host
+   of its own instead of being spliced into the footer's button order. */
+.t-parallel { display: grid; gap: var(--space-2); }
+
 @media (min-width: 1200px) {
   /* The dialog host is never used at this width; hide it even if a phone
      window was rotated or the breakpoint changed with the dialog open. */

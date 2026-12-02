@@ -8,6 +8,7 @@
  */
 import { el, button } from '../dom.js';
 import { renderPage, prose } from '../page.js';
+import { inactivityNote } from '../inactivityNote.js';
 import { notice } from '../notice.js';
 
 /**
@@ -15,10 +16,11 @@ import { notice } from '../notice.js';
  * @param {{
  *   session: any,
  *   t: (key: string, params?: Record<string, string | number>) => string,
+ *   tCount: (key: string, count: number) => string,
  *   onComplete: () => Promise<void>,
  * }} view
  */
-export function renderInstructions(host, { session, t, onComplete }) {
+export function renderInstructions(host, { session, t, tCount, onComplete }) {
   const failureSlot = el('div');
   const done = button('primary', t('diary.stage.instructionsDone'), () => void complete());
 
@@ -26,6 +28,7 @@ export function renderInstructions(host, { session, t, onComplete }) {
     eyebrow: session.study_name,
     title: session.study_text_instructions_title || t('diary.stage.instructionsTitle'),
     body: [prose(session.study_text_instructions), failureSlot],
+    appNote: inactivityNote(session, tCount),
     actions: [done],
   });
 

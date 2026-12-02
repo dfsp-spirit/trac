@@ -9,6 +9,7 @@
  * `onDayInView`, and the caller decides what to do with it.
  */
 import { progress } from '../domain/diary.js';
+import { hasParallelEntries, parallelAllowedIds } from '../domain/parallel.js';
 import { timingFor } from '../domain/timing.js';
 import { icon } from './dom.js';
 import { renderDiaryNotice } from './diaryNotice.js';
@@ -35,6 +36,7 @@ import { minutesAtViewportTop, renderTimeline } from './timeline.js';
  *   },
  *   onDayInView: (index: number) => void,
  *   onTimelineRendered: () => void,
+ *   onAddParallel: (activity: import('../domain/diary.js').ApiActivity) => void,
  * }} deps `review.button` is the top bar's way into the review; it turns black
  *   and says "send" once every day meets its requirement.
  */
@@ -50,6 +52,7 @@ export function createDiaryView({
   review,
   onDayInView,
   onTimelineRendered,
+  onAddParallel,
 }) {
   /** @type {HTMLElement[]} */
   let sections = [];
@@ -59,6 +62,7 @@ export function createDiaryView({
   let ctaReady = null;
   /** @type {null | (() => void)} */
   let stopSpy = null;
+  let parallelHintDismissed = false;
 
   /**
    * The timeline is expensive to build and does not depend on which day is in
@@ -76,6 +80,21 @@ export function createDiaryView({
    */
   function render({ diary, language, revision, currentDay, locked, catalogue }) {
     lastDiary = diary;
+    // A submitted diary is read-only: no action is offered on its blocks.
+    /** @type {Set<string>} */
+    const parallelIds = locked ? new Set() : parallelAllowedIds(diary);
+    const parallelUsed = hasParallelEntries(diary);
+    // The inline hint waits for a second entry: after the first one it is often
+    // sleep, where "did you do something at the same time?" has an obvious no.
+    const parallelCandidates =
+      diary.activities.length >= 2
+        ? diary.activities
+            .filter((activity) => parallelIds.has(activity.client_uuid))
+            .sort((a, b) =>
+              String(b.created_at || '').localeCompare(String(a.created_at || ''))
+            )
+        : [];
+    const parallelActivity = locked || parallelUsed ? null : parallelCandidates[0] ?? null;
     const upToDate =
       timelineHost.childElementCount > 0 &&
       timelineHost.dataset.language === language &&
@@ -87,6 +106,8 @@ export function createDiaryView({
         language,
         t,
         frequencyLabel: frequencyLabelLookup(catalogue),
+        parallelIds,
+        showParallelHint: !locked && !parallelUsed,
       });
       timelineHost.dataset.language = language;
       timelineHost.dataset.revision = String(revision);
@@ -97,7 +118,23 @@ export function createDiaryView({
 
     const done = progress(diary);
     const ready = !locked && done.total > 0 && done.done === done.total;
-    renderDiaryNotice(noticesHost, { submitted: locked, ready, t, onReview: review.open });
+    const parallelHint =
+      parallelActivity && !parallelHintDismissed
+        ? {
+            onAdd: () => onAddParallel(parallelActivity),
+            onDismiss: () => {
+              parallelHintDismissed = true;
+              noticesHost.replaceChildren();
+            },
+          }
+        : null;
+    renderDiaryNotice(noticesHost, {
+      submitted: locked,
+      ready,
+      t,
+      onReview: review.open,
+      parallelHint,
+    });
     renderDayRail(railList, { diary, language, t, currentDay });
     renderDayNav(nav, { diary, language, currentDay, t });
     progressNote.hidden = false;

@@ -12,6 +12,7 @@ import { dayLabel } from '../domain/diary.js';
 import { el } from './dom.js';
 import { buildDayStrip } from './dayStrip.js';
 import {
+  chosenEntry,
   dayChips,
   field,
   frequencyField,
@@ -21,6 +22,7 @@ import { createCustomField } from './customField.js';
 import { createMultiDayHint } from './multiDayHint.js';
 import { createTimeNeighbours } from './timeNeighbours.js';
 import { createTimeRange } from './timeRange.js';
+import { createFormError } from './formError.js';
 
 /**
  * @param {HTMLElement} host
@@ -36,8 +38,11 @@ import { createTimeRange } from './timeRange.js';
  *   mode: 'create' | 'edit',
  *   activity?: import('../domain/diary.js').ApiActivity | null,
  *   timing?: { step: number, minDuration: number, defaultDuration: number },
+ *   onSelectionChange?: () => void,
  * }} view `timing` is the study's time grid (`domain/timing.js`). Without it
- *   the historical 10-minute grid / 10-minute minimum applies.
+ *   the historical 10-minute grid / 10-minute minimum applies. `onSelectionChange`
+ *   runs after every committed day/time change, so a caller can re-decide what
+ *   the range still allows (the add-parallel action).
  */
 export function renderActivityForm(host, view) {
   const { entry, days, language, t, prefill, existing, dayStartMinutes, maxOverlap, mode } = view;
@@ -52,12 +57,7 @@ export function renderActivityForm(host, view) {
   const form = el('form', 't-form');
   form.noValidate = true;
 
-  const chosen = el('div', 't-chosen');
-  const swatch = el('span', 't-pat');
-  swatch.setAttribute('aria-hidden', 'true');
-  if (entry.color) swatch.style.background = entry.color;
-  chosen.append(swatch, el('span', 't-chosen__text', entry.name));
-  form.append(chosen);
+  form.append(chosenEntry(entry));
 
   /** @type {HTMLSelectElement | null} */
   let childSelect = null;
@@ -185,15 +185,8 @@ export function renderActivityForm(host, view) {
   for (const input of chipInputs) input.addEventListener('change', multiDay.refresh);
   form.append(daysFieldset);
 
-  const error = el('div', 't-notice t-notice--attention');
-  error.tabIndex = -1;
-  error.hidden = true;
-  const errorBody = el('div', 't-notice__body');
-  const errorTitle = el('p', 't-notice__title');
-  const errorText = el('p');
-  errorBody.append(errorTitle, errorText);
-  error.append(errorBody);
-  form.append(error);
+  const error = createFormError();
+  form.append(error.element);
 
   host.replaceChildren(form);
 
@@ -202,6 +195,7 @@ export function renderActivityForm(host, view) {
     neighbours.refresh();
     multiDay.refresh();
     refreshStrip();
+    view.onSelectionChange?.();
   };
   refreshDerived();
 
@@ -209,10 +203,7 @@ export function renderActivityForm(host, view) {
 
   /** @param {string} title @param {string} message */
   function showError(title, message) {
-    errorTitle.textContent = title;
-    errorText.textContent = message;
-    error.hidden = false;
-    error.focus();
+    error.show(title, message);
   }
 
   /**
@@ -291,5 +282,18 @@ export function renderActivityForm(host, view) {
     };
   }
 
-  return { read, showError, form };
+  return {
+    read,
+    showError,
+    form,
+    /** The committed range in the form's own (day-relative) coordinates. */
+    selection: () => {
+      const chosen = timeRange.selection();
+      return {
+        dayIndex: chosen.dayIndex,
+        startMinutes: chosen.start,
+        endMinutes: chosen.end,
+      };
+    },
+  };
 }

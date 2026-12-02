@@ -32,9 +32,10 @@ function el(tag, className, text) {
  *   ready: boolean,
  *   t: (key: string, params?: Record<string, string | number>) => string,
  *   onReview: () => void,
+ *   parallelHint?: { onAdd: () => void, onDismiss: () => void } | null,
  * }} view
  */
-export function renderDiaryNotice(host, { submitted, ready, t, onReview }) {
+export function renderDiaryNotice(host, { submitted, ready, t, onReview, parallelHint = null }) {
   if (!submitted && ready) {
     const action = el('button', 't-btn t-btn--primary t-btn--block', t('diary.review.submit'));
     action.type = 'button';
@@ -48,6 +49,28 @@ export function renderDiaryNotice(host, { submitted, ready, t, onReview }) {
         extra: [action],
       })
     );
+    return;
+  }
+
+  if (!submitted && parallelHint) {
+    const action = el(
+      'button',
+      't-btn t-btn--secondary t-btn--block',
+      t('diary.notice.parallelHintAction')
+    );
+    action.type = 'button';
+    action.dataset.slot = 'parallel-hint-action';
+    action.addEventListener('click', parallelHint.onAdd);
+    const box = noticeBox({
+      title: t('diary.notice.parallelHintTitle'),
+      text: t('diary.notice.parallelHintText'),
+      tone: 'readonly',
+      role: 'note',
+      extra: [action],
+      dismiss: { label: t('diary.notice.parallelHintDismiss'), onClick: parallelHint.onDismiss },
+    });
+    box.classList.add('t-notice--parallel-hint');
+    host.replaceChildren(box);
     return;
   }
 

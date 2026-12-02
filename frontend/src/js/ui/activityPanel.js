@@ -9,28 +9,13 @@
  * diary itself lives in the store; edits are reported through the callbacks.
  */
 import { createFormController } from './activityPanelForm.js';
-import { renderActivityList } from './activityList.js';
-import { flattenCatalogue, searchHits } from './activitySearch.js';
-import { recentEntriesForDiary } from './recentActivities.js';
-import { dayLabel, daySummaries } from '../domain/diary.js';
+import { createCatalogueStep } from './activityCatalogue.js';
 import { createFormVisit } from './formVisit.js';
-import { describeError } from './messages.js';
+import { must } from './dom.js';
+import { renderPanelContext } from './panelContext.js';
+import { createParallelFlow } from './parallelFlow.js';
 
 /** @typedef {(key: string, params?: Record<string, string | number>) => string} Translator */
-
-/**
- * @template {keyof HTMLElementTagNameMap} K
- * @param {K} tag
- * @param {string | null} [className]
- * @param {string | null} [text]
- * @returns {HTMLElementTagNameMap[K]}
- */
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text != null) node.textContent = text;
-  return node;
-}
 
 /**
  * @param {{
@@ -74,86 +59,54 @@ export function createActivityPanel(deps) {
     signals,
   } = deps;
 
-  /**
-   * @template {keyof HTMLElementTagNameMap} K
-   * @param {string} selector
-   * @param {K} [tag] Only for a compile-time shape; the node already exists.
-   * @returns {HTMLElementTagNameMap[K]}
-   */
-  function must(selector, tag = /** @type {any} */ ('div')) {
-    const node = host.querySelector(selector);
-    if (!node) throw new Error(`Activity panel host is missing ${selector}`);
-    return /** @type {HTMLElementTagNameMap[K]} */ (node);
-  }
-
-  const title = must('[data-slot="title"]', 'h2');
-  const contextLine = must('[data-slot="context"]', 'p');
-  const searchRow = must('[data-slot="search"]', 'div');
-  const searchInput = must('input[type="search"]', 'input');
-  const searchClear = must('[data-slot="search-clear"]', 'button');
-  const backButton = must('[data-slot="back"]', 'button');
-  const content = must('[data-slot="content"]', 'div');
-  const foot = must('[data-slot="actions"]', 'div');
-
-  /** @type {'catalogue' | 'form'} */
-  let mode = 'catalogue';
-  let query = '';
-  let scrollOffset = 0;
+  const title = must(host, '[data-slot="title"]', 'h2');
+  const contextLine = must(host, '[data-slot="context"]', 'p');
+  const searchRow = must(host, '[data-slot="search"]', 'div');
+  const searchInput = must(host, 'input[type="search"]', 'input');
+  const searchClear = must(host, '[data-slot="search-clear"]', 'button');
+  const backButton = must(host, '[data-slot="back"]', 'button');
+  const content = must(host, '[data-slot="content"]', 'div');
+  const foot = must(host, '[data-slot="actions"]', 'div');
+  /** @type {'catalogue' | 'form'} */ let mode = 'catalogue';
   const visit = createFormVisit({ track: (name, props) => signals?.track(name, props) });
-
-  function entries() {
-    return flattenCatalogue(getCatalogue(), getTimelineKeys()).entries;
-  }
-
+  const catalogue = createCatalogueStep({
+    content,
+    searchInput,
+    searchClear,
+    getCatalogue,
+    getDiary,
+    getTimelineKeys,
+    t,
+    signals,
+    isActive: () => mode === 'catalogue',
+    onChoose: (hit, groupKind) =>
+      showForm(hit.entry, null, hit.child, groupKind, hit.prefillText ?? null),
+  });
+  const parallel = createParallelFlow({ catalogue, toast, t });
   function updateContext() {
-    if (!contextLine) return;
     const diary = getDiary();
     if (!diary) return;
-    const summaries = daySummaries(diary);
-    const index = mode === 'form' ? formController.dayIndex : 0;
-    const summary = summaries[index] || summaries[0];
-    if (!summary) return;
-    const required = diary.timeline.min_coverage || 0;
-    const state = summary.meets
-      ? t('diary.panel.met')
-      : summary.hasData
-        ? t('diary.panel.toGo', { minutes: Math.max(0, required - summary.coverage) })
-        : t('diary.panel.emptyDay');
-    contextLine.textContent = `${dayLabel(summary, language)}: ${state}`;
-    contextLine.hidden = false;
-  }
-
-  /**
-   * The catalogue step: search field above, "Used recently" (when there is
-   * anything in the diary and no query), then the categories.
-   */
-  function renderCatalogue() {
-    const all = entries();
-    const diary = getDiary();
-    renderActivityList(content, {
-      entries: all,
-      // With a query the matches are the whole answer; the shortcut row is for
-      // browsing. A study that sets the limit to 0 has no shortcut row at all.
-      recents: query ? [] : recentEntriesForDiary(all, diary),
-      query,
+    renderPanelContext(contextLine, {
+      diary,
+      mode,
+      parallel: parallel.origin,
+      dayIndex: mode === 'form' ? formController.dayIndex : 0,
+      language,
       t,
-      onChoose: (hit, groupKind) =>
-        showForm(hit.entry, null, hit.child, groupKind, hit.prefillText ?? null),
     });
-    // A search that found nothing is the most actionable signal this app can
-    // produce: it names vocabulary the catalogue is missing.
-    if (query) signals?.trackSearch(query, searchHits(all, query).length);
   }
 
   function showCatalogue({ preserveScroll = false } = {}) {
     mode = 'catalogue';
-    if (title) title.textContent = t('diary.panel.chooseActivity');
+    title.textContent = parallel.origin
+      ? t('diary.panel.chooseParallel')
+      : t('diary.panel.chooseActivity');
     searchRow.hidden = false;
-    if (backButton) backButton.hidden = true;
+    backButton.hidden = !parallel.origin;
     foot.hidden = true;
     foot.replaceChildren();
-    renderCatalogue();
-    if (preserveScroll) content.scrollTop = scrollOffset;
+    catalogue.render();
+    catalogue.restoreScroll(preserveScroll);
     updateContext();
   }
 
@@ -172,11 +125,29 @@ export function createActivityPanel(deps) {
     prefillText = null
   ) {
     mode = 'form';
-    scrollOffset = content.scrollTop;
-    visit.begin({ entry, child, editing: Boolean(activity), groupKind, query });
+    catalogue.rememberScroll();
+    const isParallel = Boolean(parallel.origin) && !activity;
+    visit.begin({
+      entry,
+      child,
+      editing: Boolean(activity),
+      groupKind,
+      query: catalogue.query,
+      parallel: isParallel,
+    });
     if (title) title.textContent = activity ? t('diary.panel.editActivity') : t('diary.panel.addActivity');
     searchRow.hidden = true;
     if (backButton) backButton.hidden = false;
+    // The pending slot is a one-shot claim, consumed by `formController.show`;
+    // the participant picks the activity, the times come from the source.
+    if (isParallel && parallel.origin) {
+      const { activity: source } = parallel.origin;
+      formController.setSlot({
+        dayIndex: source.day_label_index,
+        startMinutes: source.start_minutes,
+        endMinutes: source.end_minutes,
+      });
+    }
     formController.show(entry, activity, child, prefillText);
     updateContext();
     // The list item that was just clicked is gone, so focus would fall back to
@@ -184,6 +155,25 @@ export function createActivityPanel(deps) {
     // press lands.
     const first = content.querySelector('input, select, textarea');
     if (first instanceof HTMLElement) first.focus();
+  }
+
+  /**
+   * "At the same time…": pick the activity from the normal catalogue, with the
+   * source's day and range carried into the form.
+   *
+   * @param {import('../domain/diary.js').ApiActivity} activity
+   */
+  function enterParallel(activity) {
+    if (!parallel.enter(activity)) return;
+    visit.end('parallel');
+    showCatalogue();
+    catalogue.focus();
+  }
+
+  /** Back from the parallel catalogue, not from the panel. */
+  function returnToSourceEdit() {
+    const origin = parallel.take();
+    if (origin) showForm(origin.entry, origin.activity);
   }
 
   const formController = createFormController({
@@ -198,36 +188,33 @@ export function createActivityPanel(deps) {
     onDelete,
     toast,
     onRefused: (refusal) => signals?.track('diary.blocked', refusal),
-    onDone: (intent) => {
+    onAddParallel: enterParallel,
+    onDone: (intent, detail) => {
       visit.end(intent === 'deleted' ? 'deleted' : 'saved');
+      // The sibling was saved; the next entry is an ordinary one unless the
+      // participant explicitly asked for another.
+      parallel.clear();
+      // "Save and add at the same time" continues in this panel: the stored
+      // entry is the source, so no round trip through the timeline is needed.
+      if (intent === 'parallel' && detail?.activity) {
+        enterParallel(detail.activity);
+        return;
+      }
       showCatalogue();
-      onFinished?.(intent === 'deleted' ? 'close' : intent);
+      onFinished?.(
+        intent === 'deleted' || intent === 'parallel' ? 'close' : intent
+      );
     },
     getCurrentDay,
     getAnchorMinutes,
   });
 
-  searchInput.addEventListener('input', () => {
-    query = searchInput.value;
-    if (searchClear) searchClear.hidden = !query;
-    if (mode !== 'catalogue') return;
-    scrollOffset = 0;
-    renderCatalogue();
-  });
-
-  if (searchClear) {
-    searchClear.hidden = true;
-    searchClear.addEventListener('click', () => {
-      query = '';
-      searchInput.value = '';
-      searchClear.hidden = true;
-      searchInput.focus();
-      renderCatalogue();
-    });
-  }
-
   if (backButton) {
     backButton.addEventListener('click', () => {
+      if (mode === 'catalogue' && parallel.origin) {
+        returnToSourceEdit();
+        return;
+      }
       visit.end('cancelled');
       showCatalogue({ preserveScroll: true });
     });
@@ -237,24 +224,32 @@ export function createActivityPanel(deps) {
     // A gap the participant clicked: that exact range, on that day.
     /** @param {{ dayIndex: number, startMinutes: number, endMinutes: number }} next */
     open(next) {
+      parallel.clear();
       formController.setSlot(next);
       showCatalogue();
-      searchInput.focus();
+      catalogue.focus(false);
     },
 
     // "Add an entry here": only the minute they are looking at (see entrySlot).
     /** @param {{ dayIndex: number, anchorMinutes: number }} next */
     openHere(next) {
+      parallel.clear();
       formController.setAnchor(next);
       showCatalogue();
-      searchInput.focus();
+      catalogue.focus(false);
+    },
+
+    /** The timeline chip: same flow as the footer action, without the edit form. @param {import('../domain/diary.js').ApiActivity} activity */
+    openParallel(activity) {
+      enterParallel(activity);
     },
 
     /** @param {import('../domain/diary.js').ApiActivity} activity */
     openEdit(activity) {
-      const all = entries();
-      const parentCode = activity.parent_activity_code || activity.activity_code;
-      const entry = all.find((item) => item.code === parentCode);
+      parallel.clear();
+      const entry = catalogue.entries().find(
+        (item) => item.code === (activity.parent_activity_code || activity.activity_code)
+      );
       if (!entry) {
         toast.show(t('diary.error.generic.title'));
         return;
@@ -267,19 +262,15 @@ export function createActivityPanel(deps) {
       else updateContext();
     },
 
-    /** `/`: the catalogue, with the search field ready to type into. */
+    /** `/`: a fresh catalogue; never a stale parallel flow after a reopen. */
     focusSearch() {
-      if (mode !== 'catalogue') showCatalogue();
-      searchInput.focus();
-      searchInput.select();
+      const wasParallel = parallel.origin !== null;
+      parallel.clear();
+      if (wasParallel || mode !== 'catalogue') showCatalogue();
+      catalogue.focus();
     },
 
-    /**
-     * `Esc`: leave the form, or clear the search. Reports whether it did
-     * anything, so the caller can fall back to closing the dialog.
-     *
-     * @returns {boolean}
-     */
+    /** `Esc`: form → catalogue, query → cleared, parallel → source edit. */
     escape() {
       if (mode === 'form') {
         visit.end('cancelled');
@@ -287,8 +278,12 @@ export function createActivityPanel(deps) {
         backButton.focus();
         return true;
       }
-      if (query) {
-        searchClear?.click();
+      if (catalogue.query) {
+        catalogue.clear();
+        return true;
+      }
+      if (parallel.origin) {
+        returnToSourceEdit();
         return true;
       }
       return false;

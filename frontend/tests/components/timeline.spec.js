@@ -51,3 +51,86 @@ test.describe('a stored frequency', () => {
     await expect(event(page, 'c').locator('.t-event__freq')).toBeHidden();
   });
 });
+
+/**
+ * The desktop "+ parallel" chip on a block.
+ *
+ * The action is not a new flow - it opens the same parallel catalogue as the
+ * edit footer - so what is pinned here is where it may appear (only for blocks
+ * that can take a sibling, only at desktop width, only for blocks tall enough to
+ * hold a 22 px control) and that it stays out of the block's own tap target.
+ */
+test.describe('the parallel chip', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  /** @param {import('@playwright/test').Page} page */
+  const chip = (page) => page.locator('.t-parallel-chip');
+
+  test('is offered on blocks that can take a sibling', async ({ page }) => {
+    await open(page);
+
+    // `a` (60 min) and `b` (60 min) sit alone on the day, so both could take a
+    // sibling. `c` is 30 minutes: a one-line row, where the chip would cover the
+    // time, so it is left to that entry's edit footer.
+    await expect(chip(page)).toHaveCount(2);
+    await expect(chip(page).first()).toHaveText('diary.timeline.parallelChip');
+    await expect(chip(page).first()).toHaveAttribute(
+      'aria-label',
+      'diary.timeline.parallelChipLabel:Activity a'
+    );
+  });
+
+  test('stays invisible until the block is hovered or focused', async ({ page }) => {
+    await open(page);
+
+    const first = chip(page).first();
+    await expect(first).toHaveCSS('opacity', '0');
+
+    await event(page, 'a').hover();
+    await expect(first).toHaveCSS('opacity', '1');
+
+    // The same for the keyboard: focusing the block reveals the chip, so it is
+    // reachable with the next Tab without appearing for a mouse user.
+    await page.locator('body').click({ position: { x: 5, y: 5 } });
+    await expect(first).toHaveCSS('opacity', '0');
+    await event(page, 'a').focus();
+    await expect(first).toHaveCSS('opacity', '1');
+  });
+
+  test('is not rendered when the study records no overlap', async ({ page }) => {
+    await open(page, '?overlap=1&hint=1');
+
+    await expect(chip(page)).toHaveCount(0);
+    await expect(page.locator('.t-parallel-hint')).toHaveCount(0);
+  });
+
+  test('is not rendered on a phone, where the block itself is the target', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 780 });
+    await open(page);
+
+    // The node still exists so the desktop layout needs no re-render, but it is
+    // out of the layout, out of the tab order and out of the accessibility tree.
+    await expect(chip(page).first()).toBeHidden();
+  });
+
+  test('explains itself while the feature has not been used', async ({ page }) => {
+    await open(page, '?hint=1');
+
+    const first = chip(page).first();
+    const hint = page.locator('.t-parallel-hint').first();
+    await expect(page.locator('.t-parallel-hint')).toHaveCount(2);
+    await expect(hint).toHaveText('diary.timeline.parallelChipHint');
+    await expect(hint).toHaveAttribute('aria-hidden', 'true');
+    await expect(hint).toHaveCSS('opacity', '0');
+
+    await event(page, 'a').hover();
+    await expect(first).toHaveCSS('opacity', '1');
+    await expect(hint).toHaveCSS('opacity', '1');
+  });
+
+  test('has no explanation once the timeline itself shows the result', async ({ page }) => {
+    await open(page);
+
+    await expect(page.locator('.t-parallel-hint')).toHaveCount(0);
+  });
+});

@@ -258,7 +258,10 @@
     "timeline": {
       "continuesNextDay": "läuft nach Mitternacht weiter",
       "gap": "Nichts eingetragen · {{start}} – {{end}}",
-      "dayActivities": "Aktivitäten am {{day}}"
+      "dayActivities": "Aktivitäten am {{day}}",
+      "parallelChip": "+ Gleichzeitig",
+      "parallelChipLabel": "Gleichzeitig: Aktivität gleichzeitig mit {{name}} hinzufügen",
+      "parallelChipHint": "Füge etwas hinzu, das du gleichzeitig gemacht hast."
     },
     "rail": {
       "complete": "vollständig",
@@ -292,7 +295,10 @@
       "confirmYes": "Ja, absenden",
       "confirmNo": "Noch nicht, weiter prüfen",
       "sending": "Wird gesendet …",
-      "largestGap": "Größte Lücke:"
+      "largestGap": "Größte Lücke:",
+      "requirement": "Für jeden Tag sind mindestens {{duration}} Aktivitäten nötig.",
+      "noRequirement": "Diese Studie hat kein Tagesminimum — es genügt, wenn jeder Tag mindestens einen Eintrag hat.",
+      "parallelAllowed": "Wenn Sie zwei Dinge gleichzeitig gemacht haben, können Sie beide eintragen (z. B. Musik hören in der Tram)."
     },
     "shortcuts": {
       "title": "Tastenkürzel",
@@ -349,7 +355,8 @@
     "entry": {
       "title": "Verfügbare Studien",
       "lead": "Wählen Sie eine Studie aus, um teilzunehmen.",
-      "listLabel": "Studien"
+      "listLabel": "Studien",
+      "requestedStudyNotFound": "Zur angegebenen Kennung wurde keine aktive, öffentliche Studie gefunden."
     },
     "progress": {
       "summary": "{{done}} von {{total}} Tagen vollständig"
@@ -359,7 +366,11 @@
       "readyText": "Du kannst dein Tagebuch jetzt absenden.",
       "submittedTitle": "Dein Tagebuch ist abgeschickt",
       "submittedText": "Das Forschungsteam hat es erhalten. Du kannst es noch lesen, aber nicht mehr ändern.",
-      "locked": "Abgeschickt. Das Tagebuch ist lesbar, aber nicht mehr änderbar."
+      "locked": "Abgeschickt. Das Tagebuch ist lesbar, aber nicht mehr änderbar.",
+      "parallelHintTitle": "Manche Dinge passieren gleichzeitig",
+      "parallelHintText": "Du kannst beides erfassen. Tippe auf einen Eintrag und wähle „Gleichzeitig…“, oder füge es hier hinzu.",
+      "parallelHintAction": "Gleichzeitig hinzufügen…",
+      "parallelHintDismiss": "Hinweis schließen"
     },
     "copy": {
       "title": "Tag kopieren",
@@ -388,6 +399,10 @@
     },
     "panel": {
       "chooseActivity": "Aktivität wählen",
+      "chooseParallel": "Was haben Sie gleichzeitig gemacht?",
+      "parallelContext": "Gleichzeitig mit {{name}} · {{range}}",
+      "sameTime": "Gleichzeitig…",
+      "parallelBlocked": "Zu dieser Zeit sind bereits {{max}} Aktivitäten eingetragen ({{when}}).",
       "recent": "Zuletzt verwendet",
       "addActivity": "Aktivität hinzufügen",
       "editActivity": "Aktivität bearbeiten",
@@ -399,7 +414,8 @@
       "matchedTerm": "Gefunden über „{{term}}“",
       "met": "Anforderung erfüllt",
       "toGo": "{{minutes}} Min. fehlen",
-      "emptyDay": "noch nichts eingetragen"
+      "emptyDay": "noch nichts eingetragen",
+      "sameTimeSave": "Speichern und gleichzeitig…"
     },
     "form": {
       "option": "Welche Variante?",

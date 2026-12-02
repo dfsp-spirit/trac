@@ -22,6 +22,21 @@ export function el(tag, className, text) {
 }
 
 /**
+ * A node the host template must contain.
+ *
+ * @template {keyof HTMLElementTagNameMap} K
+ * @param {HTMLElement} host
+ * @param {string} selector
+ * @param {K} [tag] Only for a compile-time shape; the node already exists.
+ * @returns {HTMLElementTagNameMap[K]}
+ */
+export function must(host, selector, tag = /** @type {any} */ ('div')) {
+  const node = host.querySelector(selector);
+  if (!node) throw new Error(`Host is missing ${selector}`);
+  return /** @type {HTMLElementTagNameMap[K]} */ (node);
+}
+
+/**
  * A 24x24 stroke icon from one or more SVG path definitions.
  *
  * @param {string[]} paths

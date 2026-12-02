@@ -258,7 +258,10 @@
     "timeline": {
       "continuesNextDay": "fortsätter efter midnatt",
       "gap": "Inget tillagt · {{start}} – {{end}}",
-      "dayActivities": "Aktiviteter på {{day}}"
+      "dayActivities": "Aktiviteter på {{day}}",
+      "parallelChip": "+ Samtidigt",
+      "parallelChipLabel": "Samtidigt: lägg till en aktivitet samtidigt som {{name}}",
+      "parallelChipHint": "Lägg till något du gjorde samtidigt som detta."
     },
     "rail": {
       "complete": "klar",
@@ -292,7 +295,10 @@
       "confirmYes": "Ja, skicka in",
       "confirmNo": "Inte än, fortsätt kontrollera",
       "sending": "Skickar …",
-      "largestGap": "Största luckan:"
+      "largestGap": "Största luckan:",
+      "requirement": "Varje dag behöver minst {{duration}} aktiviteter.",
+      "noRequirement": "Den här studien har inget dagligt minimum – det räcker att varje dag har minst en post.",
+      "parallelAllowed": "Om du gjorde två saker samtidigt kan du registrera båda (t.ex. lyssna på musik på spårvagnen)."
     },
     "shortcuts": {
       "title": "Tangentbordsgenvägar",
@@ -349,7 +355,8 @@
     "entry": {
       "title": "Tillgängliga studier",
       "lead": "Välj en studie för att delta.",
-      "listLabel": "Studier"
+      "listLabel": "Studier",
+      "requestedStudyNotFound": "Det hittades ingen aktiv, offentlig studie med det begärda namnet."
     },
     "progress": {
       "summary": "{{done}} av {{total}} dagar klara"
@@ -359,7 +366,11 @@
       "readyText": "Du kan skicka in din dagbok nu.",
       "submittedTitle": "Din dagbok är inskickad",
       "submittedText": "Forskargruppen har fått den. Du kan fortfarande läsa den, men inte ändra den.",
-      "locked": "Inskickad. Dagboken kan läsas men inte ändras."
+      "locked": "Inskickad. Dagboken kan läsas men inte ändras.",
+      "parallelHintTitle": "Vissa saker händer samtidigt",
+      "parallelHintText": "Du kan registrera båda. Tryck på en post och välj ”Samtidigt…”, eller lägg till det här.",
+      "parallelHintAction": "Lägg till samtidigt…",
+      "parallelHintDismiss": "Stäng tipset"
     },
     "copy": {
       "title": "Kopiera en dag",
@@ -388,6 +399,10 @@
     },
     "panel": {
       "chooseActivity": "Välj en aktivitet",
+      "chooseParallel": "Vad gjorde du samtidigt?",
+      "parallelContext": "Samtidigt som {{name}} · {{range}}",
+      "sameTime": "Samtidigt…",
+      "parallelBlocked": "Den här tiden har redan {{max}} aktiviteter ({{when}}).",
       "recent": "Senast använd",
       "addActivity": "Lägg till aktivitet",
       "editActivity": "Redigera aktivitet",
@@ -399,7 +414,8 @@
       "matchedTerm": "Hittades via ”{{term}}”",
       "met": "kravet uppfyllt",
       "toGo": "{{minutes}} min kvar",
-      "emptyDay": "inget tillagt än"
+      "emptyDay": "inget tillagt än",
+      "sameTimeSave": "Spara och lägg till samtidigt…"
     },
     "form": {
       "option": "Vilken variant?",

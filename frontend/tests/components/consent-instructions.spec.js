@@ -18,6 +18,18 @@ test.describe('consent view', () => {
     await expect(page.locator('.t-prose h3')).toHaveText('Kontakt');
     await expect(page.locator('h1')).toHaveCount(1);
     await expect(page.locator('.t-page__actions button')).toHaveCount(2);
+    // A study without a timeout says nothing about one.
+    await expect(page.locator('.t-page__app-note')).toHaveCount(0);
+  });
+
+  test('names the timeout above the actions, outside the study text', async ({ page }) => {
+    await page.goto('consent.html?timeout=20');
+
+    const note = page.locator('.t-page__app-note');
+    await expect(note).toBeVisible();
+    await expect(note).toContainText('20 Minuten Inaktivität');
+    // App-owned chrome: it must not be part of the study's Markdown.
+    await expect(page.locator('.t-prose .t-page__app-note')).toHaveCount(0);
   });
 
   test('reports both answers as a boolean', async ({ page }) => {
@@ -51,6 +63,16 @@ test.describe('instructions view', () => {
 
     await expect(page.locator('.t-page__title')).toHaveText('Fixture: Anleitung');
     await expect(page.locator('.t-page__actions button')).toHaveCount(1);
+    await expect(page.locator('.t-page__app-note')).toHaveCount(0);
+  });
+
+  test('names the timeout above the actions', async ({ page }) => {
+    await page.goto('instructions.html?timeout=20');
+
+    const note = page.locator('.t-page__app-note');
+    await expect(note).toBeVisible();
+    await expect(note).toContainText('20 Minuten Inaktivität');
+    await expect(page.locator('.t-prose .t-page__app-note')).toHaveCount(0);
   });
 
   test('falls back to the app heading without a study title', async ({ page }) => {

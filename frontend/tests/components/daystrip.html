@@ -3,9 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <title>mount: day strip</title>
-    <!-- The strip's look (4px rows, the grey track, the pending row) is part of
-         the component, so the fixture loads its stylesheet rather than only the
-         markup. -->
+    <!-- The strip's look (4px rows, the grey track, the breathing pending bar)
+         is part of the component, so the fixture loads its stylesheet rather
+         than only the markup. -->
     <link rel="stylesheet" href="/src/styles/tokens.css" />
     <link rel="stylesheet" href="/src/styles/base.css" />
     <link rel="stylesheet" href="/src/styles/daystrip.css" />
@@ -17,7 +17,10 @@
         case  empty     one row, nothing recorded
               single    one activity, one row
               parallel  two activities at the same time, two rows
-              pending   activities plus the range being configured
+              pending   activities plus the range being configured, which fits
+                        in the same lane
+              edited    one parallel partner on screen and the entry being
+                        edited over it: two lanes, never three
               midnight  the pending range runs past midnight and has to clip
               badcolour an activity colour the browser cannot parse
     -->
@@ -39,6 +42,13 @@
         pending: {
           records: [record('a', 480, 540, '#3366cc')],
           pending: { start: 720, end: 780 },
+        },
+        // Editing one of two parallel entries: the partner is on screen and the
+        // edited range is drawn where it belongs, so the day must not grow a
+        // third row that suggests a third activity.
+        edited: {
+          records: [record('b', 540, 600, '#cc3366')],
+          pending: { start: 480, end: 660 },
         },
         midnight: { pending: { start: 1380, end: 1500 } },
         badcolour: { records: [record('a', 0, 60, 'not-a-colour')] },
