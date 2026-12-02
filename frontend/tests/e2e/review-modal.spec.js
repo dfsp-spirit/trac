@@ -146,7 +146,11 @@ test.describe('review modal', () => {
   }) => {
     await openDiary(page, 'ready_02_x1eeahlz', STUDY);
 
-    await expect(page.locator('#timeline-notices .t-notice')).toHaveCount(0);
+    // The parallel hint is legitimate on an incomplete diary, so only the
+    // "ready to send" banner (attention tone) must be absent here.
+    await expect(
+      page.locator('#timeline-notices .t-notice--attention')
+    ).toHaveCount(0);
     const cta = page.locator('#submit-btn');
     await expect(cta).toHaveClass(/t-btn--secondary/);
     await expect(cta).toHaveText('Prüfen');
