@@ -12,7 +12,7 @@
  * save path cannot disagree. A sibling always shares the range with its source,
  * which is exactly what the validator counts.
  */
-import { toTimedActivity } from './diary.js';
+import { layoutForDay, toTimedActivity } from './diary.js';
 import { timingFor } from './timing.js';
 import { overlapViolation } from './validation.js';
 
@@ -136,4 +136,21 @@ export function parallelAllowedIds(diary) {
     if (result.allowed) allowed.add(item.client_uuid);
   }
   return allowed;
+}
+
+/**
+ * Whether the diary already contains two entries sharing a lane.
+ *
+ * The teaching hint around the parallel action is only useful until the
+ * participant has used the feature; after that the timeline itself shows the
+ * result. Derived from the same layout the timeline draws, so "used" means the
+ * same thing in both places.
+ *
+ * @param {import('./diary.js').ApiDiary} diary
+ * @returns {boolean}
+ */
+export function hasParallelEntries(diary) {
+  return diary.days.some((day) =>
+    layoutForDay(diary, day.index).segments.some((segment) => segment.laneCount > 1)
+  );
 }

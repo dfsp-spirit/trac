@@ -106,6 +106,7 @@
         frequencyLabel:
           params.get('catalogue') === '0' ? undefined : frequencyLabelLookup(catalogue),
         parallelIds: parallelAllowedIds(diary),
+        showParallelHint: params.get('hint') === '1',
       });
 
       window.__done = true;

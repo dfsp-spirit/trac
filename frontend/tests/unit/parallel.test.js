@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   checkParallelForPending,
   checkParallelSibling,
+  hasParallelEntries,
   parallelAllowedIds,
 } from '../../src/js/domain/parallel.js';
 
@@ -157,4 +158,46 @@ test('a third lane is offered again when the study allows three', () => {
   const b = activity({ client_uuid: 'b', start_minutes: 480, end_minutes: 540 });
   const allowed = parallelAllowedIds(diary([a, b], 3));
   assert.deepEqual([...allowed], ['a', 'b']);
+});
+
+// ---------------------------------------------------------------------------
+// Whether the feature has been used (drives the first-use explanations)
+// ---------------------------------------------------------------------------
+
+test('a diary with no overlap has not used parallel entries', () => {
+  const a = activity({ client_uuid: 'a', start_minutes: 480, end_minutes: 540 });
+  const b = activity({ client_uuid: 'b', start_minutes: 600, end_minutes: 660 });
+  assert.equal(hasParallelEntries(diary([a, b])), false);
+});
+
+test('touching entries are not overlapping entries', () => {
+  const a = activity({ client_uuid: 'a', start_minutes: 480, end_minutes: 540 });
+  const b = activity({ client_uuid: 'b', start_minutes: 540, end_minutes: 600 });
+  assert.equal(hasParallelEntries(diary([a, b])), false);
+});
+
+test('a diary with an overlapping pair has used parallel entries', () => {
+  const a = activity({ client_uuid: 'a', start_minutes: 480, end_minutes: 540 });
+  const b = activity({ client_uuid: 'b', start_minutes: 510, end_minutes: 570 });
+  assert.equal(hasParallelEntries(diary([a, b])), true);
+});
+
+test('a cross-midnight tail counts as an overlap on the next day', () => {
+  const source = activity({ client_uuid: 'a', start_minutes: 1380, end_minutes: 1500 });
+  const tail = activity({
+    client_uuid: 'b',
+    day_label_index: 1,
+    start_minutes: 0,
+    end_minutes: 60,
+  });
+  assert.equal(
+    hasParallelEntries({
+      ...diary([source, tail]),
+      days: [
+        { index: 0, name: 'monday', display_name: 'Montag' },
+        { index: 1, name: 'tuesday', display_name: 'Dienstag' },
+      ],
+    }),
+    true
+  );
 });

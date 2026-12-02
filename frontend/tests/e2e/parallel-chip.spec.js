@@ -32,6 +32,13 @@ test.describe('parallel chip', () => {
 
     await block.locator('.t-event__btn').hover();
     await expect(chip).toBeVisible();
+    // The first-use explanation rides with the chip; the inline mobile hint is
+    // deliberately out of the desktop layout.
+    await expect(block.locator('.t-parallel-hint')).toBeVisible();
+    await expect(block.locator('.t-parallel-hint')).toContainText(
+      'Füge etwas hinzu, das du gleichzeitig gemacht hast.'
+    );
+    await expect(page.locator('.t-notice--parallel-hint')).toBeHidden();
     await chip.click();
 
     await expect(page.locator('[data-slot="title"]')).toHaveText(
@@ -46,5 +53,34 @@ test.describe('parallel chip', () => {
     await page.locator('[data-slot="back"]').click();
     await expect(page.locator('#form-start')).toHaveValue('08:00');
     await expect(page.locator('[data-slot="title"]')).toHaveText('Aktivität bearbeiten');
+  });
+
+  test('offers the parallel hint after the first entry on a phone', async ({ page }, testInfo) => {
+    test.skip(!isPhone(testInfo), 'the inline hint is a phone affordance');
+
+    await openDiary(page, PID);
+    await addSchlafen(page, { start: 480, end: 540 });
+
+    const hint = page.locator('.t-notice--parallel-hint');
+    await expect(hint).toBeVisible();
+    await expect(hint).toContainText('Hast du zwei Dinge gleichzeitig gemacht?');
+
+    await hint.locator('[data-slot="parallel-hint-action"]').click();
+    await expect(page.locator('[data-slot="title"]')).toHaveText(
+      'Was haben Sie gleichzeitig gemacht?'
+    );
+    await expect(page.locator('[data-slot="context"]')).toContainText('Gleichzeitig mit Schlafen');
+  });
+
+  test('lets a phone dismiss the parallel hint', async ({ page }, testInfo) => {
+    test.skip(!isPhone(testInfo), 'the inline hint is a phone affordance');
+
+    await openDiary(page, PID);
+    await addSchlafen(page, { start: 480, end: 540 });
+
+    const hint = page.locator('.t-notice--parallel-hint');
+    await expect(hint).toBeVisible();
+    await hint.locator('.t-notice__dismiss').click();
+    await expect(hint).toHaveCount(0);
   });
 });

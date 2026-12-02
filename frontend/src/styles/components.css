@@ -240,6 +240,7 @@ html:has(dialog[open]) { overflow: hidden; }
    rendered at all - on a phone the chip would sit on top of the tap that opens
    the entry, and the footer of the form carries the same action. */
 .t-parallel-chip { display: none; }
+.t-parallel-hint { display: none; }
 @media (min-width: 1200px) {
   .t-parallel-chip {
     position: absolute;
@@ -267,6 +268,29 @@ html:has(dialog[open]) { overflow: hidden; }
   .t-event:hover .t-parallel-chip,
   .t-event:focus-within .t-parallel-chip { opacity: 1; pointer-events: auto; }
   .t-parallel-chip:active { background: var(--surface-300); }
+  /* The chip's first-use explanation, shown with the chip and hidden once the
+     diary contains a parallel entry (ui/timelineItems.js). It never takes the
+     pointer: the chip stays the only thing to click. */
+  .t-parallel-hint {
+    position: absolute;
+    inset-block-start: 32px;
+    inset-inline-end: var(--space-1);
+    z-index: 1;
+    display: block;
+    max-width: 220px;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+    background: var(--inverse-bg);
+    color: var(--inverse-ink);
+    font-size: 0.75rem;
+    line-height: 1rem;
+    box-shadow: var(--shadow-1);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s ease-in;
+  }
+  .t-event:hover .t-parallel-hint,
+  .t-event:focus-within .t-parallel-hint { opacity: 1; }
 }
 .t-gap { inset-inline: 0; }
 .t-gap__btn { display: flex; align-items: center; justify-content: flex-start; gap: 6px; padding: 0 var(--space-2); width: 100%; height: 100%; min-height: 28px; border: 1.5px dashed var(--line-strong); border-radius: var(--radius-sm); background: transparent; color: var(--ink-muted); font-size: 0.875rem; line-height: 1.125rem; cursor: pointer; }
@@ -284,6 +308,10 @@ html:has(dialog[open]) { overflow: hidden; }
 .t-notice--attention { border-color: var(--ink); box-shadow: inset 6px 0 0 var(--ink); padding-inline-start: calc(var(--space-4) + 6px); }
 /* Read-only: quiet, dashed */
 .t-notice--readonly { background: var(--surface-100); border-style: dashed; }
+/* The first-entry parallel hint is a phone affordance; above the breakpoint the
+   chip on the block already carries the action. */
+.t-notice__dismiss { flex: none; align-self: flex-start; font-size: 1.375rem; line-height: 1; }
+@media (min-width: 1200px) { .t-notice--parallel-hint { display: none; } }
 /* Toast: short confirmation over the timeline */
 .t-toast { display: flex; align-items: center; gap: var(--space-2); min-height: var(--tap-min); padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3); border-radius: var(--radius-md); background: var(--inverse-bg); color: var(--inverse-ink); box-shadow: var(--shadow-2); font-size: 1rem; line-height: 1.375rem; }
 .t-toast__text { flex: 1; min-width: 0; margin: 0; }

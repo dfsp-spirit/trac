@@ -309,10 +309,22 @@
   and it is `display: none` below 1200px - on a phone it would sit on the tap that
   opens the entry, and the form footer already carries the action there. The chip
   is only rendered on two-line blocks: a one-line row (45 minutes or less) puts its
-  time where the chip would sit, so hovering would hide the time behind it. It is
+  time where the chip would sit, so hovering would hide the time behind it. Until
+  the diary contains a parallel entry, hovering the block also reveals the
+  explanation `diary.timeline.parallelChipHint`; once the timeline itself shows
+  the result, the explanation is not rendered. It is
   a sibling of `.t-event__btn`, never a child (nested buttons), and the click is
   routed by `ui/panelController.js#openFromEvent` through `openParallel()`, which
   is the same flow and the same back stack as the footer action.
+- **A phone gets an inline first-entry hint instead of the chip.**
+  `ui/diaryNotice.js` uses the space above the timeline once, while the study
+  allows an overlap, the diary has an entry, and no parallel entry exists yet:
+  "Did you do two things at once?" names the edit-footer action and offers a
+  direct "Add at the same time…" button. The button opens the same
+  `openParallel()` flow for the first entry that still has a free lane. The hint
+  disappears once a parallel entry exists, can be dismissed for the page, and is
+  hidden above 1200px where the chip already carries the action
+  (`domain/parallel.js#hasParallelEntries()` is the shared "used once" test).
 - An "An Schlafen anschließen (06:00)" chip sits under the rows when the start is
   within `SNAP_MAX_MINUTES` of the previous edge. The chip keeps the chosen
   length and only moves the start.

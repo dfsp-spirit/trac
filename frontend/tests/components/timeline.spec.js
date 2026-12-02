@@ -111,4 +111,25 @@ test.describe('the parallel chip', () => {
     // out of the layout, out of the tab order and out of the accessibility tree.
     await expect(chip(page).first()).toBeHidden();
   });
+
+  test('explains itself while the feature has not been used', async ({ page }) => {
+    await open(page, '?hint=1');
+
+    const first = chip(page).first();
+    const hint = page.locator('.t-parallel-hint').first();
+    await expect(page.locator('.t-parallel-hint')).toHaveCount(2);
+    await expect(hint).toHaveText('diary.timeline.parallelChipHint');
+    await expect(hint).toHaveAttribute('aria-hidden', 'true');
+    await expect(hint).toHaveCSS('opacity', '0');
+
+    await event(page, 'a').hover();
+    await expect(first).toHaveCSS('opacity', '1');
+    await expect(hint).toHaveCSS('opacity', '1');
+  });
+
+  test('has no explanation once the timeline itself shows the result', async ({ page }) => {
+    await open(page);
+
+    await expect(page.locator('.t-parallel-hint')).toHaveCount(0);
+  });
 });
