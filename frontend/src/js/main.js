@@ -162,6 +162,7 @@ export function mount({ root, params }) {
     // Everything that only makes sense inside the diary.
     diaryChrome: [dayNav, progressNote, submitBtn, fab, shell],
     t,
+    tCount,
     api,
     getLanguage: () => store.get().language,
     onEnterDiary: ({ reset } = { reset: false }) => void actions?.load({ resetDay: reset }),

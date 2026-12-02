@@ -8,26 +8,30 @@
     <div id="root"></div>
     <!--
       Query parameters:
-        fail  1 rejects the decision, so the failure notice and the re-enabled
-              buttons can be checked.
+        fail    1 rejects the decision, so the failure notice and the re-enabled
+                buttons can be checked.
+        timeout minutes of inactivity, so the app-owned note above the actions
+                can be checked; omitted means the study has no timeout.
 
       `window.__decisions` records the answers: the view must report the
       participant's choice and nothing else.
     -->
     <script type="module">
-      import { context, flag, session } from './fixture.js';
+      import { context, flag, param, session } from './fixture.js';
       import { renderConsent } from '/src/js/ui/views/consent.js';
 
-      const { root, t } = await context();
+      const { root, t, tCount } = await context();
       const shouldFail = flag('fail');
 
       window.__decisions = [];
 
       renderConsent(root, {
         t,
+        tCount,
         session: session({
           study_text_consent:
             '# Fixture: Einwilligung\n\nDies ist ein **Testtext**.\n\n## Kontakt\n\nFixture-Institut',
+          inactivity_timeout_minutes: Number(param('timeout', '0')) || 0,
         }),
         onDecide: async (given) => {
           window.__decisions.push(given);

@@ -39,6 +39,28 @@ test('shows a static note and redirects after the configured inactivity period',
   await expect(page.locator('a')).toHaveCount(0);
 });
 
+test('names the timeout above the actions on consent and instructions', async ({
+  page,
+}) => {
+  // A fresh id keeps this test on the consent stage even against a reused
+  // database; the notes are what is under test, not the participant.
+  const pid = `timeout_note_${Date.now()}`;
+  await page.goto(`${BASE_URL}?study=${TIMED_STUDY}&pid=${pid}&lang=de`);
+
+  const note = page.locator('.t-stage .t-page__app-note');
+  await expect(note).toBeVisible();
+  await expect(note).toHaveText(/20 Minuten/);
+  // App-owned chrome sits above the actions, outside the study's Markdown.
+  await expect(page.locator('.t-prose .t-page__app-note')).toHaveCount(0);
+
+  await page.locator('.t-page__actions .t-btn--primary').click();
+  await expect(page.locator('.t-page__actions .t-btn--primary')).toHaveText(
+    'Ich habe das gelesen'
+  );
+  await expect(note).toBeVisible();
+  await expect(note).toHaveText(/20 Minuten/);
+});
+
 test('explains that cookies are required when the session cannot be stored', async ({
   page,
 }) => {

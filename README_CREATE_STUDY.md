@@ -533,8 +533,9 @@ Rules worth knowing:
 
 The timeout is a privacy/UX guard, not a login: the invitation link remains the
 credential. Reopening the invitation link starts a new session. The app shows a
-static note in the menu and redirects to `report/timeout.html` after the
-configured period of inactivity. There is no countdown or stress indicator.
+static note above the actions on the consent and instructions pages and in the
+menu, and redirects to `report/timeout.html` after the configured period of
+inactivity. There is no countdown or stress indicator.
 
 #### External Tasks
 
@@ -624,9 +625,11 @@ Example configuration:
 When the timeout triggers, the frontend redirects the participant to
 `report/timeout.html`. The page shows the localized custom text (or a generic
 message) and asks the participant to open the invitation link again. It contains
-no invitation link and no participant identifiers. The menu shows a static
-privacy note while the timeout is active; there is deliberately no ticking
-countdown.
+no invitation link and no participant identifiers. The consent and instructions
+pages show the same static privacy note above their actions while the timeout is
+active, and so does the menu; there is deliberately no ticking countdown. The
+note is the app's own text, kept outside the study's Markdown, so researchers do
+not need to repeat it in their consent or instruction texts.
 
 This is not a substitute for authentication: anyone who has the invitation link
 can start a new session. The timeout protects an idle tab and rejects direct API

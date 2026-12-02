@@ -13,6 +13,7 @@
  */
 import { el, button } from '../dom.js';
 import { renderPage, prose } from '../page.js';
+import { inactivityNote } from '../inactivityNote.js';
 import { notice } from '../notice.js';
 
 /**
@@ -20,10 +21,11 @@ import { notice } from '../notice.js';
  * @param {{
  *   session: any,
  *   t: (key: string, params?: Record<string, string | number>) => string,
+ *   tCount: (key: string, count: number) => string,
  *   onDecide: (given: boolean) => Promise<void>,
  * }} view
  */
-export function renderConsent(host, { session, t, onDecide }) {
+export function renderConsent(host, { session, t, tCount, onDecide }) {
   const failureSlot = el('div');
   const agree = button('primary', t('diary.stage.consentAgree'), () => void decide(true));
   const decline = button('secondary', t('diary.stage.consentDecline'), () => void decide(false));
@@ -33,6 +35,7 @@ export function renderConsent(host, { session, t, onDecide }) {
     title: t('diary.stage.consentTitle'),
     lead: t('diary.stage.consentLead'),
     body: [prose(session.study_text_consent), failureSlot],
+    appNote: inactivityNote(session, tCount),
     actions: [agree, decline],
   });
 

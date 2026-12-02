@@ -32,9 +32,11 @@
   `POST /session/touch`. There is deliberately **no countdown, progress bar or
   seconds display**; a ticking clock pressures participants and costs timeline
   space.
-- The only visible hint is the static privacy note in the drawer
-  (`#session-note`), rendered from `diary.session.idleNote_one/_other`. It names
-  the duration but does not update.
+- Visible hints are static and never tick. The consent and instructions pages
+  carry an app-owned note above their actions (`ui/inactivityNote.js`, rendered
+  from `diary.session.idleNote_one/_other`), framed so it reads as the app's
+  voice and not as part of the study's Markdown. The drawer keeps `#session-note`
+  for the timed stages. They name the duration but do not update.
 - On expiry the app calls `DELETE /session` best-effort and uses
   `location.replace` to `timeout.html?lang=…` (plus the study's optional
   `inactivity_page_custom_text` as `text`). The page is a separate entry point

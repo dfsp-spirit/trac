@@ -8,15 +8,17 @@
     <div id="root"></div>
     <!--
       Query parameters:
-        fail   1 rejects the confirmation
-        title  0 withholds the study's own instructions title, so the frame's
-               generic heading has to be used.
+        fail     1 rejects the confirmation
+        title    0 withholds the study's own instructions title, so the frame's
+                 generic heading has to be used.
+        timeout  minutes of inactivity, so the app-owned note above the actions
+                 can be checked; omitted means the study has no timeout.
     -->
     <script type="module">
-      import { context, flag, session } from './fixture.js';
+      import { context, flag, param, session } from './fixture.js';
       import { renderInstructions } from '/src/js/ui/views/instructions.js';
 
-      const { root, t } = await context();
+      const { root, t, tCount } = await context();
       const shouldFail = flag('fail');
       const withTitle = flag('title', true);
 
@@ -24,9 +26,11 @@
 
       renderInstructions(root, {
         t,
+        tCount,
         session: session({
           study_text_instructions_title: withTitle ? 'Fixture: Anleitung' : null,
           study_text_instructions: '# Fixture: Anleitung\n\n1. Aktivität wählen.',
+          inactivity_timeout_minutes: Number(param('timeout', '0')) || 0,
         }),
         onComplete: async () => {
           window.__completions += 1;
