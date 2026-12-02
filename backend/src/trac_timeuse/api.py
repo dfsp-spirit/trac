@@ -49,6 +49,7 @@ from .parsers.activities_config import (
 from .parsers.studies_config import (
     CfgFileDayGroup,
     CfgFileExternalTask,
+    CfgFileExternalTaskOutboundToken,
     OLDEST_READABLE_STUDIES_CONFIG_SCHEMA_VERSION,
     get_external_task_callback_tokens,
     rewrite_external_task_token_keys,
@@ -2821,6 +2822,11 @@ async def admin_study_detail(
                 ),
                 "confirmation_type": external_task.confirmation_type,
                 "task_level": external_task.task_level,
+                "token_group_name": (
+                    outbound_tokens[0].get("name")
+                    if outbound_tokens and isinstance(outbound_tokens[0], dict)
+                    else "token"
+                ),
                 "assignment_count": len(assignment_rows),
                 "has_open_pool": has_open_pool,
                 "has_by_participant": not has_open_pool,
@@ -2840,6 +2846,26 @@ async def admin_study_detail(
                 ],
             }
         )
+
+    # Definition editor payload: only the fields the add/edit dialog needs.
+    external_tasks_client = [
+        {
+            "task_key": task["task_key"],
+            "name": task["name"],
+            "description": task["description"] or "",
+            "outbound_url": task["url"],
+            "confirmation_type": task["confirmation_type"],
+            "task_level": task["task_level"],
+            "token_group_name": task["token_group_name"],
+            "has_open_pool": task["has_open_pool"],
+            "assignment_count": task["assignment_count"],
+            "confirmed_count": sum(
+                1 for assignment in task["assignments"] if assignment["is_confirmed"]
+            ),
+            "pool_total": task["pool_total"],
+        }
+        for task in external_tasks
+    ]
 
     # --- Timeline stats ---
     num_activities_in_cfgfile_by_timeline = get_num_activities_in_cfg_per_timeline(
@@ -3032,8 +3058,10 @@ async def admin_study_detail(
         "day_labels": day_labels,
         "timeline_stats": timeline_stats,
         "external_tasks": external_tasks,
+        "external_tasks_client": external_tasks_client,
         "external_task_count": len(external_tasks),
         "external_task_assignment_count": external_task_assignment_count,
+        "study_is_open": bool(study.allow_unlisted_participants),
         "activities_preview": enriched_activities,
         "total_activities_logged": total_activities_logged,
         "total_activities_cfg": num_activities_in_cfgfile_total,
@@ -3474,6 +3502,42 @@ class UpdateStudyRuntimeSettingsRequest(BaseModel):
     min_duration_minutes: Optional[int] = Field(default=None, ge=1)
     inactivity_timeout_minutes: Optional[int] = Field(default=None, ge=0)
     hide_server_wide_links: Optional[bool] = None
+
+
+class CreateStudyExternalTaskRequest(BaseModel):
+    """Definition of a new external task, entered in the admin study page.
+
+    Only the definition is created here; tokens stay unassigned and are added
+    through the existing token tools on participant management.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    task_key: str
+    name: str
+    description: Optional[str] = None
+    outbound_url: str
+    confirmation_type: Literal["none", "callback"] = "none"
+    task_level: int = Field(default=1, ge=1)
+    token_group_name: str = "token"
+    callback_token_name: Optional[str] = None
+    hmac_secret_reference: Optional[str] = None
+
+
+class UpdateStudyExternalTaskRequest(BaseModel):
+    """Partial update of an external task definition.
+
+    The task key and token group names are immutable: callback URLs and token
+    assignments reference them.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: Optional[str] = None
+    description: Optional[str] = None
+    outbound_url: Optional[str] = None
+    confirmation_type: Optional[Literal["none", "callback"]] = None
+    task_level: Optional[int] = Field(default=None, ge=1)
 
 
 class RenameStudyRequest(BaseModel):
@@ -4798,6 +4862,142 @@ async def _prepare_embedded_full_study_import_from_upload(
     return import_study_payload, validated, available_studies
 
 
+def _add_external_task_row(
+    session: Session,
+    study_id: int,
+    external_task_payload: CfgFileExternalTask,
+    default_language: str,
+    participant_ids_in_order: List[str],
+    participant_id_by_supplied: Optional[Dict[str, str]] = None,
+) -> StudyExternalTask:
+    """Persist one external task definition and return the new row.
+
+    Shared by study import and the runtime admin editor so both write the same
+    ``config`` shape and token list. ``participant_ids_in_order`` are app keys.
+    """
+    rewrite_external_task_token_keys(external_task_payload, participant_id_by_supplied)
+    row = StudyExternalTask(
+        study_id=study_id,
+        task_key=external_task_payload.task_key,
+        name=external_task_payload.name.get(default_language)
+        or next(iter(external_task_payload.name.values())),
+        description=(external_task_payload.description or {}).get(default_language)
+        or next(iter((external_task_payload.description or {}).values()), None),
+        url=external_task_payload.outbound_url,
+        confirmation_type=external_task_payload.confirmation_type,
+        task_level=external_task_payload.task_level,
+        tokens=get_external_task_callback_tokens(
+            external_task_payload, participant_ids_in_order
+        ),
+        config=get_external_task_effective_config(
+            external_task_payload, participant_id_by_supplied
+        ),
+    )
+    session.add(row)
+    return row
+
+
+def _external_task_payload_for_validation(
+    external_task: StudyExternalTask, study: Study
+) -> CfgFileExternalTask:
+    """Rebuild a validator payload from a stored row, without credentials.
+
+    Token maps are intentionally empty: editing a definition must not fail
+    because participants were added after the tokens were imported. The
+    validator only uses the token maps to check the participant set, so empty
+    maps keep every other rule (task key, placeholders, callback token, HMAC)
+    in force.
+    """
+    config = external_task.config if isinstance(external_task.config, dict) else {}
+
+    name_i18n = config.get("name_i18n")
+    if not isinstance(name_i18n, dict) or not name_i18n:
+        name_i18n = {study.default_language: external_task.name}
+
+    description_i18n = config.get("description")
+    if not isinstance(description_i18n, dict) or not description_i18n:
+        description_i18n = (
+            {study.default_language: external_task.description}
+            if external_task.description
+            else None
+        )
+
+    empty_token_group = (
+        CfgFileExternalTaskOutboundToken(name="token", open_pool=[])
+        if study.allow_unlisted_participants
+        else CfgFileExternalTaskOutboundToken(name="token", by_participant={})
+    )
+    token_groups: List[CfgFileExternalTaskOutboundToken] = []
+    for raw_group in config.get("outbound_tokens") or []:
+        if not isinstance(raw_group, dict):
+            continue
+        group_name = raw_group.get("name")
+        if not isinstance(group_name, str) or not group_name:
+            continue
+        token_groups.append(
+            CfgFileExternalTaskOutboundToken(name=group_name, open_pool=[])
+            if study.allow_unlisted_participants
+            else CfgFileExternalTaskOutboundToken(name=group_name, by_participant={})
+        )
+    if not token_groups:
+        token_groups.append(empty_token_group)
+
+    callback_token_name = config.get("callback_token_name")
+    if not isinstance(callback_token_name, str) or not callback_token_name:
+        callback_token_name = token_groups[0].name
+
+    level_from_config = config.get("task_level")
+    task_level = (
+        level_from_config
+        if isinstance(level_from_config, int) and level_from_config >= 1
+        else external_task.task_level
+    )
+
+    hmac_secret_reference = config.get("hmac_secret_reference")
+    if not isinstance(hmac_secret_reference, str) or not hmac_secret_reference:
+        hmac_secret_reference = None
+
+    return CfgFileExternalTask(
+        task_key=external_task.task_key,
+        name=dict(name_i18n),
+        description=dict(description_i18n) if description_i18n else None,
+        outbound_url=external_task.url,
+        confirmation_type=external_task.confirmation_type,
+        outbound_tokens=token_groups,
+        callback_token_name=callback_token_name,
+        task_level=task_level,
+        hmac_secret_reference=hmac_secret_reference,
+    )
+
+
+def _require_valid_external_task(
+    study: Study,
+    external_task_payload: CfgFileExternalTask,
+    participant_ids_in_order: List[str],
+) -> None:
+    """Run the config-file validator and report problems as HTTP 400."""
+    try:
+        validate_external_tasks_for_study(
+            study_name_short=study.name_short,
+            allow_unlisted_participants=bool(study.allow_unlisted_participants),
+            study_participant_ids=participant_ids_in_order,
+            external_tasks=[external_task_payload],
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+def _ordered_study_participant_ids(session: Session, study: Study) -> List[str]:
+    """App keys of the study's participants in their stable assignment order."""
+    return list(
+        session.exec(
+            select(StudyParticipant.participant_id)
+            .where(StudyParticipant.study_id == study.id)
+            .order_by(StudyParticipant.id)
+        ).all()
+    )
+
+
 def _create_study_from_import_payload(
     session: Session,
     study_payload: ImportStudiesConfigStudy,
@@ -4960,36 +5160,18 @@ def _create_study_from_import_payload(
                 identity_map.register_row(child_row)
                 session.add(child_row)
 
+    participant_ids_in_order = [
+        participant_id_by_supplied.get(supplied_id, supplied_id)
+        for supplied_id in study_payload.study_participant_ids
+    ]
     for external_task_payload in study_payload.external_tasks:
-        rewrite_external_task_token_keys(
-            external_task_payload, participant_id_by_supplied
-        )
-        session.add(
-            StudyExternalTask(
-                study_id=study.id,
-                task_key=external_task_payload.task_key,
-                name=external_task_payload.name.get(default_language)
-                or next(iter(external_task_payload.name.values())),
-                description=(
-                    (external_task_payload.description or {}).get(default_language)
-                    or next(
-                        iter((external_task_payload.description or {}).values()), None
-                    )
-                ),
-                url=external_task_payload.outbound_url,
-                confirmation_type=external_task_payload.confirmation_type,
-                task_level=external_task_payload.task_level,
-                tokens=get_external_task_callback_tokens(
-                    external_task_payload,
-                    [
-                        participant_id_by_supplied.get(supplied_id, supplied_id)
-                        for supplied_id in study_payload.study_participant_ids
-                    ],
-                ),
-                config=get_external_task_effective_config(
-                    external_task_payload, participant_id_by_supplied
-                ),
-            )
+        _add_external_task_row(
+            session,
+            study.id,
+            external_task_payload,
+            default_language,
+            participant_ids_in_order,
+            participant_id_by_supplied,
         )
 
     for day_label_data in sorted(
@@ -6809,6 +6991,295 @@ async def admin_participant_management(
     context_dict["participant_id_pattern"] = PARTICIPANT_ID_PATTERN
     html_content = template.render(context_dict)
     return HTMLResponse(content=html_content)
+
+
+@app.post(
+    "/api/admin/studies/{study_name_short}/external-tasks",
+    name="Create external task",
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_study_external_task(
+    study_name_short: str,
+    payload: CreateStudyExternalTaskRequest,
+    current_admin: str = Depends(verify_admin),
+    session: Session = Depends(get_session),
+):
+    """Create an external task definition at runtime.
+
+    The task starts without tokens: a closed study gets its ``by_participant``
+    tokens from the existing CSV import, an open study gets its ``open_pool``
+    tokens from the pool tools on participant management.
+    """
+    study = _get_study_or_404(session, study_name_short)
+
+    task_key = payload.task_key.strip()
+    existing = session.exec(
+        select(StudyExternalTask).where(
+            StudyExternalTask.study_id == study.id,
+            StudyExternalTask.task_key == task_key,
+        )
+    ).first()
+    if existing:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"External task '{task_key}' already exists in study "
+                f"'{study.name_short}'"
+            ),
+        )
+
+    token_group_name = (payload.token_group_name or "token").strip()
+    token_group = (
+        CfgFileExternalTaskOutboundToken(name=token_group_name, open_pool=[])
+        if study.allow_unlisted_participants
+        else CfgFileExternalTaskOutboundToken(name=token_group_name, by_participant={})
+    )
+    description = (payload.description or "").strip()
+    external_task_payload = CfgFileExternalTask(
+        task_key=task_key,
+        name={study.default_language: (payload.name or "").strip()},
+        description=({study.default_language: description} if description else None),
+        outbound_url=(payload.outbound_url or "").strip(),
+        confirmation_type=payload.confirmation_type,
+        outbound_tokens=[token_group],
+        callback_token_name=(payload.callback_token_name or token_group_name).strip(),
+        task_level=payload.task_level,
+        hmac_secret_reference=(
+            payload.hmac_secret_reference.strip()
+            if payload.hmac_secret_reference
+            else None
+        ),
+    )
+
+    participant_ids_in_order = _ordered_study_participant_ids(session, study)
+    _require_valid_external_task(study, external_task_payload, participant_ids_in_order)
+
+    row = _add_external_task_row(
+        session,
+        study.id,
+        external_task_payload,
+        study.default_language,
+        participant_ids_in_order,
+    )
+    session.commit()
+    session.refresh(row)
+
+    logger.info(
+        "Admin '%s' created external task '%s' in study '%s'.",
+        current_admin,
+        row.task_key,
+        study.name_short,
+    )
+    audit_admin_action(
+        current_admin,
+        f"created external task '{row.task_key}' in study '{study.name_short}'",
+    )
+
+    return {
+        "task_key": row.task_key,
+        "name": row.name,
+        "description": row.description,
+        "outbound_url": row.url,
+        "confirmation_type": row.confirmation_type,
+        "task_level": row.task_level,
+        "token_group_name": token_group_name,
+        "token_mode": (
+            "open_pool" if study.allow_unlisted_participants else "by_participant"
+        ),
+    }
+
+
+@app.patch(
+    "/api/admin/studies/{study_name_short}/external-tasks/{task_key}",
+    name="Update external task",
+)
+async def update_study_external_task(
+    study_name_short: str,
+    task_key: str,
+    payload: UpdateStudyExternalTaskRequest,
+    current_admin: str = Depends(verify_admin),
+    session: Session = Depends(get_session),
+):
+    """Edit an existing external task definition.
+
+    Only the fields sent in the body change. Task key and token group names are
+    immutable, because callback URLs and token assignments reference them.
+    """
+    study = _get_study_or_404(session, study_name_short)
+    row = session.exec(
+        select(StudyExternalTask).where(
+            StudyExternalTask.study_id == study.id,
+            StudyExternalTask.task_key == task_key,
+        )
+    ).first()
+    if not row:
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                f"External task '{task_key}' not found in study "
+                f"'{study.name_short}'"
+            ),
+        )
+
+    changes = payload.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(
+            status_code=400, detail="At least one field must be provided"
+        )
+
+    external_task_payload = _external_task_payload_for_validation(row, study)
+
+    if "name" in changes:
+        new_name = (changes["name"] or "").strip()
+        if not new_name:
+            raise HTTPException(
+                status_code=400, detail="External task name must not be empty"
+            )
+        external_task_payload.name = {
+            **external_task_payload.name,
+            study.default_language: new_name,
+        }
+    if "description" in changes:
+        new_description = (changes["description"] or "").strip()
+        external_task_payload.description = (
+            {
+                **(external_task_payload.description or {}),
+                study.default_language: new_description,
+            }
+            if new_description
+            else None
+        )
+    if "outbound_url" in changes:
+        external_task_payload.outbound_url = (changes["outbound_url"] or "").strip()
+    if "confirmation_type" in changes:
+        external_task_payload.confirmation_type = changes["confirmation_type"]
+    if "task_level" in changes:
+        external_task_payload.task_level = changes["task_level"]
+
+    participant_ids_in_order = _ordered_study_participant_ids(session, study)
+    _require_valid_external_task(study, external_task_payload, participant_ids_in_order)
+
+    config = dict(row.config) if isinstance(row.config, dict) else {}
+    config["name_i18n"] = dict(external_task_payload.name)
+    if external_task_payload.description:
+        config["description"] = dict(external_task_payload.description)
+    else:
+        config.pop("description", None)
+    config["task_level"] = external_task_payload.task_level
+
+    row.name = external_task_payload.name.get(study.default_language) or next(
+        iter(external_task_payload.name.values())
+    )
+    row.description = (external_task_payload.description or {}).get(
+        study.default_language
+    ) or next(iter((external_task_payload.description or {}).values()), None)
+    row.url = external_task_payload.outbound_url
+    row.confirmation_type = external_task_payload.confirmation_type
+    row.task_level = external_task_payload.task_level
+    row.config = config
+    row.updated_at = utc_now()
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+
+    changed_fields = ", ".join(sorted(changes))
+    logger.info(
+        "Admin '%s' updated external task '%s' in study '%s' (%s).",
+        current_admin,
+        row.task_key,
+        study.name_short,
+        changed_fields,
+    )
+    audit_admin_action(
+        current_admin,
+        "updated external task "
+        f"'{row.task_key}' in study '{study.name_short}' ({changed_fields})",
+    )
+
+    return {
+        "task_key": row.task_key,
+        "name": row.name,
+        "description": row.description,
+        "outbound_url": row.url,
+        "confirmation_type": row.confirmation_type,
+        "task_level": row.task_level,
+    }
+
+
+@app.delete(
+    "/api/admin/studies/{study_name_short}/external-tasks/{task_key}",
+    name="Delete external task",
+)
+async def delete_study_external_task(
+    study_name_short: str,
+    task_key: str,
+    current_admin: str = Depends(verify_admin),
+    session: Session = Depends(get_session),
+):
+    """Delete an external task definition and its token assignments.
+
+    There is no database cascade on the assignment table, so the assignments
+    are removed explicitly. Pool tokens live on the task row and disappear with
+    it.
+    """
+    study = _get_study_or_404(session, study_name_short)
+    row = session.exec(
+        select(StudyExternalTask).where(
+            StudyExternalTask.study_id == study.id,
+            StudyExternalTask.task_key == task_key,
+        )
+    ).first()
+    if not row:
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                f"External task '{task_key}' not found in study "
+                f"'{study.name_short}'"
+            ),
+        )
+
+    assignment_rows = session.exec(
+        select(StudyExternalTaskAssignment).where(
+            StudyExternalTaskAssignment.external_task_id == row.id
+        )
+    ).all()
+    deleted_assignments = len(assignment_rows)
+    deleted_confirmed_assignments = sum(1 for a in assignment_rows if a.is_confirmed)
+    deleted_pool_tokens = len(row.tokens or [])
+
+    session.exec(
+        delete(StudyExternalTaskAssignment).where(
+            StudyExternalTaskAssignment.external_task_id == row.id
+        )
+    )
+    session.delete(row)
+    session.commit()
+
+    logger.info(
+        "Admin '%s' deleted external task '%s' in study '%s' "
+        "(assignments=%s, confirmed=%s, pool_tokens=%s).",
+        current_admin,
+        task_key,
+        study.name_short,
+        deleted_assignments,
+        deleted_confirmed_assignments,
+        deleted_pool_tokens,
+    )
+    audit_admin_action(
+        current_admin,
+        "deleted external task "
+        f"'{task_key}' in study '{study.name_short}' "
+        f"(assignments={deleted_assignments}, "
+        f"confirmed={deleted_confirmed_assignments}, "
+        f"pool_tokens={deleted_pool_tokens})",
+    )
+
+    return {
+        "task_key": task_key,
+        "deleted_assignments": deleted_assignments,
+        "deleted_confirmed_assignments": deleted_confirmed_assignments,
+        "deleted_pool_tokens": deleted_pool_tokens,
+    }
 
 
 @app.post(

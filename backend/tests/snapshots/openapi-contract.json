@@ -613,6 +613,55 @@
         }
       }
     },
+    "/api/admin/studies/{study_name_short}/external-tasks": {
+      "post": {
+        "operation_id": "Create_external_task_api_admin_studies__study_name_short__external_tasks_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/external-tasks/{task_key}": {
+      "delete": {
+        "operation_id": "Delete_external_task_api_admin_studies__study_name_short__external_tasks__task_key__delete",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      },
+      "patch": {
+        "operation_id": "Update_external_task_api_admin_studies__study_name_short__external_tasks__task_key__patch",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
     "/api/admin/studies/{study_name_short}/external-tasks/{task_key}/pool/add-tokens": {
       "post": {
         "operation_id": "Add_tokens_to_open_study_token_pool_api_admin_studies__study_name_short__external_tasks__task_key__pool_add_tokens_post",
@@ -1600,6 +1649,24 @@
         "items"
       ]
     },
+    "CreateStudyExternalTaskRequest": {
+      "properties": {
+        "callback_token_name": "null | string",
+        "confirmation_type": "enum(callback,none)",
+        "description": "null | string",
+        "hmac_secret_reference": "null | string",
+        "name": "string",
+        "outbound_url": "string",
+        "task_key": "string",
+        "task_level": "integer",
+        "token_group_name": "string"
+      },
+      "required": [
+        "name",
+        "outbound_url",
+        "task_key"
+      ]
+    },
     "DayLabelConfigResponse": {
       "properties": {
         "display_name": "null | string",
@@ -2019,6 +2086,15 @@
       "properties": {
         "data_collection_end": "null | string",
         "data_collection_start": "null | string"
+      }
+    },
+    "UpdateStudyExternalTaskRequest": {
+      "properties": {
+        "confirmation_type": "enum(callback,none) | null",
+        "description": "null | string",
+        "name": "null | string",
+        "outbound_url": "null | string",
+        "task_level": "integer | null"
       }
     },
     "UpdateStudyOwnersRequest": {

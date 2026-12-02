@@ -740,6 +740,13 @@ Manage pool tokens via the admin panel:
 - **Import**: Add tokens to the pool via CSV upload (participant-less import).
 - **Delete**: Remove individual pool tokens or mass-delete all pool tokens.
 
+Task **definitions** can also be created, edited and deleted at runtime on
+Admin → Studies → Details → **External tasks**. That tab is the single editor:
+the participant management token tab links to it. A newly created task starts
+without tokens (assign them through the CSV or pool tools above), the task key
+and token placeholder name are immutable, and deleting a task also deletes its
+assigned tokens and pool tokens.
+
 #### How External Tasks Work at Runtime
 
 **For closed studies (`by_participant`):** The participant already has a pre-assigned

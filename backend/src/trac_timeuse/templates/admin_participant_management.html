@@ -300,6 +300,24 @@
                 </div>
                 <div id="pm-tokens" class="tab-panel">
 
+        <div class="card">
+            <h2>External task definitions for study {{ selected_study.name_short }}</h2>
+            <p class="hint">
+                Task definitions are added, edited and deleted in one place: the External tasks tab
+                of the study details page. Changing a definition changes the task columns used by the
+                token imports and exports below.
+            </p>
+            <p class="hint">
+                This study currently defines
+                <strong>{{ selected_study_external_task_count }}</strong>
+                external task{% if selected_study_external_task_count != 1 %}s{% endif %}.
+            </p>
+            <div class="actions">
+                <a class="btn-primary"
+                   href="{{ request.scope.root_path }}/admin/study/{{ selected_study.name_short|urlencode }}#externaltasks-{{ selected_study.name_short|urlencode }}">Manage external task definitions</a>
+            </div>
+        </div>
+
         {% if not selected_study_is_open %}
         <div class="card">
             <h2>{% if selected_study_is_proxy %}Assign task tokens to existing proxy parents{% else %}Add participants and task tokens to study {{ selected_study.name_short }}{% endif %}</h2>
@@ -326,7 +344,10 @@
                 <div id="tokensStatus" class="status"></div>
             </div>
             {% else %}
-            <div class="empty">This study has no external tasks configured. The CSV upload is disabled.</div>
+            <div class="empty">
+                This study has no external tasks configured. The CSV upload is disabled.
+                <a href="{{ request.scope.root_path }}/admin/study/{{ selected_study.name_short|urlencode }}#externaltasks-{{ selected_study.name_short|urlencode }}">Add an external task definition</a>.
+            </div>
             {% endif %}
         </div>
         {% endif %}
@@ -352,7 +373,10 @@
                 <div id="poolTokensStatus" class="status"></div>
             </div>
             {% else %}
-            <div class="empty">This study has no external tasks configured. Pool token import is disabled.</div>
+            <div class="empty">
+                This study has no external tasks configured. Pool token import is disabled.
+                <a href="{{ request.scope.root_path }}/admin/study/{{ selected_study.name_short|urlencode }}#externaltasks-{{ selected_study.name_short|urlencode }}">Add an external task definition</a>.
+            </div>
             {% endif %}
         </div>
         {% endif %}
