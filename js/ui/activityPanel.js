@@ -13,6 +13,7 @@ import { createCatalogueStep } from './activityCatalogue.js';
 import { createFormVisit } from './formVisit.js';
 import { must } from './dom.js';
 import { renderPanelContext } from './panelContext.js';
+import { createParallelFlow } from './parallelFlow.js';
 
 /** @typedef {(key: string, params?: Record<string, string | number>) => string} Translator */
 
@@ -67,8 +68,6 @@ export function createActivityPanel(deps) {
   const content = must(host, '[data-slot="content"]', 'div');
   const foot = must(host, '[data-slot="actions"]', 'div');
   /** @type {'catalogue' | 'form'} */ let mode = 'catalogue';
-  /** The source activity and the entry that returns to its edit form. @type {{ entry: import('./activitySearch.js').CatalogueEntry, activity: import('../domain/diary.js').ApiActivity } | null} */
-  let parallel = null;
   const visit = createFormVisit({ track: (name, props) => signals?.track(name, props) });
   const catalogue = createCatalogueStep({
     content,
@@ -83,13 +82,14 @@ export function createActivityPanel(deps) {
     onChoose: (hit, groupKind) =>
       showForm(hit.entry, null, hit.child, groupKind, hit.prefillText ?? null),
   });
+  const parallel = createParallelFlow({ catalogue, toast, t });
   function updateContext() {
     const diary = getDiary();
     if (!diary) return;
     renderPanelContext(contextLine, {
       diary,
       mode,
-      parallel,
+      parallel: parallel.origin,
       dayIndex: mode === 'form' ? formController.dayIndex : 0,
       language,
       t,
@@ -98,11 +98,11 @@ export function createActivityPanel(deps) {
 
   function showCatalogue({ preserveScroll = false } = {}) {
     mode = 'catalogue';
-    title.textContent = parallel
+    title.textContent = parallel.origin
       ? t('diary.panel.chooseParallel')
       : t('diary.panel.chooseActivity');
     searchRow.hidden = false;
-    backButton.hidden = !parallel;
+    backButton.hidden = !parallel.origin;
     foot.hidden = true;
     foot.replaceChildren();
     catalogue.render();
@@ -126,7 +126,7 @@ export function createActivityPanel(deps) {
   ) {
     mode = 'form';
     catalogue.rememberScroll();
-    const isParallel = Boolean(parallel) && !activity;
+    const isParallel = Boolean(parallel.origin) && !activity;
     visit.begin({
       entry,
       child,
@@ -140,11 +140,12 @@ export function createActivityPanel(deps) {
     if (backButton) backButton.hidden = false;
     // The pending slot is a one-shot claim, consumed by `formController.show`;
     // the participant picks the activity, the times come from the source.
-    if (isParallel && parallel) {
+    if (isParallel && parallel.origin) {
+      const { activity: source } = parallel.origin;
       formController.setSlot({
-        dayIndex: parallel.activity.day_label_index,
-        startMinutes: parallel.activity.start_minutes,
-        endMinutes: parallel.activity.end_minutes,
+        dayIndex: source.day_label_index,
+        startMinutes: source.start_minutes,
+        endMinutes: source.end_minutes,
       });
     }
     formController.show(entry, activity, child, prefillText);
@@ -157,32 +158,22 @@ export function createActivityPanel(deps) {
   }
 
   /**
-   * "At the same time…" on an existing activity: pick the activity from the
-   * normal catalogue, with the source's day and range carried into the form.
+   * "At the same time…": pick the activity from the normal catalogue, with the
+   * source's day and range carried into the form.
    *
    * @param {import('../domain/diary.js').ApiActivity} activity
    */
   function enterParallel(activity) {
-    const parentCode = activity.parent_activity_code || activity.activity_code;
-    const entry = catalogue.entries().find((item) => item.code === parentCode);
-    if (!entry) {
-      toast.show(t('diary.error.generic.title'));
-      return;
-    }
-    parallel = { entry, activity };
+    if (!parallel.enter(activity)) return;
     visit.end('parallel');
-    catalogue.clearQuery();
     showCatalogue();
     catalogue.focus();
   }
 
   /** Back from the parallel catalogue, not from the panel. */
   function returnToSourceEdit() {
-    const origin = parallel;
-    if (!origin) return;
-    parallel = null;
-    catalogue.clearQuery();
-    showForm(origin.entry, origin.activity);
+    const origin = parallel.take();
+    if (origin) showForm(origin.entry, origin.activity);
   }
 
   const formController = createFormController({
@@ -202,7 +193,7 @@ export function createActivityPanel(deps) {
       visit.end(intent === 'deleted' ? 'deleted' : 'saved');
       // The sibling was saved; the next entry is an ordinary one unless the
       // participant explicitly asked for another.
-      parallel = null;
+      parallel.clear();
       // "Save and add at the same time" continues in this panel: the stored
       // entry is the source, so no round trip through the timeline is needed.
       if (intent === 'parallel' && detail?.activity) {
@@ -220,7 +211,7 @@ export function createActivityPanel(deps) {
 
   if (backButton) {
     backButton.addEventListener('click', () => {
-      if (mode === 'catalogue' && parallel) {
+      if (mode === 'catalogue' && parallel.origin) {
         returnToSourceEdit();
         return;
       }
@@ -233,7 +224,7 @@ export function createActivityPanel(deps) {
     // A gap the participant clicked: that exact range, on that day.
     /** @param {{ dayIndex: number, startMinutes: number, endMinutes: number }} next */
     open(next) {
-      parallel = null;
+      parallel.clear();
       formController.setSlot(next);
       showCatalogue();
       catalogue.focus(false);
@@ -242,18 +233,23 @@ export function createActivityPanel(deps) {
     // "Add an entry here": only the minute they are looking at (see entrySlot).
     /** @param {{ dayIndex: number, anchorMinutes: number }} next */
     openHere(next) {
-      parallel = null;
+      parallel.clear();
       formController.setAnchor(next);
       showCatalogue();
       catalogue.focus(false);
     },
 
+    /** The timeline chip: same flow as the footer action, without the edit form. @param {import('../domain/diary.js').ApiActivity} activity */
+    openParallel(activity) {
+      enterParallel(activity);
+    },
+
     /** @param {import('../domain/diary.js').ApiActivity} activity */
     openEdit(activity) {
-      parallel = null;
-      const all = catalogue.entries();
-      const parentCode = activity.parent_activity_code || activity.activity_code;
-      const entry = all.find((item) => item.code === parentCode);
+      parallel.clear();
+      const entry = catalogue.entries().find(
+        (item) => item.code === (activity.parent_activity_code || activity.activity_code)
+      );
       if (!entry) {
         toast.show(t('diary.error.generic.title'));
         return;
@@ -268,8 +264,8 @@ export function createActivityPanel(deps) {
 
     /** `/`: a fresh catalogue; never a stale parallel flow after a reopen. */
     focusSearch() {
-      const wasParallel = parallel !== null;
-      parallel = null;
+      const wasParallel = parallel.origin !== null;
+      parallel.clear();
       if (wasParallel || mode !== 'catalogue') showCatalogue();
       catalogue.focus();
     },
@@ -286,7 +282,7 @@ export function createActivityPanel(deps) {
         catalogue.clear();
         return true;
       }
-      if (parallel) {
+      if (parallel.origin) {
         returnToSourceEdit();
         return true;
       }

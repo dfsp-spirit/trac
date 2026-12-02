@@ -258,7 +258,9 @@
     "timeline": {
       "continuesNextDay": "läuft nach Mitternacht weiter",
       "gap": "Nichts eingetragen · {{start}} – {{end}}",
-      "dayActivities": "Aktivitäten am {{day}}"
+      "dayActivities": "Aktivitäten am {{day}}",
+      "parallelChip": "Gleichzeitig",
+      "parallelChipLabel": "Gleichzeitig: Aktivität gleichzeitig mit {{name}} hinzufügen"
     },
     "rail": {
       "complete": "vollständig",

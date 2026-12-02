@@ -108,3 +108,32 @@ export function checkParallelForPending(range, diary) {
     maxOverlap,
   });
 }
+
+/**
+ * Which stored activities could take a sibling on the day they sit on.
+ *
+ * The same rule as `checkParallelSibling`, computed once for the whole diary so
+ * the timeline can offer the action on the blocks that can take it without
+ * asking per block. A study that records no overlap gets an empty set, which is
+ * what keeps the affordance out of a diary that does not allow it.
+ *
+ * @param {import('./diary.js').ApiDiary} diary
+ * @returns {Set<string>} `client_uuid`s of the activities that have a free lane.
+ */
+export function parallelAllowedIds(diary) {
+  /** @type {Set<string>} */
+  const allowed = new Set();
+  const { maxOverlap, dayStart, rows } = storedRows(diary);
+  if (!(maxOverlap >= 2)) return allowed;
+
+  for (const item of diary.activities) {
+    const result = decide({
+      range: toTimedActivity(item, dayStart),
+      existing: rows,
+      diary,
+      maxOverlap,
+    });
+    if (result.allowed) allowed.add(item.client_uuid);
+  }
+  return allowed;
+}

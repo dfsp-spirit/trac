@@ -160,11 +160,32 @@ export function createPanelController({
     panel.openHere({ dayIndex, anchorMinutes });
   }
 
+  /**
+   * The timeline's "+ parallel" chip: the same flow as the edit footer, reached
+   * from the block itself. Desktop only - the chip is not rendered at phone
+   * widths, where the block's own tap opens the entry.
+   *
+   * @param {import('../domain/diary.js').ApiActivity} activity
+   */
+  function openParallel(activity) {
+    if (!panel || isLocked()) return;
+    if (!isWide() && dialogHost && !dialogHost.open) dialogHost.showModal();
+    panel.openParallel(activity);
+  }
+
   /** @param {Event} event A click on the timeline: a gap or an activity. */
   function openFromEvent(event) {
     if (isLocked() || !panel) return;
     const target = event.target;
     if (!(target instanceof Element)) return;
+
+    const chip = target.closest('[data-parallel-for]');
+    if (chip instanceof HTMLElement) {
+      const uuid = chip.dataset.parallelFor;
+      const activity = getDiary()?.activities.find((item) => item.client_uuid === uuid);
+      if (activity) openParallel(activity);
+      return;
+    }
 
     const gap = target.closest('.t-gap__btn');
     if (gap instanceof HTMLElement) {
@@ -211,6 +232,7 @@ export function createPanelController({
 
     openAt,
     openHere,
+    openParallel,
     openFromEvent,
     nudge,
 
