@@ -252,15 +252,16 @@ export function createStageMachine({
     /**
      * The entry page: the URL names no study, so there is no participant and no
      * stage - only the studies a visitor may join without an invitation.
-     *
+     * `requestedStudy` only names a miss; it is never used to join.
      * @param {Array<{ name_short: string, name?: string | null, description?: string | null }>} studies
+     * @param {{ requestedStudy?: string | null }} [options]
      */
-    entry(studies) {
+    entry(studies, { requestedStudy = null } = {}) {
       proxyHandoff.clear();
       for (const node of diaryChrome) node.hidden = true;
       shownRoute = null;
       host.hidden = false;
-      renderStudyList(host, { studies, language: getLanguage(), t });
+      renderStudyList(host, { studies, language: getLanguage(), requestedStudy, t });
       focusPage();
     },
 

@@ -49,13 +49,28 @@ test('identity comes from the query string and progress never does', () => {
     study: 'adult_pilot_de',
     participant: 'bernd',
     language: 'de',
+    requestedStudy: 'adult_pilot_de',
   });
-  assert.deepEqual(parseIdentity(''), { study: null, participant: null, language: null });
+  assert.deepEqual(parseIdentity(''), {
+    study: null,
+    participant: null,
+    language: null,
+    requestedStudy: null,
+  });
   assert.deepEqual(
     parseIdentity('?completion_status=noconsent&stage=done'),
-    { study: null, participant: null, language: null },
+    { study: null, participant: null, language: null, requestedStudy: null },
     'old progress flags are ignored, not honoured'
   );
+});
+
+test('a study_name hint is remembered without becoming identity', () => {
+  assert.deepEqual(parseIdentity('?study_name=default'), {
+    study: null,
+    participant: null,
+    language: null,
+    requestedStudy: 'default',
+  });
 });
 
 test('settle corrects a hash that no longer names the stage route', () => {

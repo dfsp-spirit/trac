@@ -354,7 +354,8 @@
     "entry": {
       "title": "Available studies",
       "lead": "Choose a study to take part in.",
-      "listLabel": "Studies"
+      "listLabel": "Studies",
+      "requestedStudyNotFound": "No active, public study with the requested name was found."
     },
     "progress": {
       "summary": "{{done}} of {{total}} days complete"

@@ -29,31 +29,45 @@ class CookieRequiredError extends Error {}
  *   stageMachine: {
  *     show: (session: any) => void,
  *     fail: (message: string, options?: { title?: string, retry?: boolean }) => void,
- *     entry: (studies: Array<{ name_short: string, name?: string | null, description?: string | null }>) => void,
+ *     entry: (studies: Array<{ name_short: string, name?: string | null, description?: string | null }>, options?: { requestedStudy?: string | null }) => void,
  *   },
  *   t: (key: string, params?: Record<string, string | number>) => string,
  *   listStudies?: (language: string) => Promise<Array<{ name_short: string, name?: string | null, description?: string | null }>>,
+ *   requestedStudy?: string | null,
  *   onLoaded?: (session: any) => void | Promise<void>,
  * }} deps
  */
-export async function loadFirstStage({ api, store, stageMachine, t, listStudies, onLoaded }) {
+export async function loadFirstStage({ api, store, stageMachine, t, listStudies, requestedStudy = null, onLoaded }) {
+  /**
+   * The entry page, or the page explaining why it cannot be shown.
+   *
+   * `requestedStudy` only feeds the "not found" notice; it never creates an
+   * identity.
+   *
+   * @param {string | null} name
+   * @returns {Promise<'entry' | 'failed' | 'empty'>}
+   */
+  async function showEntry(name) {
+    if (!listStudies) return 'empty';
+    try {
+      const studies = await listStudies(store.get().language);
+      // A requested name deserves the notice even when nothing is listed.
+      if (!studies.length && !name) return 'empty';
+      stageMachine.entry(studies, { requestedStudy: name });
+      return 'entry';
+    } catch (error) {
+      console.warn('[entry] could not load the study list:', error);
+      stageMachine.fail(t('diary.stage.failedText'));
+      return 'failed';
+    }
+  }
+
   if (!api) {
     // No invitation link: the visitor is on the entry page. It lists the studies
     // that can be joined without one; when there are none, the plain "no
     // invitation" message is still the honest answer, and a reload cannot help.
-    if (listStudies) {
-      try {
-        const studies = await listStudies(store.get().language);
-        if (studies.length) {
-          stageMachine.entry(studies);
-          return;
-        }
-      } catch (error) {
-        console.warn('[entry] could not load the study list:', error);
-        stageMachine.fail(t('diary.stage.failedText'));
-        return;
-      }
-    }
+    const shown = await showEntry(requestedStudy);
+    if (shown !== 'empty') return;
     stageMachine.fail(t('diary.stage.noInvitationText'), {
       title: t('diary.stage.noInvitationTitle'),
       retry: false,
@@ -90,14 +104,26 @@ export async function loadFirstStage({ api, store, stageMachine, t, listStudies,
     }
     stageMachine.show(session);
   } catch (error) {
-    store.set({ status: 'error', error });
     if (error instanceof CookieRequiredError) {
+      store.set({ status: 'error', error });
       stageMachine.fail(t('diary.stage.cookiesRequiredText'), {
         title: t('diary.stage.cookiesRequiredTitle'),
         retry: true,
       });
       return;
     }
+    // A study name the server does not know is not a broken connection: the
+    // visitor can still pick a joinable study, and the notice names the miss.
+    const status = /** @type {{ status?: unknown } | null} */ (error)?.status;
+    if (requestedStudy && status === 404) {
+      const shown = await showEntry(requestedStudy);
+      if (shown === 'failed') return;
+      if (shown === 'entry') {
+        store.set({ status: 'idle', error: null });
+        return;
+      }
+    }
+    store.set({ status: 'error', error });
     stageMachine.fail(t('diary.stage.failedText'));
   }
 }

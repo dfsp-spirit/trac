@@ -20,7 +20,7 @@ import { loadFirstStage } from './boot.js';
  *   store: { set: (patch: object) => void, get: () => any },
  *   stageMachine: any,
  *   t: (key: string, params?: Record<string, string | number>) => string,
- *   identity: { language: string | null },
+ *   identity: { language: string | null, requestedStudy: string | null },
  *   reportClientInfo: (api: any, session: any) => void,
  *   listStudies: (language: string) => Promise<Array<{ name_short: string }>>,
  * }} deps
@@ -51,6 +51,7 @@ export async function startSession({
     stageMachine,
     t,
     listStudies,
+    requestedStudy: identity.requestedStudy,
     onLoaded: async (session) => {
       reportClientInfo(api, session);
       await languageSwitch.adoptStudyLanguage(session, identity.language);

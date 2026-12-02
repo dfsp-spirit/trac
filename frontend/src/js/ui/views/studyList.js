@@ -49,21 +49,40 @@ function studyItem(study, language) {
 }
 
 /**
+ * The notice shown when the URL asked for a study that is not in the list.
+ *
+ * @param {string} text
+ * @returns {HTMLElement}
+ */
+function notFoundNotice(text) {
+  const notice = el('p', 't-entry__notice', text);
+  notice.setAttribute('role', 'status');
+  return notice;
+}
+
+/**
  * @param {HTMLElement} host the stage host
  * @param {{
  *   studies: ListedStudy[],
  *   language: string | null,
+ *   requestedStudy?: string | null,
  *   t: (key: string, params?: Record<string, string | number>) => string,
  * }} view
  */
-export function renderStudyList(host, { studies, language, t }) {
+export function renderStudyList(host, { studies, language, requestedStudy = null, t }) {
   const list = el('ul', 't-study-list');
   list.setAttribute('aria-label', t('diary.entry.listLabel'));
   list.append(...studies.map((study) => studyItem(study, language)));
 
+  /** @type {Array<Node | null | undefined>} */
+  const body = [];
+  const missing = requestedStudy && !studies.some((study) => study.name_short === requestedStudy);
+  if (missing) body.push(notFoundNotice(t('diary.entry.requestedStudyNotFound')));
+  body.push(list);
+
   renderPage(host, {
     title: t('diary.entry.title'),
     lead: t('diary.entry.lead'),
-    body: [list],
+    body,
   });
 }
