@@ -7,7 +7,10 @@
 
 ## Deployment Shape
 - Backend often served behind Nginx/reverse proxy under nested path prefixes.
-- `root_path` assumptions must stay consistent with deployment config.
+- The ASGI server owns `root_path`: `TUD_ROOTPATH` is passed by
+  `TracUvicornWorker` in `deployment/gunicorn_conf.py` (or `--root-path` for
+  plain uvicorn), and the reverse proxy strips the prefix before forwarding.
+  The app must not set `root_path` on `FastAPI()`. Keep both sides consistent.
 
 ## Admin & Security
 - Admin portal templates are under `backend/src/trac_timeuse/templates/`.
