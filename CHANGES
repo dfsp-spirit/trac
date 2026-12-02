@@ -1,8 +1,13 @@
 TRAC MPIAE Changes
 ===================
 
+
 Current WIP
------------
+------------
+
+
+v0.32.0 -- Make option to add parallel activities more obvious, other fixes
+-------------------------------------------------------------------------------
 - NEW: a study with an inactivity timeout now shows the static privacy note above the actions on the consent and instructions pages, so the duration is visible before participation is confirmed and again when the diary starts; the menu note stays. The text is the existing `diary.session.idleNote_one/_other`, and the note is app-owned chrome with its own frame, kept outside the study's Markdown.
 - NEW: an activity's edit form now offers **At the same time…**, which opens the ordinary activity catalogue with the source activity's day and time range carried into the chosen form. The catalogue title and context line say what is being added to, back/Escape return to the source edit before leaving the panel, and the action is absent when the study's `max_overlap` is 1 and disabled with the conflicting time named when the source range already has no free lane. The new visit path is reported as `source: parallel` in the usability signals.
 - NEW: the same flow is offered **while the entry is being created** (`Speichern und gleichzeitig…`): it saves the entry and continues in the catalogue with the range just saved, so on a phone the participant does not have to reopen the timeline block. The action appears only while a second activity would actually fit beside the chosen time (it disappears as soon as the range leaves no free lane), and the write path stays in one place.
