@@ -316,16 +316,16 @@
   a sibling of `.t-event__btn`, never a child (nested buttons), and the click is
   routed by `ui/panelController.js#openFromEvent` through `openParallel()`, which
   is the same flow and the same back stack as the footer action.
-- **A phone gets an inline second-entry hint instead of the chip.**
-  `ui/diaryNotice.js` uses the space above the timeline after the second entry,
-  while the study allows an overlap and no parallel entry exists yet: "Some
-  things happen at the same time" names the edit-footer action and offers a
-  direct "Add at the same time…" button. Waiting for the second entry avoids the
-  common first entry (sleep) where the prompt has an obvious "no", and the
-  button uses the most recently added entry with a free lane as its source. The
-  hint disappears once a parallel entry exists, can be dismissed for the page,
-  and is hidden above 1200px where the chip already carries the action
-  (`domain/parallel.js#hasParallelEntries()` is the shared "used once" test).
+- **Every width gets an inline second-entry hint.** `ui/diaryNotice.js` uses the
+  space above the timeline after the second entry, while the study allows an
+  overlap and no parallel entry exists yet: "Some things happen at the same time"
+  names the edit-footer action and offers a direct "Add at the same time…"
+  button. Waiting for the second entry avoids the common first entry (sleep)
+  where the prompt has an obvious "no", and the button uses the most recently
+  added entry with a free lane as its source. On desktop it complements the
+  hover chip; both disappear once a parallel entry exists. The hint can be
+  dismissed for the page, and `domain/parallel.js#hasParallelEntries()` is the
+  shared "used once" test.
 - An "An Schlafen anschließen (06:00)" chip sits under the rows when the start is
   within `SNAP_MAX_MINUTES` of the previous edge. The chip keeps the chosen
   length and only moves the start.

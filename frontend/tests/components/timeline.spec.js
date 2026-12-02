@@ -98,9 +98,10 @@ test.describe('the parallel chip', () => {
   });
 
   test('is not rendered when the study records no overlap', async ({ page }) => {
-    await open(page, '?overlap=1');
+    await open(page, '?overlap=1&hint=1');
 
     await expect(chip(page)).toHaveCount(0);
+    await expect(page.locator('.t-parallel-hint')).toHaveCount(0);
   });
 
   test('is not rendered on a phone, where the block itself is the target', async ({ page }) => {

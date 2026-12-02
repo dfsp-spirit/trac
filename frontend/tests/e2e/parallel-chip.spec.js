@@ -32,13 +32,13 @@ test.describe('parallel chip', () => {
 
     await block.locator('.t-event__btn').hover();
     await expect(chip).toBeVisible();
-    // The first-use explanation rides with the chip; the inline mobile hint is
-    // deliberately out of the desktop layout.
+    // The first-use explanation rides with the chip. The inline hint waits for
+    // a second entry, so a single block has none.
     await expect(block.locator('.t-parallel-hint')).toBeVisible();
     await expect(block.locator('.t-parallel-hint')).toContainText(
       'Füge etwas hinzu, das du gleichzeitig gemacht hast.'
     );
-    await expect(page.locator('.t-notice--parallel-hint')).toBeHidden();
+    await expect(page.locator('.t-notice--parallel-hint')).toHaveCount(0);
     await chip.click();
 
     await expect(page.locator('[data-slot="title"]')).toHaveText(
@@ -53,6 +53,35 @@ test.describe('parallel chip', () => {
     await page.locator('[data-slot="back"]').click();
     await expect(page.locator('#form-start')).toHaveValue('08:00');
     await expect(page.locator('[data-slot="title"]')).toHaveText('Aktivität bearbeiten');
+  });
+
+  test('never offers the inline hint when the study forbids overlaps', async ({ page }) => {
+    await page.route('**/participants/diary_01/diary*', async (route) => {
+      const response = await route.fetch();
+      const diary = await response.json();
+      diary.timeline.max_overlap = 1;
+      await route.fulfill({ response, json: diary });
+    });
+
+    await openDiary(page, PID);
+    await addSchlafen(page, { start: 480, end: 540 });
+    await addSchlafen(page, { start: 600, end: 660 });
+
+    await expect(page.locator('.t-notice--parallel-hint')).toHaveCount(0);
+    await expect(page.locator('.t-parallel-chip')).toHaveCount(0);
+    await expect(page.locator('.t-parallel-hint')).toHaveCount(0);
+  });
+
+  test('shows the inline hint on desktop after the second entry', async ({ page }, testInfo) => {
+    test.skip(isPhone(testInfo), 'the phone flow is covered separately');
+
+    await openDiary(page, PID);
+    await addSchlafen(page, { start: 480, end: 540 });
+    await addSchlafen(page, { start: 600, end: 660 });
+
+    const hint = page.locator('.t-notice--parallel-hint');
+    await expect(hint).toBeVisible();
+    await expect(hint).toContainText('Manche Dinge passieren gleichzeitig');
   });
 
   test('offers the general parallel hint after the second entry on a phone', async ({ page }, testInfo) => {
