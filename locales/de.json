@@ -354,7 +354,8 @@
     "entry": {
       "title": "Verfügbare Studien",
       "lead": "Wählen Sie eine Studie aus, um teilzunehmen.",
-      "listLabel": "Studien"
+      "listLabel": "Studien",
+      "requestedStudyNotFound": "Zur angegebenen Kennung wurde keine aktive, öffentliche Studie gefunden."
     },
     "progress": {
       "summary": "{{done}} von {{total}} Tagen vollständig"

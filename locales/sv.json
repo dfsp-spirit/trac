@@ -354,7 +354,8 @@
     "entry": {
       "title": "Tillgängliga studier",
       "lead": "Välj en studie för att delta.",
-      "listLabel": "Studier"
+      "listLabel": "Studier",
+      "requestedStudyNotFound": "Det hittades ingen aktiv, offentlig studie med det begärda namnet."
     },
     "progress": {
       "summary": "{{done}} av {{total}} dagar klara"

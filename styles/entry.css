@@ -10,6 +10,19 @@
   list-style: none;
 }
 
+/* A name the URL asked for that no joinable study answers to. The list below
+   is still the way forward, so the note stays quiet and above it. */
+.t-entry__notice {
+  margin: 0;
+  padding: var(--space-3);
+  border-inline-start: 3px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-100);
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
 .t-study__link {
   display: grid;
   gap: var(--space-1);

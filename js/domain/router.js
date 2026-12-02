@@ -72,8 +72,18 @@ export function formatRoute(route) {
 /**
  * Identity travels in the query string; progress never does (D37).
  *
+ * `requestedStudy` is not identity: it remembers a name the URL asked for even
+ * when the app cannot join it (unknown, or written as the admin-facing
+ * `study_name`), so the entry page can explain the miss. Only `study`
+ * identifies a study.
+ *
  * @param {string} search e.g. "?study=adult&pid=bernd&lang=de"
- * @returns {{ study: string | null, participant: string | null, language: string | null }}
+ * @returns {{
+ *   study: string | null,
+ *   participant: string | null,
+ *   language: string | null,
+ *   requestedStudy: string | null,
+ * }}
  */
 export function parseIdentity(search) {
   const params = new URLSearchParams(search || '');
@@ -82,6 +92,7 @@ export function parseIdentity(search) {
     study: pick('study'),
     participant: pick('pid'),
     language: pick('lang'),
+    requestedStudy: pick('study') || pick('study_name'),
   };
 }
 
