@@ -51,6 +51,8 @@ export function readShell(root) {
     menuOpen: maybe('#menu-open'),
     menuClose: maybe('#menu-close'),
     menuShortcuts: maybe('#menu-shortcuts'),
+    menuInstructions: maybe('#menu-instructions'),
+    menuInstructionsItem: maybe('#menu-instructions-item'),
     menuPagesBlock: maybe('#menu-pages-block'),
     menuPages: maybe('#menu-pages'),
     menuSkip: maybe('#menu-skip'),
