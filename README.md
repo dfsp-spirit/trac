@@ -213,6 +213,23 @@ cd backend/
 uv run tud studies list
 ```
 
+The same numbers can be written to disk as CSV, for one study or for all of
+them, without a running server:
+
+```bash
+cd backend/
+uv run tud studies export-results-csv --out-dir ./exports --study my_study
+uv run tud studies export-results-csv --out-dir ./exports   # every study
+```
+
+This writes `my_study_activities.csv` and `my_study_participants.csv` with the
+same columns, sorted column order and UTF-8 BOM as the admin downloads
+(*Export study data*), because both call the same row builders. Activities and
+participants live in separate files with different grains: one row per activity
+and one row per participant. Add `--no-metadata` / `--no-path` to drop those
+optional column groups from the activities file. Studies that have no
+participants or no activities are reported and skipped.
+
 ```
 name_short,is_proxy,status,participants,activities
 adult_pilot_de,false,closed,15,1240

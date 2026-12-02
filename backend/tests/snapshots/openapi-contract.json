@@ -85,6 +85,24 @@
         }
       }
     },
+    "/admin/study/{name_short}/delete": {
+      "post": {
+        "operation_id": "Admin_Delete_Study_From_Configuration_Error_Page_admin_study__name_short__delete_post",
+        "request_body": {
+          "media_type": "application/x-www-form-urlencoded"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "text/html"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
     "/admin/study/{name_short}/message": {
       "get": {
         "operation_id": "Admin_Study_Message_Page_admin_study__name_short__message_get",
@@ -1411,6 +1429,11 @@
       "required": [
         "older_than_days"
       ]
+    },
+    "Body_Admin_Delete_Study_From_Configuration_Error_Page_admin_study__name_short__delete_post": {
+      "properties": {
+        "confirm_name_short": "string"
+      }
     },
     "Body_Admin_Participant_Lookup_By_Supplied_ID_admin_participant_management_lookup_post": {
       "properties": {

@@ -2493,6 +2493,38 @@ async def admin_studies(
     return HTMLResponse(content=template.render(context_dict))
 
 
+def _render_admin_study_config_error(
+    request: Request,
+    study: Study,
+    problems: List[Dict[str, str]],
+    current_admin: str,
+    *,
+    error: Optional[str] = None,
+    status_code: int = 200,
+) -> HTMLResponse:
+    """Explain that a study's stored activities config cannot be read.
+
+    The detail page validates that payload before rendering, so a payload
+    written by an older release (e.g. one that still carries the removed
+    activity ``label`` key) makes the page unavailable. Deleting the study is
+    offered here because that is what an admin may want for a study they no
+    longer need, but it sits behind the same typed-name confirmation as the
+    danger zone: a data-format error must never turn into a one-click deletion.
+    """
+    template = templates.get_template("admin_study_config_error.html")
+    return HTMLResponse(
+        content=template.render(
+            request=request,
+            study=study,
+            current_admin=current_admin,
+            problems=problems,
+            error=error,
+            root_path=str(request.scope.get("root_path", "")),
+        ),
+        status_code=status_code,
+    )
+
+
 @app.get(
     "/admin/study/{name_short}",
     name="Admin Study Detail Page",
@@ -2547,13 +2579,45 @@ async def admin_study_detail(
     if selected_cfg_language not in supported_cfg_languages:
         selected_cfg_language = study.default_language
 
-    activities_config, activities_config_source, selected_cfg_language_effective = (
-        get_study_activities_config_model(
-            session=session,
-            study=study,
-            lang=selected_cfg_language,
+    try:
+        activities_config, activities_config_source, selected_cfg_language_effective = (
+            get_study_activities_config_model(
+                session=session,
+                study=study,
+                lang=selected_cfg_language,
+            )
         )
-    )
+    except ValidationError as exc:
+        # The stored payload predates a schema change (or was written by hand).
+        # Show what is wrong and how to fix it instead of the generic 422.
+        return _render_admin_study_config_error(
+            request,
+            study,
+            [
+                {
+                    "field": (
+                        " -> ".join(str(part) for part in entry.get("loc", ()))
+                        or "(configuration)"
+                    ),
+                    "message": entry.get("msg", "invalid value"),
+                }
+                for entry in exc.errors()
+            ],
+            current_admin,
+            error=(
+                "The typed name_short did not match. Nothing was deleted."
+                if request.query_params.get("delete_error") == "name_mismatch"
+                else None
+            ),
+        )
+    except HTTPException as exc:
+        # No activities blob at all: same page, same delete confirmation.
+        return _render_admin_study_config_error(
+            request,
+            study,
+            [{"field": "(configuration)", "message": str(exc.detail)}],
+            current_admin,
+        )
     selected_cfg_language = selected_cfg_language_effective
 
     day_labels = session.exec(
@@ -3000,6 +3064,54 @@ async def admin_study_detail(
     template = templates.get_template("admin_study_detail.html")
     html_content = template.render(context_dict)
     return HTMLResponse(content=html_content)
+
+
+@app.post(
+    "/admin/study/{name_short}/delete",
+    name="Admin Delete Study From Configuration Error Page",
+    response_class=HTMLResponse,
+)
+async def admin_study_delete_from_config_error(
+    request: Request,
+    name_short: str,
+    confirm_name_short: str = Form(""),
+    identity: AdminIdentity = Depends(require_admin_identity),
+    current_admin: str = Depends(verify_admin),
+    session: Session = Depends(get_session),
+):
+    """Delete a study from the configuration-error page.
+
+    The typed name is compared here, not only in the browser: the page exists
+    because the study's stored activities config cannot be read, and deleting
+    the study must never be a single accidental click on a warning. A mismatch
+    redirects back to the explanation without touching anything.
+    """
+    study = session.exec(select(Study).where(Study.name_short == name_short)).first()
+    if study is None:
+        raise HTTPException(status_code=404, detail=f"Study '{name_short}' not found")
+
+    root_path = str(request.scope.get("root_path", ""))
+    if confirm_name_short != study.name_short:
+        return RedirectResponse(
+            url=f"{root_path}/admin/study/{quote(study.name_short)}?delete_error=name_mismatch",
+            status_code=303,
+        )
+
+    if not delete_study_data(session, study.name_short):
+        raise HTTPException(status_code=404, detail=f"Study '{name_short}' not found")
+    session.commit()
+
+    logger.info(
+        "Admin '%s' deleted study '%s' from the configuration error page",
+        current_admin,
+        study.name_short,
+    )
+    audit_admin_action(
+        current_admin,
+        f"deleted study '{study.name_short}' from the configuration error page",
+    )
+
+    return RedirectResponse(url=f"{root_path}/admin/studies", status_code=303)
 
 
 @app.get(
@@ -9696,56 +9808,20 @@ def _validate_export_format(
     return normalized
 
 
-@app.get("/api/admin/export/{study_name_short}/activities")
-async def export_study_activities(
-    request: Request,
-    study_name_short: str,
-    format: Optional[str] = Query("csv", description="Output format: 'csv' or 'json'"),
-    include_metadata: Optional[bool] = Query(
-        True, description="Include metadata columns"
-    ),
-    include_path: Optional[bool] = Query(
-        True, description="Include activity path columns"
-    ),
-    current_admin: str = Depends(verify_admin),
-    session: Session = Depends(get_session),
-):
+def build_study_activity_export_rows(
+    session: Session,
+    study: Study,
+    *,
+    include_metadata: bool = True,
+    include_path: bool = True,
+) -> List[Dict[str, Any]]:
+    """Rows of the study activities export (the admin CSV/JSON download).
+
+    Shared by ``GET /api/admin/export/{study}/activities`` and
+    ``tud studies export-results-csv`` so both produce identical columns.
+    Empty when the study has no activities; the caller decides whether that
+    is a 404 or a skip.
     """
-    Export activities for a specific study in CSV or JSON format.
-    Defaults to CSV format for scientific analysis.
-
-    Rows are ordered by participant, then day label display order, then start
-    time. On top of the stored clock values each row carries
-    `start_minutes_since_diary_start` / `end_minutes_since_diary_start`: derived,
-    non-authoritative minutes since the start of the first reporting day (day
-    label 0), so day 0 22:00 is 1320 and 04:00 on day 1 is 1440.
-    `study_day_start_minutes` (metadata) documents the origin of that axis.
-
-    @param request FastAPI request object.
-    @param study_name_short Short name of the study to export.
-    @param format Output format, either `csv` or `json`.
-    @param include_metadata Whether metadata columns are included.
-    @param include_path Whether activity path columns are included.
-    @param current_admin Authenticated admin username from Basic Auth dependency.
-    @param session Database session dependency.
-    @returns A file-download response containing exported activities for the study.
-    """
-
-    format = _validate_export_format(format)
-    logger.info(
-        f"Admin '{current_admin}' requested export of activities for study '{study_name_short}' in format '{format}'"
-    )
-
-    # Validate study exists
-    study = session.exec(
-        select(Study).where(Study.name_short == study_name_short)
-    ).first()
-
-    if not study:
-        raise HTTPException(
-            status_code=404, detail=f"Study '{study_name_short}' not found"
-        )
-
     # Get all activities for this study with related data
     activities = session.exec(
         select(Activity, DayLabel, Timeline)
@@ -9756,12 +9832,6 @@ async def export_study_activities(
             Activity.participant_id, DayLabel.display_order, Activity.start_minutes
         )
     ).all()
-
-    if not activities:
-        raise HTTPException(
-            status_code=404,
-            detail=f"No activities found for study '{study_name_short}'",
-        )
 
     # Load the study-participant associations once. Needed for the consent
     # fields (consent studies) and for the instructions-completion timestamp
@@ -9973,107 +10043,26 @@ async def export_study_activities(
 
         export_data.append(record)
 
-    # Generate filename with timestamp
-    timestamp = utc_now().strftime("%Y%m%d_%H%M%S")
-    filename = f"{study_name_short}_activities_{timestamp}"
-
-    audit_admin_action(
-        current_admin,
-        (
-            f"downloaded activities export for study '{study_name_short}' "
-            f"(format={format}, records={len(export_data)}, include_metadata={include_metadata}, include_path={include_path})"
-        ),
-    )
-
-    if format == "json":
-        return export_json(export_data, filename)
-    else:
-        return export_csv(export_data, filename, utf8_bom=True)
+    return export_data
 
 
-@app.get("/api/admin/export/{study_name_short}/participants")
-async def export_study_participants(
-    request: Request,
-    study_name_short: str,
-    format: Optional[str] = Query("csv", description="Output format: 'csv' or 'json'"),
-    only_with_client_info: Optional[bool] = Query(
-        False,
-        description=(
-            "When true, export only participants for whom browser identification "
-            "data was actually stored. Requires a study that collects it."
-        ),
-    ),
-    current_admin: str = Depends(verify_admin),
-    session: Session = Depends(get_session),
-):
-    """Export one row per study participant.
+def build_study_participant_export_rows(
+    session: Session,
+    study: Study,
+    *,
+    only_with_client_info: bool = False,
+) -> List[Dict[str, Any]]:
+    """Rows of the study participant export (the admin CSV/JSON download).
 
-    This export has a participant-level grain, in contrast to the activities
-    export (one row per activity), so participants who never logged a single
-    activity -- the drop-outs most likely to reveal device problems -- are still
-    represented. It intentionally contains **no activity data**; join it to the
-    activities export on ``participant_id`` when per-activity context is needed.
-
-    It is also the only export that carries the browser/device identification
-    (``client_*`` columns), because that data is captured once per participant:
-    repeating it on every activity row would add columns without information.
-    A study with ``save_browser_identification`` disabled gets no ``client_*``
-    columns at all. A proxy study stores the snapshot on the parent
-    (decision 14), so ``only_with_client_info`` selects parent rows and omits
-    the children whose diaries were filled in from that browser.
-
-    Studies that allow skipping (``allow_skip_timeuse``) also get the three
-    ``participant_skip*`` columns; ``study_submitted_at`` alone cannot tell a
-    skipped diary from a filled one.
-
-    Display names are deliberately absent: the participant label ("Tim") lives
-    in the runtime config backup, and never in a result export, so analysis
-    data cannot be associated with a person's name.
-
-    @param request FastAPI request object.
-    @param study_name_short Short name of the study to export.
-    @param format Output format, either `csv` or `json`.
-    @param only_with_client_info When true, skip participants without stored
-        browser data.
-    @param current_admin Authenticated admin username from Basic Auth dependency.
-    @param session Database session dependency.
-    @returns A file-download response with one record per study participant.
+    Shared by ``GET /api/admin/export/{study}/participants`` and
+    ``tud studies export-results-csv``. Empty when the study has no matching
+    participants; the caller decides whether that is a 404 or a skip.
     """
-    format = _validate_export_format(format)
-    logger.info(
-        f"Admin '{current_admin}' requested participant export for study '{study_name_short}' in format '{format}'"
-    )
-
-    study = session.exec(
-        select(Study).where(Study.name_short == study_name_short)
-    ).first()
-
-    if not study:
-        raise HTTPException(
-            status_code=404, detail=f"Study '{study_name_short}' not found"
-        )
-
-    if only_with_client_info and not study.save_browser_identification:
-        # "Nothing to filter" is a configuration answer, not an empty result.
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                f"Study '{study_name_short}' does not collect browser "
-                "identification (save_browser_identification is disabled)"
-            ),
-        )
-
     study_participants = session.exec(
         select(StudyParticipant)
         .where(StudyParticipant.study_id == study.id)
         .order_by(StudyParticipant.participant_id)
     ).all()
-
-    if not study_participants:
-        raise HTTPException(
-            status_code=404,
-            detail=f"No participants found for study '{study_name_short}'",
-        )
 
     completion_map = _build_participant_completion_map(session, study)
     roles = roles_for(study_participants, study)
@@ -10199,7 +10188,182 @@ async def export_study_participants(
 
         export_data.append(record)
 
+    return export_data
+
+
+@app.get("/api/admin/export/{study_name_short}/activities")
+async def export_study_activities(
+    request: Request,
+    study_name_short: str,
+    format: Optional[str] = Query("csv", description="Output format: 'csv' or 'json'"),
+    include_metadata: Optional[bool] = Query(
+        True, description="Include metadata columns"
+    ),
+    include_path: Optional[bool] = Query(
+        True, description="Include activity path columns"
+    ),
+    current_admin: str = Depends(verify_admin),
+    session: Session = Depends(get_session),
+):
+    """
+    Export activities for a specific study in CSV or JSON format.
+    Defaults to CSV format for scientific analysis.
+
+    Rows are ordered by participant, then day label display order, then start
+    time. On top of the stored clock values each row carries
+    `start_minutes_since_diary_start` / `end_minutes_since_diary_start`: derived,
+    non-authoritative minutes since the start of the first reporting day (day
+    label 0), so day 0 22:00 is 1320 and 04:00 on day 1 is 1440.
+    `study_day_start_minutes` (metadata) documents the origin of that axis.
+
+    @param request FastAPI request object.
+    @param study_name_short Short name of the study to export.
+    @param format Output format, either `csv` or `json`.
+    @param include_metadata Whether metadata columns are included.
+    @param include_path Whether activity path columns are included.
+    @param current_admin Authenticated admin username from Basic Auth dependency.
+    @param session Database session dependency.
+    @returns A file-download response containing exported activities for the study.
+    """
+
+    format = _validate_export_format(format)
+    logger.info(
+        f"Admin '{current_admin}' requested export of activities for study '{study_name_short}' in format '{format}'"
+    )
+
+    # Validate study exists
+    study = session.exec(
+        select(Study).where(Study.name_short == study_name_short)
+    ).first()
+
+    if not study:
+        raise HTTPException(
+            status_code=404, detail=f"Study '{study_name_short}' not found"
+        )
+
+    export_data = build_study_activity_export_rows(
+        session,
+        study,
+        include_metadata=bool(include_metadata),
+        include_path=bool(include_path),
+    )
+
     if not export_data:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No activities found for study '{study_name_short}'",
+        )
+
+    # Generate filename with timestamp
+    timestamp = utc_now().strftime("%Y%m%d_%H%M%S")
+    filename = f"{study_name_short}_activities_{timestamp}"
+
+    audit_admin_action(
+        current_admin,
+        (
+            f"downloaded activities export for study '{study_name_short}' "
+            f"(format={format}, records={len(export_data)}, include_metadata={include_metadata}, include_path={include_path})"
+        ),
+    )
+
+    if format == "json":
+        return export_json(export_data, filename)
+    else:
+        return export_csv(export_data, filename, utf8_bom=True)
+
+
+@app.get("/api/admin/export/{study_name_short}/participants")
+async def export_study_participants(
+    request: Request,
+    study_name_short: str,
+    format: Optional[str] = Query("csv", description="Output format: 'csv' or 'json'"),
+    only_with_client_info: Optional[bool] = Query(
+        False,
+        description=(
+            "When true, export only participants for whom browser identification "
+            "data was actually stored. Requires a study that collects it."
+        ),
+    ),
+    current_admin: str = Depends(verify_admin),
+    session: Session = Depends(get_session),
+):
+    """Export one row per study participant.
+
+    This export has a participant-level grain, in contrast to the activities
+    export (one row per activity), so participants who never logged a single
+    activity -- the drop-outs most likely to reveal device problems -- are still
+    represented. It intentionally contains **no activity data**; join it to the
+    activities export on ``participant_id`` when per-activity context is needed.
+
+    It is also the only export that carries the browser/device identification
+    (``client_*`` columns), because that data is captured once per participant:
+    repeating it on every activity row would add columns without information.
+    A study with ``save_browser_identification`` disabled gets no ``client_*``
+    columns at all. A proxy study stores the snapshot on the parent
+    (decision 14), so ``only_with_client_info`` selects parent rows and omits
+    the children whose diaries were filled in from that browser.
+
+    Studies that allow skipping (``allow_skip_timeuse``) also get the three
+    ``participant_skip*`` columns; ``study_submitted_at`` alone cannot tell a
+    skipped diary from a filled one.
+
+    Display names are deliberately absent: the participant label ("Tim") lives
+    in the runtime config backup, and never in a result export, so analysis
+    data cannot be associated with a person's name.
+
+    @param request FastAPI request object.
+    @param study_name_short Short name of the study to export.
+    @param format Output format, either `csv` or `json`.
+    @param only_with_client_info When true, skip participants without stored
+        browser data.
+    @param current_admin Authenticated admin username from Basic Auth dependency.
+    @param session Database session dependency.
+    @returns A file-download response with one record per study participant.
+    """
+    format = _validate_export_format(format)
+    logger.info(
+        f"Admin '{current_admin}' requested participant export for study '{study_name_short}' in format '{format}'"
+    )
+
+    study = session.exec(
+        select(Study).where(Study.name_short == study_name_short)
+    ).first()
+
+    if not study:
+        raise HTTPException(
+            status_code=404, detail=f"Study '{study_name_short}' not found"
+        )
+
+    if only_with_client_info and not study.save_browser_identification:
+        # "Nothing to filter" is a configuration answer, not an empty result.
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Study '{study_name_short}' does not collect browser "
+                "identification (save_browser_identification is disabled)"
+            ),
+        )
+
+    export_data = build_study_participant_export_rows(
+        session,
+        study,
+        only_with_client_info=bool(only_with_client_info),
+    )
+
+    if not export_data:
+        has_any_participant = (
+            session.exec(
+                select(StudyParticipant.id)
+                .where(StudyParticipant.study_id == study.id)
+                .limit(1)
+            ).first()
+            is not None
+        )
+        if not has_any_participant:
+            raise HTTPException(
+                status_code=404,
+                detail=f"No participants found for study '{study_name_short}'",
+            )
         raise HTTPException(
             status_code=404,
             detail=(

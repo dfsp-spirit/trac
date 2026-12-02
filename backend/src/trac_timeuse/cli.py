@@ -1,7 +1,9 @@
 import argparse
 import asyncio
+import csv
 import re
 import sys
+import warnings
 from pathlib import Path
 
 from sqlalchemy import func
@@ -103,6 +105,39 @@ def _build_parser() -> argparse.ArgumentParser:
             "Print one CSV row per study: short name, proxy flag, open/closed "
             "state, participant count and activities logged"
         ),
+    )
+
+    export_results_parser = studies_subparsers.add_parser(
+        "export-results-csv",
+        help=(
+            "Write the participant and activity result CSVs of one or all "
+            "studies to a directory"
+        ),
+    )
+    export_results_parser.add_argument(
+        "--out-dir",
+        required=True,
+        help="Directory the CSV files are written to (created when missing).",
+    )
+    export_results_parser.add_argument(
+        "--study",
+        action="append",
+        default=None,
+        metavar="NAME_SHORT",
+        help=(
+            "Export only this study. Repeat the option to export several. "
+            "Default: every study in the database."
+        ),
+    )
+    export_results_parser.add_argument(
+        "--no-metadata",
+        action="store_true",
+        help="Omit the metadata columns from the activities CSV.",
+    )
+    export_results_parser.add_argument(
+        "--no-path",
+        action="store_true",
+        help="Omit the activity path columns from the activities CSV.",
     )
 
     ux_parser = subparsers.add_parser(
@@ -478,6 +513,90 @@ def _run_studies_export_runtime_config(output: str | None) -> int:
     return 0
 
 
+def _write_records_csv(path: Path, rows: list[dict]) -> None:
+    """Write export rows as CSV with sorted columns and a UTF-8 BOM.
+
+    The same conventions as the admin downloads, so a file written here can be
+    compared with one downloaded in the portal.
+    """
+    fieldnames = sorted({name for row in rows for name in row})
+    with path.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def _run_studies_export_results_csv(
+    out_dir: str,
+    study_names: list[str] | None,
+    *,
+    include_metadata: bool = True,
+    include_path: bool = True,
+) -> int:
+    """Write result CSVs for the selected studies to ``out_dir``.
+
+    The row builders live in ``api`` so this command and the admin downloads
+    cannot drift apart. A study without participants or without activities is
+    reported and skipped, not treated as an error.
+    """
+    # Lazy import: importing the API module configures logging and builds the
+    # app, which only the export commands need. The `root_path` deprecation
+    # warning belongs to starting the server, not to writing files.
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        from .api import (
+            _sanitize_export_filename_part,
+            build_study_activity_export_rows,
+            build_study_participant_export_rows,
+        )
+
+    target_dir = Path(out_dir).expanduser().resolve()
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    with Session(engine) as session:
+        if study_names:
+            studies = []
+            for name in study_names:
+                study = session.exec(
+                    select(Study).where(Study.name_short == name)
+                ).first()
+                if study is None:
+                    print(f"Study '{name}' not found.")
+                    return 1
+                studies.append(study)
+        else:
+            studies = session.exec(select(Study).order_by(Study.name_short)).all()
+
+        if not studies:
+            print("No studies found.")
+            return 0
+
+        written = 0
+        for study in studies:
+            safe_name = _sanitize_export_filename_part(study.name_short)
+            activity_rows = build_study_activity_export_rows(
+                session,
+                study,
+                include_metadata=include_metadata,
+                include_path=include_path,
+            )
+            participant_rows = build_study_participant_export_rows(session, study)
+            for label, rows in (
+                ("activities", activity_rows),
+                ("participants", participant_rows),
+            ):
+                if not rows:
+                    print(f"- {study.name_short}: no {label} to export, skipped")
+                    continue
+                path = target_dir / f"{safe_name}_{label}.csv"
+                _write_records_csv(path, rows)
+                written += 1
+                print(f"- {study.name_short}: {path} ({len(rows)} rows)")
+
+    print(f"Wrote {written} CSV file(s) to {target_dir}")
+    return 0
+
+
 def _study_row_counts(session: Session, study_id: int) -> dict[str, int]:
     counts: dict[str, int] = {}
     for label, model in (("participants", StudyParticipant), ("activities", Activity)):
@@ -592,6 +711,14 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "studies" and args.studies_command == "export-runtime-config":
         return _run_studies_export_runtime_config(args.output)
+
+    if args.command == "studies" and args.studies_command == "export-results-csv":
+        return _run_studies_export_results_csv(
+            args.out_dir,
+            args.study,
+            include_metadata=not args.no_metadata,
+            include_path=not args.no_path,
+        )
 
     if args.command == "studies" and args.studies_command == "list":
         return _run_studies_list()

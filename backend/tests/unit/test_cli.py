@@ -550,6 +550,116 @@ def test_cli_studies_list_prints_one_csv_row_per_study(monkeypatch, capsys):
     ]
 
 
+def test_cli_studies_export_results_csv_writes_both_files(
+    monkeypatch, tmp_path, capsys
+):
+    engine = create_engine("sqlite:///:memory:")
+    SQLModel.metadata.create_all(engine)
+
+    with Session(engine) as session:
+        _add_study_with_data(session, "with_data", participants=2, activities=3)
+
+    monkeypatch.setattr(cli, "engine", engine)
+
+    exit_code = cli.main(
+        [
+            "studies",
+            "export-results-csv",
+            "--out-dir",
+            str(tmp_path),
+            "--study",
+            "with_data",
+        ]
+    )
+
+    assert exit_code == 0
+    activities = tmp_path / "with_data_activities.csv"
+    participants = tmp_path / "with_data_participants.csv"
+    assert activities.exists() and participants.exists()
+
+    activity_header = activities.read_text(encoding="utf-8-sig").splitlines()[0]
+    assert "activity_name" in activity_header
+    assert "activity_path_full" in activity_header
+    assert "created_at" in activity_header
+    # One row per activity plus the header.
+    assert len(activities.read_text(encoding="utf-8-sig").splitlines()) == 4
+
+    participant_header = participants.read_text(encoding="utf-8-sig").splitlines()[0]
+    assert "participant_id" in participant_header
+    assert len(participants.read_text(encoding="utf-8-sig").splitlines()) == 3
+
+    output = capsys.readouterr().out
+    assert "Wrote 2 CSV file(s)" in output
+
+
+def test_cli_studies_export_results_csv_can_drop_optional_columns(
+    monkeypatch, tmp_path
+):
+    engine = create_engine("sqlite:///:memory:")
+    SQLModel.metadata.create_all(engine)
+
+    with Session(engine) as session:
+        _add_study_with_data(session, "trimmed", participants=1, activities=1)
+
+    monkeypatch.setattr(cli, "engine", engine)
+
+    exit_code = cli.main(
+        [
+            "studies",
+            "export-results-csv",
+            "--out-dir",
+            str(tmp_path),
+            "--no-metadata",
+            "--no-path",
+        ]
+    )
+
+    assert exit_code == 0
+    header = (
+        (tmp_path / "trimmed_activities.csv")
+        .read_text(encoding="utf-8-sig")
+        .splitlines()[0]
+    )
+    assert "activity_name" in header
+    assert "created_at" not in header
+    assert "activity_path_full" not in header
+
+
+def test_cli_studies_export_results_csv_skips_studies_without_results(
+    monkeypatch, tmp_path, capsys
+):
+    engine = create_engine("sqlite:///:memory:")
+    SQLModel.metadata.create_all(engine)
+
+    with Session(engine) as session:
+        _add_study_with_data(session, "empty")
+
+    monkeypatch.setattr(cli, "engine", engine)
+
+    exit_code = cli.main(["studies", "export-results-csv", "--out-dir", str(tmp_path)])
+
+    assert exit_code == 0
+    assert not (tmp_path / "empty_activities.csv").exists()
+    output = capsys.readouterr().out
+    assert "no activities to export, skipped" in output
+    assert "Wrote 0 CSV file(s)" in output
+
+
+def test_cli_studies_export_results_csv_reports_missing_study(
+    monkeypatch, tmp_path, capsys
+):
+    engine = create_engine("sqlite:///:memory:")
+    SQLModel.metadata.create_all(engine)
+    monkeypatch.setattr(cli, "engine", engine)
+
+    exit_code = cli.main(
+        ["studies", "export-results-csv", "--out-dir", str(tmp_path), "--study", "nope"]
+    )
+
+    assert exit_code == 1
+    assert "Study 'nope' not found." in capsys.readouterr().out
+
+
 def test_cli_data_purge_dispatch(monkeypatch):
     called = {}
 
