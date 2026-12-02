@@ -28,6 +28,7 @@ import { createProxyHandoff } from './proxyHandoff.js';
  *   host: HTMLElement,
  *   diaryChrome: HTMLElement[],
  *   t: (key: string, params?: Record<string, string | number>) => string,
+ *   tCount: (key: string, count: number) => string,
  *   api: {
  *     getStudyConfig: (language: string) => Promise<any>,
  *     giveConsent: (given: boolean) => Promise<{ stage: string }>,
@@ -43,7 +44,7 @@ export function createStageMachine({
   router,
   host,
   diaryChrome,
-  t,
+  t, tCount,
   api,
   getLanguage,
   onEnterDiary,
@@ -147,8 +148,7 @@ export function createStageMachine({
     if (!session) return;
     if (route === 'consent') {
       renderConsent(host, {
-        session,
-        t,
+        session, t, tCount,
         onDecide: async (given) => {
           await requireApi().giveConsent(given);
           await refresh();
@@ -156,8 +156,7 @@ export function createStageMachine({
       });
     } else if (route === 'instructions') {
       renderInstructions(host, {
-        session,
-        t,
+        session, t, tCount,
         onComplete: async () => {
           await requireApi().completeInstructions();
           await refresh();

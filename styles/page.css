@@ -45,6 +45,13 @@
   gap: var(--space-2);
 }
 
+/* App-owned note above the actions (the inactivity timeout). Study text has no
+   frame; this box does, so it reads as the app talking, not as the study's
+   prose or a condition attached to the buttons below it. */
+.t-page__app-note { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; padding: var(--space-3); border-inline-start: 3px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface-100); color: var(--ink-muted); font-size: 0.875rem; line-height: 1.25rem; }
+.t-page__app-note .t-icon { width: 18px; height: 18px; }
+.t-page__app-note p { margin: 0; }
+
 /* Closing pages (thank-you, declined): a mark, a centred title and their text.
    The one possible action is the way back to the system the participant came
    from (`return_url`); without one there is nothing left to do. */

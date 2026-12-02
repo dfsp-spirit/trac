@@ -1,6 +1,7 @@
 // @ts-check
 /**
- * The stage page (D40): eyebrow, one `h1`, optional lead, body, actions.
+ * The stage page (D40): eyebrow, one `h1`, optional lead, body, an app-owned
+ * note, actions.
  *
  * Every non-diary page is this page. Before it, each view carried its own
  * heading, padding and alignment, so the study name was the `h1` on two pages,
@@ -33,13 +34,22 @@ export function prose(markdown) {
  *   title: string,
  *   lead?: string | null,
  *   body?: Array<Node | null | undefined>,
+ *   appNote?: HTMLElement | null,
  *   actions?: HTMLElement[],
  *   mark?: string[],
  * }} view
  * @returns {HTMLElement}
  */
 export function buildPage(view) {
-  const { eyebrow = null, title, lead = null, body = [], actions = [], mark = null } = view;
+  const {
+    eyebrow = null,
+    title,
+    lead = null,
+    body = [],
+    appNote = null,
+    actions = [],
+    mark = null,
+  } = view;
   const page = el('div', mark ? 't-page t-page--confirm' : 't-page');
 
   if (mark) {
@@ -51,6 +61,7 @@ export function buildPage(view) {
   page.append(el('h1', 't-page__title', title));
   if (lead) page.append(el('p', 't-page__lead', lead));
   for (const node of body) if (node) page.append(node);
+  if (appNote) page.append(appNote);
 
   if (actions.length) {
     const footer = el('div', 't-page__actions');
