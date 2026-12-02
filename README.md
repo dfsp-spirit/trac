@@ -296,7 +296,7 @@ In a typical production setup a single web server (or reverse proxy) handles all
 - Static frontend files are served directly from the `frontend/src/` directory.
 - Requests to the backend API path (e.g., `/tud_backend/`) are forwarded to the running backend process.
 
-Make sure the proxy passes the correct `X-Forwarded-*` headers so that the backend can construct correct URLs, and configure `TUD_ROOTPATH` and `TUD_ALLOWED_ORIGINS` accordingly.
+Make sure the proxy passes the correct `X-Forwarded-*` headers so that the backend can construct correct URLs, and configure `TUD_ROOTPATH` and `TUD_ALLOWED_ORIGINS` accordingly. The proxy must **strip** `TUD_ROOTPATH` before forwarding and the ASGI server sets it as the request's `root_path`; the shipped gunicorn config and nginx template already do this (see [deployment/README.md](deployment/README.md)).
 
 A complete nginx configuration — TLS, security headers, compression, caching,
 rate limits and a path whitelist — ships in [`deployment/nginx/`](deployment/nginx/),

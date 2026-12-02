@@ -7,12 +7,16 @@
 
 import multiprocessing
 
+from trac_timeuse.gunicorn_worker import TracUvicornWorker
+
 # Socket binding
 bind = "127.0.0.1:8000"
 
 # Worker processes
 workers = min(multiprocessing.cpu_count() * 2 + 1, 8)
-worker_class = "uvicorn.workers.UvicornWorker"
+# Forwards TUD_ROOTPATH to uvicorn, which sets the ASGI root_path. The unit's
+# EnvironmentFile provides the variable, so ExecStart stays unchanged.
+worker_class = TracUvicornWorker
 
 # Timeouts
 timeout = 120

@@ -25,6 +25,7 @@ dependencies = [
     "fastapi>=0.104.0",
     "python-multipart>=0.0.9",
     "uvicorn[standard]>=0.24.0", # Development server
+    "uvicorn-worker>=0.4.0", # Gunicorn worker, forwards the ASGI root path
     "pydantic>=2.0.0",
     "sqlmodel>=0.0.14",
     # SQLAlchemy 2.1 made psycopg (v3) the driver it loads for a plain

@@ -3,7 +3,6 @@ import asyncio
 import csv
 import re
 import sys
-import warnings
 from pathlib import Path
 
 from sqlalchemy import func
@@ -540,15 +539,12 @@ def _run_studies_export_results_csv(
     reported and skipped, not treated as an error.
     """
     # Lazy import: importing the API module configures logging and builds the
-    # app, which only the export commands need. The `root_path` deprecation
-    # warning belongs to starting the server, not to writing files.
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        from .api import (
-            _sanitize_export_filename_part,
-            build_study_activity_export_rows,
-            build_study_participant_export_rows,
-        )
+    # app, which only the export commands need.
+    from .api import (
+        _sanitize_export_filename_part,
+        build_study_activity_export_rows,
+        build_study_participant_export_rows,
+    )
 
     target_dir = Path(out_dir).expanduser().resolve()
     target_dir.mkdir(parents=True, exist_ok=True)

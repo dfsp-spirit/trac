@@ -138,7 +138,10 @@ jobs:
           # The fixtures live in the two configs: closed studies with fixed
           # participant ids for each stage, plus the open pilot study.
           uv run tud studies import --config studies_config.json --config studies_config_new.json
-          uv run uvicorn trac_timeuse.api:app --host 127.0.0.1 --port 8000 > /tmp/backend.log 2>&1 &
+          # The ASGI server owns the root path now; take it from the same
+          # settings file the app reads.
+          ROOT_PATH=$(uv run python -c "from trac_timeuse.settings import settings; print(settings.rootpath)")
+          uv run uvicorn trac_timeuse.api:app --host 127.0.0.1 --port 8000 --root-path "$ROOT_PATH" > /tmp/backend.log 2>&1 &
           backend_pid=$!
 
           sleep 5

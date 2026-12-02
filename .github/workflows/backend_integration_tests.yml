@@ -62,8 +62,10 @@ jobs:
           cd backend
           uv run tud db upgrade
           uv run tud studies import --config studies_config.json
-          # Start in background
-          uv run uvicorn trac_timeuse.api:app --host 127.0.0.1 --port 8000 &
+          # Start in background. The ASGI server owns the root path now; take it
+          # from the same settings file the app reads.
+          ROOT_PATH=$(uv run python -c "from trac_timeuse.settings import settings; print(settings.rootpath)")
+          uv run uvicorn trac_timeuse.api:app --host 127.0.0.1 --port 8000 --root-path "$ROOT_PATH" &
           # Wait for it to be alive
           timeout 60s bash -c 'until curl -s http://127.0.0.1:8000/docs > /dev/null; do sleep 3; done'
 

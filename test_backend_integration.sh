@@ -122,9 +122,14 @@ else
     fi
 fi
 
+# This starts uvicorn directly, without a reverse proxy, so the suite talks to
+# the app at the domain root. The deployment prefix belongs to the proxy: nginx
+# strips it and gunicorn sets it as the ASGI root_path. The prefixed path is
+# covered by the CI workflow, which puts nginx in front.
 echo "Starting a throwaway backend on ${BASE_URL}..."
 TUD_DATABASE_URL="${TEST_DATABASE_URL}" \
     TUD_FIELD_ENCRYPTION_KEYS="${FIELD_ENCRYPTION_KEYS}" \
+    TUD_ROOTPATH="" \
     uv run uvicorn trac_timeuse.api:app \
     --host 127.0.0.1 --port "${PORT}" --log-level warning &
 BACKEND_PID=$!
@@ -144,4 +149,5 @@ echo "Running backend integration tests"
 echo "IMPORTANT: the tests run against a disposable database, not backend/.env."
 TUD_DATABASE_URL="${TEST_DATABASE_URL}" TUD_BASE_SCHEME="${BASE_URL}" \
     TUD_FIELD_ENCRYPTION_KEYS="${FIELD_ENCRYPTION_KEYS}" \
+    TUD_ROOTPATH="" \
     uv run pytest tests/integration "$@"

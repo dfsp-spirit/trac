@@ -38,9 +38,21 @@ The URL layout is:
 | `https://<host>/tud_backend/docs` | generated API reference |
 
 `/tud_backend/` (underscore) is the path every config and document in this
-repository uses. `TUD_ROOTPATH` must be exactly that prefix, and `proxy_pass`
-must not have a trailing slash, because the prefix has to reach FastAPI
-unchanged. If you prefer a hyphen, change it in all three places at once.
+repository uses. `TUD_ROOTPATH` must be exactly that prefix. The reverse proxy
+**strips** the prefix before forwarding, and the ASGI server (gunicorn, via
+`deployment/gunicorn_conf.py`) tells the app about it, so the browser still sees
+`https://<host>/tud_backend/...` while the app routes on `/api/...` and
+`/admin/...`. If you prefer a hyphen, change it in the nginx config, the
+settings file and the frontend's `config.js` together.
+
+The backend itself is unprefixed: `curl http://127.0.0.1:8000/api/health` works,
+`http://127.0.0.1:8000/tud_backend/api/health` is a 404. Only the proxy exposes
+the deployment path.
+
+> **Updating an existing deployment?** The root path used to be passed to
+> `FastAPI()` and the proxy used to forward the prefix unchanged. Both sides
+> must change in the same release; section 8 has the exact diff and the safe
+> rollout order.
 
 ## 1. System packages
 
@@ -162,6 +174,11 @@ line can be dropped by a rewrite.
 
 - **Whitelist routing.** Only `/report/` and `/tud_backend/` are mapped; every
   other path is a 403, so dotfiles and stray files are unreachable by default.
+- **Prefix stripping.** The three backend locations remove `/tud_backend` with a
+  `rewrite` before proxying. The ASGI server sets `root_path` from
+  `TUD_ROOTPATH`, so the app keeps generating prefixed links while routing on
+  the unprefixed path. A plain `proxy_pass ... /;` is wrong here: in the
+  `/admin` and `/docs` locations it strips those segments too.
 - **No SPA fallback.** The app routes in `#/…`, so a missing asset is a real
   404 rather than a second copy of the app.
 - **Production caching.** `Cache-Control: no-cache` plus ETag: a repeat visit
@@ -327,6 +344,73 @@ sudo cp -r ../frontend/src/. /var/www/trac/report/     # frontend, if changed
 The browser revalidates every file, so a participant with an open tab picks up
 the new version on the next page load; there is no service-worker cache to
 invalidate.
+
+### One-time change: the root path is now owned by the server
+
+Older releases passed `TUD_ROOTPATH` to `FastAPI(root_path=...)`, which FastAPI
+0.165 deprecated, and the nginx template forwarded `/tud_backend/...` to the
+backend unchanged. In the current release the ASGI server owns the root path:
+gunicorn sets it from `TUD_ROOTPATH` (through
+`deployment/gunicorn_conf.py` and `TracUvicornWorker`) and **nginx must strip
+the prefix** before forwarding. Both sides must be updated together.
+
+**1. gunicorn config** — in the copy your unit references (`-c gunicorn_conf.py`),
+replace the worker class:
+
+```python
+from trac_timeuse.gunicorn_worker import TracUvicornWorker
+
+worker_class = TracUvicornWorker      # was: "uvicorn.workers.UvicornWorker"
+```
+
+The value comes from `TUD_ROOTPATH` in the process environment, i.e. the
+`EnvironmentFile` your systemd unit already loads. `ExecStart` does not change.
+The worker needs the `uvicorn-worker` package, so run `uv sync --no-dev` after
+checking out the release.
+
+**2. nginx** — in every location that proxies to the backend, strip only the
+deployment prefix. Do not use `proxy_pass http://tud_backend/;`: in the
+`/tud_backend/admin` and `/tud_backend/docs` locations that also removes
+`/admin` and `/docs`, and those pages break.
+
+```nginx
+location /tud_backend/admin {
+    rewrite ^/tud_backend(/.*)$ $1 break;
+    proxy_pass http://tud_backend;
+    ...
+}
+
+location /tud_backend/docs {
+    rewrite ^/tud_backend(/.*)$ $1 break;
+    proxy_pass http://tud_backend;
+    ...
+}
+
+location /tud_backend/ {
+    rewrite ^/tud_backend(/.*)$ $1 break;
+    proxy_pass http://tud_backend;
+    ...
+}
+```
+
+The comment in the shipped template (`deployment/nginx/trac-site.conf.example`)
+says the same; copy the three blocks from there. Any other reverse proxy must
+strip the prefix too (in Traefik that is a `StripPrefix` middleware).
+
+**3. Order** — install the new nginx config first, then restart the backend.
+A new nginx works with the old backend, but an old nginx with the new backend
+answers 404 on every route. Check after the restart:
+
+```bash
+curl -s https://<host>/tud_backend/api/health
+curl -sI -u <admin>:<password> https://<host>/tud_backend/admin | head -1
+curl -s -u <admin>:<password> https://<host>/tud_backend/admin \
+  | grep -o 'data-root-path="[^"]*"'      # data-root-path="/tud_backend"
+```
+
+If the last command prints `data-root-path=""`, nginx is still forwarding the
+prefix and uvicorn is not stripping it (or `TUD_ROOTPATH` is not in the backend
+environment).
 
 ## A note on other web servers
 

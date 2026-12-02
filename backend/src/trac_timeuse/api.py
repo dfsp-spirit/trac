@@ -1399,7 +1399,6 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Timeusediary (TUD) API",
     version=tud_version,
-    root_path=settings.rootpath,
     lifespan=lifespan,
 )
 
