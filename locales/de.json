@@ -259,8 +259,9 @@
       "continuesNextDay": "läuft nach Mitternacht weiter",
       "gap": "Nichts eingetragen · {{start}} – {{end}}",
       "dayActivities": "Aktivitäten am {{day}}",
-      "parallelChip": "Gleichzeitig",
-      "parallelChipLabel": "Gleichzeitig: Aktivität gleichzeitig mit {{name}} hinzufügen"
+      "parallelChip": "+ Gleichzeitig",
+      "parallelChipLabel": "Gleichzeitig: Aktivität gleichzeitig mit {{name}} hinzufügen",
+      "parallelChipHint": "Füge etwas hinzu, das du gleichzeitig gemacht hast."
     },
     "rail": {
       "complete": "vollständig",
@@ -365,7 +366,11 @@
       "readyText": "Du kannst dein Tagebuch jetzt absenden.",
       "submittedTitle": "Dein Tagebuch ist abgeschickt",
       "submittedText": "Das Forschungsteam hat es erhalten. Du kannst es noch lesen, aber nicht mehr ändern.",
-      "locked": "Abgeschickt. Das Tagebuch ist lesbar, aber nicht mehr änderbar."
+      "locked": "Abgeschickt. Das Tagebuch ist lesbar, aber nicht mehr änderbar.",
+      "parallelHintTitle": "Hast du zwei Dinge gleichzeitig gemacht?",
+      "parallelHintText": "Du kannst beides erfassen. Tippe auf einen Eintrag und wähle „Gleichzeitig…“, oder füge es hier hinzu.",
+      "parallelHintAction": "Gleichzeitig hinzufügen…",
+      "parallelHintDismiss": "Hinweis schließen"
     },
     "copy": {
       "title": "Tag kopieren",

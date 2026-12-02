@@ -13,13 +13,21 @@ import { el } from './dom.js';
  *   title?: string | null,
  *   text?: string | null,
  *   tone?: 'attention' | 'readonly',
- *   role?: 'alert' | 'status' | null,
+ *   role?: 'alert' | 'status' | 'note' | null,
  *   extra?: Node[],
+ *   dismiss?: { label: string, onClick: () => void } | null,
  * }} [view]
  * @returns {HTMLElement}
  */
 export function notice(view = {}) {
-  const { title = null, text = null, tone = 'attention', role = 'alert', extra = [] } = view;
+  const {
+    title = null,
+    text = null,
+    tone = 'attention',
+    role = 'alert',
+    extra = [],
+    dismiss = null,
+  } = view;
   const box = el('div', `t-notice t-notice--${tone}`);
   if (role) box.setAttribute('role', role);
   const body = el('div', 't-notice__body');
@@ -27,5 +35,13 @@ export function notice(view = {}) {
   if (text) body.append(el('p', null, text));
   for (const node of extra) body.append(node);
   box.append(body);
+  if (dismiss) {
+    const close = el('button', 't-icon-btn t-notice__dismiss');
+    close.type = 'button';
+    close.setAttribute('aria-label', dismiss.label);
+    close.textContent = '\u00d7';
+    close.addEventListener('click', dismiss.onClick);
+    box.append(close);
+  }
   return box;
 }

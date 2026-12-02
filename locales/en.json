@@ -259,8 +259,9 @@
       "continuesNextDay": "continues after midnight",
       "gap": "Nothing added · {{start}} – {{end}}",
       "dayActivities": "Activities on {{day}}",
-      "parallelChip": "Parallel",
-      "parallelChipLabel": "Parallel: add an activity at the same time as {{name}}"
+      "parallelChip": "+ Parallel",
+      "parallelChipLabel": "Parallel: add an activity at the same time as {{name}}",
+      "parallelChipHint": "Add something you did at the same time as this."
     },
     "rail": {
       "complete": "complete",
@@ -365,7 +366,11 @@
       "readyText": "You can send your diary now.",
       "submittedTitle": "Your diary is submitted",
       "submittedText": "The research team has it. You can still read it, but not change it.",
-      "locked": "Submitted. The diary can be read, not changed."
+      "locked": "Submitted. The diary can be read, not changed.",
+      "parallelHintTitle": "Did you do two things at once?",
+      "parallelHintText": "You can record both. Tap an entry and choose “At the same time…”, or add one here.",
+      "parallelHintAction": "Add at the same time…",
+      "parallelHintDismiss": "Dismiss hint"
     },
     "copy": {
       "title": "Copy a day",

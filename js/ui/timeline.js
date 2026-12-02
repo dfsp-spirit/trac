@@ -45,9 +45,10 @@ function dayAnchor(dayName) {
  * @param {string} language
  * @param {((code: number | string, key: string) => string | null) | undefined} frequencyLabel
  * @param {Set<string>} parallelIds Activities that can take a sibling.
+ * @param {boolean} showParallelHint Whether to explain the chip on hover.
  * @returns {HTMLElement}
  */
-function renderDay(diary, day, copyable, t, language, frequencyLabel, parallelIds) {
+function renderDay(diary, day, copyable, t, language, frequencyLabel, parallelIds, showParallelHint) {
   const dayStart = diary.study.day_start_minutes || 0;
   const layout = layoutForDay(diary, day.index);
   const byUuid = new Map(diary.activities.map((activity) => [activity.client_uuid, activity]));
@@ -109,7 +110,8 @@ function renderDay(diary, day, copyable, t, language, frequencyLabel, parallelId
         dayStart,
         t,
         frequencyLabel,
-        parallelIds.has(activity.client_uuid)
+        parallelIds.has(activity.client_uuid),
+        showParallelHint
       ),
     ]);
   }
@@ -136,18 +138,21 @@ function renderDay(diary, day, copyable, t, language, frequencyLabel, parallelId
  *   t: Translator,
  *   frequencyLabel?: (code: number | string, key: string) => string | null,
  *   parallelIds?: Set<string>,
+ *   showParallelHint?: boolean,
  * }} view `frequencyLabel` turns a stored key into the words of the study
  *   language; without it an entry shows its times only. `parallelIds` are the
  *   activities that could take a sibling (`domain/parallel.js`); the chips are
  *   rendered for them and hidden below 1200px, so a phone never sees them.
+ *   `showParallelHint` adds the hover explanation until the diary has used the
+ *   action once.
  * @returns {HTMLElement[]}
  */
-export function renderTimeline(host, { diary, language, t, frequencyLabel, parallelIds = new Set() }) {
+export function renderTimeline(host, { diary, language, t, frequencyLabel, parallelIds = new Set(), showParallelHint = false }) {
   const fragment = document.createDocumentFragment();
   const copyable = new Set(ownCounts(diary).keys());
   for (const day of diary.days) {
     fragment.append(
-      renderDay(diary, day, copyable, t, language, frequencyLabel, parallelIds)
+      renderDay(diary, day, copyable, t, language, frequencyLabel, parallelIds, showParallelHint)
     );
   }
   host.replaceChildren(fragment);

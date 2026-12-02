@@ -259,8 +259,9 @@
       "continuesNextDay": "fortsätter efter midnatt",
       "gap": "Inget tillagt · {{start}} – {{end}}",
       "dayActivities": "Aktiviteter på {{day}}",
-      "parallelChip": "Samtidigt",
-      "parallelChipLabel": "Samtidigt: lägg till en aktivitet samtidigt som {{name}}"
+      "parallelChip": "+ Samtidigt",
+      "parallelChipLabel": "Samtidigt: lägg till en aktivitet samtidigt som {{name}}",
+      "parallelChipHint": "Lägg till något du gjorde samtidigt som detta."
     },
     "rail": {
       "complete": "klar",
@@ -365,7 +366,11 @@
       "readyText": "Du kan skicka in din dagbok nu.",
       "submittedTitle": "Din dagbok är inskickad",
       "submittedText": "Forskargruppen har fått den. Du kan fortfarande läsa den, men inte ändra den.",
-      "locked": "Inskickad. Dagboken kan läsas men inte ändras."
+      "locked": "Inskickad. Dagboken kan läsas men inte ändras.",
+      "parallelHintTitle": "Gjorde du två saker samtidigt?",
+      "parallelHintText": "Du kan registrera båda. Tryck på en post och välj ”Samtidigt…”, eller lägg till det här.",
+      "parallelHintAction": "Lägg till samtidigt…",
+      "parallelHintDismiss": "Stäng tipset"
     },
     "copy": {
       "title": "Kopiera en dag",

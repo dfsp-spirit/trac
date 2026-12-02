@@ -35,9 +35,11 @@ function el(tag, className, text) {
  * @param {((code: number | string, key: string) => string | null) | null} [frequencyLabel]
  * @param {boolean} [canAddParallel] Whether another activity would fit beside
  *   this one (desktop only; the chip is hidden below 1200px in CSS).
+ * @param {boolean} [showParallelHint] Whether to explain the chip on hover; off
+ *   once the diary already contains a parallel entry.
  * @returns {HTMLElement}
  */
-export function renderEvent(activity, segment, dayStart, t, frequencyLabel = null, canAddParallel = false) {
+export function renderEvent(activity, segment, dayStart, t, frequencyLabel = null, canAddParallel = false, showParallelHint = false) {
   const start = segment.start;
   const end = segment.end;
   const duration = end - start;
@@ -123,6 +125,11 @@ export function renderEvent(activity, segment, dayStart, t, frequencyLabel = nul
       t('diary.timeline.parallelChipLabel', { name: activity.activity_name })
     );
     item.append(chip);
+    if (showParallelHint) {
+      const hint = el('span', 't-parallel-hint', t('diary.timeline.parallelChipHint'));
+      hint.setAttribute('aria-hidden', 'true');
+      item.append(hint);
+    }
   }
   return item;
 }
