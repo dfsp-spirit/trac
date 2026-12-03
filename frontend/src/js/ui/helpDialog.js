@@ -33,10 +33,14 @@ function imageUrl(language, layout) {
 }
 
 const STEPS = [
-  ['diary.help.steps.addTitle', 'diary.help.steps.addText'],
-  ['diary.help.steps.editTitle', 'diary.help.steps.editText'],
-  ['diary.help.steps.daysTitle', 'diary.help.steps.daysText'],
-  ['diary.help.steps.submitTitle', 'diary.help.steps.submitText'],
+  {
+    title: 'diary.help.steps.addTitle',
+    text: 'diary.help.steps.addText',
+    textMobile: 'diary.help.steps.addTextMobile',
+  },
+  { title: 'diary.help.steps.editTitle', text: 'diary.help.steps.editText' },
+  { title: 'diary.help.steps.daysTitle', text: 'diary.help.steps.daysText' },
+  { title: 'diary.help.steps.submitTitle', text: 'diary.help.steps.submitText' },
 ];
 
 /**
@@ -64,10 +68,12 @@ export function createHelpDialog({ root, t, getLanguage }) {
   body.tabIndex = 0;
 
   const lead = el('p', 't-help__lead');
+  // The layout sentence is for the wide screen; a phone gets the button's name
+  // in step 1 instead, which is shorter and more useful than a description of
+  // columns it does not have.
   const layout = el('p', 't-help__layout');
   const layoutDesktop = el('span', 't-help__only-desktop');
-  const layoutMobile = el('span', 't-help__only-mobile');
-  layout.append(layoutMobile, layoutDesktop);
+  layout.append(layoutDesktop);
 
   const figure = el('figure', 't-help__figure');
   const picture = el('picture');
@@ -80,17 +86,27 @@ export function createHelpDialog({ root, t, getLanguage }) {
   figure.append(picture);
 
   const steps = el('ol', 't-help__steps');
-  /** @type {Array<{ heading: HTMLElement, text: HTMLElement }>} */
+  /** @type {Array<{ heading: HTMLElement, text: HTMLElement, textMobile: HTMLElement | null }>} */
   const stepNodes = [];
   for (let index = 0; index < STEPS.length; index += 1) {
+    const step = STEPS[index];
     const item = el('li');
     const box = el('div');
     const heading = el('h3');
     const text = el('p');
+    /** @type {HTMLElement} */
+    let main = text;
+    /** @type {HTMLElement | null} */
+    let textMobile = null;
+    if (step.textMobile) {
+      main = el('span', 't-help__only-desktop');
+      textMobile = el('span', 't-help__only-mobile');
+      text.append(main, textMobile);
+    }
     box.append(heading, text);
     item.append(box);
     steps.append(item);
-    stepNodes.push({ heading, text });
+    stepNodes.push({ heading, text: main, textMobile });
   }
 
   const note = el('p', 't-help__note');
@@ -119,13 +135,14 @@ export function createHelpDialog({ root, t, getLanguage }) {
     closeButton.setAttribute('aria-label', t('diary.shell.close'));
     lead.textContent = t('diary.help.lead');
     layoutDesktop.textContent = t('diary.help.layoutDesktop');
-    layoutMobile.textContent = t('diary.help.layoutMobile');
     desktopSource.srcset = imageUrl(language, 'desktop');
     shot.src = imageUrl(language, 'mobile');
     shot.alt = t('diary.help.imageAlt');
-    for (const [index, { heading, text }] of stepNodes.entries()) {
-      heading.textContent = t(STEPS[index][0]);
-      text.textContent = t(STEPS[index][1]);
+    for (const [index, { heading, text, textMobile }] of stepNodes.entries()) {
+      const step = STEPS[index];
+      heading.textContent = t(step.title);
+      text.textContent = t(step.text);
+      if (textMobile && step.textMobile) textMobile.textContent = t(step.textMobile);
     }
     note.textContent = t('diary.help.note');
     done.textContent = t('diary.help.close');

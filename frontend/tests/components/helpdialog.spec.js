@@ -40,7 +40,9 @@ test('shows the app help text in four steps', async ({ page }) => {
     help.steps.daysTitle,
     help.steps.submitTitle,
   ]);
-  await expect(steps.first().locator('p')).toHaveText(help.steps.addText);
+  // Step 1 names the form differently per layout; everything else is shared.
+  await expect(steps.first().locator('.t-help__only-desktop')).toHaveText(help.steps.addText);
+  await expect(steps.first().locator('.t-help__only-mobile')).toHaveText(help.steps.addTextMobile);
 });
 
 test('the picture follows the layout: desktop above 1200px, phone below it', async ({ page }) => {
@@ -55,6 +57,10 @@ test('the picture follows the layout: desktop above 1200px, phone below it', asy
   await expect
     .poll(() => image.evaluate((node) => node.currentSrc))
     .toContain('diary-mobile-de.webp');
+  // A phone also gets the phone wording and loses the columns sentence.
+  await expect(page.locator('.t-help__layout')).toBeHidden();
+  await expect(page.locator('.t-help__steps > li').first().locator('.t-help__only-mobile')).toBeVisible();
+  await expect(page.locator('.t-help__steps > li').first().locator('.t-help__only-desktop')).toBeHidden();
 });
 
 test('the picture is translated with the interface', async ({ page }) => {
