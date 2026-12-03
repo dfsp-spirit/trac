@@ -262,11 +262,11 @@
       "title": "How to use the diary",
       "lead": "You write down what you did during the study days. Nothing is sent until you submit.",
       "layoutDesktop": "The days are on the left, the timeline in the middle and the activities on the right.",
-      "layoutMobile": "Tap “Add activity” at the bottom to open the form.",
       "imageAlt": "The diary page with numbered markers that match the steps above.",
       "steps": {
         "addTitle": "Add an activity",
-        "addText": "Pick an activity and set the start and end time. Tapping an empty stretch of the day starts there.",
+        "addText": "Pick an activity in the right-hand column and set the start and end time.",
+        "addTextMobile": "Tap “Add activity”, pick one, and set the start and end time.",
         "editTitle": "Change or remove",
         "editText": "Tap an entry to change its time or activity, or to delete it.",
         "daysTitle": "Check each day",

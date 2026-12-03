@@ -262,11 +262,11 @@
       "title": "So funktioniert das Tagebuch",
       "lead": "Sie tragen ein, was Sie an den Studientagen gemacht haben. Nichts wird gesendet, bevor Sie absenden.",
       "layoutDesktop": "Links sind die Tage, in der Mitte der Zeitstrahl und rechts die Aktivitäten.",
-      "layoutMobile": "Tippen Sie unten auf „Aktivität hinzufügen“, um das Formular zu öffnen.",
       "imageAlt": "Die Tagebuchseite mit nummerierten Markierungen, die zu den Schritten oben passen.",
       "steps": {
         "addTitle": "Aktivität hinzufügen",
-        "addText": "Wählen Sie eine Aktivität und legen Sie Beginn und Ende fest. Ein Tipp auf eine freie Stelle im Tag startet dort.",
+        "addText": "Wählen Sie rechts eine Aktivität und legen Sie Beginn und Ende fest.",
+        "addTextMobile": "Tippen Sie auf „Aktivität hinzufügen“, wählen Sie eine Aktivität und legen Sie Beginn und Ende fest.",
         "editTitle": "Ändern oder löschen",
         "editText": "Tippen Sie auf einen Eintrag, um Uhrzeit oder Aktivität zu ändern oder ihn zu löschen.",
         "daysTitle": "Jeden Tag prüfen",
