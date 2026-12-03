@@ -10,10 +10,12 @@
  */
 import { config } from '../config.js';
 import { documentTitle, forWhomLabel } from '../domain/displayName.js';
+import { canShowAppHelp } from '../domain/help.js';
 import { canShowInstructions } from '../domain/instructions.js';
 import { offersLanguageChoice, studyLanguageOptions } from '../domain/language.js';
 import { canSkipDiary } from '../domain/skip.js';
 import { createDrawer } from './drawer.js';
+import { createHelpDialog } from './helpDialog.js';
 import { restrictLanguageOptions } from './i18n-dom.js';
 import { createInstructionsDialog } from './instructionsDialog.js';
 import { createLegalLinks } from './legalLinks.js';
@@ -27,6 +29,7 @@ import { createSkipDialog } from './skipDialog.js';
  *     menu: HTMLDialogElement | null,
  *     menuOpen: HTMLElement | null,
  *     menuClose: HTMLElement | null,
+ *     helpOpen: HTMLElement | null,
  *     menuSkip: HTMLElement | null,
  *     menuSkipItem: HTMLElement | null,
  *     menuCopy: HTMLElement | null,
@@ -35,6 +38,8 @@ import { createSkipDialog } from './skipDialog.js';
  *     menuReviewItem: HTMLElement | null,
  *     menuInstructions: HTMLElement | null,
  *     menuInstructionsItem: HTMLElement | null,
+ *     menuHelp: HTMLElement | null,
+ *     menuHelpItem: HTMLElement | null,
  *     menuPagesBlock: HTMLElement | null,
  *     menuPages: HTMLElement | null,
  *     footer: HTMLElement | null,
@@ -117,6 +122,21 @@ export function createShellChrome({
     instructionsDialog.open();
   };
   shell.menuInstructions?.addEventListener('click', onInstructionsClick);
+
+  // The app's own help is a static modal: ours, not the study's text, so it is
+  // built from the locale and needs no payload. Same dialog from the topbar
+  // button on desktop.
+  const helpDialog = createHelpDialog({
+    root: shell.root,
+    t,
+    getLanguage,
+  });
+  const onHelpClick = () => {
+    closeMenu();
+    helpDialog.open();
+  };
+  shell.menuHelp?.addEventListener('click', onHelpClick);
+  shell.helpOpen?.addEventListener('click', onHelpClick);
 
   // Copying a day is a diary action: the entry is only there while the diary is
   // the current stage (apply() sets that).
@@ -206,6 +226,10 @@ export function createShellChrome({
       if (shell.menuInstructionsItem) {
         shell.menuInstructionsItem.hidden = !canShowInstructions(session);
       }
+      const helpAvailable = canShowAppHelp(session);
+      if (shell.menuHelpItem) shell.menuHelpItem.hidden = !helpAvailable;
+      shell.helpOpen?.classList.toggle('is-available', helpAvailable);
+      if (!helpAvailable) helpDialog.close();
       if (shell.menuCopyItem) shell.menuCopyItem.hidden = !inDiary;
       if (shell.menuReviewItem) shell.menuReviewItem.hidden = !inDiary;
     },
@@ -235,10 +259,13 @@ export function createShellChrome({
       shell.menuCopy?.removeEventListener('click', onCopyClick);
       shell.menuReview?.removeEventListener('click', onReviewClick);
       shell.menuInstructions?.removeEventListener('click', onInstructionsClick);
+      shell.menuHelp?.removeEventListener('click', onHelpClick);
+      shell.helpOpen?.removeEventListener('click', onHelpClick);
       sessionLifecycle.destroy();
       drawer?.destroy();
       skipDialog.destroy();
       instructionsDialog.destroy();
+      helpDialog.destroy();
       legal.destroy();
     },
   };

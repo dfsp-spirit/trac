@@ -9,11 +9,10 @@
  */
 import { dayLabel, layoutForDay } from '../domain/diary.js';
 import { ownCounts } from '../domain/dayCopy.js';
+import { formatClock } from '../domain/time.js';
 import { renderEvent, renderGap } from './timelineItems.js';
 
 /** @typedef {(key: string, params?: Record<string, string | number>) => string} Translator */
-
-const HOUR_MARKERS = Array.from({ length: 24 }, (_, hour) => `${String(hour).padStart(2, '0')}:00`);
 
 /**
  * @template {keyof HTMLElementTagNameMap} K
@@ -87,9 +86,13 @@ function renderDay(diary, day, copyable, t, language, frequencyLabel, parallelId
   const grid = el('div', 't-timeline-grid');
   const hours = el('ol', 't-timeline-hours');
   hours.setAttribute('aria-hidden', 'true');
-  for (const marker of HOUR_MARKERS) {
+  for (let hour = 0; hour < 24; hour += 1) {
     const item = el('li');
-    const time = el('time', null, marker);
+    // The axis names the wall clock: the first row is the day's first minute,
+    // which is only 00:00 for a study whose day starts at midnight. A fixed
+    // 00:00..23:00 list labelled a 04:00 study's entries with times four hours
+    // away from the row they sat next to.
+    const time = el('time', null, formatClock(hour * 60, dayStart));
     item.append(time);
     hours.append(item);
   }

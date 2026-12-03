@@ -208,7 +208,7 @@ In addition to the CLI, the **admin web interface** provides a graphical way to
 validate and create studies:
 
 1. Open the admin interface at `https://your.domain.example.com/<TUD_ROOTPATH>/admin`.
-2. Navigate to **File Validation**.
+2. Navigate to **Study Setup**.
 3. Select the `studies_config.json` file (with embedded activities data or
    activities files you upload in the same form). You can also upload a
    runtime-config export downloaded from the admin interface; the validator
@@ -314,7 +314,7 @@ defines a single study.
 > The long `name` is only a display label and **may** be duplicated:
 > the admin interface still tells you when another study uses the same name (so
 > copied studies stay tellable apart) but it does not block creation. Creating a
-> study through the admin interface (*File Validation* → *Full study package*)
+> study through the admin interface (*Study Setup* → *Full study package*)
 > therefore fails only on a duplicate `name_short`, and that error names the
 > existing study by `name_short` and `name` so it can be found on the overview
 > page. `tud studies import` matches studies by `name_short` only: an upload

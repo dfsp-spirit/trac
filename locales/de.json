@@ -253,7 +253,29 @@
       "dataProtection": "Datenschutz",
       "contact": "Kontakt",
       "language": "Sprache",
-      "noScript": "Diese Seite benötigt JavaScript, um Ihr Tagebuch anzuzeigen."
+      "noScript": "Diese Seite benötigt JavaScript, um Ihr Tagebuch anzuzeigen.",
+      "studyInstructions": "Studienanleitung"
+    },
+    "help": {
+      "menuEntry": "So funktioniert das Tagebuch",
+      "open": "So funktioniert das Tagebuch",
+      "title": "So funktioniert das Tagebuch",
+      "lead": "Sie tragen ein, was Sie an den Studientagen gemacht haben. Nichts wird gesendet, bevor Sie absenden.",
+      "layoutDesktop": "Links sind die Tage, in der Mitte der Zeitstrahl und rechts die Aktivitäten.",
+      "layoutMobile": "Tippen Sie unten auf „Aktivität hinzufügen“, um das Formular zu öffnen.",
+      "imageAlt": "Die Tagebuchseite mit nummerierten Markierungen, die zu den Schritten oben passen.",
+      "steps": {
+        "addTitle": "Aktivität hinzufügen",
+        "addText": "Wählen Sie eine Aktivität und legen Sie Beginn und Ende fest. Ein Tipp auf eine freie Stelle im Tag startet dort.",
+        "editTitle": "Ändern oder löschen",
+        "editText": "Tippen Sie auf einen Eintrag, um Uhrzeit oder Aktivität zu ändern oder ihn zu löschen.",
+        "daysTitle": "Jeden Tag prüfen",
+        "daysText": "Die Tagesübersicht zeigt, wie viel an jedem Tag noch fehlt. Studien legen meist eine Mindestzahl an Minuten pro Tag fest; die App zeigt sie. Ähnliche Tage lassen sich kopieren.",
+        "submitTitle": "Prüfen und absenden",
+        "submitText": "„Tagebuch prüfen“ zeigt, was an jedem Tag fehlt. Sind alle Tage vollständig, senden Sie ab; danach ist das Tagebuch nur noch lesbar."
+      },
+      "note": "Sie können die Seite schließen und später zurückkehren. Was Sie gespeichert haben, bleibt erhalten.",
+      "close": "Verstanden"
     },
     "timeline": {
       "continuesNextDay": "läuft nach Mitternacht weiter",
