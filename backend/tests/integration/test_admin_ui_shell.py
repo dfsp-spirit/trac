@@ -64,7 +64,7 @@ async def test_admin_page_uses_the_shared_shell(page_path):
         "Overview",
         "Studies",
         "Participant Management",
-        "File Validation",
+        "Study Setup",
         "UX Signals",
         "Tools",
     ):

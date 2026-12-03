@@ -141,6 +141,14 @@ test.describe('accessibility', () => {
     await expectNoA11yViolations(page, 'instructions dialog');
   });
 
+  test('the app help dialog', async ({ page }) => {
+    await openDiary(page, DIARY_PID);
+    await page.locator('#menu-open').click();
+    await page.locator('#menu-help').click();
+    await expect(page.locator('#help-dialog')).toHaveAttribute('open', '');
+    await expectNoA11yViolations(page, 'help dialog');
+  });
+
   test('the review dialog', async ({ page }) => {
     // `newui_08_prefilled/ready_02_x1eeahlz` has open days, which is the state
     // most participants see - and unlike `ready_01_kzglb13a` it is never

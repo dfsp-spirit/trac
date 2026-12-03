@@ -5341,7 +5341,7 @@ async def import_studies_config(
 
     Restricted to super admins: this bulk path creates several studies at once,
     so it has no meaningful per-study ownership scope. Scientists create studies
-    through the file-validation upload flow instead.
+    through the Study Setup upload flow instead.
     """
     allowed_modes = {"create_only"}
     allowed_transaction_modes = {"all_or_nothing", "per_study"}
@@ -8266,16 +8266,16 @@ async def admin_tools(
 
 @app.get(
     "/admin/file-validation",
-    name="Admin File Validation Page",
+    name="Admin Study Setup Page",
     response_class=HTMLResponse,
 )
 async def admin_file_validation(
     request: Request,
     current_admin: str = Depends(verify_admin),
 ):
-    """Render admin file-validation utilities page."""
-    logger.info("Admin '%s' accessed the admin file validation page.", current_admin)
-    audit_admin_action(current_admin, "opened admin file validation page")
+    """Render admin study setup utilities page."""
+    logger.info("Admin '%s' accessed the admin study setup page.", current_admin)
+    audit_admin_action(current_admin, "opened admin study setup page")
 
     context_dict = {
         "request": request,
@@ -8605,14 +8605,14 @@ async def validate_files_in_memory(
 
     except Exception as error:
         logger.warning(
-            "Admin '%s' file validation failed in mode '%s': %s",
+            "Admin '%s' study setup validation failed in mode '%s': %s",
             current_admin,
             mode,
             error,
         )
         audit_admin_action(
             current_admin,
-            f"attempted file validation in mode '{mode}' and received validation errors",
+            f"attempted study setup validation in mode '{mode}' and received validation errors",
         )
         return {
             "ok": False,
@@ -8722,7 +8722,7 @@ async def create_study_from_validated_uploads(
         session.commit()
 
         logger.info(
-            "Admin '%s' created study from file validation package: study_name_short='%s', owner_usernames=%s",
+            "Admin '%s' created study from study setup package: study_name_short='%s', owner_usernames=%s",
             current_admin,
             import_study_payload.name_short,
             new_study_owner_usernames,

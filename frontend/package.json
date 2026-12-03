@@ -12,6 +12,7 @@
     "test:e2e": "playwright test",
     "test:e2e:headed": "playwright test --headed",
     "test:components": "playwright test --config playwright.components.config.js",
+    "help:screenshots": "node tools/help-screenshots.mjs",
     "sync:admin-tokens": "node tools/sync-admin-tokens.mjs"
   },
   "devDependencies": {

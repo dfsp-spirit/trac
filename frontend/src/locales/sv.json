@@ -253,7 +253,29 @@
       "dataProtection": "Dataskydd",
       "contact": "Kontakt",
       "language": "Språk",
-      "noScript": "Den här sidan behöver JavaScript för att visa din dagbok."
+      "noScript": "Den här sidan behöver JavaScript för att visa din dagbok.",
+      "studyInstructions": "Studieinstruktioner"
+    },
+    "help": {
+      "menuEntry": "Så fungerar dagboken",
+      "open": "Så fungerar dagboken",
+      "title": "Så fungerar dagboken",
+      "lead": "Du skriver ner vad du gjorde under studiedagarna. Inget skickas förrän du skickar in.",
+      "layoutDesktop": "Till vänster ligger dagarna, i mitten tidslinjen och till höger aktiviteterna.",
+      "layoutMobile": "Tryck på ”Lägg till aktivitet” längst ner för att öppna formuläret.",
+      "imageAlt": "Dagbokssidan med numrerade markeringar som motsvarar stegen ovan.",
+      "steps": {
+        "addTitle": "Lägg till en aktivitet",
+        "addText": "Välj en aktivitet och ange start och slut. Om du trycker på en ledig stund i dagen börjar du där.",
+        "editTitle": "Ändra eller ta bort",
+        "editText": "Tryck på en post för att ändra tid eller aktivitet, eller för att ta bort den.",
+        "daysTitle": "Kontrollera varje dag",
+        "daysText": "Dagsöversikten visar hur mycket som återstår varje dag. Studier brukar kräva ett minsta antal minuter per dag; appen visar det. Dagar som liknar varandra kan kopieras.",
+        "submitTitle": "Kontrollera och skicka in",
+        "submitText": "”Kontrollera din dagbok” visar vad som saknas varje dag. När alla dagar är klara skickar du in; efteråt går dagboken att läsa men inte ändra."
+      },
+      "note": "Du kan stänga sidan och komma tillbaka senare. Det du har sparat finns kvar.",
+      "close": "Uppfattat"
     },
     "timeline": {
       "continuesNextDay": "fortsätter efter midnatt",

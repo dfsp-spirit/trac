@@ -249,7 +249,7 @@ Each study uses `name_short` as its technical identifier, used in the frontend
 configuration and in participant invitation links via the `study` URL
 parameter. It must consist of lowercase letters (`a-z`), digits (`0-9`) and `_`,
 2 to 50 characters. The admin interface shows the same rule in the study rename
-form and when resolving a short-name clash during file validation.
+form and when resolving a short-name clash during study setup.
 
 
 
@@ -473,7 +473,7 @@ TUD_API_SCIENTISTS='[{"name": "alice", "password": "secret1", "studies": ["exist
 
 - `studies` is optional and grants access to studies that are not (yet) owned by that scientist (values are study `name_short` names).
 - A username must not appear both in `TUD_API_ADMIN_USERNAME` and in `TUD_API_SCIENTISTS`; the backend refuses to start otherwise.
-- A study created by a scientist (admin interface, *File Validation* → create study) is owned by that scientist. Studies created by a super admin, or imported with `tud studies import` / `POST /api/admin/studies/import-config`, are **unowned** and can only be managed by super admins.
+- A study created by a scientist (admin interface, *Study Setup* → create study) is owned by that scientist. Studies created by a super admin, or imported with `tud studies import` / `POST /api/admin/studies/import-config`, are **unowned** and can only be managed by super admins.
 - Ownership is edited in the *Study Owners* section at the bottom of the study detail page. It sits in the danger zone, so it only becomes editable after clicking *Enable Editing* - removing an owner revokes their access immediately. A study can have several owners. Scientists may add and remove co-owners but cannot remove themselves, so they cannot lock themselves out of a study they administer. A super admin can also remove all owners, which makes the study unowned again.
 - Every ownership change is recorded as its own entry in the admin audit log (`added owner 'bob' to study 'x'`, `removed owner ...`).
 - A super admin sees an **Admin Users** section at the bottom of the admin overview page: every configured super admin, scientist (with the studies she manages) and backup account, plus a warning for study owner entries whose account is no longer configured as a scientist. Scientists do not get that section at all.

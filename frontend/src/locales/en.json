@@ -253,7 +253,29 @@
       "dataProtection": "Data protection",
       "contact": "Contact",
       "language": "Language",
-      "noScript": "This page needs JavaScript to show your diary."
+      "noScript": "This page needs JavaScript to show your diary.",
+      "studyInstructions": "Study instructions"
+    },
+    "help": {
+      "menuEntry": "How to use the diary",
+      "open": "How to use the diary",
+      "title": "How to use the diary",
+      "lead": "You write down what you did during the study days. Nothing is sent until you submit.",
+      "layoutDesktop": "The days are on the left, the timeline in the middle and the activities on the right.",
+      "layoutMobile": "Tap “Add activity” at the bottom to open the form.",
+      "imageAlt": "The diary page with numbered markers that match the steps above.",
+      "steps": {
+        "addTitle": "Add an activity",
+        "addText": "Pick an activity and set the start and end time. Tapping an empty stretch of the day starts there.",
+        "editTitle": "Change or remove",
+        "editText": "Tap an entry to change its time or activity, or to delete it.",
+        "daysTitle": "Check each day",
+        "daysText": "The day overview shows how much each day still needs. Studies usually set a minimum number of minutes per day; the app shows it. Days that look alike can be copied.",
+        "submitTitle": "Review and submit",
+        "submitText": "“Check your diary” shows what is missing on each day. When all days are complete, submit; afterwards the diary can be read but not changed."
+      },
+      "note": "You can close the page and come back later. Entries you saved are kept.",
+      "close": "Got it"
     },
     "timeline": {
       "continuesNextDay": "continues after midnight",
