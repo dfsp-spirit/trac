@@ -1,9 +1,12 @@
 TRAC MPIAE Changes
 ===================
 
-
 Current WIP
 ------------
+
+
+v0.33.0 -- Adapt to deprecated FastAPI rootpath, fixes and frontend improvements
+---------------------------------------------------------------------------------
 - WARNING: This release contains breaking changes (due to a breaking change in the FastAPI dependency) that will require you to adapt your web server and ASGI server config. See the
 updated deployment documentation for details, and the BRK CHG entry in the changes list
 below for a rough overview.
