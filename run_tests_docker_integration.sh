@@ -64,7 +64,12 @@ docker compose "${COMPOSE_ARGS[@]}" exec backend uv run tud studies import --con
 
 WEBSERVER_URL="http://localhost:3000/tud_backend"
 echo "Waiting for the web proxy at $WEBSERVER_URL ..."
-timeout 120s bash -c "until curl -fsS $WEBSERVER_URL/api/health > /dev/null; do sleep 2; done"
+if ! timeout 120s bash -c "until curl -fsS $WEBSERVER_URL/api/health > /dev/null; do sleep 2; done"; then
+    echo "Error: the web proxy did not become healthy at $WEBSERVER_URL."
+    echo "Recent web logs:"
+    docker compose "${COMPOSE_ARGS[@]}" logs --tail=80 web || true
+    exit 1
+fi
 
 echo "Running integration tests against the compose web proxy: http://web:3000/tud_backend"
 docker compose "${COMPOSE_ARGS[@]}" exec -e TUD_BASE_SCHEME="http://web:3000" backend uv run pytest tests/integration -v
