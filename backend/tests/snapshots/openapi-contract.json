@@ -17,7 +17,7 @@
     },
     "/admin/file-validation": {
       "get": {
-        "operation_id": "Admin_File_Validation_Page_admin_file_validation_get",
+        "operation_id": "Admin_Study_Setup_Page_admin_file_validation_get",
         "responses": {
           "200": {
             "description": "Successful Response",
