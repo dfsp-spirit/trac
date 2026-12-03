@@ -21,7 +21,7 @@ configuration to be included from a package.
 ## Layout used below
 
 ```
-/opt/tud-backend/            backend checkout + .venv, owned by tuduser
+/opt/tud-backend/            backend installation (checkout or wheel) + .venv
 /var/www/trac/report/        the participant app (frontend/src copied here)
 /etc/nginx/conf.d/trac-http.conf
 /etc/nginx/sites-available/trac -> sites-enabled/trac
@@ -83,15 +83,41 @@ cd /opt/tud-backend && sudo -u tuduser .venv/bin/tud db upgrade
 ```bash
 sudo useradd --system --home /opt/tud-backend --shell /usr/sbin/nologin tuduser
 sudo mkdir -p /opt/tud-backend && sudo chown tuduser: /opt/tud-backend
+```
+
+Then install the backend one of two ways. Both leave the layout the unit below
+expects, with the venv at `/opt/tud-backend/backend/.venv`.
+
+**From a git checkout:**
+
+```bash
 sudo -u tuduser git clone <repository> /opt/tud-backend
 cd /opt/tud-backend/backend && sudo -u tuduser uv sync --no-dev
 ```
 
-Configuration lives in an environment file, not in the checkout:
+**From a release wheel** (no repository on the server):
+
+```bash
+# The wheel contains only the trac_timeuse package (and its Alembic files).
+# deployment/, backend/.env.example and the unit/nginx templates are not part
+# of it - copy those from the release's source archive (the tarball GitHub
+# attaches to the tag, or a `git archive <tag>` prepared on a build host).
+cd /opt/tud-backend && sudo -u tuduser mkdir -p backend
+cd backend && sudo -u tuduser uv venv
+sudo -u tuduser uv pip install /path/to/trac_timeuse-<version>-py3-none-any.whl
+sudo -u tuduser mkdir -p /opt/tud-backend/deployment
+sudo -u tuduser cp -r <release-source>/deployment/. /opt/tud-backend/deployment/
+sudo -u tuduser cp <release-source>/backend/.env.example /opt/tud-backend/backend/.env.example
+```
+
+The remaining commands in this section and in section 5 use paths relative to
+`/opt/tud-backend`; run them from that directory.
+
+Configuration lives in an environment file, not in the installation directory:
 
 ```bash
 sudo install -d -m 750 -o root -g tuduser /etc/trac
-sudo install -m 640 -o root -g tuduser backend/.env.example /etc/trac/trac.env
+sudo install -m 640 -o root -g tuduser /opt/tud-backend/backend/.env.example /etc/trac/trac.env
 sudo editor /etc/trac/trac.env      # see the list below
 ```
 
@@ -122,9 +148,10 @@ sudo systemctl enable --now trac_timeuse
 sudo systemctl status trac_timeuse
 ```
 
-The unit expects the checkout at `/opt/tud-backend` and the venv inside it.
-Point its `EnvironmentFile` at `/etc/trac/trac.env` if you moved the environment
-out of the checkout.
+The unit expects the installation at `/opt/tud-backend` with the venv in
+`backend/.venv` (a checkout or a wheel install, see above). Point its
+`EnvironmentFile` at `/etc/trac/trac.env` if you moved the environment out of
+the installation directory.
 
 ### Worker count and database connections
 
@@ -147,7 +174,8 @@ sudo install -m 644 <your-production-config.js> /var/www/trac/report/js/config.j
 
 `js/config.js` is per deployment: `apiBaseUrl` must be the API as the browser
 sees it (`/tud_backend/api`, no trailing slash). Keep your production copy
-outside the checkout, because the development scripts overwrite that file.
+outside the installation directory, because the development scripts overwrite
+that file.
 
 ## 5. nginx
 
@@ -332,20 +360,12 @@ first if the deletion should be permanent.
 
 ## 8. Updating a deployment
 
-```bash
-cd /opt/tud-backend
-sudo -u tuduser git fetch && sudo -u tuduser git checkout <tag>
-cd backend && sudo -u tuduser uv sync --no-dev
-sudo -u tuduser .venv/bin/tud db upgrade
-sudo systemctl restart trac_timeuse
-sudo cp -r ../frontend/src/. /var/www/trac/report/     # frontend, if changed
-```
-
-The browser revalidates every file, so a participant with an open tab picks up
-the new version on the next page load; there is no service-worker cache to
-invalidate.
-
 ### One-time change: the root path is now owned by the server
+
+**Do this before the regular update below** when the deployment predates this
+release. A new nginx works with the old backend, but an old nginx with the new
+backend answers 404 on every API and admin route; the backend therefore must
+not be restarted with the new release until nginx strips the prefix.
 
 Older releases passed `TUD_ROOTPATH` to `FastAPI(root_path=...)`, which FastAPI
 0.165 deprecated, and the nginx template forwarded `/tud_backend/...` to the
@@ -354,8 +374,17 @@ gunicorn sets it from `TUD_ROOTPATH` (through
 `deployment/gunicorn_conf.py` and `TracUvicornWorker`) and **nginx must strip
 the prefix** before forwarding. Both sides must be updated together.
 
-**1. gunicorn config** — in the copy your unit references (`-c gunicorn_conf.py`),
-replace the worker class:
+**1. gunicorn config** — update the `gunicorn_conf.py` that your unit passes with
+`-c`. Where that file lives depends on how the backend was installed:
+
+- **From a git checkout:** the shipped unit points at
+  `/opt/tud-backend/deployment/gunicorn_conf.py`, so checking out the release
+  updates it.
+- **From a wheel:** `deployment/` is not part of the wheel, so this file is one
+  you copied yourself. Replace that copy with the one from the new release's
+  source archive.
+
+In either case, replace the worker class:
 
 ```python
 from trac_timeuse.gunicorn_worker import TracUvicornWorker
@@ -365,8 +394,9 @@ worker_class = TracUvicornWorker      # was: "uvicorn.workers.UvicornWorker"
 
 The value comes from `TUD_ROOTPATH` in the process environment, i.e. the
 `EnvironmentFile` your systemd unit already loads. `ExecStart` does not change.
-The worker needs the `uvicorn-worker` package, so run `uv sync --no-dev` after
-checking out the release.
+The worker needs the `uvicorn-worker` package, which is a runtime dependency of
+the release, so update the installation itself as well (see **Regular update**
+below).
 
 **2. nginx** — in every location that proxies to the backend, strip only the
 deployment prefix. Do not use `proxy_pass http://tud_backend/;`: in the
@@ -397,9 +427,16 @@ The comment in the shipped template (`deployment/nginx/trac-site.conf.example`)
 says the same; copy the three blocks from there. Any other reverse proxy must
 strip the prefix too (in Traefik that is a `StripPrefix` middleware).
 
-**3. Order** — install the new nginx config first, then restart the backend.
-A new nginx works with the old backend, but an old nginx with the new backend
-answers 404 on every route. Check after the restart:
+**3. Order** — apply and reload the nginx change first, then continue with the
+regular update and restart the backend:
+
+```bash
+sudo editor /etc/nginx/sites-available/trac   # add the three rewrites
+sudo nginx -t && sudo systemctl reload nginx
+# only now update the release (Regular update below) and restart the backend
+```
+
+Check after the restart:
 
 ```bash
 curl -s https://<host>/tud_backend/api/health
@@ -411,6 +448,36 @@ curl -s -u <admin>:<password> https://<host>/tud_backend/admin \
 If the last command prints `data-root-path=""`, nginx is still forwarding the
 prefix and uvicorn is not stripping it (or `TUD_ROOTPATH` is not in the backend
 environment).
+
+### Regular update
+
+**From a git checkout:**
+
+```bash
+cd /opt/tud-backend
+sudo -u tuduser git fetch && sudo -u tuduser git checkout <tag>
+cd backend && sudo -u tuduser uv sync --no-dev
+sudo -u tuduser .venv/bin/tud db upgrade
+sudo systemctl restart trac_timeuse
+sudo cp -r ../frontend/src/. /var/www/trac/report/     # frontend, if changed
+```
+
+**From a release wheel:**
+
+```bash
+cd /opt/tud-backend/backend
+sudo -u tuduser uv pip install --upgrade /path/to/trac_timeuse-<version>-py3-none-any.whl
+# Before restarting, refresh the deployment files you maintain from the release
+# source archive: gunicorn_conf.py (if the unit uses a copy), nginx templates,
+# and the unit template.
+sudo -u tuduser .venv/bin/tud db upgrade
+sudo systemctl restart trac_timeuse
+sudo cp -r <release-source>/frontend/src/. /var/www/trac/report/   # if changed
+```
+
+The browser revalidates every file, so a participant with an open tab picks up
+the new version on the next page load; there is no service-worker cache to
+invalidate.
 
 ## A note on other web servers
 

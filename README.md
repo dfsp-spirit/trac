@@ -323,8 +323,9 @@ One file is per-deployment:
   it (for example `/tud_backend/api`), without a trailing slash. **Set it on the
   copy you deploy.** That file is tracked in git, and the development and CI
   setups each overwrite it with their own variant (see *4. Frontend
-  Configuration*); keep your production version outside the checkout, or restore
-  it after a local run, or a deployment will ship development values.
+  Configuration*); keep your production version outside the installation
+  directory, or restore it after a local run, or a deployment will ship
+  development values.
 
 The app needs a browser with `<dialog>` support: **Safari/iOS 15.4+, Chrome 105+
 or Firefox 121+** (the last two are set by `:has()`, and the missing pieces below
