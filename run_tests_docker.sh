@@ -62,7 +62,9 @@ run_integration_tests() {
     echo "Running backend INTEGRATION tests..."
     echo "---"
     prepare_backend_runtime
-    docker compose -f "$COMPOSE_FILE" exec "$BACKEND_SERVICE" uv run pytest tests/integration -v
+    # Address the app through the web proxy: the test URLs carry the deployment
+    # prefix, which only the proxy strips before forwarding to the ASGI server.
+    docker compose -f "$COMPOSE_FILE" exec -e TUD_BASE_SCHEME="http://web:3000" "$BACKEND_SERVICE" uv run pytest tests/integration -v
     echo ""
 }
 

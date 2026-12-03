@@ -38,7 +38,12 @@ echo "Selected DBMS: $DBMS"
 echo "Preparing backend schema and study data..."
 
 echo "Ensuring required services are running..."
-docker compose "${COMPOSE_ARGS[@]}" up -d db backend
+# The tests address the app through its public URL, which carries the
+# deployment prefix (TUD_ROOTPATH). Only the web proxy strips that prefix
+# before forwarding, so go through it instead of talking to the ASGI server
+# directly: uvicorn prepends its root_path to the incoming path, which would
+# turn a prefixed request path into a doubled one.
+docker compose "${COMPOSE_ARGS[@]}" up -d db backend web
 
 BACKEND_CONTAINER_ID=$(docker compose "${COMPOSE_ARGS[@]}" ps -q backend)
 if [ -z "$BACKEND_CONTAINER_ID" ]; then
@@ -56,5 +61,10 @@ fi
 
 docker compose "${COMPOSE_ARGS[@]}" exec backend uv run tud db upgrade
 docker compose "${COMPOSE_ARGS[@]}" exec backend uv run tud studies import --config studies_config.json
-echo "Running integration tests against backend direct endpoint: http://localhost:8000"
-docker compose "${COMPOSE_ARGS[@]}" exec -e TUD_BASE_SCHEME="http://localhost:8000" backend uv run pytest tests/integration -v
+
+WEBSERVER_URL="http://localhost:3000/tud_backend"
+echo "Waiting for the web proxy at $WEBSERVER_URL ..."
+timeout 120s bash -c "until curl -fsS $WEBSERVER_URL/api/health > /dev/null; do sleep 2; done"
+
+echo "Running integration tests against the compose web proxy: http://web:3000/tud_backend"
+docker compose "${COMPOSE_ARGS[@]}" exec -e TUD_BASE_SCHEME="http://web:3000" backend uv run pytest tests/integration -v
