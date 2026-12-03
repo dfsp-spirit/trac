@@ -262,11 +262,11 @@
       "title": "Så fungerar dagboken",
       "lead": "Du skriver ner vad du gjorde under studiedagarna. Inget skickas förrän du skickar in.",
       "layoutDesktop": "Till vänster ligger dagarna, i mitten tidslinjen och till höger aktiviteterna.",
-      "layoutMobile": "Tryck på ”Lägg till aktivitet” längst ner för att öppna formuläret.",
       "imageAlt": "Dagbokssidan med numrerade markeringar som motsvarar stegen ovan.",
       "steps": {
         "addTitle": "Lägg till en aktivitet",
-        "addText": "Välj en aktivitet och ange start och slut. Om du trycker på en ledig stund i dagen börjar du där.",
+        "addText": "Välj en aktivitet till höger och ange start och slut.",
+        "addTextMobile": "Tryck på ”Lägg till aktivitet”, välj en aktivitet och ange start och slut.",
         "editTitle": "Ändra eller ta bort",
         "editText": "Tryck på en post för att ändra tid eller aktivitet, eller för att ta bort den.",
         "daysTitle": "Kontrollera varje dag",
