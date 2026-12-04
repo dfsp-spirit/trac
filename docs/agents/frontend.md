@@ -142,6 +142,15 @@
   two for the longest German names at 380px) plus one 8px gap between groups;
   `tests/components/activitylist.spec.js` pins the height, the sticky offset
   and the count rules.
+- **A row says on its end edge what the form will do next**: `›` for rows with
+  sub-activities, `✎` for rows that cannot be saved without the participant's
+  own words, `⟳` for a frequency choice (see the frequency section). A row is a
+  custom input itself, or a child row that is one; a parent whose *every*
+  sub-activity asks for text carries the pencil too, because the choice then only
+  picks the prefix. A mixed parent asks after the choice, which the chevron
+  already announces, so it stays unmarked. All three are `aria-hidden`
+  decoration: `tests/components/activitylist.spec.js` pins which rows get the
+  pencil and that it sits on the trailing edge.
 
 ## Search and match ranking (`domain/activityMatch.js`)
 - Searching is plain substring matching on case-, accent- and `ß`-folded text,
