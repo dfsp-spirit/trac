@@ -643,6 +643,12 @@
 - Four short steps (add, change/remove, check the days, review and submit) and
   one annotated screenshot. Wording stays study-agnostic: it says studies
   *usually* set a minimum per day, never a number.
+- **Parallel activities are a second line of step 1**, not a fifth step, so the
+  four markers in the picture keep matching the list (`steps.addParallel`). The
+  sentence names the three routes - "At the same time…" in an entry, the
+  `+ Parallel` chip on a desktop block, and a new entry with overlapping times -
+  and states the study's permission as a condition ("if the study allows it"),
+  because the dialog reads no payload and stays valid for every study.
 - The picture follows the layout (`<picture>` at the 1200px breakpoint) and ships
   per language, because the interface in it is translated too:
   `src/assets/help/diary-{desktop,mobile}-{en,de,sv}.webp`. They are generated,

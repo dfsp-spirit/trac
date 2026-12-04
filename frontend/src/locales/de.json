@@ -267,6 +267,7 @@
         "addTitle": "Aktivität hinzufügen",
         "addText": "Wählen Sie rechts eine Aktivität und legen Sie Beginn und Ende fest.",
         "addTextMobile": "Tippen Sie auf „Aktivität hinzufügen“, wählen Sie eine Aktivität und legen Sie Beginn und Ende fest.",
+        "addParallel": "Wenn die Studie es erlaubt, können Sie zwei Dinge gleichzeitig erfassen: Öffnen Sie einen Eintrag und wählen Sie „Gleichzeitig…“, klicken Sie auf dem Desktop auf „+ Gleichzeitig“ an einem Block, oder geben Sie einer neuen Aktivität eine Zeit, die sich mit einem vorhandenen Eintrag überschneidet.",
         "editTitle": "Ändern oder löschen",
         "editText": "Tippen Sie auf einen Eintrag, um Uhrzeit oder Aktivität zu ändern oder ihn zu löschen.",
         "daysTitle": "Jeden Tag prüfen",

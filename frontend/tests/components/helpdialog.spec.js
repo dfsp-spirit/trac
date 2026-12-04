@@ -43,6 +43,18 @@ test('shows the app help text in four steps', async ({ page }) => {
   // Step 1 names the form differently per layout; everything else is shared.
   await expect(steps.first().locator('.t-help__only-desktop')).toHaveText(help.steps.addText);
   await expect(steps.first().locator('.t-help__only-mobile')).toHaveText(help.steps.addTextMobile);
+  // The parallel tip is a second line of step 1, not a fifth step: the picture
+  // shows four markers, and the tip states the study's permission as a condition.
+  await expect(steps.first().locator('.t-help__parallel')).toHaveText(help.steps.addParallel);
+  await expect(dialog.locator('.t-help__parallel')).toHaveCount(1);
+  await expect(steps.nth(1).locator('.t-help__parallel')).toHaveCount(0);
+});
+
+test('the parallel tip is translated, not hard-coded', async ({ page }) => {
+  await open(page, '?lang=sv');
+  const help = (await messages(page, 'sv')).diary.help;
+  await expect(page.locator('.t-help__parallel')).toHaveText(help.steps.addParallel);
+  await expect(page.locator('.t-help__parallel')).toContainText('Samtidigt');
 });
 
 test('the picture follows the layout: desktop above 1200px, phone below it', async ({ page }) => {

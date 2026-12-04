@@ -267,6 +267,7 @@
         "addTitle": "Lägg till en aktivitet",
         "addText": "Välj en aktivitet till höger och ange start och slut.",
         "addTextMobile": "Tryck på ”Lägg till aktivitet”, välj en aktivitet och ange start och slut.",
+        "addParallel": "Om studien tillåter det kan du registrera två saker samtidigt: öppna en post och välj ”Samtidigt…”, klicka på ”+ Samtidigt” på ett block på datorn, eller lägg till en ny aktivitet med tider som överlappar en befintlig post.",
         "editTitle": "Ändra eller ta bort",
         "editText": "Tryck på en post för att ändra tid eller aktivitet, eller för att ta bort den.",
         "daysTitle": "Kontrollera varje dag",

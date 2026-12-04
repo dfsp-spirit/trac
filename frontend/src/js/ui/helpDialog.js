@@ -6,7 +6,9 @@
  * comes from the study, so the text is ours and lives in the locale files. It
  * explains the diary page only - adding and editing entries, reading the day
  * overview, and submitting - in four short steps, with one annotated picture of
- * the layout. Studies differ in their rules, so the text says what studies
+ * the layout. Step 1 carries one extra sentence for parallel activities, phrased
+ * with the study's permission as a condition because the dialog never asks the
+ * payload. Studies differ in their rules, so the text says what studies
  * *usually* ask for and leaves the numbers to the app.
  *
  * The picture follows the layout: the desktop screenshot above 1200px, the phone
@@ -37,6 +39,9 @@ const STEPS = [
     title: 'diary.help.steps.addTitle',
     text: 'diary.help.steps.addText',
     textMobile: 'diary.help.steps.addTextMobile',
+    // Whether a study records overlaps is a study rule, so the sentence states
+    // the condition instead of the dialog asking the payload.
+    extra: 'diary.help.steps.addParallel',
   },
   { title: 'diary.help.steps.editTitle', text: 'diary.help.steps.editText' },
   { title: 'diary.help.steps.daysTitle', text: 'diary.help.steps.daysText' },
@@ -86,7 +91,7 @@ export function createHelpDialog({ root, t, getLanguage }) {
   figure.append(picture);
 
   const steps = el('ol', 't-help__steps');
-  /** @type {Array<{ heading: HTMLElement, text: HTMLElement, textMobile: HTMLElement | null }>} */
+  /** @type {Array<{ heading: HTMLElement, text: HTMLElement, textMobile: HTMLElement | null, extra: HTMLElement | null }>} */
   const stepNodes = [];
   for (let index = 0; index < STEPS.length; index += 1) {
     const step = STEPS[index];
@@ -103,10 +108,14 @@ export function createHelpDialog({ root, t, getLanguage }) {
       textMobile = el('span', 't-help__only-mobile');
       text.append(main, textMobile);
     }
+    // A second, shorter line under the step (the parallel tip): kept out of the
+    // step's main paragraph so the desktop/mobile wording stays one sentence.
+    const extra = step.extra ? el('p', 't-help__parallel') : null;
     box.append(heading, text);
+    if (extra) box.append(extra);
     item.append(box);
     steps.append(item);
-    stepNodes.push({ heading, text: main, textMobile });
+    stepNodes.push({ heading, text: main, textMobile, extra });
   }
 
   const note = el('p', 't-help__note');
@@ -138,11 +147,12 @@ export function createHelpDialog({ root, t, getLanguage }) {
     desktopSource.srcset = imageUrl(language, 'desktop');
     shot.src = imageUrl(language, 'mobile');
     shot.alt = t('diary.help.imageAlt');
-    for (const [index, { heading, text, textMobile }] of stepNodes.entries()) {
+    for (const [index, { heading, text, textMobile, extra }] of stepNodes.entries()) {
       const step = STEPS[index];
       heading.textContent = t(step.title);
       text.textContent = t(step.text);
       if (textMobile && step.textMobile) textMobile.textContent = t(step.textMobile);
+      if (extra && step.extra) extra.textContent = t(step.extra);
     }
     note.textContent = t('diary.help.note');
     done.textContent = t('diary.help.close');
