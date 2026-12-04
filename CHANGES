@@ -3,6 +3,7 @@ TRAC MPIAE Changes
 
 Current WIP
 ------------
+- NEW: activity catalogue rows that cannot be saved without the participant's own words now carry a small pencil marker on the trailing edge, next to the chevron that marks rows with sub-activities. It appears for a custom entry, a custom sub-activity shown as its own search result, and a parent whose every sub-activity asks for text; a parent with only some custom children stays unmarked, because the free-text question comes after the choice. The marker is decoration and hidden from assistive tech, like the frequency `⟳` marker.
 
 
 v0.33.0 -- Adapt to deprecated FastAPI rootpath, fixes and frontend improvements

@@ -81,7 +81,40 @@
                         name: 'Watching TV: streaming',
                         search_terms: ['netflix'],
                       },
+                      // A custom child next to a plain one: the parent row stays
+                      // without a pencil, its custom child carries one when it
+                      // is a search hit of its own.
+                      {
+                        code: 1146,
+                        name: 'Watching TV: other (please specify)',
+                        is_custom_input: true,
+                      },
                     ],
+                  },
+                  // Every child asks for text, so choosing this row always ends
+                  // in the free-text field.
+                  {
+                    code: 1142,
+                    name: 'Gaming',
+                    color: '#C0C0FF',
+                    childItems: [
+                      {
+                        code: 1143,
+                        name: 'Console, alone (please specify game)',
+                        is_custom_input: true,
+                      },
+                      {
+                        code: 1144,
+                        name: 'Computer Gaming, alone (please specify game)',
+                        is_custom_input: true,
+                      },
+                    ],
+                  },
+                  {
+                    code: 1145,
+                    name: 'Other activity (please specify)',
+                    color: '#C0C0FF',
+                    is_custom_input: true,
                   },
                 ],
               },

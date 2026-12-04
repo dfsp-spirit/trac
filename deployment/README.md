@@ -401,7 +401,8 @@ below).
 **2. nginx** — in every location that proxies to the backend, strip only the
 deployment prefix. Do not use `proxy_pass http://tud_backend/;`: in the
 `/tud_backend/admin` and `/tud_backend/docs` locations that also removes
-`/admin` and `/docs`, and those pages break.
+`/admin` and `/docs`, and those pages break. `proxy_pass` must also carry **no
+URI part** — `http://127.0.0.1:8000`, not `http://127.0.0.1:8000/tud_backend`.
 
 ```nginx
 location /tud_backend/admin {
@@ -423,9 +424,37 @@ location /tud_backend/ {
 }
 ```
 
+`http://tud_backend` is the upstream name defined in
+`deployment/nginx/trac-http.conf.example`; if you did not install that file
+(`/etc/nginx/conf.d/trac-http.conf`), nginx rejects the name with *no host
+found* — write `proxy_pass http://127.0.0.1:8000;` instead, again without a
+path.
+
 The comment in the shipped template (`deployment/nginx/trac-site.conf.example`)
 says the same; copy the three blocks from there. Any other reverse proxy must
 strip the prefix too (in Traefik that is a `StripPrefix` middleware).
+
+Keep one spelling in all three places: the nginx locations **and** their
+`rewrite` pattern, `TUD_ROOTPATH`, and the frontend's `apiBaseUrl`. Mixing
+`/tud-backend` in one and `/tud_backend` in another produces 404s from the app,
+not an nginx error. If you switch spelling, restart the backend afterwards —
+`TUD_ROOTPATH` is read at process start.
+
+**If the admin page answers a JSON body such as `{"detail":"Not Found"}`,** the
+app is reachable but received the wrong path. That is what a `proxy_pass` with a
+URI part, or a `rewrite` that never fired, looks like:
+
+- `proxy_pass http://127.0.0.1:8000/tud_backend;` replaces the matched location
+  prefix, so `/tud_backend/admin` reaches the app as `/tud_backend` and
+  `/tud_backend/api/health` as `/tud_backendapi/health`.
+- A `rewrite ^/tud_backend...` never matches a `/tud-backend/...` URL, which
+  leaves the same broken `proxy_pass` in charge.
+
+Check which side is at fault: `curl -s http://127.0.0.1:8000/api/health` answers
+`200` on a healthy backend, so a JSON `Not Found` from the public URL is the
+proxy's doing. A `403` from nginx instead means the location never matched (wrong
+spelling). The `data-root-path` check under step 3 then confirms the root path
+the app is using.
 
 **3. Order** — apply and reload the nginx change first, then continue with the
 regular update and restart the backend:
@@ -443,6 +472,11 @@ curl -s https://<host>/tud_backend/api/health
 curl -sI -u <admin>:<password> https://<host>/tud_backend/admin | head -1
 curl -s -u <admin>:<password> https://<host>/tud_backend/admin \
   | grep -o 'data-root-path="[^"]*"'      # data-root-path="/tud_backend"
+# Which root path the process itself is using (no proxy, no auth):
+curl -s http://127.0.0.1:8000/openapi.json \
+  | python3 -c "import json,sys; print(json.load(sys.stdin).get('servers'))"
+# [{'url': '/tud_backend'}]  the app uses that prefix
+# None                       no root path is set (worker change not applied)
 ```
 
 If the last command prints `data-root-path=""`, nginx is still forwarding the

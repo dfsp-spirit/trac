@@ -147,7 +147,10 @@ server {
 
         # Strip only the deployment prefix before forwarding; uvicorn sets
         # scope["root_path"] from TUD_ROOTPATH. `proxy_pass http://tud_backend/`
-        # would also strip `/admin`, which this location matches.
+        # would also strip `/admin`, which this location matches. Do not add a
+        # URI part to proxy_pass (`...:8000/tud_backend`): without a matching
+        # rewrite, nginx then replaces the location prefix and the app answers
+        # a JSON "Not Found".
         rewrite ^/tud_backend(/.*)$ $1 break;
         proxy_pass http://tud_backend;
         proxy_http_version 1.1;

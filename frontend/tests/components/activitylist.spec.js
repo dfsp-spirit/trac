@@ -123,6 +123,55 @@ test('marks the rows that offer a frequency, and only those', async ({ page }) =
 });
 
 /**
+ * A row that cannot be saved without the participant's own words carries a
+ * pencil, in the same end slot as the chevron. A mixed parent (some children
+ * plain, some custom) only asks after the choice, so it stays unmarked.
+ */
+test('marks the rows that ask for the participant\'s own words, and only those', async ({
+  page,
+}) => {
+  await open(page);
+
+  // A custom entry, and a parent whose every sub-activity is custom.
+  await expect(page.locator('[data-activity-code="1145"] .t-activity__custom')).toHaveCount(1);
+  await expect(page.locator('[data-activity-code="1142"] .t-activity__custom')).toHaveCount(1);
+  await expect(
+    page.locator('[data-activity-code="1142"] .t-activity__end').last()
+  ).toHaveAttribute('aria-hidden', 'true');
+
+  // A plain row, and a parent with only some custom children.
+  await expect(page.locator('[data-activity-code="1101"] .t-activity__custom')).toHaveCount(0);
+  await expect(page.locator('[data-activity-code="1140"] .t-activity__custom')).toHaveCount(0);
+});
+
+test('the marker sits on the end edge, right of the row text', async ({ page }) => {
+  await open(page);
+
+  const row = page.locator('[data-activity-code="1145"]');
+  const pencil = row.locator('.t-activity__custom');
+  const title = row.locator('.t-activity__title');
+  const [rowBox, pencilBox, titleBox] = await Promise.all([
+    row.evaluate((node) => node.getBoundingClientRect().toJSON()),
+    pencil.evaluate((node) => node.getBoundingClientRect().toJSON()),
+    title.evaluate((node) => node.getBoundingClientRect().toJSON()),
+  ]);
+  expect(pencilBox.x).toBeGreaterThan(titleBox.x);
+  // 16px row padding: the marker is aligned to the trailing edge, not floating.
+  expect(rowBox.right - pencilBox.right).toBeLessThanOrEqual(20);
+});
+
+test('a custom sub-activity carries the pencil on its own search row', async ({ page }) => {
+  await open(page, '?q=please');
+
+  const child = page.locator('[data-activity-code="1146"]');
+  await expect(child).toHaveAttribute('data-parent-activity-code', '1140');
+  await expect(child.locator('.t-activity__title')).toHaveText(
+    'Watching TV: other (please specify)'
+  );
+  await expect(child.locator('.t-activity__custom')).toHaveCount(1);
+});
+
+/**
  * A search term is not part of the title, so a row that matched only an
  * authored phrase would otherwise look like an unexplained result. It says
  * which phrase matched on the hint line the row already has - no extra line,
