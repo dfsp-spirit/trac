@@ -267,6 +267,7 @@
         "addTitle": "Add an activity",
         "addText": "Pick an activity in the right-hand column and set the start and end time.",
         "addTextMobile": "Tap “Add activity”, pick one, and set the start and end time.",
+        "addParallel": "If the study allows it, you can record two things at once: open an entry and choose “At the same time…”, click “+ Parallel” on a block on desktop, or add a new activity with times that overlap an existing entry.",
         "editTitle": "Change or remove",
         "editText": "Tap an entry to change its time or activity, or to delete it.",
         "daysTitle": "Check each day",

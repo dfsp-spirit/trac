@@ -91,6 +91,12 @@
   margin: 0;
   max-width: 62ch;
 }
+/* The parallel tip is a second, shorter line of step 1, not another step: it
+   keeps the step's own one-sentence wording intact. */
+.t-help__steps .t-help__parallel {
+  margin-top: var(--space-2);
+  color: var(--ink-muted);
+}
 
 .t-help__note {
   margin: 0;
