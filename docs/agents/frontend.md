@@ -58,6 +58,16 @@
   `deadline_passed` has its own text.
 - The timeout is a privacy guard, not authentication: reopening the invitation
   link starts a new session. Cookies are required; with `0` none are used.
+- The timed fixture is `newui_17_timeout` (`backend/studies_config_new.json`):
+  open, so any pid is accepted, but **not publicly listed**, 20 minutes, with its
+  own `inactivity_page_custom_text`. The open *pilot* study deliberately runs at
+  `0`: it is the study used for debugging on the dev stack, and a session that
+  ended after 20 idle minutes meant every return to the app started on the
+  timeout page. Do not re-enable it there; use the fixture for the feature (a
+  runtime-settings change on the pilot is reset by the next
+  `tud studies import`, which applies the config). `tests/e2e/timeout.spec.js`
+  drives the fixture, and its last case is the `0` behaviour itself
+  (`newui_06_diary` never redirects).
 - `ui/sessionLifecycle.js` keeps all DOM and timer access; `data/request.js` owns
   the session-error hook and the `credentials: 'include'` fetch.
 
