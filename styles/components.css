@@ -297,10 +297,13 @@ html:has(dialog[open]) { overflow: hidden; }
   .t-event:hover .t-parallel-chip,
   .t-event:focus-within .t-parallel-chip { opacity: 1; pointer-events: auto; }
   .t-parallel-chip:active { background: var(--surface-300); }
-  /* The block's explanations, shown while the pointer is over it or anything in
-     it has focus: the parallel chip until the diary contains a parallel entry
-     (ui/timelineItems.js), and the arrow keys wherever a block has room for the
-     words. It never takes the pointer: the chip stays the only thing to click. */
+  /* The block's explanations: the parallel chip while it is still unexplained
+     (`ui/timelineItems.js`), and the arrow keys wherever a block has room for
+     the words. The chip's line is for the pointer - it explains a control you
+     can click - so it appears on hover. The keys' line is a promise about the
+     *focused* block only: a click opens the form and puts the cursor in it,
+     where the arrows belong to the fields. It never takes the pointer either
+     way: the chip stays the only thing to click. */
   .t-event-hint {
     position: absolute;
     inset-block-start: var(--space-1);
@@ -322,8 +325,16 @@ html:has(dialog[open]) { overflow: hidden; }
   }
   /* The chip owns the corner, so the hint starts below it when both are there. */
   .t-event-hint--under-chip { inset-block-start: calc(22px + var(--space-2)); }
-  /* Keys are reference, not a sentence: monospaced and slightly recessed. */
-  .t-event-hint__keys { font-family: var(--font-mono); opacity: 0.8; white-space: nowrap; }
+  /* Keys are reference, not a sentence: monospaced, slightly recessed, and only
+     on a block that has focus - the keys do nothing to a block that was merely
+     hovered, and presenting them next to the clickable "+ Parallel" chip would
+     invite a click on text that is not a control. */
+  .t-event-hint__keys { display: none; font-family: var(--font-mono); opacity: 0.8; white-space: nowrap; }
+  .t-event:focus-within .t-event-hint__keys { display: block; }
+  /* A box that holds only the keys has nothing to say to a pointer: without
+     this it would show up on hover as an empty dark corner. */
+  .t-event-hint--keys-only { display: none; }
+  .t-event:focus-within .t-event-hint--keys-only { display: grid; }
   .t-event:hover .t-event-hint,
   .t-event:focus-within .t-event-hint { opacity: 1; }
 }

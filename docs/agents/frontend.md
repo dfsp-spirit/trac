@@ -335,6 +335,17 @@
   a sibling of `.t-event__btn`, never a child (nested buttons), and the click is
   routed by `ui/panelController.js#openFromEvent` through `openParallel()`, which
   is the same flow and the same back stack as the footer action.
+- **The arrow-key hint is tied to focus, not hover.** The keys line
+  (`diary.timeline.nudgeHint`) rides in that same box, but only a block that has
+  focus answers ↑/↓ and ⇧↑↓. Clicking a block opens its form and puts the cursor
+  in it, so a hovered block promises keys that would land in the form's controls -
+  the day `<select>` on a plain row, which then changes the day instead of moving
+  the entry. A box that holds only the keys is `display: none` on hover for the
+  same reason the chip has its own line: a dark corner next to "+ Gleichzeitig"
+  reads like another thing to click. `timelineItems.js` adds
+  `t-event-hint--keys-only` for that case; the stylesheet reveals both the box and
+  the keys line on `:focus-within`. Guarded by `tests/components/timeline.spec.js`
+  and `tests/e2e/shortcuts.spec.js`.
 - **Every width gets an inline second-entry hint.** `ui/diaryNotice.js` uses the
   space above the timeline after the second entry, while the study allows an
   overlap and no parallel entry exists yet: "Some things happen at the same time"
