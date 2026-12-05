@@ -58,6 +58,16 @@
   `deadline_passed` has its own text.
 - The timeout is a privacy guard, not authentication: reopening the invitation
   link starts a new session. Cookies are required; with `0` none are used.
+- The timed fixture is `newui_17_timeout` (`backend/studies_config_new.json`):
+  open, so any pid is accepted, but **not publicly listed**, 20 minutes, with its
+  own `inactivity_page_custom_text`. The open *pilot* study deliberately runs at
+  `0`: it is the study used for debugging on the dev stack, and a session that
+  ended after 20 idle minutes meant every return to the app started on the
+  timeout page. Do not re-enable it there; use the fixture for the feature (a
+  runtime-settings change on the pilot is reset by the next
+  `tud studies import`, which applies the config). `tests/e2e/timeout.spec.js`
+  drives the fixture, and its last case is the `0` behaviour itself
+  (`newui_06_diary` never redirects).
 - `ui/sessionLifecycle.js` keeps all DOM and timer access; `data/request.js` owns
   the session-error hook and the `credentials: 'include'` fetch.
 
@@ -142,6 +152,15 @@
   two for the longest German names at 380px) plus one 8px gap between groups;
   `tests/components/activitylist.spec.js` pins the height, the sticky offset
   and the count rules.
+- **A row says on its end edge what the form will do next**: `›` for rows with
+  sub-activities, `✎` for rows that cannot be saved without the participant's
+  own words, `⟳` for a frequency choice (see the frequency section). A row is a
+  custom input itself, or a child row that is one; a parent whose *every*
+  sub-activity asks for text carries the pencil too, because the choice then only
+  picks the prefix. A mixed parent asks after the choice, which the chevron
+  already announces, so it stays unmarked. All three are `aria-hidden`
+  decoration: `tests/components/activitylist.spec.js` pins which rows get the
+  pencil and that it sits on the trailing edge.
 
 ## Search and match ranking (`domain/activityMatch.js`)
 - Searching is plain substring matching on case-, accent- and `ß`-folded text,
@@ -316,16 +335,29 @@
   a sibling of `.t-event__btn`, never a child (nested buttons), and the click is
   routed by `ui/panelController.js#openFromEvent` through `openParallel()`, which
   is the same flow and the same back stack as the footer action.
-- **Every width gets an inline second-entry hint.** `ui/diaryNotice.js` uses the
-  space above the timeline after the second entry, while the study allows an
-  overlap and no parallel entry exists yet: "Some things happen at the same time"
-  names the edit-footer action and offers a direct "Add at the same time…"
-  button. Waiting for the second entry avoids the common first entry (sleep)
-  where the prompt has an obvious "no", and the button uses the most recently
-  added entry with a free lane as its source. On desktop it complements the
-  hover chip; both disappear once a parallel entry exists. The hint can be
-  dismissed for the page, and `domain/parallel.js#hasParallelEntries()` is the
-  shared "used once" test.
+- **The arrow-key hint is tied to focus, not hover.** The keys line
+  (`diary.timeline.nudgeHint`) rides in that same box, but only a block that has
+  focus answers ↑/↓ and ⇧↑↓. Clicking a block opens its form and puts the cursor
+  in it, so a hovered block promises keys that would land in the form's controls -
+  the day `<select>` on a plain row, which then changes the day instead of moving
+  the entry. A box that holds only the keys is `display: none` on hover for the
+  same reason the chip has its own line: a dark corner next to "+ Gleichzeitig"
+  reads like another thing to click. `timelineItems.js` adds
+  `t-event-hint--keys-only` for that case; the stylesheet reveals both the box and
+  the keys line on `:focus-within`. Guarded by `tests/components/timeline.spec.js`
+  and `tests/e2e/shortcuts.spec.js`.
+- **Every width gets an inline hint after the third entry.** `ui/diaryNotice.js`
+  uses the space above the timeline once the diary holds a third entry, while
+  the study allows an overlap, some entry still has a free lane, and no parallel
+  entry exists yet: "Some things happen at the same time" names the route -
+  open an entry, then choose "At the same time…" in its edit footer - and
+  offers no button of its own. Two entries are still the learning phase (the
+  second is often sleep, where the prompt has an obvious "no"), and a one-tap
+  shortcut would silently pick a source the participant never chose while
+  hiding the permanent action it skipped. On desktop it complements the hover
+  chip; both disappear once a parallel entry exists. The hint can be dismissed
+  for the page, and `domain/parallel.js#hasParallelEntries()` is the shared
+  "used once" test.
 - An "An Schlafen anschließen (06:00)" chip sits under the rows when the start is
   within `SNAP_MAX_MINUTES` of the previous edge. The chip keeps the chosen
   length and only moves the start.
@@ -416,6 +448,42 @@
   eingetragen)". It used to print only the first skipped reason, which left the
   participant diffing the timeline to find out which days to redo
   (`describeSkipped()` in `ui/messages.js`).
+
+## When a save is refused
+- A refusal has to be noticeable **the second time**, which is the normal case:
+  the participant presses "Add to timeline" again without having read the box.
+  Re-setting the same strings was no change at all - no repaint, no movement, and
+  `focus()` on the already focused notice is a no-op - so a repeat looked exactly
+  like a button that had stopped working.
+- `ui/formError.js` therefore marks the field a code names (`aria-invalid`, the
+  `t-field--invalid` edge and label underline, `aria-describedby` pointing at the
+  message) and focuses the *field*, not the box: on a phone that scrolls the cause
+  into view and opens the keyboard instead of leaving the participant at the foot
+  of the form. `fieldFor()` maps the domain codes onto the `Fields` the activity
+  form hands over (`text`, `choice`, `day`, `start`, `end`); a range complaint
+  marks **both** time fields, because either end may be the fix. A code that
+  belongs to no field (`study_unavailable`, `deadline_passed`) keeps the old
+  behaviour and focuses the box, which carries `role="alert"` so it is announced.
+  The form's sub-activity select moved to `ui/childField.js` so the form stays
+  inside the 300-line cap while it names its fields.
+- Every attempt flashes the box once (`ui/attention.js`, class `is-pulsing`):
+  600 ms of colour, no movement and no layout shift, restarted by removing the
+  class, reading layout and re-adding it. Never an endless blink - that competes
+  with reading the sentence and is a motion-sensitivity problem. `prefers-reduced-
+  motion` is handled by `base.css`, where the focused, marked field says the same.
+- The complaint is taken back (`error.watch(form)`) as soon as the field it names
+  is edited. That is not live validation - nothing new is said, an old sentence
+  is retracted, because it was true for the value that was submitted and a stale
+  box makes the next refusal invisible.
+- Dialogs reuse one alert per host: `notice.js`'s `showAlert()` replaces the
+  previous box instead of prepending a second identical one (the skip and copy
+  dialogs used to stack them on every failed send) and flashes it when it
+  replaces one. `ui/toast.js` does the same for an identical message, which is how
+  a repeated server refusal is usually reported.
+- Guards: `activityform.spec.js` ("a refused save": field focus, `aria-invalid`,
+  both time fields, focus on the box for a no-field code), `notice.spec.js` (one
+  box per host, flash only on a repeat, no flash after the body was rebuilt) and
+  `toast.spec.js` (an identical message flashes).
 
 ## Review before submit (D32)
 - The topbar button is **"Prüfen" / "Review"**, not "Absenden": it opens the
@@ -524,6 +592,76 @@
   only content is the previous night's tail shows a block but owns no rows, and
   telling that participant "this day has no entries" contradicts the screen.
 
+## Selection mode (desktop only)
+- `ui/selectionMode.js` wires the mode and its two dialogs; `ui/selection.js` owns
+  the transients (the `client_uuid` set, the anchor, the `aria-pressed` state),
+  `ui/selectionPaint.js` the per-day control, `ui/selectionPointer.js` the DOM
+  questions (hit target, visual order, reveal), `ui/selectionWriter.js` the
+  write/undo/toast bookkeeping, `ui/selectionTray.js` the chips/actions,
+  `ui/selectionCopy*.js` the copy **and move** flow, `ui/selectionChangeDialog.js`
+  the bulk type change, and `domain/selectionCopy.js` / `domain/selectionSet.js` /
+  `domain/selectionChange.js` the rules. The copy side mirrors
+  `POST /selected-copies`, so `tests/unit/selection-copy.test.js` can pin every
+  overwrite decision without a browser; the change side mirrors
+  `POST /activities/bulk-update` (one entry per row, so the same body is the undo).
+- It is a **mode**, not permanent checkboxes: "Aktivitäten auswählen…" appears in
+  the rail, and the mode is refused when `isWide()` is false (the rail is hidden
+  below 1200px anyway). While it runs, block clicks toggle instead of opening the
+  editor, the parallel chip and hover hints are suppressed (one action at a
+  time), gaps are inert, and the day's own "Tag kopieren" button is hidden.
+- The block itself is the hit target; a check mark sits at the leading edge of
+  the title row (the corner belongs to the parallel chip, and a short block puts
+  its time on the right). Selection is a **non-hue** signal: a white/ink inset
+  ring plus the mark, so any study colour stays readable. `aria-pressed` carries
+  the state for assistive tech.
+- Three ways in beyond a plain click: **Shift-click** adds the range between the
+  last click and the new one (additive, in timeline order), the pill in each day
+  heading is a **button** that takes the whole day or gives it back (`3/5`,
+  `aria-pressed` when the day is complete), and a chip whose activity repeats
+  shows **+N**, which adds the other instances of the same code *and* name (a
+  custom row keeps its own words, so it is its own activity).
+- The tray's count line is count **and** total duration ("3 ausgewählt · 4 Std."):
+  both questions matter for a time-use diary and the rail has the width. Clicking
+  the timeline outside a block never clears the selection - losing a carefully
+  built set to a stray click is worse than an extra "Leeren".
+- The tray is pinned to the bottom of the rail (`position: sticky`), not a block
+  that scrolls away with the day list: a count, one chip per selected activity
+  (chronological, with a remove control and a click that scrolls/flashes the
+  block), then "Auf Tag kopieren…" and a count-labelled destructive button.
+  Deleting uses one bulk request and the existing Undo toast; no confirmation
+  dialog.
+- Copying keeps the source time of day. A free parallel lane is filled with no
+  replacement; a full lane replaces only a target row the copy **completely**
+  covers. A partial overlap is skipped and named in the preview, because trimming
+  it would leave uncovered minutes (and could break a day's coverage). The
+  confirm button counts the replacements, and the toast offers the existing
+  copy-undo (remove created rows, recreate replaced ones).
+- **Move** is the same dialog in the other mode: the request adds
+  `move_sources: true`, the server copies *and* removes the sources in one
+  transaction, and only rows that actually reached a target are removed - a
+  target that refused a row leaves it where it was. The preview says so before
+  the write, and the undo recreates both the replaced rows and the moved sources.
+- The copy/move dialog marks a day that carries **nothing but the selection** as
+  the source (inert chip, `aria-disabled` reason), and the study's `day_groups`
+  render as one-click target presets that never include such a day. That is the
+  same `ui/copyDayShortcuts.js` the day-copy dialog uses, now filtered by a list
+  of days rather than one source.
+- **Change activity…** writes one catalogue row onto every selected entry and
+  keeps day and times. It reuses `ui/activityList.js`, so search, sub-activities
+  and the custom-input marker behave exactly as in the panel; a parent with
+  sub-activities must be resolved to one, a custom row needs words, and the
+  frequency select appears only when the row offers options. Rows the server
+  refuses (another timeline, a duplicate slot) are reported per row and left
+  alone. The mode stays on after a change, and the undo sends each row's own
+  previous identity back.
+- A copy to exactly **one** target day flashes that day's row in the rail
+  (`attention.pulse` + `t-rail-copied`; a still highlight under reduced motion).
+  This is the "where did it go?" answer; the toast keeps its single Undo action
+  rather than growing a "go there" button.
+- Escape leaves the mode (the keyboard handler asks the screen first); "Fertig"
+  and a successful copy/move/delete do the same. A submitted diary never offers
+  it.
+
 ## Proxy studies: between children
 - The server stage stays `diary` when one child is submitted and the next one is
   active. The client shows a **full between-children page**, not a dialog or a
@@ -615,6 +753,39 @@
   `study-config` payload (`study_text_*`), already resolved to the selected
   language. Views render them as Markdown through `domain/markdown.js`; do not
   add a second copy of the text to the locale files.
+- The instructions stay readable while the diary is the stage: the drawer's
+  "Anleitung" / "Instructions" entry opens `ui/instructionsDialog.js`, a
+  read-only modal over the diary. It does not mark anything completed and does
+  not change the stage, and it renders the study Markdown with
+  `headingOffset: 2` because the dialog title is the `h2`. `domain/instructions.js`
+  decides when the entry exists (diary stage plus non-empty text), so a study
+  without instructions text gets no entry.
+
+## App help
+- The app's own walk-through is **How to use the diary** (`ui/helpDialog.js`),
+  separate from the study's instructions: nothing in it comes from the study, so
+  the text lives in the locale files (`diary.help.*`) in all three languages.
+- It is offered whenever the diary exists (`domain/help.js`: stage `diary`,
+  which includes the read-only view after submission), from the drawer and - on
+  desktop only - from a question-mark button beside the menu. Phones keep the
+  drawer entry; the topbar already holds menu, title and Review.
+- Four short steps (add, change/remove, check the days, review and submit) and
+  one annotated screenshot. Wording stays study-agnostic: it says studies
+  *usually* set a minimum per day, never a number.
+- **Parallel activities are a second line of step 1**, not a fifth step, so the
+  four markers in the picture keep matching the list (`steps.addParallel`). The
+  sentence names the three routes - "At the same time…" in an entry, the
+  `+ Parallel` chip on a desktop block, and a new entry with overlapping times -
+  and states the study's permission as a condition ("if the study allows it"),
+  because the dialog reads no payload and stays valid for every study.
+- The picture follows the layout (`<picture>` at the 1200px breakpoint) and ships
+  per language, because the interface in it is translated too:
+  `src/assets/help/diary-{desktop,mobile}-{en,de,sv}.webp`. They are generated,
+  not hand-made: `cd frontend && npm run help:screenshots` seeds a demo diary on
+  the running dev stack, draws the numbered markers the steps refer to, and
+  writes the six files (`tools/help-screenshots.mjs`). Re-run it when the diary
+  layout changes; a help picture that shows yesterday's buttons is worse than
+  none.
 
 ## Entry page
 - Opening `frontend/` without a study in the URL is not a failure: `ui/boot.js` asks `GET /api/listed_public_studies?lang=<lang>` and `ui/views/studyList.js` renders one link per study (`ui/stageMachine.js` hides the diary chrome for it, like the other non-diary pages). The server decides what may appear - studies with `is_listed_publicly: true` that are also open, running and not paused - so the list never offers a study the diary would refuse.

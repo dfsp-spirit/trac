@@ -60,6 +60,9 @@
 /* "This activity has a frequency option" - decoration for sighted users; the
    form is where it is answered, so it carries no accessible name. */
 .t-activity__freq { font-size: 1rem; line-height: 1; }
+/* "This activity asks for your own words" - the same kind of decoration as the
+   frequency marker and the chevron; the form is where the text is typed. */
+.t-activity__custom { font-size: 0.875rem; line-height: 1; }
 
 /* ---------- Option list (sub-activities) ---------- */
 .t-option { position: relative; display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: var(--space-3) var(--space-4); border: 2px solid var(--line-strong); border-radius: var(--radius-md); background: var(--bg); cursor: pointer; font-weight: 600; line-height: 1.375rem; }
@@ -79,6 +82,14 @@
    down rather than shrinking it. */
 .t-field--inline { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-3); }
 .t-field > label, .t-label { font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; }
+/* A refused field marks itself, so the complaint is visible where the fix goes
+   rather than only in the notice at the end of the form: the notice names the
+   problem, this says which field it is about. The bar repeats the notice's
+   start-side bar, so both read as one message; the label is underlined because
+   on a phone the control alone can sit under the thumb that pressed the button. */
+.t-field--invalid > label { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.t-field--invalid .t-input,
+.t-field--invalid .t-select { border-color: var(--ink); box-shadow: inset 4px 0 0 var(--ink); }
 .t-hint { font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-muted); margin: 0; }
 .t-select, .t-input { width: 100%; min-height: var(--tap-min); padding: 0 var(--space-4); border: 2px solid var(--line-strong); border-radius: var(--radius-md); background-color: var(--bg); color: var(--ink); font-size: 1rem; }
 .t-select { appearance: none; -webkit-appearance: none; padding-inline-end: 44px; font-family: var(--font-mono); font-weight: 500; background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%); background-position: calc(100% - 22px) 52%, calc(100% - 16px) 52%; background-size: 6px 6px; background-repeat: no-repeat; }
@@ -173,6 +184,10 @@ html:has(dialog[open]) { overflow: hidden; }
 .t-copy-source { align-items: flex-start; }
 .t-copy-source__name { margin: 0; font-weight: 600; }
 .t-chosen__text { flex: 1; min-width: 0; font-weight: 600; }
+/* The way out of a wrong choice ("this is not watching TV, it was gaming"). It
+   never shrinks, so a long name truncates instead of the verb disappearing; the
+   negative end margin pulls it flush with the receipt's padding. */
+.t-chosen__change { flex: none; margin-inline-end: calc(var(--space-2) * -1); }
 
 /* ---------- Top bar & day strip ---------- */
 .t-daynav { display: flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-1) var(--space-2); }
@@ -235,12 +250,26 @@ html:has(dialog[open]) { overflow: hidden; }
 /* Crosses midnight: square, dashed edge where it continues */
 .t-event--cont-after .t-event__btn { border-bottom-style: dashed; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .t-event--cont-before .t-event__btn { border-top-style: dashed; border-top-left-radius: 0; border-top-right-radius: 0; }
+/* The range the form is holding, drawn on the timeline beside it: grey and
+   dashed, never an activity colour, and untouchable - it is a preview, not a
+   block (ui/timelinePreview.js). */
+.t-event--pending { z-index: 1; opacity: 0.92; pointer-events: none; }
+.t-event--pending .t-event__btn {
+  border-style: dashed;
+  border-color: var(--line-strong);
+  background: var(--surface-100);
+  color: var(--ink-muted);
+  cursor: default;
+}
 /* The desktop "parallel" chip on a block: appears on hover and on focus, so the
    keyboard reaches it in the same order the eye does. Below 1200px it is not
    rendered at all - on a phone the chip would sit on top of the tap that opens
    the entry, and the footer of the form carries the same action. */
 .t-parallel-chip { display: none; }
-.t-parallel-hint { display: none; }
+/* The block's hover hint: one box, one line per thing worth explaining. The base
+   rule has to come before the width-gated one, or the desktop rules never show
+   it (the same trap the resize grips fell into). */
+.t-event-hint { display: none; }
 @media (min-width: 1200px) {
   .t-parallel-chip {
     position: absolute;
@@ -268,16 +297,21 @@ html:has(dialog[open]) { overflow: hidden; }
   .t-event:hover .t-parallel-chip,
   .t-event:focus-within .t-parallel-chip { opacity: 1; pointer-events: auto; }
   .t-parallel-chip:active { background: var(--surface-300); }
-  /* The chip's first-use explanation, shown with the chip and hidden once the
-     diary contains a parallel entry (ui/timelineItems.js). It never takes the
-     pointer: the chip stays the only thing to click. */
-  .t-parallel-hint {
+  /* The block's explanations: the parallel chip while it is still unexplained
+     (`ui/timelineItems.js`), and the arrow keys wherever a block has room for
+     the words. The chip's line is for the pointer - it explains a control you
+     can click - so it appears on hover. The keys' line is a promise about the
+     *focused* block only: a click opens the form and puts the cursor in it,
+     where the arrows belong to the fields. It never takes the pointer either
+     way: the chip stays the only thing to click. */
+  .t-event-hint {
     position: absolute;
-    inset-block-start: 32px;
+    inset-block-start: var(--space-1);
     inset-inline-end: var(--space-1);
     z-index: 1;
-    display: block;
-    max-width: 220px;
+    display: grid;
+    gap: 2px;
+    max-width: 240px;
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius-sm);
     background: var(--inverse-bg);
@@ -289,8 +323,20 @@ html:has(dialog[open]) { overflow: hidden; }
     pointer-events: none;
     transition: opacity 0.12s ease-in;
   }
-  .t-event:hover .t-parallel-hint,
-  .t-event:focus-within .t-parallel-hint { opacity: 1; }
+  /* The chip owns the corner, so the hint starts below it when both are there. */
+  .t-event-hint--under-chip { inset-block-start: calc(22px + var(--space-2)); }
+  /* Keys are reference, not a sentence: monospaced, slightly recessed, and only
+     on a block that has focus - the keys do nothing to a block that was merely
+     hovered, and presenting them next to the clickable "+ Parallel" chip would
+     invite a click on text that is not a control. */
+  .t-event-hint__keys { display: none; font-family: var(--font-mono); opacity: 0.8; white-space: nowrap; }
+  .t-event:focus-within .t-event-hint__keys { display: block; }
+  /* A box that holds only the keys has nothing to say to a pointer: without
+     this it would show up on hover as an empty dark corner. */
+  .t-event-hint--keys-only { display: none; }
+  .t-event:focus-within .t-event-hint--keys-only { display: grid; }
+  .t-event:hover .t-event-hint,
+  .t-event:focus-within .t-event-hint { opacity: 1; }
 }
 .t-gap { inset-inline: 0; }
 .t-gap__btn { display: flex; align-items: center; justify-content: flex-start; gap: 6px; padding: 0 var(--space-2); width: 100%; height: 100%; min-height: 28px; border: 1.5px dashed var(--line-strong); border-radius: var(--radius-sm); background: transparent; color: var(--ink-muted); font-size: 0.875rem; line-height: 1.125rem; cursor: pointer; }
@@ -308,6 +354,22 @@ html:has(dialog[open]) { overflow: hidden; }
 .t-notice--attention { border-color: var(--ink); box-shadow: inset 6px 0 0 var(--ink); padding-inline-start: calc(var(--space-4) + 6px); }
 /* Read-only: quiet, dashed */
 .t-notice--readonly { background: var(--surface-100); border-style: dashed; }
+/* One flash per refused attempt (`ui/attention.js`). Pressing the same button
+   again with the same mistake changes nothing else on screen, so the notice
+   paints itself once more instead of looking ignored. Colour only: no layout
+   shift and no movement of the text the participant is reading. */
+.t-notice.is-pulsing { animation: t-notice-pulse 600ms ease-in-out 1; }
+@keyframes t-notice-pulse {
+  0%, 40%, 80%, 100% { background-color: var(--bg); }
+  20%, 60% { background-color: var(--surface-300); }
+}
+/* Motion off (base.css cancels the animations): the same highlight, held still
+   for the same moment, because a repeat that changes nothing is the bug this
+   exists for. `ui/attention.js` removes the class on a timer, not on
+   `animationend`, which never fires once animations are off. */
+@media (prefers-reduced-motion: reduce) {
+  .t-notice.is-pulsing { background-color: var(--surface-300); }
+}
 /* The first-entry parallel hint is a general nudge; it sits above the timeline
    at every width and leaves once the participant uses the action. */
 .t-notice__dismiss { flex: none; align-self: flex-start; font-size: 1.375rem; line-height: 1; }
@@ -316,6 +378,17 @@ html:has(dialog[open]) { overflow: hidden; }
 .t-toast__text { flex: 1; min-width: 0; margin: 0; }
 .t-toast__action { flex: none; min-height: var(--tap-min); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--inverse-ink); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .t-toast__action:focus-visible { outline-color: var(--inverse-ink); outline-offset: -4px; }
+/* Same flash as the notice, in the dark toast's own vocabulary: a ring around
+   the box, for a message that repeats an identical text (a second failed save
+   reported by toast). */
+.t-toast.is-pulsing { animation: t-toast-pulse 600ms ease-in-out 1; }
+@keyframes t-toast-pulse {
+  0%, 40%, 80%, 100% { box-shadow: var(--shadow-2); }
+  20%, 60% { box-shadow: 0 0 0 3px var(--inverse-ink), var(--shadow-2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .t-toast.is-pulsing { box-shadow: 0 0 0 3px var(--inverse-ink), var(--shadow-2); }
+}
 /* Dismiss before the timer runs out. Icon-only on purpose: a text label
    ("Schließen") took width from the message and wrapped it to a third line, so
    the toast grew 18px taller - the opposite of getting out of the way. */
@@ -373,6 +446,9 @@ html:has(dialog[open]) { overflow: hidden; }
   .t-option:hover { background: var(--surface-100); }
   .t-input:hover, .t-select:hover { border-color: var(--ink); }
   .t-day-chip:hover { background: var(--surface-100); }
+  /* A checked chip keeps its dark fill under the pointer: white text on the
+     hover grey is unreadable (and a checked day is not a hover target). */
+  .t-day-chip--checked:hover { background: var(--inverse-bg); }
   .t-drawer__item:hover { background: var(--surface-100); }
   .t-event__btn:hover { background: var(--surface-200); }
   .t-gap__btn:hover { background: var(--surface-100); color: var(--ink); border-color: var(--ink); }

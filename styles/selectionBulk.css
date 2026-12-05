@@ -1,0 +1,53 @@
+/* The bulk controls a selection gained with multi-day targets and activity
+   change: the per-day "whole day" button, the "+N same activity" shortcut and
+   the change dialog's list. The tray itself stays in selection.css. */
+
+/* The day heading's control is a button in selection mode: the count doubles as
+   "take this whole day", which is the most common multi-select there is. */
+button.t-timeline-day__selected {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+}
+button.t-timeline-day__selected:hover { background: var(--ink-muted); }
+button.t-timeline-day__selected.is-complete {
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+
+/* "+3" on a chip: add every row that is the same activity. */
+.t-selection__more {
+  flex: none;
+  min-width: 32px;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--ink-muted);
+  font-size: 0.75rem;
+  line-height: 1;
+  font-weight: 600;
+  cursor: pointer;
+}
+.t-selection__more:hover { color: var(--ink); background: var(--surface-200); }
+
+/* The change dialog: search, the catalogue list, then the chosen row's options. */
+.t-selection-change__list {
+  max-height: 42vh;
+  overflow: auto;
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.t-selection-change__picked {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}

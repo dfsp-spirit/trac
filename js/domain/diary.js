@@ -20,6 +20,8 @@ import { layoutDay, mergeIntervals } from './geometry.js';
  * @property {string | null} [timeline_key] Which timeline the row sits on.
  * @property {number} activity_code
  * @property {string} activity_name
+ * @property {string | null} [activity_path]
+ * @property {string | null} [catalogue_version]
  * @property {string | null} [category]
  * @property {string | null} [color]
  * @property {number | null} [parent_activity_code]

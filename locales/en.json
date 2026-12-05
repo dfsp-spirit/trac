@@ -253,7 +253,30 @@
       "dataProtection": "Data protection",
       "contact": "Contact",
       "language": "Language",
-      "noScript": "This page needs JavaScript to show your diary."
+      "noScript": "This page needs JavaScript to show your diary.",
+      "studyInstructions": "Study instructions"
+    },
+    "help": {
+      "menuEntry": "How to use the diary",
+      "open": "How to use the diary",
+      "title": "How to use the diary",
+      "lead": "You write down what you did during the study days. Nothing is sent until you submit.",
+      "layoutDesktop": "The days are on the left, the timeline in the middle and the activities on the right.",
+      "imageAlt": "The diary page with numbered markers that match the steps above.",
+      "steps": {
+        "addTitle": "Add an activity",
+        "addText": "Pick an activity in the right-hand column and set the start and end time.",
+        "addTextMobile": "Tap “Add activity”, pick one, and set the start and end time.",
+        "addParallel": "If the study allows it, you can record two things at once: open an entry and choose “At the same time…”, click “+ Parallel” on a block on desktop, or add a new activity with times that overlap an existing entry.",
+        "editTitle": "Change or remove",
+        "editText": "Tap an entry to change its time or activity, or to delete it.",
+        "daysTitle": "Check each day",
+        "daysText": "The day overview shows how much each day still needs. Studies usually set a minimum number of minutes per day; the app shows it. Days that look alike can be copied.",
+        "submitTitle": "Review and submit",
+        "submitText": "“Check your diary” shows what is missing on each day. When all days are complete, submit; afterwards the diary can be read but not changed."
+      },
+      "note": "You can close the page and come back later. Entries you saved are kept.",
+      "close": "Got it"
     },
     "timeline": {
       "continuesNextDay": "continues after midnight",
@@ -261,7 +284,8 @@
       "dayActivities": "Activities on {{day}}",
       "parallelChip": "+ Parallel",
       "parallelChipLabel": "Parallel: add an activity at the same time as {{name}}",
-      "parallelChipHint": "Add something you did at the same time as this."
+      "parallelChipHint": "Add something you did at the same time as this.",
+      "nudgeHint": "↑↓ move · ⇧↑↓ change the end"
     },
     "rail": {
       "complete": "complete",
@@ -368,8 +392,7 @@
       "submittedText": "The research team has it. You can still read it, but not change it.",
       "locked": "Submitted. The diary can be read, not changed.",
       "parallelHintTitle": "Some things happen at the same time",
-      "parallelHintText": "You can record both. Tap an entry and choose “At the same time…”, or add one here.",
-      "parallelHintAction": "Add at the same time…",
+      "parallelHintText": "You can record both: tap an entry to edit it, then choose “At the same time…”.",
       "parallelHintDismiss": "Dismiss hint"
     },
     "copy": {
@@ -401,11 +424,13 @@
       "chooseActivity": "Choose an activity",
       "chooseParallel": "What else were you doing?",
       "parallelContext": "At the same time as {{name}} · {{range}}",
+      "changeContext": "Change {{name}} · {{range}}",
       "sameTime": "At the same time…",
       "parallelBlocked": "This time already has {{max}} activities ({{when}}).",
       "recent": "Used recently",
       "addActivity": "Add activity",
       "editActivity": "Edit activity",
+      "changeActivity": "Change activity",
       "addToTimeline": "Add to timeline",
       "addAnother": "Save and add another",
       "saveChanges": "Save changes",
@@ -420,6 +445,8 @@
     "form": {
       "option": "Which one?",
       "chooseOption": "Choose an option",
+      "changeType": "Change",
+      "changeTypeLabel": "Change activity ({{name}})",
       "what": "What did you do?",
       "frequency": "How often?",
       "frequencyUnset": "Every week (default)",
@@ -539,6 +566,14 @@
       "deadline": {
         "title": "Deadline passed",
         "text": "The submission deadline for this study has passed, so your last change was not saved. Entries you already saved are kept, but no further changes can be saved."
+      },
+      "copySameDay": {
+        "title": "Already on that day",
+        "text": "This activity is already on the day you chose."
+      },
+      "nothingSelected": {
+        "title": "Nothing selected",
+        "text": "Select at least one activity."
       }
     },
     "skip": {
@@ -578,6 +613,72 @@
       "noEntries": "There are no entries to copy from the diary for {{previous_child}}.",
       "copyFailedTitle": "Could not copy the entries",
       "copyFailedText": "Please try again, or start with an empty diary."
+    },
+    "selection": {
+      "open": "Select activities…",
+      "title": "Selection",
+      "chipsLabel": "Selected activities",
+      "count_one": "{{count}} selected",
+      "count_other": "{{count}} selected",
+      "hint": "Click activities to select them; Shift-click adds a range. The number in a day heading selects that day. Esc finishes.",
+      "empty": "No activities selected yet.",
+      "clear": "Clear",
+      "dayAll": "Select all {{count}} activities on {{day}}",
+      "dayClear": "Clear the selection on {{day}}",
+      "done": "Done",
+      "deleteCount": "Delete {{count}}",
+      "deleting": "Deleting…",
+      "deleted_one": "Deleted {{count}} activity",
+      "deleted_other": "Deleted {{count}} activities",
+      "deleteFailed": "Could not delete. Please try again.",
+      "copy": "Copy to day…",
+      "move": "Move to day…",
+      "removeChip": "Remove {{name}} from the selection",
+      "selectMore": "Add the other {{count}} like {{name}}",
+      "activities_one": "{{count}} activity",
+      "activities_other": "{{count}} activities",
+      "copyTitle": "Copy activities",
+      "copySource_one": "{{count}} activity selected",
+      "copySource_other": "{{count}} activities selected",
+      "copyTargets": "Copy to",
+      "copyPickTargets": "Choose one or more days.",
+      "copyTarget": "{{day}}: {{count}}",
+      "copyTargetReplaces": "(replaces {{count}})",
+      "copyTargetSkips": "({{count}} not copied)",
+      "copyReplaces": "Replaces: {{names}}.",
+      "copySkips": "Not copied: {{names}}.",
+      "copySkipItem": "{{name}} ({{reason}})",
+      "andMore": "and {{count}} more",
+      "copySubmit": "Copy",
+      "copySubmitReplace": "Copy and replace {{count}}",
+      "copyCancel": "Cancel",
+      "copyFailed": "Could not copy. Please try again.",
+      "copied": "Copied to {{days}}",
+      "copySkippedToast_one": "{{count}} not copied",
+      "copySkippedToast_other": "{{count}} not copied",
+      "nothingCopied": "Nothing could be copied.",
+      "moveTitle": "Move activities",
+      "moveTargets": "Move to",
+      "moveSubmit": "Move",
+      "moveSubmitReplace": "Move and replace {{count}}",
+      "moveNote": "The {{count}} originals are removed.",
+      "moveFailed": "Could not move. Please try again.",
+      "moved": "Moved to {{days}}",
+      "moveSkippedToast_one": "{{count}} not moved",
+      "moveSkippedToast_other": "{{count}} not moved",
+      "change": "Change activity…",
+      "changeTitle": "Change activity",
+      "changeHint_one": "The selected activity keeps its day and times.",
+      "changeHint_other": "The {{count}} selected activities keep their day and times.",
+      "changeSearch": "Search activities",
+      "changeSubmit_one": "Change {{count}} activity",
+      "changeSubmit_other": "Change {{count}} activities",
+      "changing": "Changing…",
+      "changeFailed": "Could not change. Please try again.",
+      "changeNothing": "Nothing could be changed.",
+      "changed_one": "{{count}} activity changed",
+      "changed_other": "{{count}} activities changed",
+      "changedSome": "{{count}} changed · {{skipped}} unchanged"
     }
   }
 }

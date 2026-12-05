@@ -253,7 +253,30 @@
       "dataProtection": "Dataskydd",
       "contact": "Kontakt",
       "language": "Språk",
-      "noScript": "Den här sidan behöver JavaScript för att visa din dagbok."
+      "noScript": "Den här sidan behöver JavaScript för att visa din dagbok.",
+      "studyInstructions": "Studieinstruktioner"
+    },
+    "help": {
+      "menuEntry": "Så fungerar dagboken",
+      "open": "Så fungerar dagboken",
+      "title": "Så fungerar dagboken",
+      "lead": "Du skriver ner vad du gjorde under studiedagarna. Inget skickas förrän du skickar in.",
+      "layoutDesktop": "Till vänster ligger dagarna, i mitten tidslinjen och till höger aktiviteterna.",
+      "imageAlt": "Dagbokssidan med numrerade markeringar som motsvarar stegen ovan.",
+      "steps": {
+        "addTitle": "Lägg till en aktivitet",
+        "addText": "Välj en aktivitet till höger och ange start och slut.",
+        "addTextMobile": "Tryck på ”Lägg till aktivitet”, välj en aktivitet och ange start och slut.",
+        "addParallel": "Om studien tillåter det kan du registrera två saker samtidigt: öppna en post och välj ”Samtidigt…”, klicka på ”+ Samtidigt” på ett block på datorn, eller lägg till en ny aktivitet med tider som överlappar en befintlig post.",
+        "editTitle": "Ändra eller ta bort",
+        "editText": "Tryck på en post för att ändra tid eller aktivitet, eller för att ta bort den.",
+        "daysTitle": "Kontrollera varje dag",
+        "daysText": "Dagsöversikten visar hur mycket som återstår varje dag. Studier brukar kräva ett minsta antal minuter per dag; appen visar det. Dagar som liknar varandra kan kopieras.",
+        "submitTitle": "Kontrollera och skicka in",
+        "submitText": "”Kontrollera din dagbok” visar vad som saknas varje dag. När alla dagar är klara skickar du in; efteråt går dagboken att läsa men inte ändra."
+      },
+      "note": "Du kan stänga sidan och komma tillbaka senare. Det du har sparat finns kvar.",
+      "close": "Uppfattat"
     },
     "timeline": {
       "continuesNextDay": "fortsätter efter midnatt",
@@ -261,7 +284,8 @@
       "dayActivities": "Aktiviteter på {{day}}",
       "parallelChip": "+ Samtidigt",
       "parallelChipLabel": "Samtidigt: lägg till en aktivitet samtidigt som {{name}}",
-      "parallelChipHint": "Lägg till något du gjorde samtidigt som detta."
+      "parallelChipHint": "Lägg till något du gjorde samtidigt som detta.",
+      "nudgeHint": "↑↓ flytta · ⇧↑↓ ändra slutet"
     },
     "rail": {
       "complete": "klar",
@@ -368,8 +392,7 @@
       "submittedText": "Forskargruppen har fått den. Du kan fortfarande läsa den, men inte ändra den.",
       "locked": "Inskickad. Dagboken kan läsas men inte ändras.",
       "parallelHintTitle": "Vissa saker händer samtidigt",
-      "parallelHintText": "Du kan registrera båda. Tryck på en post och välj ”Samtidigt…”, eller lägg till det här.",
-      "parallelHintAction": "Lägg till samtidigt…",
+      "parallelHintText": "Du kan registrera båda: tryck på en post för att redigera den och välj sedan ”Samtidigt…”.",
       "parallelHintDismiss": "Stäng tipset"
     },
     "copy": {
@@ -401,11 +424,13 @@
       "chooseActivity": "Välj en aktivitet",
       "chooseParallel": "Vad gjorde du samtidigt?",
       "parallelContext": "Samtidigt som {{name}} · {{range}}",
+      "changeContext": "Ändra {{name}} · {{range}}",
       "sameTime": "Samtidigt…",
       "parallelBlocked": "Den här tiden har redan {{max}} aktiviteter ({{when}}).",
       "recent": "Senast använd",
       "addActivity": "Lägg till aktivitet",
       "editActivity": "Redigera aktivitet",
+      "changeActivity": "Ändra aktivitet",
       "addToTimeline": "Lägg till i tidslinjen",
       "addAnother": "Spara och lägg till en till",
       "saveChanges": "Spara ändringar",
@@ -420,6 +445,8 @@
     "form": {
       "option": "Vilken variant?",
       "chooseOption": "Välj ett alternativ",
+      "changeType": "Ändra",
+      "changeTypeLabel": "Ändra aktivitet ({{name}})",
       "what": "Vad gjorde du?",
       "frequency": "Hur ofta?",
       "frequencyUnset": "Varje vecka (standard)",
@@ -539,6 +566,14 @@
       "deadline": {
         "title": "Tidsfristen har passerat",
         "text": "Inlämningsfristen för den här studien har passerat, så din senaste ändring sparades inte. Uppgifter du redan har sparat finns kvar, men inga fler ändringar kan sparas."
+      },
+      "copySameDay": {
+        "title": "Redan den dagen",
+        "text": "Aktiviteten finns redan på den valda dagen."
+      },
+      "nothingSelected": {
+        "title": "Inget valt",
+        "text": "Välj minst en aktivitet."
       }
     },
     "skip": {
@@ -578,6 +613,72 @@
       "noEntries": "Det finns inga poster att kopiera från dagboken för {{previous_child}}.",
       "copyFailedTitle": "Det gick inte att kopiera posterna",
       "copyFailedText": "Försök igen eller börja med en tom dagbok."
+    },
+    "selection": {
+      "open": "Välj aktiviteter…",
+      "title": "Urval",
+      "chipsLabel": "Valda aktiviteter",
+      "count_one": "{{count}} valda",
+      "count_other": "{{count}} valda",
+      "hint": "Klicka på aktiviteter för att välja dem; skift-klick lägger till ett intervall. Siffran i en dagrubrik väljer hela dagen. Esc avslutar.",
+      "empty": "Inga aktiviteter valda än.",
+      "clear": "Rensa",
+      "dayAll": "Välj alla {{count}} aktiviteter på {{day}}",
+      "dayClear": "Rensa urvalet på {{day}}",
+      "done": "Klar",
+      "deleteCount": "Radera {{count}}",
+      "deleting": "Raderar…",
+      "deleted_one": "{{count}} aktivitet raderad",
+      "deleted_other": "{{count}} aktiviteter raderade",
+      "deleteFailed": "Kunde inte radera. Försök igen.",
+      "copy": "Kopiera till dag…",
+      "move": "Flytta till dag…",
+      "removeChip": "Ta bort {{name}} från urvalet",
+      "selectMore": "Lägg till de andra {{count}} som {{name}}",
+      "activities_one": "{{count}} aktivitet",
+      "activities_other": "{{count}} aktiviteter",
+      "copyTitle": "Kopiera aktiviteter",
+      "copySource_one": "{{count}} aktivitet vald",
+      "copySource_other": "{{count}} aktiviteter valda",
+      "copyTargets": "Kopiera till",
+      "copyPickTargets": "Välj en eller flera dagar.",
+      "copyTarget": "{{day}}: {{count}}",
+      "copyTargetReplaces": "(ersätter {{count}})",
+      "copyTargetSkips": "({{count}} kopierades inte)",
+      "copyReplaces": "Ersätts: {{names}}.",
+      "copySkips": "Kopierades inte: {{names}}.",
+      "copySkipItem": "{{name}} ({{reason}})",
+      "andMore": "och {{count}} till",
+      "copySubmit": "Kopiera",
+      "copySubmitReplace": "Kopiera och ersätt {{count}}",
+      "copyCancel": "Avbryt",
+      "copyFailed": "Kunde inte kopiera. Försök igen.",
+      "copied": "Kopierat till {{days}}",
+      "copySkippedToast_one": "{{count}} kopierades inte",
+      "copySkippedToast_other": "{{count}} kopierades inte",
+      "nothingCopied": "Inget kunde kopieras.",
+      "moveTitle": "Flytta aktiviteter",
+      "moveTargets": "Flytta till",
+      "moveSubmit": "Flytta",
+      "moveSubmitReplace": "Flytta och ersätt {{count}}",
+      "moveNote": "De {{count}} originalen tas bort.",
+      "moveFailed": "Kunde inte flytta. Försök igen.",
+      "moved": "Flyttat till {{days}}",
+      "moveSkippedToast_one": "{{count}} flyttades inte",
+      "moveSkippedToast_other": "{{count}} flyttades inte",
+      "change": "Ändra aktivitet…",
+      "changeTitle": "Ändra aktivitet",
+      "changeHint_one": "Den valda aktiviteten behåller dag och tider.",
+      "changeHint_other": "De {{count}} valda aktiviteterna behåller dag och tider.",
+      "changeSearch": "Sök aktiviteter",
+      "changeSubmit_one": "Ändra {{count}} aktivitet",
+      "changeSubmit_other": "Ändra {{count}} aktiviteter",
+      "changing": "Ändrar…",
+      "changeFailed": "Kunde inte ändra. Försök igen.",
+      "changeNothing": "Inget kunde ändras.",
+      "changed_one": "{{count}} aktivitet ändrad",
+      "changed_other": "{{count}} aktiviteter ändrade",
+      "changedSome": "{{count}} ändrade · {{skipped}} oförändrade"
     }
   }
 }
