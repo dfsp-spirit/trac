@@ -26,7 +26,12 @@ test('entering the mode shows the tray and the block indicators', async ({ page 
   await expect(page.locator(TRAY)).toBeVisible();
   await expect(page.locator(ENTRY)).toBeHidden();
   await expect(page.locator('#selection-empty')).toBeVisible();
-  await expect(page.locator('#selection-copy')).toBeDisabled();
+  const copy = page.locator('#selection-copy');
+  await expect(copy).toHaveAttribute('aria-disabled', 'true');
+  // The primary style must not look active before there is anything to copy.
+  expect(await copy.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe(
+    'rgba(0, 0, 0, 0)'
+  );
   await expect(page.locator('#selection-delete')).toBeHidden();
   await expect(page.locator('.t-event__btn').first().locator('.t-select-mark')).toBeVisible();
 });
@@ -45,6 +50,11 @@ test('clicking blocks toggles the selection and paints the chips, ring and day c
   await expect(page.locator('#selection-chips .t-selection__chip')).toHaveCount(1);
   await expect(page.locator('#selection-chips')).toContainText('Frühstück');
   await expect(page.locator('#selection-delete')).toHaveText('1 löschen');
+  const copy = page.locator('#selection-copy');
+  await expect(copy).not.toHaveAttribute('aria-disabled');
+  expect(await copy.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe(
+    'rgb(17, 17, 17)'
+  );
   await expect(page.locator('.t-timeline-day').first().locator('.t-timeline-day__selected')).toHaveText(
     '1 ausgewählt'
   );
