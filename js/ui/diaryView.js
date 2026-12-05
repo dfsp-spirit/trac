@@ -17,6 +17,7 @@ import { renderDayNav, watchDayInView } from './dayNav.js';
 import { renderDayRail } from './dayRail.js';
 import { frequencyLabelLookup } from './activitySearch.js';
 import { minutesAtViewportTop, renderTimeline } from './timeline.js';
+import { createTimelinePreview } from './timelinePreview.js';
 
 /** @typedef {(key: string, params?: Record<string, string | number>) => string} Translator */
 
@@ -63,6 +64,8 @@ export function createDiaryView({
   /** @type {null | (() => void)} */
   let stopSpy = null;
   let parallelHintDismissed = false;
+  // The range an open form is holding, drawn into the timeline it belongs to.
+  const preview = createTimelinePreview({ timelineHost });
 
   /**
    * The timeline is expensive to build and does not depend on which day is in
@@ -76,9 +79,12 @@ export function createDiaryView({
    *   currentDay: number,
    *   locked: boolean,
    *   catalogue: any,
+   *   shortcuts?: boolean,
    * }} view `catalogue` is where the words for a stored frequency key live.
+   *   `shortcuts` is the participant's switch (D31): the block's arrow-key hint
+   *   advertises nothing while it is off.
    */
-  function render({ diary, language, revision, currentDay, locked, catalogue }) {
+  function render({ diary, language, revision, currentDay, locked, catalogue, shortcuts = true }) {
     lastDiary = diary;
     // A submitted diary is read-only: no action is offered on its blocks.
     /** @type {Set<string>} */
@@ -95,10 +101,14 @@ export function createDiaryView({
             )
         : [];
     const parallelActivity = locked || parallelUsed ? null : parallelCandidates[0] ?? null;
+    // The block explains its arrow keys on hover; a submitted diary has no
+    // editable block and a switched-off keyboard has nothing to advertise.
+    const showNudgeHint = !locked && shortcuts !== false;
     const upToDate =
       timelineHost.childElementCount > 0 &&
       timelineHost.dataset.language === language &&
-      timelineHost.dataset.revision === String(revision);
+      timelineHost.dataset.revision === String(revision) &&
+      timelineHost.dataset.nudgeHint === String(showNudgeHint);
 
     if (!upToDate) {
       sections = renderTimeline(timelineHost, {
@@ -108,9 +118,11 @@ export function createDiaryView({
         frequencyLabel: frequencyLabelLookup(catalogue),
         parallelIds,
         showParallelHint: !locked && !parallelUsed,
+        showNudgeHint,
       });
       timelineHost.dataset.language = language;
       timelineHost.dataset.revision = String(revision);
+      timelineHost.dataset.nudgeHint = String(showNudgeHint);
       stopSpy?.();
       stopSpy = watchDayInView(sections, topbar, onDayInView);
       onTimelineRendered();
@@ -180,6 +192,9 @@ export function createDiaryView({
 
   return {
     render,
+
+    /** The pending-range layer (`ui/timelinePreview.js`), for the panel. */
+    preview,
 
     /** @returns {HTMLElement[]} */
     sections: () => sections,

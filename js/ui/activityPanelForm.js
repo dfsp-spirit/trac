@@ -35,6 +35,7 @@ import { createFormFooter } from './activityFooter.js';
  *   onDone: (intent?: 'close' | 'another' | 'deleted' | 'parallel', detail?: { activity: import('../domain/diary.js').ApiActivity }) => void,
  *   onAddParallel: (activity: import('../domain/diary.js').ApiActivity) => void,
  *   onChangeActivity: (activity: import('../domain/diary.js').ApiActivity) => void,
+ *   onPreview: (pending: import('./pendingRange.js').PendingRange | null) => void,
  *   onRefused?: (refusal: { stage: 'activity_save' | 'multi_day', codes: string[] }) => void,
  *   getCurrentDay: () => number,
  *   getAnchorMinutes: (dayIndex: number) => number,
@@ -42,7 +43,9 @@ import { createFormFooter } from './activityFooter.js';
  *   see which one participants trip over. `getCurrentDay`/`getAnchorMinutes`
  *   answer "what is the participant looking at" when the form opens without a
  *   slot the participant picked (`domain/suggestSlot.js`). `onChangeActivity`
- *   leaves the form for the catalogue with this row kept.
+ *   leaves the form for the catalogue with this row kept; `onPreview` receives
+ *   the range the form is holding so the timeline can draw it (`null` when
+ *   nothing should be drawn).
  */
 export function createFormController(deps) {
   const {
@@ -59,6 +62,7 @@ export function createFormController(deps) {
     onDone,
     onAddParallel,
     onChangeActivity,
+    onPreview,
     onRefused,
     getCurrentDay,
     getAnchorMinutes,
@@ -240,7 +244,12 @@ export function createFormController(deps) {
         onChangeActivity: activity ? () => onChangeActivity(activity) : null,
         // A create-mode range decides whether a sibling fits, and it changes
         // with every committed time.
-        onSelectionChange: () => footer.refreshParallel(),
+        onSelectionChange: (pending) => {
+          footer.refreshParallel();
+          // An edit already has its own block on screen; a grey copy of the same
+          // range would read as a duplicate (the day strip had exactly that bug).
+          onPreview(activity ? null : pending);
+        },
       });
       // Enter saves (D31). Two reasons it is spelled out rather than left to the
       // browser: there is no submit button to be the default action, so implicit

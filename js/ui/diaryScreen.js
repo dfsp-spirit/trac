@@ -16,7 +16,8 @@ import { scrollToDay } from './timeline.js';
  *   view: ReturnType<typeof import('./diaryView.js').createDiaryView>,
  *   panels: { sync: (locked: boolean) => void, openAt: (day: number, start: number, end: number) => void,
  *     openHere: (day: number, anchorMinutes: number) => void,
- *     openFromEvent: (event: Event) => void, escape: () => boolean, refresh: () => void },
+ *     openFromEvent: (event: Event) => void, escape: () => boolean, refresh: () => void,
+ *     attachPreview: (preview: { show: (pending: any) => void, clear: () => void, resync: () => void }) => void },
  *   stageMachine: { incompatible: () => void, setLocked: (locked: boolean) => void },
  *   review: { entries: HTMLElement[], open: () => void },
  *   daysHost: HTMLElement,
@@ -71,6 +72,7 @@ export function createDiaryScreen({
       currentDay: state.currentDay,
       locked,
       catalogue: state.catalogue,
+      shortcuts: state.shortcuts,
     });
     panels.sync(locked);
     const button = copyDays?.button ?? null;
@@ -121,6 +123,9 @@ export function createDiaryScreen({
   for (const entry of review.entries) entry.addEventListener('click', review.open);
   daysHost.addEventListener('click', onTimelineClick);
   copyDays?.button?.addEventListener('click', onCopyDays);
+  // The form draws the range it is holding into the timeline next to it; both
+  // halves are here, so the two components never need to know about each other.
+  panels.attachPreview(view.preview);
 
   return {
     render,

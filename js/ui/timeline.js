@@ -45,9 +45,10 @@ function dayAnchor(dayName) {
  * @param {((code: number | string, key: string) => string | null) | undefined} frequencyLabel
  * @param {Set<string>} parallelIds Activities that can take a sibling.
  * @param {boolean} showParallelHint Whether to explain the chip on hover.
+ * @param {boolean} showNudgeHint Whether to explain the arrow keys on hover.
  * @returns {HTMLElement}
  */
-function renderDay(diary, day, copyable, t, language, frequencyLabel, parallelIds, showParallelHint) {
+function renderDay(diary, day, copyable, t, language, frequencyLabel, parallelIds, showParallelHint, showNudgeHint) {
   const dayStart = diary.study.day_start_minutes || 0;
   const layout = layoutForDay(diary, day.index);
   const byUuid = new Map(diary.activities.map((activity) => [activity.client_uuid, activity]));
@@ -114,7 +115,8 @@ function renderDay(diary, day, copyable, t, language, frequencyLabel, parallelId
         t,
         frequencyLabel,
         parallelIds.has(activity.client_uuid),
-        showParallelHint
+        showParallelHint,
+        showNudgeHint
       ),
     ]);
   }
@@ -142,20 +144,21 @@ function renderDay(diary, day, copyable, t, language, frequencyLabel, parallelId
  *   frequencyLabel?: (code: number | string, key: string) => string | null,
  *   parallelIds?: Set<string>,
  *   showParallelHint?: boolean,
+ *   showNudgeHint?: boolean,
  * }} view `frequencyLabel` turns a stored key into the words of the study
  *   language; without it an entry shows its times only. `parallelIds` are the
  *   activities that could take a sibling (`domain/parallel.js`); the chips are
  *   rendered for them and hidden below 1200px, so a phone never sees them.
  *   `showParallelHint` adds the hover explanation until the diary has used the
- *   action once.
+ *   action once; `showNudgeHint` adds the arrow-key line to the same box.
  * @returns {HTMLElement[]}
  */
-export function renderTimeline(host, { diary, language, t, frequencyLabel, parallelIds = new Set(), showParallelHint = false }) {
+export function renderTimeline(host, { diary, language, t, frequencyLabel, parallelIds = new Set(), showParallelHint = false, showNudgeHint = false }) {
   const fragment = document.createDocumentFragment();
   const copyable = new Set(ownCounts(diary).keys());
   for (const day of diary.days) {
     fragment.append(
-      renderDay(diary, day, copyable, t, language, frequencyLabel, parallelIds, showParallelHint)
+      renderDay(diary, day, copyable, t, language, frequencyLabel, parallelIds, showParallelHint, showNudgeHint)
     );
   }
   host.replaceChildren(fragment);
