@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="styles/entry.css">
   <link rel="stylesheet" href="styles/layout.css">
   <link rel="stylesheet" href="styles/rail.css">
+  <link rel="stylesheet" href="styles/selection.css">
 </head>
 <body>
 <div class="t-app" id="app">
@@ -100,6 +101,37 @@
            room, nothing below it moves, and the clue is there before the click. -->
       <p class="t-hint t-rail__copy-hint" id="copy-days-hint" data-i18n="diary.copy.nothingToCopy"
          hidden>There is nothing to copy yet.</p>
+
+      <!-- Desktop-only way into selection mode. Hidden below 1200px with the
+           rest of the rail; selection.css also hides the other rail actions
+           while the tray is open. -->
+      <button class="t-btn t-btn--ghost t-btn--block t-rail__select" type="button" id="select-activities"
+              data-i18n="diary.selection.open">Select activities…</button>
+
+      <!-- The selection tray, pinned to the bottom of the rail while the mode
+           is on. One chip per selected activity, then the two bulk actions. -->
+      <section class="t-selection" id="selection-tray" aria-labelledby="selection-title" tabindex="-1" hidden>
+        <div class="t-selection__head">
+          <h2 class="t-selection__title" id="selection-title" data-i18n="diary.selection.title">Selection</h2>
+          <button class="t-btn t-btn--ghost t-btn--sm" type="button" id="selection-done"
+                  data-i18n="diary.selection.done">Done</button>
+        </div>
+        <div class="t-selection__meta">
+          <p class="t-selection__count" id="selection-count" aria-live="polite"></p>
+          <button class="t-btn t-btn--ghost t-btn--sm" type="button" id="selection-clear"
+                  data-i18n="diary.selection.clear" hidden>Clear</button>
+        </div>
+        <p class="t-hint t-selection__hint" id="selection-hint" data-i18n="diary.selection.hint">Click activities to select them. Esc finishes.</p>
+        <p class="t-hint t-selection__empty" id="selection-empty" data-i18n="diary.selection.empty">No activities selected yet.</p>
+        <ul class="t-selection__chips" id="selection-chips" data-i18n-aria-label="diary.selection.chipsLabel"></ul>
+        <p class="t-selection__error" id="selection-error" role="alert" hidden></p>
+        <div class="t-selection__actions">
+          <button class="t-btn t-btn--primary t-btn--sm t-btn--block" type="button" id="selection-copy"
+                  data-i18n="diary.selection.copy">Copy to day…</button>
+          <button class="t-btn t-btn--secondary t-btn--sm t-btn--block t-selection__delete" type="button"
+                  id="selection-delete" hidden>Delete</button>
+        </div>
+      </section>
     </aside>
 
     <!-- Column 2: the continuous timeline. Day sections are rendered here. -->

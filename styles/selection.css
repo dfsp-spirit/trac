@@ -1,0 +1,138 @@
+/* Selection mode: the desktop-only way to choose several activities and act on
+   them together. The rail's layout lives in layout.css/rail.css; this file owns
+   the tray, the block indicator/ring and the per-day count. */
+
+.t-select-mark {
+  display: none;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  position: relative;
+}
+.t-event--selected .t-select-mark {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+.t-event--selected .t-select-mark::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 4px;
+  inset-block-start: 1px;
+  width: 5px;
+  height: 9px;
+  border: solid var(--bg);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+@keyframes t-select-flash {
+  0%, 100% { outline-color: transparent; }
+  30% { outline-color: var(--ink); }
+}
+.t-event--flash .t-event__btn {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+  animation: t-select-flash 1.2s ease;
+}
+
+/* The per-day count in the heading, between the name and the copy action. */
+.t-timeline-day__selected {
+  flex: none;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  color: var(--inverse-ink);
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The rail entry and the tray. Below 1200px the rail is not shown at all, so
+   the entry cannot be reached; the mode is also refused by the component. */
+.t-rail__select { margin-top: var(--space-3); }
+.t-app[data-selecting="true"] .t-rail__select,
+.t-app[data-selecting="true"] .t-rail__copy,
+.t-app[data-selecting="true"] .t-rail__copy-hint { display: none; }
+
+.t-selection {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+.t-selection:focus { outline: none; }
+.t-selection__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.t-selection__title { margin: 0; font-size: 0.9375rem; line-height: 1.25rem; font-weight: 700; }
+.t-selection__meta { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 28px; }
+.t-selection__count { margin: 0; color: var(--ink-muted); font-size: 0.8125rem; line-height: 1.25rem; }
+.t-selection__hint, .t-selection__empty { margin: var(--space-1) 0 var(--space-2); }
+.t-selection__empty { color: var(--ink-muted); }
+.t-selection__chips {
+  list-style: none;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+  max-height: 34vh;
+  overflow: auto;
+}
+.t-selection__chip { display: flex; align-items: stretch; gap: 2px; min-width: 0; }
+.t-selection__reveal {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-100);
+  color: var(--ink);
+  text-align: start;
+  cursor: pointer;
+}
+.t-selection__reveal:hover { background: var(--surface-200); }
+.t-selection__swatch { flex: none; width: 10px; height: 10px; border-radius: var(--radius-pill); }
+.t-selection__chip-text { min-width: 0; display: grid; }
+.t-selection__chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; line-height: 1.125rem; font-weight: 600; }
+.t-selection__chip-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-muted); font-size: 0.75rem; line-height: 1rem; }
+.t-selection__remove {
+  flex: none;
+  width: 28px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--ink-muted);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.t-selection__remove:hover { color: var(--ink); background: var(--surface-200); }
+.t-selection__actions { display: grid; gap: var(--space-2); }
+.t-selection__delete { color: var(--danger); border-color: var(--danger); }
+.t-selection__error { margin: 0 0 var(--space-2); color: var(--danger); font-size: 0.8125rem; line-height: 1.25rem; }
+
+@media (min-width: 1200px) {
+  .t-app[data-selecting="true"] .t-rail { display: flex; flex-direction: column; }
+  .t-app[data-selecting="true"] .t-select-mark { display: inline-flex; align-items: center; }
+  .t-app[data-selecting="true"] .t-event--narrow .t-select-mark { display: none; }
+  .t-app[data-selecting="true"] .t-event__btn { cursor: pointer; }
+  .t-app[data-selecting="true"] .t-event:hover .t-event__btn {
+    box-shadow: 0 0 0 2px var(--line-strong);
+  }
+  .t-event--selected .t-event__btn {
+    box-shadow: inset 0 0 0 2px var(--bg), inset 0 0 0 4px var(--ink);
+  }
+  /* One action at a time: while choosing several, the single-entry shortcuts
+     and their explanations would steal the same corners. */
+  .t-app[data-selecting="true"] .t-parallel-chip,
+  .t-app[data-selecting="true"] .t-event-hint { display: none; }
+  .t-app[data-selecting="true"] .t-timeline-day__copy { display: none; }
+  .t-app[data-selecting="true"] .t-gap__btn { opacity: 0.55; cursor: default; }
+}

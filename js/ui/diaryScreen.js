@@ -26,6 +26,11 @@ import { scrollToDay } from './timeline.js';
  *   isLocked: () => boolean,
  *   copy: { open: (options?: { sourceDay?: number | null }) => void },
  *   copyDays: { button: HTMLElement | null, hint: HTMLElement | null },
+ *   selection: {
+ *     sync: () => void,
+ *     exit: () => boolean,
+ *     handleTimelineClick: (event: Event) => boolean,
+ *   },
  * }} deps `review.entries` is every control that opens the review (the top bar's
  *   button and, on desktop, its progress line). `copy` is the day-copy dialog;
  *   the entry points that live in this screen ("this day" in a heading, the
@@ -44,6 +49,7 @@ export function createDiaryScreen({
   isLocked,
   copy,
   copyDays,
+  selection,
 }) {
   /** @param {number} dayIndex */
   function goToDay(dayIndex) {
@@ -75,6 +81,10 @@ export function createDiaryScreen({
       shortcuts: state.shortcuts,
     });
     panels.sync(locked);
+    // The timeline keeps its DOM while the diary does not change, but a change
+    // rebuilds it from scratch; the selection's rings, pressed state and day
+    // counts have to be laid over the new blocks.
+    selection.sync();
     const button = copyDays?.button ?? null;
     if (button) {
       const canCopy = !locked && copyableDays(state.diary).length > 0;
@@ -98,12 +108,16 @@ export function createDiaryScreen({
   }
 
   function onEscape() {
+    if (selection.exit()) return;
     if (panels.escape()) return;
     if (dialogHost?.open) dialogHost.close();
   }
 
   /** @param {Event} event */
   function onTimelineClick(event) {
+    // While selecting, the whole timeline is the selection surface: no block
+    // opens the editor, no gap opens the add form, no heading opens a copy.
+    if (selection.handleTimelineClick(event)) return;
     const trigger =
       event.target instanceof Element ? event.target.closest('[data-copy-day]') : null;
     if (trigger) {

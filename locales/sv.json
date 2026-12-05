@@ -567,6 +567,14 @@
       "deadline": {
         "title": "Tidsfristen har passerat",
         "text": "Inlämningsfristen för den här studien har passerat, så din senaste ändring sparades inte. Uppgifter du redan har sparat finns kvar, men inga fler ändringar kan sparas."
+      },
+      "copySameDay": {
+        "title": "Redan den dagen",
+        "text": "Aktiviteten finns redan på den valda dagen."
+      },
+      "nothingSelected": {
+        "title": "Inget valt",
+        "text": "Välj minst en aktivitet."
       }
     },
     "skip": {
@@ -606,6 +614,46 @@
       "noEntries": "Det finns inga poster att kopiera från dagboken för {{previous_child}}.",
       "copyFailedTitle": "Det gick inte att kopiera posterna",
       "copyFailedText": "Försök igen eller börja med en tom dagbok."
+    },
+    "selection": {
+      "open": "Välj aktiviteter…",
+      "title": "Urval",
+      "chipsLabel": "Valda aktiviteter",
+      "count_one": "{{count}} valda",
+      "count_other": "{{count}} valda",
+      "hint": "Klicka på aktiviteter för att välja dem. Esc avslutar.",
+      "empty": "Inga aktiviteter valda än.",
+      "clear": "Rensa",
+      "done": "Klar",
+      "deleteCount": "Radera {{count}}",
+      "deleting": "Raderar…",
+      "deleted_one": "{{count}} aktivitet raderad",
+      "deleted_other": "{{count}} aktiviteter raderade",
+      "deleteFailed": "Kunde inte radera. Försök igen.",
+      "copy": "Kopiera till dag…",
+      "removeChip": "Ta bort {{name}} från urvalet",
+      "activities_one": "{{count}} aktivitet",
+      "activities_other": "{{count}} aktiviteter",
+      "copyTitle": "Kopiera aktiviteter",
+      "copySource_one": "{{count}} aktivitet vald",
+      "copySource_other": "{{count}} aktiviteter valda",
+      "copyTargets": "Kopiera till",
+      "copyPickTargets": "Välj en eller flera dagar.",
+      "copyTarget": "{{day}}: {{count}}",
+      "copyTargetReplaces": "(ersätter {{count}})",
+      "copyTargetSkips": "({{count}} kopierades inte)",
+      "copyReplaces": "Ersätts: {{names}}.",
+      "copySkips": "Kopierades inte: {{names}}.",
+      "copySkipItem": "{{name}} ({{reason}})",
+      "andMore": "och {{count}} till",
+      "copySubmit": "Kopiera",
+      "copySubmitReplace": "Kopiera och ersätt {{count}}",
+      "copyCancel": "Avbryt",
+      "copyFailed": "Kunde inte kopiera. Försök igen.",
+      "copied": "Kopierat till {{days}}",
+      "copySkippedToast_one": "{{count}} kopierades inte",
+      "copySkippedToast_other": "{{count}} kopierades inte",
+      "nothingCopied": "Inget kunde kopieras."
     }
   }
 }

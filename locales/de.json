@@ -567,6 +567,14 @@
       "deadline": {
         "title": "Frist überschritten",
         "text": "Die Abgabefrist für diese Studie ist überschritten, daher wurde Ihre letzte Änderung nicht gespeichert. Bereits gespeicherte Angaben bleiben erhalten, weitere Änderungen sind jedoch nicht mehr möglich."
+      },
+      "copySameDay": {
+        "title": "Schon an diesem Tag",
+        "text": "Diese Aktivität steht bereits an dem gewählten Tag."
+      },
+      "nothingSelected": {
+        "title": "Nichts ausgewählt",
+        "text": "Wähle mindestens eine Aktivität aus."
       }
     },
     "skip": {
@@ -606,6 +614,46 @@
       "noEntries": "Im Tagebuch für {{previous_child}} gibt es keine Einträge zum Übernehmen.",
       "copyFailedTitle": "Einträge konnten nicht übernommen werden",
       "copyFailedText": "Bitte versuche es erneut oder beginne mit einem leeren Tagebuch."
+    },
+    "selection": {
+      "open": "Aktivitäten auswählen…",
+      "title": "Auswahl",
+      "chipsLabel": "Ausgewählte Aktivitäten",
+      "count_one": "{{count}} ausgewählt",
+      "count_other": "{{count}} ausgewählt",
+      "hint": "Klicke Aktivitäten an, um sie auszuwählen. Esc beendet die Auswahl.",
+      "empty": "Noch keine Aktivitäten ausgewählt.",
+      "clear": "Leeren",
+      "done": "Fertig",
+      "deleteCount": "{{count}} löschen",
+      "deleting": "Wird gelöscht…",
+      "deleted_one": "{{count}} Aktivität gelöscht",
+      "deleted_other": "{{count}} Aktivitäten gelöscht",
+      "deleteFailed": "Löschen fehlgeschlagen. Bitte versuche es erneut.",
+      "copy": "Auf Tag kopieren…",
+      "removeChip": "{{name}} aus der Auswahl entfernen",
+      "activities_one": "{{count}} Aktivität",
+      "activities_other": "{{count}} Aktivitäten",
+      "copyTitle": "Aktivitäten kopieren",
+      "copySource_one": "{{count}} Aktivität ausgewählt",
+      "copySource_other": "{{count}} Aktivitäten ausgewählt",
+      "copyTargets": "Kopieren nach",
+      "copyPickTargets": "Wähle einen oder mehrere Tage.",
+      "copyTarget": "{{day}}: {{count}}",
+      "copyTargetReplaces": "(ersetzt {{count}})",
+      "copyTargetSkips": "({{count}} nicht kopiert)",
+      "copyReplaces": "Wird ersetzt: {{names}}.",
+      "copySkips": "Nicht kopiert: {{names}}.",
+      "copySkipItem": "{{name}} ({{reason}})",
+      "andMore": "und {{count}} weitere",
+      "copySubmit": "Kopieren",
+      "copySubmitReplace": "Kopieren und {{count}} ersetzen",
+      "copyCancel": "Abbrechen",
+      "copyFailed": "Kopieren fehlgeschlagen. Bitte versuche es erneut.",
+      "copied": "Nach {{days}} kopiert",
+      "copySkippedToast_one": "{{count}} nicht kopiert",
+      "copySkippedToast_other": "{{count}} nicht kopiert",
+      "nothingCopied": "Es konnte nichts kopiert werden."
     }
   }
 }

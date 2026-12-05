@@ -567,6 +567,14 @@
       "deadline": {
         "title": "Deadline passed",
         "text": "The submission deadline for this study has passed, so your last change was not saved. Entries you already saved are kept, but no further changes can be saved."
+      },
+      "copySameDay": {
+        "title": "Already on that day",
+        "text": "This activity is already on the day you chose."
+      },
+      "nothingSelected": {
+        "title": "Nothing selected",
+        "text": "Select at least one activity."
       }
     },
     "skip": {
@@ -606,6 +614,46 @@
       "noEntries": "There are no entries to copy from the diary for {{previous_child}}.",
       "copyFailedTitle": "Could not copy the entries",
       "copyFailedText": "Please try again, or start with an empty diary."
+    },
+    "selection": {
+      "open": "Select activities…",
+      "title": "Selection",
+      "chipsLabel": "Selected activities",
+      "count_one": "{{count}} selected",
+      "count_other": "{{count}} selected",
+      "hint": "Click activities to select them. Esc finishes.",
+      "empty": "No activities selected yet.",
+      "clear": "Clear",
+      "done": "Done",
+      "deleteCount": "Delete {{count}}",
+      "deleting": "Deleting…",
+      "deleted_one": "Deleted {{count}} activity",
+      "deleted_other": "Deleted {{count}} activities",
+      "deleteFailed": "Could not delete. Please try again.",
+      "copy": "Copy to day…",
+      "removeChip": "Remove {{name}} from the selection",
+      "activities_one": "{{count}} activity",
+      "activities_other": "{{count}} activities",
+      "copyTitle": "Copy activities",
+      "copySource_one": "{{count}} activity selected",
+      "copySource_other": "{{count}} activities selected",
+      "copyTargets": "Copy to",
+      "copyPickTargets": "Choose one or more days.",
+      "copyTarget": "{{day}}: {{count}}",
+      "copyTargetReplaces": "(replaces {{count}})",
+      "copyTargetSkips": "({{count}} not copied)",
+      "copyReplaces": "Replaces: {{names}}.",
+      "copySkips": "Not copied: {{names}}.",
+      "copySkipItem": "{{name}} ({{reason}})",
+      "andMore": "and {{count}} more",
+      "copySubmit": "Copy",
+      "copySubmitReplace": "Copy and replace {{count}}",
+      "copyCancel": "Cancel",
+      "copyFailed": "Could not copy. Please try again.",
+      "copied": "Copied to {{days}}",
+      "copySkippedToast_one": "{{count}} not copied",
+      "copySkippedToast_other": "{{count}} not copied",
+      "nothingCopied": "Nothing could be copied."
     }
   }
 }
