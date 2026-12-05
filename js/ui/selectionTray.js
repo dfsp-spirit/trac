@@ -63,11 +63,20 @@ export function renderSelectionTray({
   elements.error.hidden = !error;
   elements.error.textContent = error;
 
-  // Two reasons rather than one: a screen reader that lands on the disabled
-  // button should hear "nothing selected", not an unexplained grey button.
+  // The app's inert convention: keep the control focusable, say why through
+  // `aria-describedby`, and let `aria-disabled` carry the look (a native
+  // `disabled` button would leave the primary style solid black and drop out of
+  // the tab order).
   const why = elements.empty.id;
-  elements.copy.disabled = busy || count === 0;
-  elements.remove.disabled = busy || count === 0;
+  const inactive = busy || count === 0;
+  for (const button of [elements.copy, elements.remove]) {
+    if (inactive) button.setAttribute('aria-disabled', 'true');
+    else button.removeAttribute('aria-disabled');
+  }
+  if (elements.clear instanceof HTMLButtonElement) {
+    if (busy) elements.clear.setAttribute('aria-disabled', 'true');
+    else elements.clear.removeAttribute('aria-disabled');
+  }
   if (count === 0) {
     elements.copy.setAttribute('aria-describedby', why);
     elements.remove.setAttribute('aria-describedby', why);
