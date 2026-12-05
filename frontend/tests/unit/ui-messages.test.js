@@ -41,3 +41,29 @@ test('describeError resolves the reason-specific title and text', () => {
     text: 'diary.error.unavailableEnded.text',
   });
 });
+
+// "This time is full / Up to {{max}} activities…": the limit arrives under a
+// different name from each side of the wire (client `maxOverlap`, server
+// `max_overlap`), so an unfolded one printed the placeholder to the participant.
+
+/** @param {Record<string, unknown>} meta */
+function textParamsFor(meta) {
+  /** @type {Record<string, any>} */
+  let params = {};
+  describeError((key, values = {}) => {
+    params = values;
+    return key;
+  }, 'overlap.limit_reached', meta);
+  return params;
+}
+
+test('the overlap limit is filled in from either wire shape', () => {
+  assert.equal(textParamsFor({ maxOverlap: 2 }).max, 2);
+  assert.equal(textParamsFor({ max_overlap: 3 }).max, 3);
+});
+
+test('the rest of the overlap detail survives for the explanations that read it', () => {
+  const params = textParamsFor({ maxOverlap: 2, minutesSinceDayStart: 480, dayIndex: 0 });
+  assert.equal(params.minutesSinceDayStart, 480);
+  assert.equal(params.dayIndex, 0);
+});
