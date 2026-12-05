@@ -62,6 +62,7 @@
     <script type="module">
       import { context } from './fixture.js';
       import { renderTimeline } from '/src/js/ui/timeline.js';
+      import { renderDayRail } from '/src/js/ui/dayRail.js';
       import { createSelectionMode } from '/src/js/ui/selectionMode.js';
 
       const { root, t, tCount } = await context('de');
@@ -113,6 +114,12 @@
       };
 
       renderTimeline(daysHost, { diary, language: 'de', t });
+      renderDayRail(document.getElementById('rail-list'), {
+        diary,
+        language: 'de',
+        t,
+        currentDay: 0,
+      });
 
       const state = { diary, language: 'de' };
       const store = { get: () => state };

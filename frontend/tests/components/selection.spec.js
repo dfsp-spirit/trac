@@ -122,11 +122,21 @@ test('copy asks for target days, previews the replacement, and sends the selecti
     'Kopieren und 1 ersetzen'
   );
 
+  // Watch the rail row before the copy lands: the pulse only lasts 650 ms.
+  await page.evaluate(() => {
+    window.__railPulse = false;
+    const row = document.querySelector('.t-rail__row[data-day-index="1"]');
+    new MutationObserver(() => {
+      if (row.classList.contains('is-pulsing')) window.__railPulse = true;
+    }).observe(row, { attributes: true, attributeFilter: ['class'] });
+  });
+
   await dialog.locator('[data-slot="selection-copy-submit"]').click();
 
   await expect(dialog).toBeHidden();
   await expect(page.locator(TRAY)).toBeHidden();
   await expect(page.locator('#toast-region')).toContainText('Nach Dienstag kopiert');
+  await expect.poll(() => page.evaluate(() => window.__railPulse)).toBe(true);
   const body = await page.evaluate(() => window.__selectionFixture.getCopyBody());
   expect(body).toEqual({ client_uuids: ['mon-b'], target_day_indexes: [1] });
 });

@@ -7,6 +7,7 @@
  * feedback, this file owns the consequences.
  */
 import { dayLabelList } from '../domain/diary.js';
+import { pulse } from './attention.js';
 import { createSelectionCopyDialog } from './selectionCopyDialog.js';
 import { createToast } from './toast.js';
 
@@ -67,6 +68,16 @@ export function createSelectionCopy({
         days: dayLabelList(copiedDays, days, language),
       });
       if (skipped) message += ` · ${tCount('diary.selection.copySkippedToast', skipped)}`;
+
+      // A single target is also a "look there" answer: the rail row flashes, so
+      // the target is findable without moving the timeline or adding a second
+      // action to the toast.
+      if (copiedDays.length === 1) {
+        const row = root.querySelector(
+          `.t-rail__list [data-day-index="${copiedDays[0]}"]`
+        );
+        if (row instanceof HTMLElement) pulse(row);
+      }
 
       onCopied();
       toast.show(message, {
