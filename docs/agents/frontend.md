@@ -620,6 +620,10 @@
   it would leave uncovered minutes (and could break a day's coverage). The
   confirm button counts the replacements, and the toast offers the existing
   copy-undo (remove created rows, recreate replaced ones).
+- A copy to exactly **one** target day flashes that day's row in the rail
+  (`attention.pulse` + `t-rail-copied`; a still highlight under reduced motion).
+  This is the "where did it go?" answer; the toast keeps its single Undo action
+  rather than growing a "go there" button.
 - Escape leaves the mode (the keyboard handler asks the screen first); "Fertig"
   and a successful copy/delete do the same. A submitted diary never offers it.
 

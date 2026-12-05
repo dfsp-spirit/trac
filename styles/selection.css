@@ -136,3 +136,14 @@
   .t-app[data-selecting="true"] .t-timeline-day__copy { display: none; }
   .t-app[data-selecting="true"] .t-gap__btn { opacity: 0.55; cursor: default; }
 }
+
+/* A single-target copy flashes its day in the rail: the answer to "where did it
+   go" without moving the timeline or putting a second action in the toast. */
+@keyframes t-rail-copied {
+  0%, 100% { background: transparent; box-shadow: none; }
+  25%, 65% { background: var(--surface-200); box-shadow: inset 0 0 0 2px var(--ink); }
+}
+.t-rail__row.is-pulsing { animation: t-rail-copied 650ms ease-in-out; }
+@media (prefers-reduced-motion: reduce) {
+  .t-rail__row.is-pulsing { background: var(--surface-200); box-shadow: inset 0 0 0 2px var(--ink); }
+}
