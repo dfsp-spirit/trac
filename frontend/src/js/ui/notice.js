@@ -12,6 +12,7 @@ import { el } from './dom.js';
 /**
  * @param {{
  *   title?: string | null,
+ *   example?: string | null,
  *   text?: string | null,
  *   tone?: 'attention' | 'readonly',
  *   role?: 'alert' | 'status' | 'note' | null,
@@ -23,6 +24,7 @@ import { el } from './dom.js';
 export function notice(view = {}) {
   const {
     title = null,
+    example = null,
     text = null,
     tone = 'attention',
     role = 'alert',
@@ -33,6 +35,9 @@ export function notice(view = {}) {
   if (role) box.setAttribute('role', role);
   const body = el('div', 't-notice__body');
   if (title) body.append(el('p', 't-notice__title', title));
+  // An example sits between the claim and the route it applies to: it makes the
+  // case concrete before the instruction tells the participant what to do.
+  if (example) body.append(el('p', 't-notice__example', example));
   if (text) body.append(el('p', null, text));
   for (const node of extra) body.append(node);
   box.append(body);

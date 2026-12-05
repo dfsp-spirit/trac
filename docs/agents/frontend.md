@@ -351,8 +351,11 @@
   the study allows an overlap, some entry still has a free lane, and no parallel
   entry exists yet: "Some things happen at the same time" names the route -
   open an entry, then choose "At the same time…" in its edit footer - and
-  offers no button of its own. Two entries are still the learning phase (the
-  second is often sleep, where the prompt has an obvious "no"), and a one-tap
+  offers no button of its own. Between the claim and the route sits one italic
+  example ("Listened to music while cooking? Used your phone on the tram?"),
+  because the bare rule is abstract enough to be clicked away unread. Two
+  entries are still the learning phase (the second is often sleep, where the
+  prompt has an obvious "no"), and a one-tap
   shortcut would silently pick a source the participant never chose while
   hiding the permanent action it skipped. On desktop it complements the hover
   chip; both disappear once a parallel entry exists. The hint can be dismissed

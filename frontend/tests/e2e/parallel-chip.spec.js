@@ -90,6 +90,11 @@ test.describe('parallel chip', () => {
     const hint = page.locator('.t-notice--parallel-hint');
     await expect(hint).toBeVisible();
     await expect(hint).toContainText('Manche Dinge passieren gleichzeitig');
+    // The concrete case between the claim and the route; italic, so it reads as
+    // an aside and not as a second instruction.
+    await expect(hint.locator('.t-notice__example')).toHaveText(
+      'Beim Kochen Musik gehört? In der Straßenbahn am Handy gewesen?'
+    );
     // The hint teaches the permanent route instead of offering a shortcut that
     // picks a source the participant did not choose.
     await expect(hint).toContainText('wähle dann „Gleichzeitig…“');

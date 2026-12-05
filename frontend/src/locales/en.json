@@ -392,6 +392,7 @@
       "submittedText": "The research team has it. You can still read it, but not change it.",
       "locked": "Submitted. The diary can be read, not changed.",
       "parallelHintTitle": "Some things happen at the same time",
+      "parallelHintExample": "Listened to music while cooking? Used your phone on the tram?",
       "parallelHintText": "You can record both: tap an entry to edit it, then choose “At the same time…”.",
       "parallelHintDismiss": "Dismiss hint"
     },
