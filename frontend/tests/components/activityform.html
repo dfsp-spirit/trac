@@ -153,6 +153,9 @@
       });
 
       window.__read = () => form.read();
+      // The panel calls this with the refusal's machine code; the fixture does
+      // the same, so the notice's field mapping is what is under test.
+      window.__showError = (code) => form.showError('Nicht gespeichert', 'Bitte prüfen', code);
       window.__entry = entry;
       window.__done = true;
     </script>

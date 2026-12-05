@@ -124,6 +124,28 @@ test.describe('the toast itself', () => {
     await expect(buttons.nth(0)).toHaveClass(/t-toast__action/);
     await expect(buttons.nth(1)).toHaveClass(/t-toast__close/);
   });
+
+  test('the same message again flashes instead of silently re-rendering', async ({
+    page,
+  }) => {
+    await open(page);
+
+    // A failed save reported by toast is often retried immediately, and an
+    // identical sentence in an identical box is no change at all - it looks
+    // like the press was never received. Checked synchronously, inside the
+    // 600 ms flash window.
+    const first = await page.evaluate(() => {
+      window.__toast.show(window.__addedMessage);
+      return document.querySelector('.t-toast').classList.contains('is-pulsing');
+    });
+    expect(first).toBe(false);
+
+    const repeat = await page.evaluate(() => {
+      window.__toast.show(window.__addedMessage);
+      return document.querySelector('.t-toast').classList.contains('is-pulsing');
+    });
+    expect(repeat).toBe(true);
+  });
 });
 
 test.describe('desktop: stays out of the panel’s way', () => {

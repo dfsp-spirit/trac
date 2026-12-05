@@ -12,6 +12,7 @@ import { dayLabel } from '../domain/diary.js';
 import { el } from './dom.js';
 import { buildDayStrip } from './dayStrip.js';
 import { chosenEntry, field, frequencyField } from './formFields.js';
+import { createChildField } from './childField.js';
 import { createAlsoOnField } from './alsoOnField.js';
 import { createCustomField } from './customField.js';
 import { pendingRangeOf } from './pendingRange.js';
@@ -58,22 +59,14 @@ export function renderActivityForm(host, view) {
 
   form.append(chosenEntry(entry, { t, onChange: view.onChangeActivity }));
 
-  /** @type {HTMLSelectElement | null} */
-  let childSelect = null;
-  if (entry.children.length) {
-    childSelect = el('select', 't-select t-select--text');
-    childSelect.append(new Option(t('diary.form.chooseOption'), ''));
-    for (const child of entry.children) {
-      childSelect.append(new Option(child.name, String(child.code)));
-    }
-    if (current && current.parent_activity_code === entry.code) {
-      childSelect.value = String(current.activity_code);
-    } else if (prefill.childCode) {
-      // Chosen in the search results, so the form opens ready to save.
-      childSelect.value = String(prefill.childCode);
-    }
-    form.append(field(t('diary.form.option'), 'form-child', childSelect));
-  }
+  const child = createChildField({
+    entry,
+    t,
+    stored: current,
+    preselectedCode: prefill.childCode || null,
+  });
+  const childSelect = child.select;
+  if (child.element) form.append(child.element);
 
   // Free text belongs to a row, which can be the entry or the chosen
   // sub-activity: the field follows that choice (visibility, prefix, and the
@@ -182,7 +175,12 @@ export function renderActivityForm(host, view) {
   });
   form.append(alsoOn.element);
 
-  const error = createFormError();
+  // Which field a refusal names lives in `ui/formError.js`; the form only says
+  // where those controls are.
+  const error = createFormError({
+    text: custom.control(), choice: childSelect, day: daySelect,
+    start: timeRange.controls.start, end: timeRange.controls.end,
+  });
   form.append(error.element);
 
   host.replaceChildren(form);
@@ -200,10 +198,13 @@ export function renderActivityForm(host, view) {
 
   daySelect.addEventListener('change', () => timeRange.setDay(Number(daySelect.value)));
 
-  /** @param {string} title @param {string} message */
-  function showError(title, message) {
-    error.show(title, message);
+  /** @param {string} title @param {string} message @param {string | null} [code] */
+  function showError(title, message, code = null) {
+    error.show(title, message, code);
   }
+
+  // Taken back when the field is edited, or when another row is chosen.
+  error.watch(form, [childSelect]);
 
   /**
    * @returns {{ ok: true, values: Record<string, unknown> } | { ok: false, code: string, meta?: Record<string, unknown> }}

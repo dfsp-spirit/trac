@@ -82,6 +82,14 @@
    down rather than shrinking it. */
 .t-field--inline { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-3); }
 .t-field > label, .t-label { font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; }
+/* A refused field marks itself, so the complaint is visible where the fix goes
+   rather than only in the notice at the end of the form: the notice names the
+   problem, this says which field it is about. The bar repeats the notice's
+   start-side bar, so both read as one message; the label is underlined because
+   on a phone the control alone can sit under the thumb that pressed the button. */
+.t-field--invalid > label { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.t-field--invalid .t-input,
+.t-field--invalid .t-select { border-color: var(--ink); box-shadow: inset 4px 0 0 var(--ink); }
 .t-hint { font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-muted); margin: 0; }
 .t-select, .t-input { width: 100%; min-height: var(--tap-min); padding: 0 var(--space-4); border: 2px solid var(--line-strong); border-radius: var(--radius-md); background-color: var(--bg); color: var(--ink); font-size: 1rem; }
 .t-select { appearance: none; -webkit-appearance: none; padding-inline-end: 44px; font-family: var(--font-mono); font-weight: 500; background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%); background-position: calc(100% - 22px) 52%, calc(100% - 16px) 52%; background-size: 6px 6px; background-repeat: no-repeat; }
@@ -335,6 +343,22 @@ html:has(dialog[open]) { overflow: hidden; }
 .t-notice--attention { border-color: var(--ink); box-shadow: inset 6px 0 0 var(--ink); padding-inline-start: calc(var(--space-4) + 6px); }
 /* Read-only: quiet, dashed */
 .t-notice--readonly { background: var(--surface-100); border-style: dashed; }
+/* One flash per refused attempt (`ui/attention.js`). Pressing the same button
+   again with the same mistake changes nothing else on screen, so the notice
+   paints itself once more instead of looking ignored. Colour only: no layout
+   shift and no movement of the text the participant is reading. */
+.t-notice.is-pulsing { animation: t-notice-pulse 600ms ease-in-out 1; }
+@keyframes t-notice-pulse {
+  0%, 40%, 80%, 100% { background-color: var(--bg); }
+  20%, 60% { background-color: var(--surface-300); }
+}
+/* Motion off (base.css cancels the animations): the same highlight, held still
+   for the same moment, because a repeat that changes nothing is the bug this
+   exists for. `ui/attention.js` removes the class on a timer, not on
+   `animationend`, which never fires once animations are off. */
+@media (prefers-reduced-motion: reduce) {
+  .t-notice.is-pulsing { background-color: var(--surface-300); }
+}
 /* The first-entry parallel hint is a general nudge; it sits above the timeline
    at every width and leaves once the participant uses the action. */
 .t-notice__dismiss { flex: none; align-self: flex-start; font-size: 1.375rem; line-height: 1; }
@@ -343,6 +367,17 @@ html:has(dialog[open]) { overflow: hidden; }
 .t-toast__text { flex: 1; min-width: 0; margin: 0; }
 .t-toast__action { flex: none; min-height: var(--tap-min); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--inverse-ink); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .t-toast__action:focus-visible { outline-color: var(--inverse-ink); outline-offset: -4px; }
+/* Same flash as the notice, in the dark toast's own vocabulary: a ring around
+   the box, for a message that repeats an identical text (a second failed save
+   reported by toast). */
+.t-toast.is-pulsing { animation: t-toast-pulse 600ms ease-in-out 1; }
+@keyframes t-toast-pulse {
+  0%, 40%, 80%, 100% { box-shadow: var(--shadow-2); }
+  20%, 60% { box-shadow: 0 0 0 3px var(--inverse-ink), var(--shadow-2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .t-toast.is-pulsing { box-shadow: 0 0 0 3px var(--inverse-ink), var(--shadow-2); }
+}
 /* Dismiss before the timer runs out. Icon-only on purpose: a text label
    ("Schließen") took width from the message and wrapped it to a third line, so
    the toast grew 18px taller - the opposite of getting out of the way. */
