@@ -139,7 +139,7 @@
       "data_collection_start": "2026-06-18T00:00:00Z",
       "data_collection_end": "2027-08-01T23:59:59Z",
       "is_paused": false,
-      "inactivity_timeout_minutes": 20,
+      "inactivity_timeout_minutes": 0,
       "inactivity_page_custom_text": {
         "de": "Ihre Sitzung wurde beendet, weil Sie zu lange inaktiv waren. Bitte nutzen Sie Ihren Einladungslink erneut, um mit der Eingabe fortzufahren.",
         "en": "Your session has ended because you were inactive for too long. Please use your invitation link again to continue.",
@@ -1791,6 +1791,134 @@
       "data_collection_start": "2024-01-01T00:00:00Z",
       "data_collection_end": "2027-12-31T23:59:59Z",
       "is_paused": false,
+      "require_diary_before_external_tasks": false,
+      "external_tasks": [],
+      "activities_logged_by_userid": {}
+    },
+    {
+      "name": "Fixture: Offene Studie mit Inaktivitäts-Timeout",
+      "name_short": "newui_17_timeout",
+      "participant_id_policy": "alias",
+      "description": {
+        "de": "Fixture für den Inaktivitäts-Timeout: offen (jede pid wird angenommen), aber nicht öffentlich gelistet, mit 20 Minuten Timeout. Der Timeout liegt hier und nicht mehr auf der Pilotstudie, damit Debugging-Sitzungen dort nicht dauernd ablaufen."
+      },
+      "allow_skip_timeuse": false,
+      "save_browser_identification": false,
+      "day_start_minutes": 0,
+      "day_labels": [
+        {
+          "name": "monday",
+          "display_order": 0,
+          "display_names": {
+            "de": "Montag"
+          }
+        },
+        {
+          "name": "tuesday",
+          "display_order": 1,
+          "display_names": {
+            "de": "Dienstag"
+          }
+        },
+        {
+          "name": "wednesday",
+          "display_order": 2,
+          "display_names": {
+            "de": "Mittwoch"
+          }
+        },
+        {
+          "name": "thursday",
+          "display_order": 3,
+          "display_names": {
+            "de": "Donnerstag"
+          }
+        },
+        {
+          "name": "friday",
+          "display_order": 4,
+          "display_names": {
+            "de": "Freitag"
+          }
+        },
+        {
+          "name": "saturday",
+          "display_order": 5,
+          "display_names": {
+            "de": "Samstag"
+          }
+        },
+        {
+          "name": "sunday",
+          "display_order": 6,
+          "display_names": {
+            "de": "Sonntag"
+          }
+        }
+      ],
+      "require_consent": true,
+      "study_text_consent": {
+        "de": "# Einwilligung\n\nDiese Teststudie prüft den Inaktivitäts-Timeout der App. Bitte bestätigen Sie, dass Sie die Informationen zur Kenntnis genommen haben."
+      },
+      "study_text_instructions_title": {
+        "de": "Willkommen zur Timeout-Teststudie"
+      },
+      "study_text_instructions": {
+        "de": "Diese Fixture existiert nur für den Inaktivitäts-Timeout: Die Sitzung endet nach 20 Minuten ohne Eingabe.\n\nTragen Sie wie gewohnt Ihre Aktivitäten ein."
+      },
+      "study_text_end_completed": {
+        "de": "Fixture: Das Tagebuch wurde abgegeben."
+      },
+      "allow_unlisted_participants": true,
+      "is_listed_publicly": false,
+      "default_language": "de",
+      "supported_languages": [
+        "de"
+      ],
+      "activities_json_data": {
+        "de": {
+          "general": {
+            "app_name": "TRAC",
+            "version": "fixture",
+            "language": "de"
+          },
+          "timeline": {
+            "primary": {
+              "name": "Hauptaktivität",
+              "description": "",
+              "mode": "single-choice",
+              "min_coverage": 0,
+              "max_overlap": 2,
+              "categories": [
+                {
+                  "name": "Haupt",
+                  "activities": [
+                    {
+                      "name": "Schlafen",
+                      "code": 1101,
+                      "search_terms": ["schlafen gehen", "nachtruhe"],
+                      "childItems": []
+                    },
+                    {
+                      "name": "Arbeiten",
+                      "code": 1102,
+                      "search_terms": ["job", "beruf", "büro"],
+                      "childItems": []
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "data_collection_start": "2024-01-01T00:00:00Z",
+      "data_collection_end": "2027-12-31T23:59:59Z",
+      "is_paused": false,
+      "inactivity_timeout_minutes": 20,
+      "inactivity_page_custom_text": {
+        "de": "Ihre Sitzung wurde beendet, weil Sie zu lange inaktiv waren. Bitte nutzen Sie Ihren Einladungslink erneut, um mit der Eingabe fortzufahren."
+      },
       "require_diary_before_external_tasks": false,
       "external_tasks": [],
       "activities_logged_by_userid": {}

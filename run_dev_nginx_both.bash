@@ -162,6 +162,7 @@ if [ $? -eq 0 ]; then
     echo -e "Started nginx successfully"
     echo -e "  frontend:      http://localhost:3000/report/"
     echo -e "  pilot study:   http://localhost:3000/report/?study=pilot_mpiae_01_open&pid=test01"
+    echo -e "  timeout study: http://localhost:3000/report/?study=newui_17_timeout&pid=test02"
     echo -e "  backend API:   http://localhost:3000/tud_backend/api"
     if [ "$USE_TEST_DB" = true ]; then
         echo -e "  database:      $TEST_DATABASE_NAME (throwaway test database)"
