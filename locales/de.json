@@ -392,6 +392,7 @@
       "submittedText": "Das Forschungsteam hat es erhalten. Du kannst es noch lesen, aber nicht mehr ändern.",
       "locked": "Abgeschickt. Das Tagebuch ist lesbar, aber nicht mehr änderbar.",
       "parallelHintTitle": "Manche Dinge passieren gleichzeitig",
+      "parallelHintExample": "Beim Kochen Musik gehört? In der Straßenbahn am Handy gewesen?",
       "parallelHintText": "Du kannst beides erfassen: Tippe auf einen Eintrag, um ihn zu bearbeiten, und wähle dann „Gleichzeitig…“.",
       "parallelHintDismiss": "Hinweis schließen"
     },

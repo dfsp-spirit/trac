@@ -59,6 +59,7 @@ export function renderDiaryNotice(host, { submitted, ready, t, onReview, paralle
     // vanish before the route it took could be learned.
     const box = noticeBox({
       title: t('diary.notice.parallelHintTitle'),
+      example: t('diary.notice.parallelHintExample'),
       text: t('diary.notice.parallelHintText'),
       tone: 'readonly',
       role: 'note',

@@ -392,6 +392,7 @@
       "submittedText": "Forskargruppen har fått den. Du kan fortfarande läsa den, men inte ändra den.",
       "locked": "Inskickad. Dagboken kan läsas men inte ändras.",
       "parallelHintTitle": "Vissa saker händer samtidigt",
+      "parallelHintExample": "Lyssnat på musik medan du lagade mat? Använt telefonen på spårvagnen?",
       "parallelHintText": "Du kan registrera båda: tryck på en post för att redigera den och välj sedan ”Samtidigt…”.",
       "parallelHintDismiss": "Stäng tipset"
     },

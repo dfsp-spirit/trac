@@ -348,6 +348,10 @@ html:has(dialog[open]) { overflow: hidden; }
 .t-notice > .t-icon { margin-top: 0; }
 .t-notice__body { flex: 1; min-width: 0; display: grid; gap: var(--space-1); }
 .t-notice__title { font-size: 1rem; line-height: 1.5rem; font-weight: 700; margin: 0; }
+/* The concrete case ("Listened to music while cooking?"): italic and muted, so
+   it reads as an aside between the claim and the route, not as a second
+   instruction competing with the one below it. */
+.t-notice__example { font-style: italic; color: var(--ink-muted); }
 .t-notice p { margin: 0; }
 .t-notice a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 2px; }
 /* Needs action: heavier edge, a bar down the start side */
