@@ -20,6 +20,8 @@ export const codes = {
   'day.ends_at_midnight': 'diary.error.lastMidnight',
   'day.out_of_range': 'diary.error.dayRange',
   'day.copy_source_empty': 'diary.error.copySourceEmpty',
+  'day.copy_same_day': 'diary.error.copySameDay',
+  'selection_copy.none_selected': 'diary.error.nothingSelected',
   'form.chooseOption': 'diary.error.needsOption',
   'form.needsText': 'diary.error.needsText',
   'study_already_submitted': 'diary.error.submitted',

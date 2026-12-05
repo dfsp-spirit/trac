@@ -68,6 +68,12 @@ export function renderEvent(activity, segment, dayStart, t, frequencyLabel = nul
   button.dataset.uuid = activity.client_uuid;
 
   const top = el('span', 't-event__top');
+  // The selection mode's indicator, in the title row so it never fights the
+  // parallel chip in the corner or the time on a one-line block. Hidden unless
+  // the app is in selection mode (selection.css).
+  const selectMark = el('span', 't-select-mark');
+  selectMark.setAttribute('aria-hidden', 'true');
+  top.append(selectMark);
   if (isColour(activity.color)) {
     item.style.setProperty('--event-fill', String(activity.color));
     item.style.setProperty('--event-ink', readableInk(activity.color));

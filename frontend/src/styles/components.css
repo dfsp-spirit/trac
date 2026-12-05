@@ -446,6 +446,9 @@ html:has(dialog[open]) { overflow: hidden; }
   .t-option:hover { background: var(--surface-100); }
   .t-input:hover, .t-select:hover { border-color: var(--ink); }
   .t-day-chip:hover { background: var(--surface-100); }
+  /* A checked chip keeps its dark fill under the pointer: white text on the
+     hover grey is unreadable (and a checked day is not a hover target). */
+  .t-day-chip--checked:hover { background: var(--inverse-bg); }
   .t-drawer__item:hover { background: var(--surface-100); }
   .t-event__btn:hover { background: var(--surface-200); }
   .t-gap__btn:hover { background: var(--surface-100); color: var(--ink); border-color: var(--ink); }

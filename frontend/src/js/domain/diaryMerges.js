@@ -60,6 +60,33 @@ export function withoutUuids(uuids, diary) {
 }
 
 /**
+ * A selected copy removes only the rows it replaced and adds only the rows it
+ * created; everything else on the target day stays. Rebuilding from the
+ * response, not predicting, keeps the local diary on the server's version.
+ *
+ * @param {any} result Response of POST /selected-copies
+ * @param {ApiDiary} diary
+ * @returns {ApiDiary}
+ */
+export function withSelectionCopied(result, diary) {
+  /** @type {ApiActivity[]} */
+  const replaced = result?.replaced || [];
+  /** @type {ApiActivity[]} */
+  const created = result?.activities || [];
+  const gone = new Set(replaced.map((activity) => activity.client_uuid));
+  const known = new Set(diary.activities.map((activity) => activity.client_uuid));
+  const additions = created.filter((activity) => !known.has(activity.client_uuid));
+
+  return {
+    ...diary,
+    activities: [
+      ...diary.activities.filter((activity) => !gone.has(activity.client_uuid)),
+      ...additions,
+    ],
+  };
+}
+
+/**
  * A copy replaces the target days' own rows. The response is authoritative on
  * both sides of that exchange, so the local diary is rebuilt from it instead of
  * being predicted.

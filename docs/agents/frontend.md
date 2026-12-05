@@ -590,6 +590,39 @@
   only content is the previous night's tail shows a block but owns no rows, and
   telling that participant "this day has no entries" contradicts the screen.
 
+## Selection mode (desktop only)
+- `ui/selectionMode.js` wires the mode and its copy dialog; `ui/selection.js` owns
+  the transients (the `client_uuid` set, the `aria-pressed` state, per-day
+  counts), `ui/selectionTray.js` the chips/actions, `ui/selectionCopy*.js` the
+  copy flow, and `domain/selectionCopy.js` the rules. It mirrors
+  `POST /selected-copies`, so `tests/unit/selection-copy.test.js` can pin every
+  overwrite decision without a browser.
+- It is a **mode**, not permanent checkboxes: "Aktivitäten auswählen…" appears in
+  the rail, and the mode is refused when `isWide()` is false (the rail is hidden
+  below 1200px anyway). While it runs, block clicks toggle instead of opening the
+  editor, the parallel chip and hover hints are suppressed (one action at a
+  time), gaps are inert, and the day's own "Tag kopieren" button is hidden.
+- The block itself is the hit target; a check mark sits at the leading edge of the
+  title row (the corner belongs to the parallel chip, and a short block puts its
+  time on the right). Selection is a **non-hue** signal: a white/ink inset ring
+  plus the mark, so any study colour stays readable. `aria-pressed` carries the
+  state for assistive tech, and a pill in each day heading counts the selected
+  blocks after scrolling.
+- The tray is pinned to the bottom of the rail (`position: sticky`), not a block
+  that scrolls away with the day list: a count, one chip per selected activity
+  (chronological, with a remove control and a click that scrolls/flashes the
+  block), then "Auf Tag kopieren…" and a count-labelled destructive button.
+  Deleting uses one bulk request and the existing Undo toast; no confirmation
+  dialog.
+- Copying keeps the source time of day. A free parallel lane is filled with no
+  replacement; a full lane replaces only a target row the copy **completely**
+  covers. A partial overlap is skipped and named in the preview, because trimming
+  it would leave uncovered minutes (and could break a day's coverage). The
+  confirm button counts the replacements, and the toast offers the existing
+  copy-undo (remove created rows, recreate replaced ones).
+- Escape leaves the mode (the keyboard handler asks the screen first); "Fertig"
+  and a successful copy/delete do the same. A submitted diary never offers it.
+
 ## Proxy studies: between children
 - The server stage stays `diary` when one child is submitted and the next one is
   active. The client shows a **full between-children page**, not a dialog or a

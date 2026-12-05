@@ -1151,6 +1151,24 @@
         }
       }
     },
+    "/api/studies/{study_name_short}/participants/{participant_id}/activities/bulk-delete": {
+      "post": {
+        "operation_id": "bulk_delete_activities_api_studies__study_name_short__participants__participant_id__activities_bulk_delete_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
     "/api/studies/{study_name_short}/participants/{participant_id}/activities/{client_uuid}": {
       "delete": {
         "operation_id": "delete_activity_api_studies__study_name_short__participants__participant_id__activities__client_uuid__delete",
@@ -1340,6 +1358,24 @@
         },
         "responses": {
           "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/studies/{study_name_short}/participants/{participant_id}/selected-copies": {
+      "post": {
+        "operation_id": "copy_selected_activities_api_studies__study_name_short__participants__participant_id__selected_copies_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "201": {
             "description": "Successful Response",
             "media_type": "application/json"
           },
@@ -1544,6 +1580,11 @@
       "required": [
         "mode"
       ]
+    },
+    "BulkDeleteRequest": {
+      "properties": {
+        "client_uuids": "array<string>"
+      }
     },
     "CfgFileDayGroup": {
       "properties": {
@@ -1922,6 +1963,14 @@
       "properties": {
         "name": "null | string",
         "name_short": "null | string"
+      }
+    },
+    "SelectedCopyRequest": {
+      "properties": {
+        "catalogue_version": "null | string",
+        "client_uuids": "array<string>",
+        "group_id": "null | string",
+        "target_day_indexes": "array<integer>"
       }
     },
     "ServerMessageState": {
