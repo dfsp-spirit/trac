@@ -199,7 +199,6 @@ export function mount({ root, params }) {
       if (index !== store.get().currentDay) store.set({ currentDay: index });
     },
     onTimelineRendered: () => panels.refresh(),
-    onAddParallel: (activity) => panels.openParallel(activity),
   });
   viewRef = view;
 
