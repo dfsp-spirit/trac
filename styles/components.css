@@ -176,6 +176,10 @@ html:has(dialog[open]) { overflow: hidden; }
 .t-copy-source { align-items: flex-start; }
 .t-copy-source__name { margin: 0; font-weight: 600; }
 .t-chosen__text { flex: 1; min-width: 0; font-weight: 600; }
+/* The way out of a wrong choice ("this is not watching TV, it was gaming"). It
+   never shrinks, so a long name truncates instead of the verb disappearing; the
+   negative end margin pulls it flush with the receipt's padding. */
+.t-chosen__change { flex: none; margin-inline-end: calc(var(--space-2) * -1); }
 
 /* ---------- Top bar & day strip ---------- */
 .t-daynav { display: flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-1) var(--space-2); }

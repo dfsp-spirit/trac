@@ -1,9 +1,11 @@
 // @ts-check
 /**
- * The two sentences of the add-parallel flow: what the catalogue is collecting,
- * and why the action is unavailable when the source time has no free lane.
+ * The sentences of the catalogue flows that carry a source entry: the
+ * add-parallel flow ("at the same time as …") and the type change ("change …").
  *
- * Kept apart from the DOM so the panel and the action render the same words.
+ * They share one shape - which entry, on which day, over which range - so the
+ * day-and-range half is built once. Kept apart from the DOM so the panel and the
+ * action render the same words.
  */
 import { dayLabel } from '../domain/diary.js';
 import { MINUTES_PER_DAY, formatClock } from '../domain/time.js';
@@ -11,6 +13,29 @@ import { MINUTES_PER_DAY, formatClock } from '../domain/time.js';
 /**
  * @typedef {(key: string, params?: Record<string, string | number>) => string} Translator
  */
+
+/**
+ * "Monday: <sentence> 08:00 – 08:30", with the source entry's own day and range.
+ *
+ * @param {{
+ *   diary: import('../domain/diary.js').ApiDiary,
+ *   activity: import('../domain/diary.js').ApiActivity,
+ *   language: string,
+ *   t: Translator,
+ *   key: string,
+ * }} input `key` is the sentence, with `{{name}}` and `{{range}}`.
+ * @returns {string}
+ */
+export function sourceContextText({ diary, activity, language, t, key }) {
+  const dayStart = diary.study.day_start_minutes || 0;
+  const day = diary.days.find((item) => item.index === activity.day_label_index);
+  const range =
+    `${formatClock(activity.start_minutes, dayStart)} – ` +
+    `${formatClock(activity.end_minutes, dayStart)}` +
+    (activity.end_minutes >= MINUTES_PER_DAY ? ` ${t('diary.form.nextDay')}` : '');
+  const prefix = day ? `${dayLabel(day, language)}: ` : '';
+  return `${prefix}${t(key, { name: activity.activity_name, range })}`;
+}
 
 /**
  * "Monday: at the same time as Jogging · 08:00–08:30".
@@ -24,17 +49,35 @@ import { MINUTES_PER_DAY, formatClock } from '../domain/time.js';
  * @returns {string}
  */
 export function parallelContextText({ diary, activity, language, t }) {
-  const dayStart = diary.study.day_start_minutes || 0;
-  const day = diary.days.find((item) => item.index === activity.day_label_index);
-  const range =
-    `${formatClock(activity.start_minutes, dayStart)} – ` +
-    `${formatClock(activity.end_minutes, dayStart)}` +
-    (activity.end_minutes >= MINUTES_PER_DAY ? ` ${t('diary.form.nextDay')}` : '');
-  const prefix = day ? `${dayLabel(day, language)}: ` : '';
-  return `${prefix}${t('diary.panel.parallelContext', {
-    name: activity.activity_name,
-    range,
-  })}`;
+  return sourceContextText({
+    diary,
+    activity,
+    language,
+    t,
+    key: 'diary.panel.parallelContext',
+  });
+}
+
+/**
+ * "Monday: change Jogging · 08:00–08:30" - which entry the catalogue is picking
+ * a replacement type for, and the times that entry keeps.
+ *
+ * @param {{
+ *   diary: import('../domain/diary.js').ApiDiary,
+ *   activity: import('../domain/diary.js').ApiActivity,
+ *   language: string,
+ *   t: Translator,
+ * }} input
+ * @returns {string}
+ */
+export function changeContextText({ diary, activity, language, t }) {
+  return sourceContextText({
+    diary,
+    activity,
+    language,
+    t,
+    key: 'diary.panel.changeContext',
+  });
 }
 
 /**
