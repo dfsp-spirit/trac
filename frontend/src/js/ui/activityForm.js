@@ -11,15 +11,9 @@ import { validateActivity } from '../domain/validation.js';
 import { dayLabel } from '../domain/diary.js';
 import { el } from './dom.js';
 import { buildDayStrip } from './dayStrip.js';
-import {
-  chosenEntry,
-  dayChips,
-  field,
-  frequencyField,
-  syncChips as syncChipsForSelection,
-} from './formFields.js';
+import { chosenEntry, field, frequencyField } from './formFields.js';
+import { createAlsoOnField } from './alsoOnField.js';
 import { createCustomField } from './customField.js';
-import { createMultiDayHint } from './multiDayHint.js';
 import { createTimeNeighbours } from './timeNeighbours.js';
 import { createTimeRange } from './timeRange.js';
 import { createFormError } from './formError.js';
@@ -38,11 +32,14 @@ import { createFormError } from './formError.js';
  *   mode: 'create' | 'edit',
  *   activity?: import('../domain/diary.js').ApiActivity | null,
  *   timing?: { step: number, minDuration: number, defaultDuration: number },
+ *   onChangeActivity?: (() => void) | null,
  *   onSelectionChange?: () => void,
  * }} view `timing` is the study's time grid (`domain/timing.js`). Without it
  *   the historical 10-minute grid / 10-minute minimum applies. `onSelectionChange`
  *   runs after every committed day/time change, so a caller can re-decide what
- *   the range still allows (the add-parallel action).
+ *   the range still allows (the add-parallel action). `onChangeActivity` adds the
+ *   "change" action to the receipt; only an edit offers it, because a new entry
+ *   has just come from the catalogue.
  */
 export function renderActivityForm(host, view) {
   const { entry, days, language, t, prefill, existing, dayStartMinutes, maxOverlap, mode } = view;
@@ -57,7 +54,7 @@ export function renderActivityForm(host, view) {
   const form = el('form', 't-form');
   form.noValidate = true;
 
-  form.append(chosenEntry(entry));
+  form.append(chosenEntry(entry, { t, onChange: view.onChangeActivity }));
 
   /** @type {HTMLSelectElement | null} */
   let childSelect = null;
@@ -166,24 +163,22 @@ export function renderActivityForm(host, view) {
   );
   form.append(timeFieldset);
 
-  const daysFieldset = el('fieldset', 't-days');
-  daysFieldset.append(el('legend', null, t('diary.form.alsoOn')));
-  const chips = dayChips(days, language);
-  const chipInputs = chips.inputs;
-  daysFieldset.append(chips.element);
-  if (mode === 'edit') daysFieldset.hidden = true;
-
-  const multiDay = createMultiDayHint({
-    t, days, language, existing, dayStartMinutes, maxOverlap, step: timing.step,
-    getSelection: () => ({
-      ...timeRange.selection(),
-      activityCode: childSelect && childSelect.value ? Number(childSelect.value) : entry.code,
-      checkedDays: chipInputs.filter((input) => input.checked).map((input) => Number(input.value)),
-    }),
+  const alsoOn = createAlsoOnField({
+    days,
+    language,
+    t,
+    mode,
+    existing,
+    dayStartMinutes,
+    maxOverlap,
+    step: timing.step,
+    // The plan repeats the row this form would save, so it needs the chosen
+    // sub-activity, not the entry above it.
+    getChosenCode: () =>
+      childSelect && childSelect.value ? Number(childSelect.value) : entry.code,
+    getSelection: () => timeRange.selection(),
   });
-  daysFieldset.append(multiDay.element);
-  for (const input of chipInputs) input.addEventListener('change', multiDay.refresh);
-  form.append(daysFieldset);
+  form.append(alsoOn.element);
 
   const error = createFormError();
   form.append(error.element);
@@ -191,9 +186,9 @@ export function renderActivityForm(host, view) {
   host.replaceChildren(form);
 
   refreshDerived = () => {
-    syncChipsForSelection(chipInputs, Number(daySelect.value));
+    alsoOn.markCurrentDay(Number(daySelect.value));
     neighbours.refresh();
-    multiDay.refresh();
+    alsoOn.refresh();
     refreshStrip();
     view.onSelectionChange?.();
   };
@@ -263,7 +258,7 @@ export function renderActivityForm(host, view) {
 
     const targets = mode === 'edit'
       ? [dayIndex]
-      : [...new Set([dayIndex, ...chipInputs.filter((input) => input.checked).map((input) => Number(input.value))])];
+      : [...new Set([dayIndex, ...alsoOn.checkedDays()])];
 
     return {
       ok: true,

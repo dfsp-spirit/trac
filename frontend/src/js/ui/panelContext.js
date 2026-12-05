@@ -3,24 +3,26 @@
  * The one line above the panel's body.
  *
  * Normally it answers "how is the day going". While the catalogue is collecting
- * a parallel activity it answers "what am I adding to", which is the only place
- * the carried-over time range is visible before the form opens.
+ * a parallel activity - or a replacement type for an existing entry - it answers
+ * "what am I adding to / changing", which is the only place the source entry and
+ * its carried-over range are visible before the form opens.
  */
 import { dayLabel, daySummaries } from '../domain/diary.js';
-import { parallelContextText } from './parallelText.js';
+import { changeContextText, parallelContextText } from './parallelText.js';
 
 /**
  * @param {{
  *   diary: import('../domain/diary.js').ApiDiary,
  *   mode: 'catalogue' | 'form',
  *   parallel: { activity: import('../domain/diary.js').ApiActivity } | null,
+ *   changing?: import('../domain/diary.js').ApiActivity | null,
  *   dayIndex: number,
  *   language: string,
  *   t: (key: string, params?: Record<string, string | number>) => string,
- * }} input
+ * }} input `changing` is the stored row the catalogue is picking a new type for.
  * @returns {string | null}
  */
-export function panelContextText({ diary, mode, parallel, dayIndex, language, t }) {
+export function panelContextText({ diary, mode, parallel, changing = null, dayIndex, language, t }) {
   if (parallel && mode === 'catalogue') {
     return parallelContextText({
       diary,
@@ -28,6 +30,9 @@ export function panelContextText({ diary, mode, parallel, dayIndex, language, t 
       language,
       t,
     });
+  }
+  if (changing && mode === 'catalogue') {
+    return changeContextText({ diary, activity: changing, language, t });
   }
 
   const summaries = daySummaries(diary);
@@ -50,6 +55,7 @@ export function panelContextText({ diary, mode, parallel, dayIndex, language, t 
  *   diary: import('../domain/diary.js').ApiDiary,
  *   mode: 'catalogue' | 'form',
  *   parallel: { activity: import('../domain/diary.js').ApiActivity } | null,
+ *   changing?: import('../domain/diary.js').ApiActivity | null,
  *   dayIndex: number,
  *   language: string,
  *   t: (key: string, params?: Record<string, string | number>) => string,

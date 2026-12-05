@@ -187,6 +187,22 @@ async def _diary(client: httpx.AsyncClient, study: str, participant: str) -> dic
     return response.json()
 
 
+def _frequency_config() -> dict:
+    """Activity 100 offers a "how often?" answer; 101 and 102 do not - which is
+    the pair a type change has to keep apart."""
+    config = _activities_config()
+    config["frequency_option_sets"] = {
+        "weekly": [
+            {"key": "every_week", "label": "Every week"},
+            {"key": "every_second_week", "label": "Every second week"},
+        ]
+    }
+    config["timeline"]["primary"]["categories"][0]["activities"][0]["frequency"] = (
+        "weekly"
+    )
+    return config
+
+
 def _activities_by_day(diary: dict) -> dict:
     grouped = {}
     for activity in diary["activities"]:
@@ -488,6 +504,120 @@ async def test_patch_moves_an_activity_to_another_day():
     assert diary["activities"][0]["start_minutes"] == 600
     assert diary["days"][0]["has_data"] is False
     assert diary["days"][1]["coverage_minutes"] == 60
+
+
+@pytest.mark.asyncio
+async def test_patch_changes_what_an_activity_is_and_can_drop_its_parent():
+    """The row keeps its day and times and becomes a different catalogue entry.
+
+    A sub-activity's parent has to fall away with the old type - otherwise the
+    export and the admin page keep reporting "Sport -> Swimming" for an entry
+    the participant turned into "Reading".
+    """
+    participant = f"p_{uuid.uuid4().hex[:6]}"
+    async with httpx.AsyncClient() as client:
+        study = await _create_study(client)
+        created = await client.post(
+            _url(study, participant, "/activities"),
+            json={"items": [_item(code=100, start=480, end=540)]},
+        )
+        client_uuid = created.json()["activities"][0]["client_uuid"]
+
+        with_parent = await client.patch(
+            _url(study, participant, f"/activities/{client_uuid}"),
+            json={"parent_activity_code": 100},
+        )
+        assert with_parent.status_code == 200, with_parent.text
+        assert with_parent.json()["parent_activity_code"] == 100
+
+        changed = await client.patch(
+            _url(study, participant, f"/activities/{client_uuid}"),
+            json={
+                "activity_code": 101,
+                "activity_name": "Activity 101",
+                "parent_activity_code": None,
+            },
+        )
+        assert changed.status_code == 200, changed.text
+        diary = await _diary(client, study, participant)
+
+    row = diary["activities"][0]
+    assert row["activity_code"] == 101
+    assert row["activity_name"] == "Activity 101"
+    assert row["parent_activity_code"] is None, "the old type's parent must not survive"
+    assert row["start_minutes"] == 480 and row["end_minutes"] == 540
+    assert len(diary["activities"]) == 1, "a type change edits the row, it does not add one"
+
+
+@pytest.mark.asyncio
+async def test_patch_distinguishes_an_omitted_frequency_from_a_cleared_one():
+    """Omitting a field keeps the stored value; sending it as null clears it.
+
+    The form answers "how often?" with an explicit "every week (default)", and a
+    type whose catalogue row offers no frequency must not inherit the old one.
+    """
+    participant = f"p_{uuid.uuid4().hex[:6]}"
+    async with httpx.AsyncClient() as client:
+        study = await _create_study(client, config=_frequency_config())
+        created = await client.post(
+            _url(study, participant, "/activities"),
+            json={"items": [_item(code=100, start=480, end=540)]},
+        )
+        client_uuid = created.json()["activities"][0]["client_uuid"]
+
+        chosen = await client.patch(
+            _url(study, participant, f"/activities/{client_uuid}"),
+            json={"frequency_key": "every_second_week"},
+        )
+        assert chosen.status_code == 200, chosen.text
+
+        # A time-only patch says nothing about the frequency, so it keeps it.
+        moved = await client.patch(
+            _url(study, participant, f"/activities/{client_uuid}"),
+            json={"start_minutes": 500, "end_minutes": 560},
+        )
+        assert moved.status_code == 200, moved.text
+        assert moved.json()["frequency_key"] == "every_second_week"
+
+        # The new type offers no frequency, so the form sends null.
+        retyped = await client.patch(
+            _url(study, participant, f"/activities/{client_uuid}"),
+            json={
+                "activity_code": 101,
+                "activity_name": "Activity 101",
+                "frequency_key": None,
+            },
+        )
+        assert retyped.status_code == 200, retyped.text
+        diary = await _diary(client, study, participant)
+
+    row = diary["activities"][0]
+    assert row["activity_code"] == 101
+    assert row["frequency_key"] is None, "a type without frequency has to clear the old key"
+
+
+@pytest.mark.asyncio
+async def test_a_changed_code_may_not_come_from_another_timeline():
+    """A type change stays in the row's own timeline, like a create does."""
+    participant = f"p_{uuid.uuid4().hex[:6]}"
+    async with httpx.AsyncClient() as client:
+        study = await _create_study(client, config=_two_timeline_config())
+        created = await client.post(
+            _url(study, participant, "/activities"),
+            json={"items": [_item(code=900, start=480, end=540, timeline="secondary")]},
+        )
+        assert created.status_code == 201, created.text
+        client_uuid = created.json()["activities"][0]["client_uuid"]
+
+        response = await client.patch(
+            _url(study, participant, f"/activities/{client_uuid}"),
+            json={"activity_code": 100, "activity_name": "Activity 100"},
+        )
+        diary = await _diary(client, study, participant)
+
+    assert response.status_code == 400, response.text
+    assert response.json()["detail"]["code"] == "invalid_activity_code"
+    assert diary["activities"][0]["activity_code"] == 900, "a refused change writes nothing"
 
 
 @pytest.mark.asyncio

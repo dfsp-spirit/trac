@@ -34,13 +34,15 @@ import { createFormFooter } from './activityFooter.js';
  *   },
  *   onDone: (intent?: 'close' | 'another' | 'deleted' | 'parallel', detail?: { activity: import('../domain/diary.js').ApiActivity }) => void,
  *   onAddParallel: (activity: import('../domain/diary.js').ApiActivity) => void,
+ *   onChangeActivity: (activity: import('../domain/diary.js').ApiActivity) => void,
  *   onRefused?: (refusal: { stage: 'activity_save' | 'multi_day', codes: string[] }) => void,
  *   getCurrentDay: () => number,
  *   getAnchorMinutes: (dayIndex: number) => number,
  * }} deps `onRefused` hears the rules that stopped this save, so the team can
  *   see which one participants trip over. `getCurrentDay`/`getAnchorMinutes`
  *   answer "what is the participant looking at" when the form opens without a
- *   slot the participant picked (`domain/suggestSlot.js`).
+ *   slot the participant picked (`domain/suggestSlot.js`). `onChangeActivity`
+ *   leaves the form for the catalogue with this row kept.
  */
 export function createFormController(deps) {
   const {
@@ -56,6 +58,7 @@ export function createFormController(deps) {
     toast,
     onDone,
     onAddParallel,
+    onChangeActivity,
     onRefused,
     getCurrentDay,
     getAnchorMinutes,
@@ -232,6 +235,9 @@ export function createFormController(deps) {
         mode: activity ? 'edit' : 'create',
         activity,
         timing: timingFor(diary),
+        // Only a stored row can change its type; a new one is one click from the
+        // catalogue it just came from.
+        onChangeActivity: activity ? () => onChangeActivity(activity) : null,
         // A create-mode range decides whether a sibling fits, and it changes
         // with every committed time.
         onSelectionChange: () => footer.refreshParallel(),

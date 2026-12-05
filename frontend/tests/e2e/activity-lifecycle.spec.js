@@ -58,6 +58,60 @@ test.describe('activity lifecycle', () => {
     await expect(page.locator('.t-event__time')).toHaveText(/08:00\s*–\s*10:00/);
   });
 
+  // "This was watching TV, not gaming": a copied day has one block that is not
+  // what it looked like, and the alternative is deleting the entry and typing it
+  // again. The receipt at the top of the edit form is the way out - it hands the
+  // row to the catalogue, which picks a new catalogue row for the same day and
+  // the same times.
+  test('changing the type of an entry keeps its day and times', async ({ page }) => {
+    await openDiary(page, pid);
+    await addSchlafen(page, { start: 480, end: 540 });
+    await expect(page.locator('.t-event__title')).toHaveText('Schlafen');
+
+    await page.locator('.t-event__btn').first().click();
+    await page.locator('.t-chosen__change').click();
+
+    // The catalogue is back, but it is collecting a replacement type, not a new
+    // entry: the title says so, the line above the list names the entry and the
+    // range it keeps, and the back button returns to the form.
+    await expect(page.locator('[data-slot="title"]')).toHaveText('Aktivität ändern');
+    await expect(page.locator('[data-slot="context"]')).toContainText('Schlafen ändern');
+    await chooseActivity(page, 1102);
+
+    // The stored range is still there, so the type is the only decision left.
+    await expect(page.locator('#form-start')).toHaveValue('08:00');
+    await expect(page.locator('#form-end')).toHaveValue('09:00');
+    await page.locator('[data-slot="actions"] .t-btn--primary').click();
+
+    await expect(page.locator('.t-event')).toHaveCount(1);
+    await expect(page.locator('.t-event__title')).toHaveText('Ausruhen');
+    await expect(page.locator('.t-event__time')).toHaveText(/08:00\s*–\s*09:00/);
+
+    // A type change edits the row; it must not leave the old one behind.
+    await page.reload();
+    await expect(page.locator('.t-event')).toHaveCount(1);
+    await expect(page.locator('.t-event__title')).toHaveText('Ausruhen');
+    await expect(page.locator('.t-event__time')).toHaveText(/08:00\s*–\s*09:00/);
+  });
+
+  test('leaving the change step keeps the entry as it was', async ({ page }) => {
+    await openDiary(page, pid);
+    await addSchlafen(page, { start: 480, end: 540 });
+
+    await page.locator('.t-event__btn').first().click();
+    await page.locator('.t-chosen__change').click();
+    await page.locator('[data-slot="back"]').click();
+
+    // Back in the form for the same entry, with its own range.
+    await expect(page.locator('.t-chosen__text')).toHaveText('Schlafen');
+    await expect(page.locator('#form-start')).toHaveValue('08:00');
+    await expect(page.locator('#form-end')).toHaveValue('09:00');
+
+    await page.reload();
+    await expect(page.locator('.t-event')).toHaveCount(1);
+    await expect(page.locator('.t-event__title')).toHaveText('Schlafen');
+  });
+
   test('the save toast does not swallow the next save', async ({ page }) => {
     await openDiary(page, pid);
     await addSchlafen(page, { start: 480, end: 540 });

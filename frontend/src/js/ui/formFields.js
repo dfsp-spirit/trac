@@ -209,14 +209,33 @@ export function frequencyField(options, t, selectedKey = null) {
  * The receipt at the top of the form: the activity's colour and its name, so a
  * sub-activity or a custom label never leaves "what am I editing?" open.
  *
+ * A stored entry also gets a way out of a wrong choice: the type is a decision
+ * the participant made earlier, and "this is the wrong activity" must not cost a
+ * delete and a retype. `onChange` hands over to the catalogue, which keeps this
+ * entry's day and times (`ui/panelCommands.js`). A new entry passes nothing -
+ * there the catalogue was one step ago.
+ *
  * @param {{ name: string, color?: string | null }} entry
+ * @param {{
+ *   t?: ((key: string, params?: Record<string, string | number>) => string) | null,
+ *   onChange?: (() => void) | null,
+ * }} [options] `t` names the action; the visible word is one verb, and what it
+ *   changes is only clear from the name beside it, so the accessible name says
+ *   both.
  * @returns {HTMLElement}
  */
-export function chosenEntry(entry) {
+export function chosenEntry(entry, { t = null, onChange = null } = {}) {
   const node = el('div', 't-chosen');
   const swatch = el('span', 't-pat');
   swatch.setAttribute('aria-hidden', 'true');
   if (entry.color) swatch.style.background = entry.color;
   node.append(swatch, el('span', 't-chosen__text', entry.name));
+  if (onChange && t) {
+    const button = el('button', 't-btn t-btn--ghost t-btn--sm t-chosen__change', t('diary.form.changeType'));
+    button.type = 'button';
+    button.setAttribute('aria-label', t('diary.form.changeTypeLabel', { name: entry.name }));
+    button.addEventListener('click', onChange);
+    node.append(button);
+  }
   return node;
 }

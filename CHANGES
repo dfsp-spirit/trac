@@ -3,6 +3,10 @@ TRAC MPIAE Changes
 
 Current WIP
 ------------
+- NEW: an activity's **type can be changed while editing it**, instead of deleting the entry and creating it again with different activity type.
+- FIX: the update endpoint now tells an omitted field (keep the stored value) apart from an explicit `null` (clear it). That is what a type change needs: `parent_activity_code` falls away so a former sub-activity stops reporting its old parent in the export and the admin page, and `frequency_key` is dropped when the new row offers no "how often" answer. Side effect: choosing **Every week (default)** in the form now really removes a stored frequency - a null used to be ignored.
+- CHG: a `PATCH` that changes an activity's code is now validated against the row's own timeline, as a create is, so a type change cannot move an entry into another timeline of a legacy multi-timeline study.
+- TST: integration coverage for the type change, the omitted-versus-null distinction and the timeline guard; e2e for changing an entry's type (one row, day and times kept) and for backing out of the change step.
 - NEW: activity catalogue rows that cannot be saved without the participant's own words now carry a small pencil marker on the trailing edge, next to the chevron that marks rows with sub-activities. It appears for a custom entry, a custom sub-activity shown as its own search result, and a parent whose every sub-activity asks for text; a parent with only some custom children stays unmarked, because the free-text question comes after the choice. The marker is decoration and hidden from assistive tech, like the frequency `⟳` marker.
 - NEW: the app help (**How to use the diary**) now mentions parallel activities as a second line under "Add an activity": if the study allows it, it names the entry's "At the same time…" action, the `+ Parallel` chip on a desktop block, and a new activity with overlapping times. The permission is part of the sentence, so the help stays study-agnostic. Translated to German and Swedish.
 

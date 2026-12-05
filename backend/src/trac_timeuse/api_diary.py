@@ -73,6 +73,12 @@ CODE_COPY_SAME_DAY = "day.copy_same_day"
 
 MINUTES_PER_DAY = 1440
 
+#: Fields an update may *clear* by sending null, as opposed to leaving alone by
+#: omitting them. Changing what an activity is needs both meanings: "Sport ->
+#: Swimming" becoming "Reading" must drop the parent code, and a type that
+#: offers no "how often" answer must drop the frequency.
+CLEARABLE_UPDATE_FIELDS = ("parent_activity_code", "frequency_key")
+
 
 # --------------------------------------------------------------------------- #
 # Request bodies
@@ -1124,7 +1130,11 @@ def update_activity(
     context: DiaryContext = Depends(get_writable_diary_context),
     session: Session = Depends(get_session),
 ):
-    """Change one activity: move it, retime it, or change what it is."""
+    """Change one activity: move it, retime it, or change what it is.
+
+    A field the body omits keeps its stored value; the ones in
+    ``CLEARABLE_UPDATE_FIELDS`` are cleared when the body sends them as null.
+    """
     study = context.study
     participant_id = context.study_participant.participant_id
 
@@ -1141,6 +1151,7 @@ def update_activity(
     day_labels = _ordered_day_labels(session, study)
     day_ids_by_index = _day_ids_by_index(day_labels)
     index_by_day_id = _index_by_day_id(day_labels)
+    timeline_names = _timeline_names(session, study)
 
     if payload.day_label_index is not None:
         day_label_id = day_ids_by_index.get(payload.day_label_index)
@@ -1148,6 +1159,9 @@ def update_activity(
             raise HTTPException(status_code=400, detail={"code": CODE_DAY_RANGE})
         row.day_label_id = day_label_id
 
+    sent = payload.model_fields_set
+    # Everything in this loop has to hold a value, so an explicit null means
+    # "leave it" - only the request actually saying which value it wants counts.
     for field in (
         "start_minutes",
         "end_minutes",
@@ -1156,16 +1170,20 @@ def update_activity(
         "category",
         "activity_path",
         "color",
-        "parent_activity_code",
-        "frequency_key",
         "original_selection",
         "catalogue_version",
     ):
         value = getattr(payload, field)
-        if value is not None:
+        if field in sent and value is not None:
             setattr(row, field, value)
 
-    if payload.activity_name is not None:
+    # These two also have a meaning for null: "this row has no parent any more",
+    # "this row answers no frequency". Omitting them still keeps the value.
+    for field in CLEARABLE_UPDATE_FIELDS:
+        if field in sent:
+            setattr(row, field, getattr(payload, field))
+
+    if "activity_name" in sent and payload.activity_name is not None:
         row.activity_path_frontend = payload.activity_path or (
             f"activity:{payload.activity_name}"
         )
@@ -1177,6 +1195,9 @@ def update_activity(
             study=study,
             items=[
                 ActivityFields(
+                    # The row's own timeline, so a changed code cannot move the
+                    # entry into another timeline that the create path refuses.
+                    timeline_key=timeline_names.get(row.timeline_id),
                     activity_code=row.activity_code,
                     activity_name=row.activity_name,
                     frequency_key=row.frequency_key,
@@ -1232,7 +1253,7 @@ def update_activity(
         )
     session.refresh(row)
 
-    return _serialize_activity(row, index_by_day_id, _timeline_names(session, study))
+    return _serialize_activity(row, index_by_day_id, timeline_names)
 
 
 @router.delete("/activities/{client_uuid}")
