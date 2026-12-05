@@ -200,7 +200,8 @@ export function createCopyDayDialog({
     for (const input of chipInputs) input.addEventListener('change', () => updatePreview());
     const defaultLanguage = current.study.default_language;
     const shortcuts = renderTargetShortcuts({
-      groups: current.day_groups, defaultLanguage, sourceDay, inputs: chipInputs, t, language,
+      groups: current.day_groups, defaultLanguage,
+      excludeDays: sourceDay === null ? [] : [sourceDay], inputs: chipInputs, t, language,
     });
     if (shortcuts) fieldset.append(shortcuts);
     fieldset.append(chips.element);

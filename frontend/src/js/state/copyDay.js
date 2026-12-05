@@ -86,11 +86,12 @@ export function createCopyActions({ store, api, onRefused, create, remove, remov
   }
 
   /**
-   * Remove the rows the copy created and put the replaced ones back. Restoring
-   * re-creates them under fresh identities, the same way the delete undo does,
-   * because the originals are gone from the database.
+   * Remove the rows the copy created and put back everything it removed: the
+   * target rows it replaced, and - after a move - the sources it carried away.
+   * Restoring re-creates them under fresh identities, the same way the delete
+   * undo does, because the originals are gone from the database.
    *
-   * @param {any} result Response of `copyDay`.
+   * @param {any} result Response of `copyDay` or `copySelected`.
    * @returns {Promise<void>}
    */
   async function undoCopy(result) {
@@ -106,9 +107,9 @@ export function createCopyActions({ store, api, onRefused, create, remove, remov
     }
 
     /** @type {ApiActivity[]} */
-    const replaced = result?.replaced || [];
-    if (replaced.length) {
-      await create({ items: replaced.map((activity) => toCreateItem(activity, newUuid())) });
+    const restored = [...(result?.replaced || []), ...(result?.moved || [])];
+    if (restored.length) {
+      await create({ items: restored.map((activity) => toCreateItem(activity, newUuid())) });
     }
   }
 

@@ -29,7 +29,7 @@ import { scrollToDay } from './timeline.js';
  *   selection: {
  *     sync: () => void,
  *     exit: () => boolean,
- *     handleTimelineClick: (event: Event) => boolean,
+ *     handleTimelineClick: (event: MouseEvent) => boolean,
  *   },
  * }} deps `review.entries` is every control that opens the review (the top bar's
  *   button and, on desktop, its progress line). `copy` is the day-copy dialog;
@@ -113,7 +113,7 @@ export function createDiaryScreen({
     if (dialogHost?.open) dialogHost.close();
   }
 
-  /** @param {Event} event */
+  /** @param {MouseEvent} event */
   function onTimelineClick(event) {
     // While selecting, the whole timeline is the selection surface: no block
     // opens the editor, no gap opens the add form, no heading opens a copy.

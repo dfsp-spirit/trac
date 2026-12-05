@@ -1,14 +1,16 @@
 // @ts-check
 /**
- * The selection tray's content: the selected activities as chips and the two
- * bulk actions.
+ * The selection tray's content: the selected activities as chips and the bulk
+ * actions.
  *
  * Split from `ui/selection.js` so the mode's bookkeeping stays readable and the
  * chip markup has one owner. Nothing here writes application state: the caller
  * passes the current selection and hears back which chip was activated.
  */
 import { dayLabel } from '../domain/diary.js';
+import { activityKey, instanceCounts, totalMinutes } from '../domain/selectionSet.js';
 import { formatClock } from '../domain/time.js';
+import { durationText } from './formFields.js';
 
 /** @typedef {(key: string, params?: Record<string, string | number>) => string} Translator */
 /** @typedef {(key: string, count: number) => string} CountTranslator */
@@ -27,9 +29,11 @@ function el(tag, className, text) {
  *   elements: {
  *     count: HTMLElement, clear: HTMLElement, hint: HTMLElement,
  *     empty: HTMLElement, chips: HTMLElement, error: HTMLElement,
- *     copy: HTMLButtonElement, remove: HTMLButtonElement,
+ *     copy: HTMLButtonElement, move: HTMLButtonElement,
+ *     change: HTMLButtonElement, remove: HTMLButtonElement,
  *   },
  *   activities: ApiActivity[],
+ *   all: ApiActivity[],
  *   days: Array<{ index: number, name: string, displayName?: string | null, displayNames?: Record<string, string>, display_name?: string | null, display_names?: Record<string, string> }>,
  *   dayStart: number,
  *   language: string,
@@ -39,11 +43,13 @@ function el(tag, className, text) {
  *   error: string,
  *   onReveal: (uuid: string) => void,
  *   onRemove: (uuid: string) => void,
+ *   onSelectMore: (uuid: string) => void,
  * }} input
  */
 export function renderSelectionTray({
   elements,
   activities,
+  all,
   days,
   dayStart,
   language,
@@ -53,9 +59,14 @@ export function renderSelectionTray({
   error,
   onReveal,
   onRemove,
+  onSelectMore,
 }) {
   const count = activities.length;
-  elements.count.textContent = count ? tCount('diary.selection.count', count) : '';
+  // Count and duration answer different questions ("how much did I pick?" and
+  // "how much time is that?"), and the rail has room for both on one line.
+  elements.count.textContent = count
+    ? `${tCount('diary.selection.count', count)} · ${durationText(t, totalMinutes(activities))}`
+    : '';
   elements.clear.hidden = count === 0;
   if (elements.clear instanceof HTMLButtonElement) elements.clear.disabled = busy;
   elements.hint.hidden = count > 0;
@@ -69,7 +80,8 @@ export function renderSelectionTray({
   // the tab order).
   const why = elements.empty.id;
   const inactive = busy || count === 0;
-  for (const button of [elements.copy, elements.remove]) {
+  const actions = [elements.copy, elements.move, elements.change, elements.remove];
+  for (const button of actions) {
     if (inactive) button.setAttribute('aria-disabled', 'true');
     else button.removeAttribute('aria-disabled');
   }
@@ -77,12 +89,9 @@ export function renderSelectionTray({
     if (busy) elements.clear.setAttribute('aria-disabled', 'true');
     else elements.clear.removeAttribute('aria-disabled');
   }
-  if (count === 0) {
-    elements.copy.setAttribute('aria-describedby', why);
-    elements.remove.setAttribute('aria-describedby', why);
-  } else {
-    elements.copy.removeAttribute('aria-describedby');
-    elements.remove.removeAttribute('aria-describedby');
+  for (const button of actions.slice(0, 3)) {
+    if (count === 0) button.setAttribute('aria-describedby', why);
+    else button.removeAttribute('aria-describedby');
   }
   elements.remove.hidden = count === 0;
   elements.remove.textContent = count
@@ -91,6 +100,7 @@ export function renderSelectionTray({
       : t('diary.selection.deleteCount', { count })
     : '';
 
+  const instances = instanceCounts(all);
   const byIndex = new Map(days.map((day) => [day.index, day]));
   const fragment = document.createDocumentFragment();
   for (const activity of activities) {
@@ -118,6 +128,24 @@ export function renderSelectionTray({
     );
     reveal.append(text);
     item.append(reveal);
+
+    // The same activity elsewhere in the week is the reason a bulk change is
+    // worth having, so the shortcut sits next to the one row that was picked
+    // and says how many rows it would add.
+    const others = (instances.get(activityKey(activity)) || 1) - 1;
+    if (others > 0) {
+      const more = el('button', 't-selection__more', `+${others}`);
+      more.type = 'button';
+      more.setAttribute(
+        'aria-label',
+        t('diary.selection.selectMore', {
+          count: others,
+          name: activity.activity_name,
+        })
+      );
+      more.addEventListener('click', () => onSelectMore(activity.client_uuid));
+      item.append(more);
+    }
 
     const remove = el('button', 't-selection__remove', '×');
     remove.type = 'button';

@@ -1,18 +1,22 @@
 // @ts-check
 /**
- * The selection-copy dialog: tick the days to copy the chosen activities onto,
- * read what will be added and replaced, then copy.
+ * The selection-copy dialog: tick the days to copy or move the chosen activities
+ * onto, read what will be added and replaced, then send.
  *
  * The selected rows are shown as a receipt above the target chips; the preview
  * names every row that would be replaced, which is what makes the destructive
- * part safe without a second confirmation (the toast offers the undo).
+ * part safe without a second confirmation (the toast offers the undo). A day
+ * that carries nothing but the selection cannot receive it, so it is marked as
+ * the source and left out of the study's day-group shortcuts.
  */
 import { ownCounts } from '../domain/dayCopy.js';
 import { planSelectionCopy } from '../domain/selectionCopy.js';
+import { sourceDays } from '../domain/selectionSet.js';
 import { el, icon } from './dom.js';
 import { dayChips } from './formFields.js';
 import { describeError } from './messages.js';
 import { showAlert } from './notice.js';
+import { renderTargetShortcuts } from './copyDayShortcuts.js';
 import { rowLabel, selectionCopyPreview } from './selectionCopyText.js';
 
 /** @typedef {(key: string, params?: Record<string, string | number>) => string} Translator */
@@ -27,8 +31,8 @@ import { rowLabel, selectionCopyPreview } from './selectionCopyText.js';
  *   tCount: CountTranslator,
  *   getDiary: () => ApiDiary | null,
  *   getLanguage: () => string,
- *   onCopy: (body: { client_uuids: string[], target_day_indexes: number[] }) => Promise<any>,
- *   onCopied: (result: any, context: { plan: import('../domain/selectionCopy.js').CopySelectionTarget[], days: ApiDiary['days'], language: string }) => void,
+ *   onCopy: (body: { client_uuids: string[], target_day_indexes: number[], move_sources?: boolean }) => Promise<any>,
+ *   onCopied: (result: any, context: { plan: import('../domain/selectionCopy.js').CopySelectionTarget[], days: ApiDiary['days'], language: string, mode: 'copy' | 'move' }) => void,
  * }} deps
  */
 export function createSelectionCopyDialog({ root, t, tCount, getDiary, getLanguage, onCopy, onCopied }) {
@@ -52,6 +56,8 @@ export function createSelectionCopyDialog({ root, t, tCount, getDiary, getLangua
 
   /** @type {ApiActivity[]} */
   let sources = [];
+  /** @type {'copy' | 'move'} */
+  let mode = 'copy';
   let busy = false;
   /** @type {HTMLInputElement[]} */
   let chipInputs = [];
@@ -64,6 +70,14 @@ export function createSelectionCopyDialog({ root, t, tCount, getDiary, getLangua
     if (dialog.open) dialog.close();
     busy = false;
     sources = [];
+  }
+
+  /** Days that carry nothing but the selection: they cannot receive it. */
+  function blockedDays() {
+    const touched = new Set(sourceDays(sources));
+    return [...touched].filter((day) =>
+      sources.every((activity) => activity.day_label_index === day)
+    );
   }
 
   /** @returns {number[]} */
@@ -103,6 +117,7 @@ export function createSelectionCopyDialog({ root, t, tCount, getDiary, getLangua
       language,
       dayStart: current.study.day_start_minutes || 0,
       hasTargets: checkedTargets().length > 0,
+      mode,
     });
     hint.textContent = text;
     hint.hidden = text === '';
@@ -111,10 +126,15 @@ export function createSelectionCopyDialog({ root, t, tCount, getDiary, getLangua
     const accepted = plan.filter((target) => target.status === 'copied');
     const replaced = accepted.reduce((sum, target) => sum + target.replaces.length, 0);
     submit.disabled = busy || accepted.length === 0;
-    submit.textContent =
-      replaced > 0
+    if (mode === 'move') {
+      submit.textContent = replaced
+        ? t('diary.selection.moveSubmitReplace', { count: replaced })
+        : t('diary.selection.moveSubmit');
+    } else {
+      submit.textContent = replaced
         ? t('diary.selection.copySubmitReplace', { count: replaced })
         : t('diary.selection.copySubmit');
+    }
   }
 
   function render() {
@@ -123,7 +143,10 @@ export function createSelectionCopyDialog({ root, t, tCount, getDiary, getLangua
     const language = getLanguage();
     const dayStart = current.study.day_start_minutes || 0;
 
-    title.textContent = t('diary.selection.copyTitle');
+    title.textContent =
+      mode === 'move'
+        ? t('diary.selection.moveTitle')
+        : t('diary.selection.copyTitle');
 
     const source = el('div', 't-chosen t-selection-copy__source');
     const text = el('div', 't-chosen__text');
@@ -141,14 +164,34 @@ export function createSelectionCopyDialog({ root, t, tCount, getDiary, getLangua
     source.append(text);
 
     const fieldset = el('fieldset', 't-days');
-    fieldset.append(el('legend', null, t('diary.selection.copyTargets')));
+    fieldset.append(
+      el(
+        'legend',
+        null,
+        mode === 'move'
+          ? t('diary.selection.moveTargets')
+          : t('diary.selection.copyTargets')
+      )
+    );
+    const blocked = blockedDays();
     const filled = [...ownCounts(current).keys()];
     const chips = dayChips(current.days, language, {
       filled,
+      source: blocked,
       filledLabel: t('diary.copy.chipFilled'),
+      sourceLabel: t('diary.copy.chipSource'),
     });
     chipInputs = chips.inputs;
     for (const input of chipInputs) input.addEventListener('change', updatePreview);
+    const shortcuts = renderTargetShortcuts({
+      groups: current.day_groups,
+      excludeDays: blocked,
+      inputs: chipInputs,
+      t,
+      language,
+      defaultLanguage: current.study.default_language,
+    });
+    if (shortcuts) fieldset.append(shortcuts);
     fieldset.append(chips.element);
 
     const preview = el('p', 't-hint');
@@ -188,6 +231,7 @@ export function createSelectionCopyDialog({ root, t, tCount, getDiary, getLangua
       const result = await onCopy({
         client_uuids: sources.map((activity) => activity.client_uuid),
         target_day_indexes: accepted,
+        ...(mode === 'move' ? { move_sources: true } : {}),
       });
       const copied = (result?.results || []).some(
         (/** @type {any} */ item) => item.status === 'copied'
@@ -196,18 +240,24 @@ export function createSelectionCopyDialog({ root, t, tCount, getDiary, getLangua
         // The local planner and the server can disagree after a stale read; keep
         // the dialog and the selection instead of pretending something happened.
         busy = false;
-        showNotice(t('diary.selection.copyFailed'), t('diary.selection.nothingCopied'));
+        showNotice(
+          mode === 'move' ? t('diary.selection.moveFailed') : t('diary.selection.copyFailed'),
+          t('diary.selection.nothingCopied')
+        );
         updatePreview();
         return;
       }
-      const context = { plan, days: current.days, language: getLanguage() };
+      const context = { plan, days: current.days, language: getLanguage(), mode };
       close();
       onCopied(result, context);
     } catch (error) {
       busy = false;
       const failure = /** @type {{ code?: string | null, detail?: Record<string, unknown> }} */ (error);
       const described = describeError(t, failure.code, failure.detail || {});
-      showNotice(t('diary.selection.copyFailed'), described.text);
+      showNotice(
+        mode === 'move' ? t('diary.selection.moveFailed') : t('diary.selection.copyFailed'),
+        described.text
+      );
       updatePreview();
     }
   }
@@ -216,16 +266,19 @@ export function createSelectionCopyDialog({ root, t, tCount, getDiary, getLangua
   dialog.addEventListener('cancel', () => close());
 
   return {
-    /** @param {{ activities: ApiActivity[] }} input */
-    open({ activities }) {
+    /** @param {{ activities: ApiActivity[], mode?: 'copy' | 'move' }} input */
+    open({ activities, mode: nextMode = 'copy' }) {
       const current = getDiary();
       if (!current || current.study.submitted_at || !activities.length) return;
       sources = activities;
+      mode = nextMode;
       busy = false;
       chipInputs = [];
       render();
       if (!dialog.open) dialog.showModal();
-      chipInputs[0]?.focus();
+      // The first chip that can actually be a target: a blocked source day is
+      // disabled and cannot take focus.
+      (chipInputs.find((input) => !input.disabled) || chipInputs[0])?.focus();
     },
     close,
     destroy() {

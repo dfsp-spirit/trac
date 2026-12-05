@@ -57,10 +57,15 @@ function someNames(names, t) {
  *   language: string,
  *   dayStart: number,
  *   hasTargets: boolean,
+ *   mode?: 'copy' | 'move',
  * }} input
  * @returns {string}
  */
-export function selectionCopyPreview(t, tCount, { plan, days, language, dayStart, hasTargets }) {
+export function selectionCopyPreview(
+  t,
+  tCount,
+  { plan, days, language, dayStart, hasTargets, mode = 'copy' }
+) {
   if (!hasTargets) return t('diary.selection.copyPickTargets');
 
   const lines = [];
@@ -84,6 +89,14 @@ export function selectionCopyPreview(t, tCount, { plan, days, language, dayStart
         })
         .join(' · ')
     );
+  }
+
+  // A move also removes the originals; saying so before the write is the only
+  // warning the participant gets, because the undo sits in the toast.
+  const accepted = plan.filter((target) => target.status === 'copied');
+  if (mode === 'move' && accepted.length) {
+    const moved = accepted.reduce((sum, target) => sum + target.adds, 0);
+    lines.push(t('diary.selection.moveNote', { count: moved }));
   }
 
   const replaced = plan.flatMap((target) => (target.status === 'copied' ? target.replaces : []));

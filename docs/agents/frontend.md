@@ -593,23 +593,37 @@
   telling that participant "this day has no entries" contradicts the screen.
 
 ## Selection mode (desktop only)
-- `ui/selectionMode.js` wires the mode and its copy dialog; `ui/selection.js` owns
-  the transients (the `client_uuid` set, the `aria-pressed` state, per-day
-  counts), `ui/selectionTray.js` the chips/actions, `ui/selectionCopy*.js` the
-  copy flow, and `domain/selectionCopy.js` the rules. It mirrors
+- `ui/selectionMode.js` wires the mode and its two dialogs; `ui/selection.js` owns
+  the transients (the `client_uuid` set, the anchor, the `aria-pressed` state),
+  `ui/selectionPaint.js` the per-day control, `ui/selectionPointer.js` the DOM
+  questions (hit target, visual order, reveal), `ui/selectionWriter.js` the
+  write/undo/toast bookkeeping, `ui/selectionTray.js` the chips/actions,
+  `ui/selectionCopy*.js` the copy **and move** flow, `ui/selectionChangeDialog.js`
+  the bulk type change, and `domain/selectionCopy.js` / `domain/selectionSet.js` /
+  `domain/selectionChange.js` the rules. The copy side mirrors
   `POST /selected-copies`, so `tests/unit/selection-copy.test.js` can pin every
-  overwrite decision without a browser.
+  overwrite decision without a browser; the change side mirrors
+  `POST /activities/bulk-update` (one entry per row, so the same body is the undo).
 - It is a **mode**, not permanent checkboxes: "Aktivitäten auswählen…" appears in
   the rail, and the mode is refused when `isWide()` is false (the rail is hidden
   below 1200px anyway). While it runs, block clicks toggle instead of opening the
   editor, the parallel chip and hover hints are suppressed (one action at a
   time), gaps are inert, and the day's own "Tag kopieren" button is hidden.
-- The block itself is the hit target; a check mark sits at the leading edge of the
-  title row (the corner belongs to the parallel chip, and a short block puts its
-  time on the right). Selection is a **non-hue** signal: a white/ink inset ring
-  plus the mark, so any study colour stays readable. `aria-pressed` carries the
-  state for assistive tech, and a pill in each day heading counts the selected
-  blocks after scrolling.
+- The block itself is the hit target; a check mark sits at the leading edge of
+  the title row (the corner belongs to the parallel chip, and a short block puts
+  its time on the right). Selection is a **non-hue** signal: a white/ink inset
+  ring plus the mark, so any study colour stays readable. `aria-pressed` carries
+  the state for assistive tech.
+- Three ways in beyond a plain click: **Shift-click** adds the range between the
+  last click and the new one (additive, in timeline order), the pill in each day
+  heading is a **button** that takes the whole day or gives it back (`3/5`,
+  `aria-pressed` when the day is complete), and a chip whose activity repeats
+  shows **+N**, which adds the other instances of the same code *and* name (a
+  custom row keeps its own words, so it is its own activity).
+- The tray's count line is count **and** total duration ("3 ausgewählt · 4 Std."):
+  both questions matter for a time-use diary and the rail has the width. Clicking
+  the timeline outside a block never clears the selection - losing a carefully
+  built set to a stray click is worse than an extra "Leeren".
 - The tray is pinned to the bottom of the rail (`position: sticky`), not a block
   that scrolls away with the day list: a count, one chip per selected activity
   (chronological, with a remove control and a click that scrolls/flashes the
@@ -622,12 +636,31 @@
   it would leave uncovered minutes (and could break a day's coverage). The
   confirm button counts the replacements, and the toast offers the existing
   copy-undo (remove created rows, recreate replaced ones).
+- **Move** is the same dialog in the other mode: the request adds
+  `move_sources: true`, the server copies *and* removes the sources in one
+  transaction, and only rows that actually reached a target are removed - a
+  target that refused a row leaves it where it was. The preview says so before
+  the write, and the undo recreates both the replaced rows and the moved sources.
+- The copy/move dialog marks a day that carries **nothing but the selection** as
+  the source (inert chip, `aria-disabled` reason), and the study's `day_groups`
+  render as one-click target presets that never include such a day. That is the
+  same `ui/copyDayShortcuts.js` the day-copy dialog uses, now filtered by a list
+  of days rather than one source.
+- **Change activity…** writes one catalogue row onto every selected entry and
+  keeps day and times. It reuses `ui/activityList.js`, so search, sub-activities
+  and the custom-input marker behave exactly as in the panel; a parent with
+  sub-activities must be resolved to one, a custom row needs words, and the
+  frequency select appears only when the row offers options. Rows the server
+  refuses (another timeline, a duplicate slot) are reported per row and left
+  alone. The mode stays on after a change, and the undo sends each row's own
+  previous identity back.
 - A copy to exactly **one** target day flashes that day's row in the rail
   (`attention.pulse` + `t-rail-copied`; a still highlight under reduced motion).
   This is the "where did it go?" answer; the toast keeps its single Undo action
   rather than growing a "go there" button.
 - Escape leaves the mode (the keyboard handler asks the screen first); "Fertig"
-  and a successful copy/delete do the same. A submitted diary never offers it.
+  and a successful copy/move/delete do the same. A submitted diary never offers
+  it.
 
 ## Proxy studies: between children
 - The server stage stays `diary` when one child is submitted and the next one is

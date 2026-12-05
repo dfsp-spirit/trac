@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="/src/styles/layout.css" />
     <link rel="stylesheet" href="/src/styles/rail.css" />
     <link rel="stylesheet" href="/src/styles/selection.css" />
+    <link rel="stylesheet" href="/src/styles/selectionBulk.css" />
   </head>
   <body>
     <div class="t-app" id="root">
@@ -44,6 +45,12 @@
             <div class="t-selection__actions">
               <button class="t-btn t-btn--primary t-btn--sm t-btn--block" type="button" id="selection-copy">
                 Auf Tag kopieren…
+              </button>
+              <button class="t-btn t-btn--secondary t-btn--sm t-btn--block" type="button" id="selection-move">
+                Auf Tag verschieben…
+              </button>
+              <button class="t-btn t-btn--secondary t-btn--sm t-btn--block" type="button" id="selection-change">
+                Aktivität ändern…
               </button>
               <button class="t-btn t-btn--secondary t-btn--sm t-btn--block t-selection__delete" type="button"
                       id="selection-delete" hidden>Löschen</button>
@@ -105,12 +112,36 @@
         },
         timeline: { key: 'primary', display_name: 'Primary', min_coverage: 0, max_overlap: 1 },
         days,
-        day_groups: [],
+        day_groups: [
+          { key: 'workdays', names: { de: 'Werktage', en: 'Workdays' }, day_indexes: [0, 1, 2, 3, 4] },
+        ],
         activities: [
           activity('mon-a', 0, 100, 'Frühstück', 480, 540),
           activity('mon-b', 0, 101, 'Arbeit', 540, 720),
+          activity('mon-c', 0, 100, 'Frühstück', 900, 960),
           activity('tue-a', 1, 102, 'Sport', 600, 660),
         ],
+      };
+
+      const catalogue = {
+        general: { app_name: 'TRAC', version: '1.0', language: 'de' },
+        timeline: {
+          primary: {
+            name: 'Primary',
+            min_coverage: 0,
+            max_overlap: 1,
+            categories: [
+              {
+                name: 'General',
+                activities: [
+                  { name: 'Frühstück', code: 100, childItems: [] },
+                  { name: 'Arbeit', code: 101, childItems: [] },
+                  { name: 'Sport', code: 102, childItems: [{ code: 1021, name: 'Joggen' }] },
+                ],
+              },
+            ],
+          },
+        },
       };
 
       renderTimeline(daysHost, { diary, language: 'de', t });
@@ -121,16 +152,19 @@
         currentDay: 0,
       });
 
-      const state = { diary, language: 'de' };
+      const state = { diary, language: 'de', catalogue };
       const store = { get: () => state };
       /** @type {string[]} */
       const deleted = [];
       /** @type {any} */
       let copyBody = null;
+      /** @type {any[]} */
+      let changed = [];
 
       window.__selectionFixture = {
         getDeleted: () => deleted,
         getCopyBody: () => copyBody,
+        getChanged: () => changed,
         getDiary: () => state.diary,
       };
 
@@ -147,6 +181,8 @@
           selectionChips: document.getElementById('selection-chips'),
           selectionError: document.getElementById('selection-error'),
           selectionCopy: document.getElementById('selection-copy'),
+          selectionMove: document.getElementById('selection-move'),
+          selectionChange: document.getElementById('selection-change'),
           selectionDelete: document.getElementById('selection-delete'),
           selectionDone: document.getElementById('selection-done'),
         },
@@ -171,6 +207,22 @@
             };
           },
           undoCopy: async () => {},
+          setActivityMany: async (updates) => {
+            changed = updates;
+            return {
+              result: {
+                updated: updates.map((update) => ({
+                  ...update,
+                  day_label_index: 0,
+                  start_minutes: 480,
+                  end_minutes: 540,
+                })),
+                skipped: [],
+                previous: [],
+              },
+              undo: async () => {},
+            };
+          },
         },
         t,
         tCount,

@@ -3,59 +3,31 @@
  * Selection mode on the timeline (desktop only).
  *
  * The mode, the set of selected `client_uuid`s and the tray are one component;
- * the blocks' own `aria-pressed` state and the per-day counts are re-applied
+ * the blocks' own `aria-pressed` state and the per-day control are re-applied
  * after every timeline rebuild, because `ui/timeline.js` renders from the diary
  * and knows nothing about a transient selection.
  *
- * Everything that writes (delete, copy) arrives as a callback from the
- * composition root, so this file never imports `state/`.
+ * Everything that writes (delete, copy, move, change) arrives as a callback from
+ * the composition root, so this file never imports `state/`.
  */
 import { selectionActivities } from '../domain/selectionCopy.js';
+import {
+  pruneSelection,
+  selectRange,
+  selectSameActivity,
+  toggleDay,
+  toggleSelection,
+} from '../domain/selectionSet.js';
 import { createToast } from './toast.js';
+import { createSelectionWriter } from './selectionWriter.js';
+import { paintSelection } from './selectionPaint.js';
+import { clickedActivityUuid, revealActivity, timelineOrder } from './selectionPointer.js';
 import { renderSelectionTray } from './selectionTray.js';
 
 /** @typedef {(key: string, params?: Record<string, string | number>) => string} Translator */
 /** @typedef {(key: string, count: number) => string} CountTranslator */
 /** @typedef {import('../domain/diary.js').ApiDiary} ApiDiary */
 /** @typedef {import('../domain/diary.js').ApiActivity} ApiActivity */
-
-/**
- * @param {HTMLElement} host
- * @param {Set<string>} selected
- * @param {boolean} active
- * @param {Translator} t
- * @param {CountTranslator} tCount
- */
-function paintTimeline(host, selected, active, t, tCount) {
-  for (const button of host.querySelectorAll('.t-event__btn')) {
-    if (!(button instanceof HTMLElement)) continue;
-    const uuid = button.dataset.uuid || '';
-    const isSelected = selected.has(uuid);
-    button.closest('.t-event')?.classList.toggle('t-event--selected', active && isSelected);
-    if (active) button.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
-    else button.removeAttribute('aria-pressed');
-  }
-
-  for (const section of host.querySelectorAll('.t-timeline-day')) {
-    const head = section.querySelector('.t-timeline-day__head');
-    if (!(head instanceof HTMLElement)) continue;
-    const count = [...section.querySelectorAll('.t-event__btn')].filter(
-      (button) => button instanceof HTMLElement && selected.has(button.dataset.uuid || '')
-    ).length;
-    let badge = head.querySelector('.t-timeline-day__selected');
-    if (!active || count === 0) {
-      badge?.remove();
-      continue;
-    }
-    if (!(badge instanceof HTMLElement)) {
-      badge = document.createElement('span');
-      badge.className = 't-timeline-day__selected';
-      const copyButton = head.querySelector('.t-timeline-day__copy');
-      head.insertBefore(badge, copyButton);
-    }
-    badge.textContent = tCount('diary.selection.count', count);
-  }
-}
 
 /**
  * @param {{
@@ -71,6 +43,8 @@ function paintTimeline(host, selected, active, t, tCount) {
  *     chips: HTMLElement | null,
  *     error: HTMLElement | null,
  *     copy: HTMLButtonElement | null,
+ *     move: HTMLButtonElement | null,
+ *     change: HTMLButtonElement | null,
  *     delete: HTMLButtonElement | null,
  *     done: HTMLElement | null,
  *   },
@@ -80,7 +54,8 @@ function paintTimeline(host, selected, active, t, tCount) {
  *   getDiary: () => ApiDiary | null,
  *   getLanguage: () => string,
  *   isWide: () => boolean,
- *   copyRequest: (activities: ApiActivity[]) => void,
+ *   copyRequest: (activities: ApiActivity[], mode: 'copy' | 'move') => void,
+ *   changeRequest: (activities: ApiActivity[]) => Promise<{ result: any, undo: () => Promise<any> } | null>,
  *   removeSelected: (activities: ApiActivity[]) => Promise<() => Promise<void>>,
  * }} deps
  */
@@ -95,13 +70,15 @@ export function createSelection({
   getLanguage,
   isWide,
   copyRequest,
+  changeRequest,
   removeSelected,
 }) {
   /** @type {Set<string>} */
   const selected = new Set();
   let active = false;
-  let busy = false;
-  let error = '';
+  const status = { busy: false, error: '' };
+  /** @type {string | null} The last plain click, the other end of a shift range. */
+  let anchor = null;
 
   const toast = createToast(toastRegion, {
     undo: () => t('diary.toast.undo'),
@@ -117,7 +94,6 @@ export function createSelection({
   function renderTray() {
     const diary = getDiary();
     if (!elements.tray || !diary) return;
-    const activities = chosen();
     renderSelectionTray({
       elements: {
         count: /** @type {HTMLElement} */ (elements.count),
@@ -127,43 +103,35 @@ export function createSelection({
         chips: /** @type {HTMLElement} */ (elements.chips),
         error: /** @type {HTMLElement} */ (elements.error),
         copy: /** @type {HTMLButtonElement} */ (elements.copy),
+        move: /** @type {HTMLButtonElement} */ (elements.move),
+        change: /** @type {HTMLButtonElement} */ (elements.change),
         remove: /** @type {HTMLButtonElement} */ (elements.delete),
       },
-      activities,
+      activities: chosen(),
+      all: diary.activities,
       days: diary.days,
       dayStart: diary.study.day_start_minutes || 0,
       language: getLanguage(),
       t,
       tCount,
-      busy,
-      error,
-      onReveal: reveal,
+      busy: status.busy,
+      error: status.error,
+      onReveal: (uuid) => revealActivity(timelineHost, uuid),
       onRemove: (uuid) => {
         selected.delete(uuid);
         paint();
         const next = elements.chips?.querySelector('.t-selection__remove');
         (next instanceof HTMLElement ? next : elements.tray)?.focus();
       },
+      onSelectMore: selectMore,
     });
   }
 
   function paint() {
     root.dataset.selecting = active ? 'true' : 'false';
     if (elements.tray) elements.tray.hidden = !active;
-    paintTimeline(timelineHost, selected, active, t, tCount);
+    paintSelection(timelineHost, { selected, active, t, onSelectDay: selectDay });
     if (active) renderTray();
-  }
-
-  /** @param {string} uuid */
-  function reveal(uuid) {
-    const button = timelineHost.querySelector(
-      `.t-event__btn[data-uuid="${CSS.escape(uuid)}"]`
-    );
-    const item = button?.closest('.t-event');
-    if (!(item instanceof HTMLElement)) return;
-    item.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    item.classList.add('t-event--flash');
-    setTimeout(() => item.classList.remove('t-event--flash'), 1200);
   }
 
   function enter() {
@@ -171,9 +139,10 @@ export function createSelection({
     if (active || !isWide() || !diary || diary.study.submitted_at) return;
     if (!diary.activities.length) return;
     active = true;
-    busy = false;
-    error = '';
+    status.busy = false;
+    status.error = '';
     selected.clear();
+    anchor = null;
     paint();
     elements.tray?.focus();
   }
@@ -182,9 +151,10 @@ export function createSelection({
   function exit() {
     if (!active) return false;
     active = false;
-    busy = false;
-    error = '';
+    status.busy = false;
+    status.error = '';
     selected.clear();
+    anchor = null;
     paint();
     elements.entry?.focus();
     return true;
@@ -192,17 +162,41 @@ export function createSelection({
 
   /** @param {string} uuid */
   function toggle(uuid) {
-    if (!active || busy) return;
-    if (selected.has(uuid)) selected.delete(uuid);
-    else selected.add(uuid);
-    error = '';
+    if (!active || status.busy) return;
+    toggleSelection(selected, uuid);
+    anchor = uuid;
+    status.error = '';
+    paint();
+  }
+
+  /** @param {string[]} uuids The day's blocks, so the set matches what is shown. */
+  function selectDay(uuids) {
+    const diary = getDiary();
+    if (!active || status.busy || !diary) return;
+    const wanted = new Set(uuids);
+    toggleDay(
+      selected,
+      diary.activities.filter((activity) => wanted.has(activity.client_uuid))
+    );
+    anchor = null;
+    status.error = '';
+    paint();
+  }
+
+  /** @param {string} uuid */
+  function selectMore(uuid) {
+    const diary = getDiary();
+    if (!active || status.busy || !diary) return;
+    selectSameActivity(selected, diary.activities, uuid);
+    status.error = '';
     paint();
   }
 
   function clear() {
-    if (busy) return;
+    if (status.busy) return;
     selected.clear();
-    error = '';
+    anchor = null;
+    status.error = '';
     paint();
   }
 
@@ -213,54 +207,27 @@ export function createSelection({
       elements.entry.hidden =
         !diary || Boolean(diary.study.submitted_at) || diary.activities.length === 0;
     }
-    if (active && diary) {
-      const known = new Set(diary.activities.map((activity) => activity.client_uuid));
-      for (const uuid of [...selected]) if (!known.has(uuid)) selected.delete(uuid);
-      if (diary.study.submitted_at) {
-        exit();
-        return;
-      }
+    if (active) pruneSelection(selected, diary);
+    if (active && diary?.study.submitted_at) {
+      exit();
+      return;
     }
     paint();
   }
 
-  /** @param {Event} event @returns {boolean} Whether selection consumed the click. */
+  /** @param {MouseEvent} event @returns {boolean} Whether selection consumed the click. */
   function handleTimelineClick(event) {
     if (!active) return false;
-    const target = event.target;
-    const button =
-      target instanceof Element ? target.closest('.t-event__btn') : null;
-    const uuid = button instanceof HTMLElement ? button.dataset.uuid : null;
-    if (uuid) toggle(uuid);
-    return true;
-  }
-
-  async function remove() {
-    if (!active || busy) return;
-    const activities = chosen();
-    if (!activities.length) return;
-    busy = true;
-    error = '';
-    renderTray();
-    try {
-      const undo = await removeSelected(activities);
-      const count = activities.length;
-      exit();
-      toast.show(tCount('diary.selection.deleted', count), {
-        label: t('diary.toast.undo'),
-        run: undo,
-      });
-    } catch {
-      busy = false;
-      error = t('diary.selection.deleteFailed');
-      renderTray();
+    const uuid = clickedActivityUuid(event);
+    if (!uuid) return true;
+    if (event.shiftKey && anchor && !status.busy) {
+      selectRange(selected, timelineOrder(timelineHost), anchor, uuid);
+      status.error = '';
+      paint();
+      return true;
     }
-  }
-
-  function copy() {
-    if (!active || busy) return;
-    const activities = chosen();
-    if (activities.length) copyRequest(activities);
+    toggle(uuid);
+    return true;
   }
 
   /** The copy dialog succeeded: leave the mode with the result in view. */
@@ -268,11 +235,27 @@ export function createSelection({
     exit();
   }
 
-  const onCopy = () => copy();
-  const onDelete = () => void remove();
+  const writer = createSelectionWriter({
+    status,
+    t,
+    tCount,
+    toast,
+    chosen,
+    renderTray,
+    exit,
+    removeSelected,
+    copyRequest,
+    changeRequest,
+  });
+  const onCopy = () => writer.copy('copy');
+  const onMove = () => writer.copy('move');
+  const onChange = () => void writer.change();
+  const onDelete = () => void writer.remove();
 
   elements.entry?.addEventListener('click', enter);
   elements.copy?.addEventListener('click', onCopy);
+  elements.move?.addEventListener('click', onMove);
+  elements.change?.addEventListener('click', onChange);
   elements.delete?.addEventListener('click', onDelete);
   elements.clear?.addEventListener('click', clear);
   elements.done?.addEventListener('click', exit);
@@ -289,6 +272,8 @@ export function createSelection({
     destroy() {
       elements.entry?.removeEventListener('click', enter);
       elements.copy?.removeEventListener('click', onCopy);
+      elements.move?.removeEventListener('click', onMove);
+      elements.change?.removeEventListener('click', onChange);
       elements.delete?.removeEventListener('click', onDelete);
       elements.clear?.removeEventListener('click', clear);
       elements.done?.removeEventListener('click', exit);

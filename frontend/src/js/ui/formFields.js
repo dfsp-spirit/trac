@@ -84,19 +84,23 @@ export function timeInput(step = STEP_MINUTES) {
  * language* ("Mo", "Di", "Mi" in German, "Må", "Ti" in Swedish) - the internal
  * name is English, so slicing it gave "mo", "tu", "we" to everyone.
  *
- * `options` exists for the copy dialog, which reuses the same grid with two
- * differences: the chips that already hold entries get a dot, and the source day
- * is inert (it is where the entries come from, not a target). Both states are
+ * `options` exists for the copy dialogs, which reuse the same grid with two
+ * differences: the chips that already hold entries get a dot, and a source day
+ * is inert (it is where the entries come from, not a target). A selection that
+ * spans days passes several, and each is marked the same way. Both states are
  * part of the accessible name, because a dot alone says nothing to a screen
  * reader.
  *
  * @param {Array<{ index: number, name: string, display_name?: string | null, display_names?: Record<string, string> }>} days
  * @param {string} language
- * @param {{ filled?: number[], source?: number | null, filledLabel?: string, sourceLabel?: string }} [options]
+ * @param {{ filled?: number[], source?: number | number[] | null, filledLabel?: string, sourceLabel?: string }} [options]
  * @returns {{ element: HTMLElement, inputs: HTMLInputElement[] }}
  */
 export function dayChips(days, language = '', options = {}) {
   const { filled = [], source = null, filledLabel = '', sourceLabel = '' } = options;
+  // One source in the day-copy dialog, several in a selection that spans days:
+  // every day that cannot receive anything is marked the same way.
+  const sources = source == null ? [] : Array.isArray(source) ? source : [source];
   const element = el('div', 't-days__grid');
   /** @type {HTMLInputElement[]} */
   const inputs = [];
@@ -108,7 +112,7 @@ export function dayChips(days, language = '', options = {}) {
     input.name = 'days';
     input.value = String(day.index);
     const label = dayLabel(day, language);
-    const isSource = source === day.index;
+    const isSource = sources.includes(day.index);
     const isFilled = filled.includes(day.index);
 
     if (isSource) {

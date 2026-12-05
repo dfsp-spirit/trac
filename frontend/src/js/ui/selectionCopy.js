@@ -18,7 +18,7 @@ import { createToast } from './toast.js';
  * @param {{
  *   root: HTMLElement,
  *   actions: {
- *     copySelected: (body: { client_uuids: string[], target_day_indexes: number[] }) => Promise<any>,
+ *     copySelected: (body: { client_uuids: string[], target_day_indexes: number[], move_sources?: boolean }) => Promise<any>,
  *     undoCopy: (result: any) => Promise<void>,
  *   } | null,
  *   t: Translator,
@@ -54,7 +54,7 @@ export function createSelectionCopy({
       if (!actions) throw new Error('no participant');
       return actions.copySelected(body);
     },
-    onCopied: (result, { days, language }) => {
+    onCopied: (result, { days, language, mode }) => {
       const copiedDays = (result?.results || [])
         .filter((/** @type {any} */ item) => item.status === 'copied')
         .map((/** @type {any} */ item) => Number(item.day_label_index));
@@ -64,10 +64,16 @@ export function createSelectionCopy({
         0
       );
 
-      let message = t('diary.selection.copied', {
+      const moved = mode === 'move';
+      let message = t(moved ? 'diary.selection.moved' : 'diary.selection.copied', {
         days: dayLabelList(copiedDays, days, language),
       });
-      if (skipped) message += ` · ${tCount('diary.selection.copySkippedToast', skipped)}`;
+      if (skipped) {
+        message += ` · ${tCount(
+          moved ? 'diary.selection.moveSkippedToast' : 'diary.selection.copySkippedToast',
+          skipped
+        )}`;
+      }
 
       // A single target is also a "look there" answer: the rail row flashes, so
       // the target is findable without moving the timeline or adding a second
@@ -88,8 +94,11 @@ export function createSelectionCopy({
   });
 
   return {
-    /** @param {import('../domain/diary.js').ApiActivity[]} activities */
-    open: (activities) => dialog.open({ activities }),
+    /**
+     * @param {import('../domain/diary.js').ApiActivity[]} activities
+     * @param {'copy' | 'move'} mode
+     */
+    open: (activities, mode) => dialog.open({ activities, mode }),
     destroy: () => dialog.destroy(),
   };
 }

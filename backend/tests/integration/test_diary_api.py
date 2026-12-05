@@ -1146,3 +1146,251 @@ async def test_bulk_delete_returns_the_rows_and_removes_them_in_one_request():
     assert [activity["client_uuid"] for activity in diary["activities"]] == [
         before["activities"][2]["client_uuid"]
     ]
+
+
+# --------------------------------------------------------------------------- #
+# Moving a selection (copy, then the sources are removed)
+# --------------------------------------------------------------------------- #
+@pytest.mark.asyncio
+async def test_moving_a_selection_removes_the_sources_and_returns_them():
+    participant = f"p_{uuid.uuid4().hex[:6]}"
+    async with httpx.AsyncClient() as client:
+        study = await _create_study(client)
+        await client.post(
+            _url(study, participant, "/activities"),
+            json={"items": [_item(code=100, start=480, end=600, days=[0])]},
+        )
+        before = await _diary(client, study, participant)
+        source = _uuid_on(before, 0, 100)
+
+        response = await client.post(
+            _copy_selected(study, participant),
+            json={
+                "client_uuids": [source],
+                "target_day_indexes": [1],
+                "move_sources": True,
+            },
+        )
+        diary = await _diary(client, study, participant)
+
+    payload = response.json()
+    assert response.status_code == 201, response.text
+    assert payload["results"][0]["status"] == "copied"
+    assert [row["client_uuid"] for row in payload["moved"]] == [source]
+    assert payload["moved"][0]["day_label_index"] == 0
+    # The row now exists on Tuesday only; the undo data still names Monday.
+    assert [activity["day_label_index"] for activity in diary["activities"]] == [1]
+
+
+@pytest.mark.asyncio
+async def test_moving_keeps_a_source_that_no_target_could_take():
+    """A blocked target leaves its row alone: a move must never delete a row it
+    could not place, or the selection would silently lose an entry."""
+    participant = f"p_{uuid.uuid4().hex[:6]}"
+    async with httpx.AsyncClient() as client:
+        study = await _create_study(client, max_overlap=1)
+        await client.post(
+            _url(study, participant, "/activities"),
+            json={"items": [_item(code=100, start=480, end=600, days=[0])]},
+        )
+        await client.post(
+            _url(study, participant, "/activities"),
+            json={"items": [_item(code=101, start=420, end=540, days=[1])]},
+        )
+        before = await _diary(client, study, participant)
+        source = _uuid_on(before, 0, 100)
+
+        response = await client.post(
+            _copy_selected(study, participant),
+            json={
+                "client_uuids": [source],
+                "target_day_indexes": [1],
+                "move_sources": True,
+            },
+        )
+        diary = await _diary(client, study, participant)
+
+    payload = response.json()
+    assert response.status_code == 201, response.text
+    assert payload["results"][0]["status"] == "skipped"
+    assert payload["moved"] == []
+    assert {activity["client_uuid"] for activity in diary["activities"]} == set(
+        activity["client_uuid"] for activity in before["activities"]
+    )
+
+
+# --------------------------------------------------------------------------- #
+# Bulk activity change (desktop selection)
+# --------------------------------------------------------------------------- #
+def _bulk_update(study: str, participant: str) -> str:
+    return _url(study, participant, "/activities/bulk-update")
+
+
+def _update(row: dict, code: int, **overrides) -> dict:
+    """The per-row body a bulk change and its undo both send."""
+    body = {
+        "client_uuid": row["client_uuid"],
+        "activity_code": code,
+        "activity_name": f"Activity {code}",
+        "category": "General",
+        "color": "#000000",
+        "parent_activity_code": None,
+        "frequency_key": None,
+    }
+    body.update(overrides)
+    return body
+
+
+@pytest.mark.asyncio
+async def test_bulk_update_changes_the_activity_and_returns_the_previous_rows():
+    participant = f"p_{uuid.uuid4().hex[:6]}"
+    async with httpx.AsyncClient() as client:
+        study = await _create_study(client)
+        await client.post(
+            _url(study, participant, "/activities"),
+            json={
+                "items": [
+                    _item(code=100, start=480, end=540, days=[0]),
+                    _item(code=100, start=600, end=660, days=[1]),
+                    _item(code=101, start=720, end=780, days=[2]),
+                ]
+            },
+        )
+        before = await _diary(client, study, participant)
+        chosen = [row for row in before["activities"] if row["activity_code"] == 100]
+
+        response = await client.post(
+            _bulk_update(study, participant),
+            json={"updates": [_update(row, 102) for row in chosen]},
+        )
+        diary = await _diary(client, study, participant)
+
+    payload = response.json()
+    assert response.status_code == 200, response.text
+    assert {row["client_uuid"] for row in payload["updated"]} == {
+        row["client_uuid"] for row in chosen
+    }
+    assert payload["skipped"] == []
+    # `previous` is the undo's request body: same rows, their own former code.
+    assert {row["client_uuid"]: row["activity_code"] for row in payload["previous"]} == {
+        row["client_uuid"]: 100 for row in chosen
+    }
+    assert sorted(row["activity_code"] for row in diary["activities"]) == [101, 102, 102]
+    # Time and day are untouched by a bulk change.
+    assert sorted(
+        (row["day_label_index"], row["start_minutes"], row["end_minutes"])
+        for row in diary["activities"]
+    ) == sorted(
+        (row["day_label_index"], row["start_minutes"], row["end_minutes"])
+        for row in before["activities"]
+    )
+
+
+@pytest.mark.asyncio
+async def test_bulk_update_skips_a_row_that_would_duplicate_another():
+    """Two parallel rows on the same day and time cannot both become the same
+    activity; the second is reported and the first still changes."""
+    participant = f"p_{uuid.uuid4().hex[:6]}"
+    async with httpx.AsyncClient() as client:
+        study = await _create_study(client, max_overlap=2)
+        await client.post(
+            _url(study, participant, "/activities"),
+            json={
+                "items": [
+                    _item(code=100, start=480, end=540, days=[0]),
+                    _item(code=101, start=480, end=540, days=[0]),
+                ]
+            },
+        )
+        before = await _diary(client, study, participant)
+
+        response = await client.post(
+            _bulk_update(study, participant),
+            json={"updates": [_update(row, 102) for row in before["activities"]]},
+        )
+        diary = await _diary(client, study, participant)
+
+    payload = response.json()
+    assert response.status_code == 200, response.text
+    assert len(payload["updated"]) == 1
+    assert payload["skipped"] == [
+        {
+            "client_uuid": payload["skipped"][0]["client_uuid"],
+            "code": "activity.duplicate",
+        }
+    ]
+    assert sorted(row["activity_code"] for row in diary["activities"]) == [101, 102]
+
+
+@pytest.mark.asyncio
+async def test_bulk_update_clears_a_frequency_the_new_activity_does_not_offer():
+    participant = f"p_{uuid.uuid4().hex[:6]}"
+    async with httpx.AsyncClient() as client:
+        study = await _create_study(client, config=_frequency_config())
+        weekly = _item(code=100, start=480, end=540)
+        weekly["frequency_key"] = "every_second_week"
+        await client.post(
+            _url(study, participant, "/activities"),
+            json={"items": [weekly]},
+        )
+        before = await _diary(client, study, participant)
+        assert before["activities"][0]["frequency_key"] == "every_second_week"
+
+        response = await client.post(
+            _bulk_update(study, participant),
+            json={"updates": [_update(before["activities"][0], 101)]},
+        )
+        diary = await _diary(client, study, participant)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["updated"][0]["frequency_key"] is None
+    assert diary["activities"][0]["frequency_key"] is None
+
+
+@pytest.mark.asyncio
+async def test_bulk_update_reports_an_unknown_row_instead_of_failing_the_batch():
+    participant = f"p_{uuid.uuid4().hex[:6]}"
+    async with httpx.AsyncClient() as client:
+        study = await _create_study(client)
+        await client.post(
+            _url(study, participant, "/activities"),
+            json={"items": [_item(code=100, start=480, end=540, days=[0])]},
+        )
+        before = await _diary(client, study, participant)
+
+        response = await client.post(
+            _bulk_update(study, participant),
+            json={
+                "updates": [
+                    _update(before["activities"][0], 101),
+                    _update({"client_uuid": "gone"}, 102),
+                ]
+            },
+        )
+
+    payload = response.json()
+    assert response.status_code == 200, response.text
+    assert len(payload["updated"]) == 1
+    assert payload["skipped"] == [{"client_uuid": "gone", "code": "activity.not_found"}]
+
+
+@pytest.mark.asyncio
+async def test_a_bulk_update_is_refused_once_the_diary_is_submitted():
+    participant = f"p_{uuid.uuid4().hex[:6]}"
+    async with httpx.AsyncClient() as client:
+        study = await _create_study(client, min_coverage=60)
+        await client.post(
+            _url(study, participant, "/activities"),
+            json={"items": [_item(code=100, start=480, end=600, days=[0, 1, 2])]},
+        )
+        before = await _diary(client, study, participant)
+        submitted = await client.post(_url(study, participant, "/diary/submit"))
+        assert submitted.status_code == 200, submitted.text
+
+        response = await client.post(
+            _bulk_update(study, participant),
+            json={"updates": [_update(before["activities"][0], 101)]},
+        )
+
+    assert response.status_code == 403, response.text
+    assert response.json()["detail"]["code"] == "study_already_submitted"

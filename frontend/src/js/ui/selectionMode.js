@@ -1,12 +1,16 @@
 // @ts-check
 /**
- * Selection mode plus its copy dialog, wired as one part.
+ * Selection mode plus its two dialogs, wired as one part.
  *
  * The composition root gets one handle and one destroy call instead of the
  * mode's many element lookups and callbacks, which is what keeps `main.js` a
  * list of parts rather than a list of parts plus their wiring.
  */
+import { config } from '../config.js';
+import { timelineKeysFor } from '../domain/timelines.js';
+import { flattenCatalogue } from './activitySearch.js';
 import { createSelection } from './selection.js';
+import { createSelectionChangeDialog } from './selectionChangeDialog.js';
 import { createSelectionCopy } from './selectionCopy.js';
 
 /** @typedef {(key: string, params?: Record<string, string | number>) => string} Translator */
@@ -18,8 +22,9 @@ import { createSelectionCopy } from './selectionCopy.js';
  *   store: { get: () => any },
  *   actions: {
  *     removeManyWithUndo: (clientUuids: string[]) => Promise<() => Promise<void>>,
- *     copySelected: (body: { client_uuids: string[], target_day_indexes: number[] }) => Promise<any>,
+ *     copySelected: (body: { client_uuids: string[], target_day_indexes: number[], move_sources?: boolean }) => Promise<any>,
  *     undoCopy: (result: any) => Promise<void>,
+ *     setActivityMany: (updates: Array<Record<string, unknown>>) => Promise<{ result: any, undo: () => Promise<any> }>,
  *   } | null,
  *   t: Translator,
  *   tCount: CountTranslator,
@@ -27,7 +32,15 @@ import { createSelectionCopy } from './selectionCopy.js';
  *   isWide: () => boolean,
  * }} deps
  */
-export function createSelectionMode({ handles, store, actions, t, tCount, toastRegion, isWide }) {
+export function createSelectionMode({
+  handles,
+  store,
+  actions,
+  t,
+  tCount,
+  toastRegion,
+  isWide,
+}) {
   const getDiary = () => store.get().diary || null;
   const getLanguage = () => store.get().language;
 
@@ -44,6 +57,23 @@ export function createSelectionMode({ handles, store, actions, t, tCount, toastR
     onCopied: () => selection?.complete(),
   });
 
+  // The bulk change offers the same catalogue the panel does, so a sub-activity
+  // and a custom-input row behave exactly as they do when one entry is edited.
+  const change = createSelectionChangeDialog({
+    root: handles.root,
+    t,
+    tCount,
+    getEntries: () =>
+      flattenCatalogue(
+        store.get().catalogue,
+        timelineKeysFor(store.get().catalogue, store.get().diary, config.multiTimelinePolicy)
+      ).entries,
+    onSend: async (updates) => {
+      if (!actions) throw new Error('no participant');
+      return actions.setActivityMany(updates);
+    },
+  });
+
   selection = createSelection({
     root: handles.root,
     timelineHost: handles.daysHost,
@@ -57,6 +87,8 @@ export function createSelectionMode({ handles, store, actions, t, tCount, toastR
       chips: handles.selectionChips,
       error: handles.selectionError,
       copy: /** @type {HTMLButtonElement | null} */ (handles.selectionCopy),
+      move: /** @type {HTMLButtonElement | null} */ (handles.selectionMove),
+      change: /** @type {HTMLButtonElement | null} */ (handles.selectionChange),
       delete: /** @type {HTMLButtonElement | null} */ (handles.selectionDelete),
       done: handles.selectionDone,
     },
@@ -66,7 +98,8 @@ export function createSelectionMode({ handles, store, actions, t, tCount, toastR
     getDiary,
     getLanguage,
     isWide,
-    copyRequest: (activities) => copy.open(activities),
+    copyRequest: (activities, mode) => copy.open(activities, mode),
+    changeRequest: (activities) => change.open(activities),
     removeSelected: async (activities) => {
       if (!actions) throw new Error('no participant');
       return actions.removeManyWithUndo(activities.map((activity) => activity.client_uuid));
@@ -77,6 +110,7 @@ export function createSelectionMode({ handles, store, actions, t, tCount, toastR
     selection,
     destroy() {
       copy.destroy();
+      change.destroy();
       selection?.destroy();
     },
   };

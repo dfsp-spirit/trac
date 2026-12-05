@@ -48,6 +48,25 @@ export function withUpdated(clientUuid, updated, diary) {
 }
 
 /**
+ * A bulk change returns every row it wrote; rows it skipped keep their old
+ * identity because the response does not mention them.
+ *
+ * @param {ApiActivity[]} updated
+ * @param {ApiDiary} diary
+ * @returns {ApiDiary}
+ */
+export function withUpdatedMany(updated, diary) {
+  const byUuid = new Map(updated.map((activity) => [activity.client_uuid, activity]));
+  return {
+    ...diary,
+    activities: diary.activities.map((activity) => {
+      const next = byUuid.get(activity.client_uuid);
+      return next ? { ...activity, ...next } : activity;
+    }),
+  };
+}
+
+/**
  * @param {Set<string>} uuids
  * @param {ApiDiary} diary
  * @returns {ApiDiary}
@@ -61,8 +80,9 @@ export function withoutUuids(uuids, diary) {
 
 /**
  * A selected copy removes only the rows it replaced and adds only the rows it
- * created; everything else on the target day stays. Rebuilding from the
- * response, not predicting, keeps the local diary on the server's version.
+ * created; everything else on the target day stays. A move also removes the
+ * sources it placed. Rebuilding from the response, not predicting, keeps the
+ * local diary on the server's version.
  *
  * @param {any} result Response of POST /selected-copies
  * @param {ApiDiary} diary
@@ -70,17 +90,17 @@ export function withoutUuids(uuids, diary) {
  */
 export function withSelectionCopied(result, diary) {
   /** @type {ApiActivity[]} */
-  const replaced = result?.replaced || [];
+  const gone = [...(result?.replaced || []), ...(result?.moved || [])];
   /** @type {ApiActivity[]} */
   const created = result?.activities || [];
-  const gone = new Set(replaced.map((activity) => activity.client_uuid));
+  const removed = new Set(gone.map((activity) => activity.client_uuid));
   const known = new Set(diary.activities.map((activity) => activity.client_uuid));
   const additions = created.filter((activity) => !known.has(activity.client_uuid));
 
   return {
     ...diary,
     activities: [
-      ...diary.activities.filter((activity) => !gone.has(activity.client_uuid)),
+      ...diary.activities.filter((activity) => !removed.has(activity.client_uuid)),
       ...additions,
     ],
   };

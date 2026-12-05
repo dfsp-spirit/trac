@@ -28,6 +28,7 @@
   <link rel="stylesheet" href="styles/layout.css">
   <link rel="stylesheet" href="styles/rail.css">
   <link rel="stylesheet" href="styles/selection.css">
+  <link rel="stylesheet" href="styles/selectionBulk.css">
 </head>
 <body>
 <div class="t-app" id="app">
@@ -121,13 +122,17 @@
           <button class="t-btn t-btn--ghost t-btn--sm" type="button" id="selection-clear"
                   data-i18n="diary.selection.clear" hidden>Clear</button>
         </div>
-        <p class="t-hint t-selection__hint" id="selection-hint" data-i18n="diary.selection.hint">Click activities to select them. Esc finishes.</p>
+        <p class="t-hint t-selection__hint" id="selection-hint" data-i18n="diary.selection.hint">Click activities to select them; Shift-click adds a range. The number in a day heading selects that day. Esc finishes.</p>
         <p class="t-hint t-selection__empty" id="selection-empty" data-i18n="diary.selection.empty">No activities selected yet.</p>
         <ul class="t-selection__chips" id="selection-chips" data-i18n-aria-label="diary.selection.chipsLabel"></ul>
         <p class="t-selection__error" id="selection-error" role="alert" hidden></p>
         <div class="t-selection__actions">
           <button class="t-btn t-btn--primary t-btn--sm t-btn--block" type="button" id="selection-copy"
                   data-i18n="diary.selection.copy">Copy to day…</button>
+          <button class="t-btn t-btn--secondary t-btn--sm t-btn--block" type="button" id="selection-move"
+                  data-i18n="diary.selection.move">Move to day…</button>
+          <button class="t-btn t-btn--secondary t-btn--sm t-btn--block" type="button" id="selection-change"
+                  data-i18n="diary.selection.change">Change activity…</button>
           <button class="t-btn t-btn--secondary t-btn--sm t-btn--block t-selection__delete" type="button"
                   id="selection-delete" hidden>Delete</button>
         </div>

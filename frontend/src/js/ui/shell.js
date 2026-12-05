@@ -45,6 +45,8 @@ export function readShell(root) {
     selectionChips: maybe('#selection-chips'),
     selectionError: maybe('#selection-error'),
     selectionCopy: maybe('#selection-copy'),
+    selectionMove: maybe('#selection-move'),
+    selectionChange: maybe('#selection-change'),
     selectionDelete: maybe('#selection-delete'),
     selectionClear: maybe('#selection-clear'),
     selectionDone: maybe('#selection-done'),

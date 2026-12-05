@@ -1169,6 +1169,24 @@
         }
       }
     },
+    "/api/studies/{study_name_short}/participants/{participant_id}/activities/bulk-update": {
+      "post": {
+        "operation_id": "bulk_update_activities_api_studies__study_name_short__participants__participant_id__activities_bulk_update_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
     "/api/studies/{study_name_short}/participants/{participant_id}/activities/{client_uuid}": {
       "delete": {
         "operation_id": "delete_activity_api_studies__study_name_short__participants__participant_id__activities__client_uuid__delete",
@@ -1581,9 +1599,32 @@
         "mode"
       ]
     },
+    "BulkActivityUpdate": {
+      "properties": {
+        "activity_code": "integer",
+        "activity_name": "string",
+        "activity_path": "null | string",
+        "catalogue_version": "null | string",
+        "category": "null | string",
+        "client_uuid": "string",
+        "color": "null | string",
+        "frequency_key": "null | string",
+        "parent_activity_code": "integer | null"
+      },
+      "required": [
+        "activity_code",
+        "activity_name",
+        "client_uuid"
+      ]
+    },
     "BulkDeleteRequest": {
       "properties": {
         "client_uuids": "array<string>"
+      }
+    },
+    "BulkUpdateRequest": {
+      "properties": {
+        "updates": "array<BulkActivityUpdate>"
       }
     },
     "CfgFileDayGroup": {
@@ -1970,6 +2011,7 @@
         "catalogue_version": "null | string",
         "client_uuids": "array<string>",
         "group_id": "null | string",
+        "move_sources": "boolean",
         "target_day_indexes": "array<integer>"
       }
     },
