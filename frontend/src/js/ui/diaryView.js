@@ -37,7 +37,6 @@ import { createTimelinePreview } from './timelinePreview.js';
  *   },
  *   onDayInView: (index: number) => void,
  *   onTimelineRendered: () => void,
- *   onAddParallel: (activity: import('../domain/diary.js').ApiActivity) => void,
  * }} deps `review.button` is the top bar's way into the review; it turns black
  *   and says "send" once every day meets its requirement.
  */
@@ -53,7 +52,6 @@ export function createDiaryView({
   review,
   onDayInView,
   onTimelineRendered,
-  onAddParallel,
 }) {
   /** @type {HTMLElement[]} */
   let sections = [];
@@ -90,17 +88,12 @@ export function createDiaryView({
     /** @type {Set<string>} */
     const parallelIds = locked ? new Set() : parallelAllowedIds(diary);
     const parallelUsed = hasParallelEntries(diary);
-    // The inline hint waits for a second entry: after the first one it is often
-    // sleep, where "did you do something at the same time?" has an obvious no.
-    const parallelCandidates =
-      diary.activities.length >= 2
-        ? diary.activities
-            .filter((activity) => parallelIds.has(activity.client_uuid))
-            .sort((a, b) =>
-              String(b.created_at || '').localeCompare(String(a.created_at || ''))
-            )
-        : [];
-    const parallelActivity = locked || parallelUsed ? null : parallelCandidates[0] ?? null;
+    // The inline hint waits for a third entry: after two, the participant has
+    // just learned to add activities - and the second one is often sleep, where
+    // "did you do something at the same time?" has an obvious no. It only makes
+    // sense while some entry still has a free lane beside it.
+    const showParallelNotice =
+      !locked && !parallelUsed && parallelIds.size > 0 && diary.activities.length >= 3;
     // The block explains its arrow keys on hover; a submitted diary has no
     // editable block and a switched-off keyboard has nothing to advertise.
     const showNudgeHint = !locked && shortcuts !== false;
@@ -131,9 +124,8 @@ export function createDiaryView({
     const done = progress(diary);
     const ready = !locked && done.total > 0 && done.done === done.total;
     const parallelHint =
-      parallelActivity && !parallelHintDismissed
+      showParallelNotice && !parallelHintDismissed
         ? {
-            onAdd: () => onAddParallel(parallelActivity),
             onDismiss: () => {
               parallelHintDismissed = true;
               noticesHost.replaceChildren();

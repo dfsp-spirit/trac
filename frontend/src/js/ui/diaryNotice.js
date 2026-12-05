@@ -32,7 +32,7 @@ function el(tag, className, text) {
  *   ready: boolean,
  *   t: (key: string, params?: Record<string, string | number>) => string,
  *   onReview: () => void,
- *   parallelHint?: { onAdd: () => void, onDismiss: () => void } | null,
+ *   parallelHint?: { onDismiss: () => void } | null,
  * }} view
  */
 export function renderDiaryNotice(host, { submitted, ready, t, onReview, parallelHint = null }) {
@@ -53,20 +53,15 @@ export function renderDiaryNotice(host, { submitted, ready, t, onReview, paralle
   }
 
   if (!submitted && parallelHint) {
-    const action = el(
-      'button',
-      't-btn t-btn--secondary t-btn--block',
-      t('diary.notice.parallelHintAction')
-    );
-    action.type = 'button';
-    action.dataset.slot = 'parallel-hint-action';
-    action.addEventListener('click', parallelHint.onAdd);
+    // The hint only teaches the permanent route - the entry's edit footer and,
+    // while creating, the "save and add at the same time" action. A one-tap
+    // shortcut would pick a source the participant never chose, and it would
+    // vanish before the route it took could be learned.
     const box = noticeBox({
       title: t('diary.notice.parallelHintTitle'),
       text: t('diary.notice.parallelHintText'),
       tone: 'readonly',
       role: 'note',
-      extra: [action],
       dismiss: { label: t('diary.notice.parallelHintDismiss'), onClick: parallelHint.onDismiss },
     });
     box.classList.add('t-notice--parallel-hint');

@@ -346,16 +346,18 @@
   `t-event-hint--keys-only` for that case; the stylesheet reveals both the box and
   the keys line on `:focus-within`. Guarded by `tests/components/timeline.spec.js`
   and `tests/e2e/shortcuts.spec.js`.
-- **Every width gets an inline second-entry hint.** `ui/diaryNotice.js` uses the
-  space above the timeline after the second entry, while the study allows an
-  overlap and no parallel entry exists yet: "Some things happen at the same time"
-  names the edit-footer action and offers a direct "Add at the same time…"
-  button. Waiting for the second entry avoids the common first entry (sleep)
-  where the prompt has an obvious "no", and the button uses the most recently
-  added entry with a free lane as its source. On desktop it complements the
-  hover chip; both disappear once a parallel entry exists. The hint can be
-  dismissed for the page, and `domain/parallel.js#hasParallelEntries()` is the
-  shared "used once" test.
+- **Every width gets an inline hint after the third entry.** `ui/diaryNotice.js`
+  uses the space above the timeline once the diary holds a third entry, while
+  the study allows an overlap, some entry still has a free lane, and no parallel
+  entry exists yet: "Some things happen at the same time" names the route -
+  open an entry, then choose "At the same time…" in its edit footer - and
+  offers no button of its own. Two entries are still the learning phase (the
+  second is often sleep, where the prompt has an obvious "no"), and a one-tap
+  shortcut would silently pick a source the participant never chose while
+  hiding the permanent action it skipped. On desktop it complements the hover
+  chip; both disappear once a parallel entry exists. The hint can be dismissed
+  for the page, and `domain/parallel.js#hasParallelEntries()` is the shared
+  "used once" test.
 - An "An Schlafen anschließen (06:00)" chip sits under the rows when the start is
   within `SNAP_MAX_MINUTES` of the previous edge. The chip keeps the chosen
   length and only moves the start.

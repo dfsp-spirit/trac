@@ -33,7 +33,7 @@ test.describe('parallel chip', () => {
     await block.locator('.t-event__btn').hover();
     await expect(chip).toBeVisible();
     // The first-use explanation rides with the chip. The inline hint waits for
-    // a second entry, so a single block has none.
+    // a third entry, so a single block has none.
     await expect(block.locator('.t-event-hint')).toBeVisible();
     await expect(block.locator('.t-event-hint')).toContainText(
       'Füge etwas hinzu, das du gleichzeitig gemacht hast.'
@@ -66,6 +66,7 @@ test.describe('parallel chip', () => {
     await openDiary(page, PID);
     await addSchlafen(page, { start: 480, end: 540 });
     await addSchlafen(page, { start: 600, end: 660 });
+    await addSchlafen(page, { start: 720, end: 780 });
 
     await expect(page.locator('.t-notice--parallel-hint')).toHaveCount(0);
     await expect(page.locator('.t-parallel-chip')).toHaveCount(0);
@@ -74,19 +75,28 @@ test.describe('parallel chip', () => {
     await expect(page.locator('.t-event-hint--under-chip')).toHaveCount(0);
   });
 
-  test('shows the inline hint on desktop after the second entry', async ({ page }, testInfo) => {
+  test('shows the inline hint on desktop after the third entry', async ({ page }, testInfo) => {
     test.skip(isPhone(testInfo), 'the phone flow is covered separately');
 
     await openDiary(page, PID);
     await addSchlafen(page, { start: 480, end: 540 });
     await addSchlafen(page, { start: 600, end: 660 });
 
+    // Two entries are still the learning phase: no hint yet.
+    await expect(page.locator('.t-notice--parallel-hint')).toHaveCount(0);
+
+    await addSchlafen(page, { start: 720, end: 780 });
+
     const hint = page.locator('.t-notice--parallel-hint');
     await expect(hint).toBeVisible();
     await expect(hint).toContainText('Manche Dinge passieren gleichzeitig');
+    // The hint teaches the permanent route instead of offering a shortcut that
+    // picks a source the participant did not choose.
+    await expect(hint).toContainText('wähle dann „Gleichzeitig…“');
+    await expect(hint.locator('button[data-slot="parallel-hint-action"]')).toHaveCount(0);
   });
 
-  test('offers the general parallel hint after the second entry on a phone', async ({ page }, testInfo) => {
+  test('offers the general parallel hint after the third entry on a phone', async ({ page }, testInfo) => {
     test.skip(!isPhone(testInfo), 'the inline hint is a phone affordance');
 
     await openDiary(page, PID);
@@ -96,17 +106,23 @@ test.describe('parallel chip', () => {
     await expect(page.locator('.t-notice--parallel-hint')).toHaveCount(0);
 
     await addSchlafen(page, { start: 600, end: 660 });
+    await expect(page.locator('.t-notice--parallel-hint')).toHaveCount(0);
+
+    await addSchlafen(page, { start: 720, end: 780 });
 
     const hint = page.locator('.t-notice--parallel-hint');
     await expect(hint).toBeVisible();
     await expect(hint).toContainText('Manche Dinge passieren gleichzeitig');
-    await expect(hint).toContainText('Gleichzeitig hinzufügen…');
+    await expect(hint).toContainText('wähle dann „Gleichzeitig…“');
 
-    await hint.locator('[data-slot="parallel-hint-action"]').click();
+    // The route the hint names: open the entry the participant chose, then use
+    // the edit footer. The middle entry proves the source is the tapped one.
+    await page.locator('.t-event__btn').filter({ hasText: '10:00 – 11:00' }).click();
+    await expect(page.locator('[data-slot="title"]')).toHaveText('Aktivität bearbeiten');
+    await page.locator('[data-slot="add-parallel"]').click();
     await expect(page.locator('[data-slot="title"]')).toHaveText(
       'Was haben Sie gleichzeitig gemacht?'
     );
-    // The second (most recent) entry is the source, not the first one.
     await expect(page.locator('[data-slot="context"]')).toContainText(
       'Gleichzeitig mit Schlafen · 10:00 – 11:00'
     );
@@ -118,6 +134,7 @@ test.describe('parallel chip', () => {
     await openDiary(page, PID);
     await addSchlafen(page, { start: 480, end: 540 });
     await addSchlafen(page, { start: 600, end: 660 });
+    await addSchlafen(page, { start: 720, end: 780 });
 
     const hint = page.locator('.t-notice--parallel-hint');
     await expect(hint).toBeVisible();
