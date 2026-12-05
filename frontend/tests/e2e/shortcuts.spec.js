@@ -127,7 +127,7 @@ test.describe('the arrow-key hint on a block', () => {
   test.beforeEach(async ({ request }) => clearActivities(request, PID));
   test.afterEach(async ({ request }) => clearActivities(request, PID));
 
-  test('is offered on hover and names both keys', async ({ page }) => {
+  test('is offered on focus and names both keys', async ({ page }) => {
     test.skip(isPhone(test.info()), 'the hint is a desktop affordance');
     await openDiary(page, PID);
     // An hour: the fixture's shortest usable range, and long enough to hold the
@@ -139,9 +139,16 @@ test.describe('the arrow-key hint on a block', () => {
     await expect(hint).toHaveAttribute('aria-hidden', 'true');
     await expect(hint).toContainText('↑↓ verschieben');
     await expect(hint).toContainText('⇧↑↓ Ende ändern');
-    await expect(hint).toHaveCSS('opacity', '0');
 
+    // Hovering must not promise the keys: a click on the block opens the form and
+    // puts the cursor in it, where the arrows belong to the fields, and a hint
+    // shown on hover reads like another chip to click.
     await block.locator('.t-event__btn').hover();
+    await expect(hint.locator('.t-event-hint__keys')).toBeHidden();
+
+    // Focus is where the keys work - and where a keyboard reaches the block.
+    await block.locator('.t-event__btn').focus();
     await expect(hint).toHaveCSS('opacity', '1');
+    await expect(hint.locator('.t-event-hint__keys')).toBeVisible();
   });
 });

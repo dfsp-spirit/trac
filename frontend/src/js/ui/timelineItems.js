@@ -136,11 +136,14 @@ export function renderEvent(activity, segment, dayStart, t, frequencyLabel = nul
   // live on the same block, so two tooltips would fight for the same corner.
   // The keyboard path - arrows move, Shift+arrows change the end - is otherwise
   // only named in the shortcut list, and a short entry has no room for it.
+  // It is tied to focus (see the stylesheet): a hovered block answers no keys,
+  // and an empty box on hover would read like another thing to click.
   const explainsChip = chipShown && showParallelHint;
   const explainsKeys = showNudgeHint && duration >= HINT_MINUTES;
   if (explainsChip || explainsKeys) {
     const hint = el('span', 't-event-hint');
     if (chipShown) hint.classList.add('t-event-hint--under-chip');
+    if (!explainsChip) hint.classList.add('t-event-hint--keys-only');
     hint.setAttribute('aria-hidden', 'true');
     if (explainsChip) {
       hint.append(el('span', 't-event-hint__line', t('diary.timeline.parallelChipHint')));

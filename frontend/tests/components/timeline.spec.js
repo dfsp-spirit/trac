@@ -161,8 +161,16 @@ test.describe('the arrow-key hint', () => {
     );
     await expect(block(page, 'c').locator('.t-event-hint')).toHaveCount(0);
 
+    // The keys belong to the focused block only: a click opens the form and puts
+    // the cursor in it, so a hovered block answers nothing - and a dark box that
+    // appears on hover would read like another control to click.
+    const hint = page.locator('.t-event-hint').first();
     await event(page, 'a').hover();
-    await expect(page.locator('.t-event-hint').first()).toHaveCSS('opacity', '1');
+    await expect(hint).toBeHidden();
+
+    await event(page, 'a').focus();
+    await expect(hint).toBeVisible();
+    await expect(hint).toHaveCSS('opacity', '1');
   });
 
   test('shares one box with the parallel explanation', async ({ page }) => {
@@ -171,6 +179,15 @@ test.describe('the arrow-key hint', () => {
     const hint = page.locator('.t-event-hint').first();
     await expect(hint).toHaveText(/parallelChipHint[\s\S]*nudgeHint/);
     await expect(hint).toHaveAttribute('aria-hidden', 'true');
+
+    // On hover the box speaks for the chip it explains; the keys line is added by
+    // focus, because that is when the keys actually do something.
+    await event(page, 'a').hover();
+    await expect(hint).toBeVisible();
+    await expect(hint.locator('.t-event-hint__keys')).toBeHidden();
+
+    await event(page, 'a').focus();
+    await expect(hint.locator('.t-event-hint__keys')).toBeVisible();
   });
 
   test('stays out of the phone layout', async ({ page }) => {
