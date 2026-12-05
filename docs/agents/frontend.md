@@ -426,6 +426,42 @@
   participant diffing the timeline to find out which days to redo
   (`describeSkipped()` in `ui/messages.js`).
 
+## When a save is refused
+- A refusal has to be noticeable **the second time**, which is the normal case:
+  the participant presses "Add to timeline" again without having read the box.
+  Re-setting the same strings was no change at all - no repaint, no movement, and
+  `focus()` on the already focused notice is a no-op - so a repeat looked exactly
+  like a button that had stopped working.
+- `ui/formError.js` therefore marks the field a code names (`aria-invalid`, the
+  `t-field--invalid` edge and label underline, `aria-describedby` pointing at the
+  message) and focuses the *field*, not the box: on a phone that scrolls the cause
+  into view and opens the keyboard instead of leaving the participant at the foot
+  of the form. `fieldFor()` maps the domain codes onto the `Fields` the activity
+  form hands over (`text`, `choice`, `day`, `start`, `end`); a range complaint
+  marks **both** time fields, because either end may be the fix. A code that
+  belongs to no field (`study_unavailable`, `deadline_passed`) keeps the old
+  behaviour and focuses the box, which carries `role="alert"` so it is announced.
+  The form's sub-activity select moved to `ui/childField.js` so the form stays
+  inside the 300-line cap while it names its fields.
+- Every attempt flashes the box once (`ui/attention.js`, class `is-pulsing`):
+  600 ms of colour, no movement and no layout shift, restarted by removing the
+  class, reading layout and re-adding it. Never an endless blink - that competes
+  with reading the sentence and is a motion-sensitivity problem. `prefers-reduced-
+  motion` is handled by `base.css`, where the focused, marked field says the same.
+- The complaint is taken back (`error.watch(form)`) as soon as the field it names
+  is edited. That is not live validation - nothing new is said, an old sentence
+  is retracted, because it was true for the value that was submitted and a stale
+  box makes the next refusal invisible.
+- Dialogs reuse one alert per host: `notice.js`'s `showAlert()` replaces the
+  previous box instead of prepending a second identical one (the skip and copy
+  dialogs used to stack them on every failed send) and flashes it when it
+  replaces one. `ui/toast.js` does the same for an identical message, which is how
+  a repeated server refusal is usually reported.
+- Guards: `activityform.spec.js` ("a refused save": field focus, `aria-invalid`,
+  both time fields, focus on the box for a no-field code), `notice.spec.js` (one
+  box per host, flash only on a repeat, no flash after the body was rebuilt) and
+  `toast.spec.js` (an identical message flashes).
+
 ## Review before submit (D32)
 - The topbar button is **"Prüfen" / "Review"**, not "Absenden": it opens the
   check screen, and the irreversible step is the primary button inside it. Two

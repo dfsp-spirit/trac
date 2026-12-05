@@ -99,7 +99,7 @@ export function createFormController(deps) {
     if (!result.ok) {
       onRefused?.({ stage: 'activity_save', codes: [result.code] });
       const message = describeError(t, result.code, result.meta);
-      form.showError(message.title, message.text);
+      form.showError(message.title, message.text, result.code);
       return;
     }
     const values = /** @type {Record<string, any>} */ (result.values);
@@ -190,7 +190,7 @@ export function createFormController(deps) {
       const failure = /** @type {{ code?: string, detail?: Record<string, unknown> }} */ (error);
       onRefused?.({ stage: 'activity_save', codes: failure.code ? [failure.code] : [] });
       const message = describeError(t, failure.code, failure.detail || {});
-      form.showError(message.title, message.text);
+      form.showError(message.title, message.text, failure.code);
     }
   }
 

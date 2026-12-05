@@ -206,6 +206,12 @@ export function createTimeRange({
     row,
     summary,
     endHint,
+    /**
+     * The two fields themselves. A refused save focuses the value that has to
+     * change instead of the notice at the end of the form, so it needs the
+     * control, not only the range.
+     */
+    controls: { start: startInput, end: endInput },
     /** @returns {{ dayIndex: number, start: number, end: number }} */
     selection: () => ({ ...state }),
     /** @param {number} nextDayIndex */
