@@ -41,16 +41,14 @@ import { field } from './formFields.js';
  *   so the field shows only the participant's words.
  * @returns {{
  *   element: HTMLElement | null,
- *   control: () => HTMLInputElement | null,
  *   sync: () => void,
  *   row: () => CustomRow | null,
  *   result: () => { name: string } | { error: 'form.needsText' } | null,
  * }}
  *   `element` is null when neither the entry nor any of its sub-activities takes
- *   free text; `control()` is the input itself, for a refusal that has to put
- *   the participant on the field that is empty; `row()` is the custom row
- *   currently selected (null otherwise); `result()` is the stored name, an error
- *   when the field is empty, or null when this form saves no text at all.
+ *   free text; `row()` is the custom row currently selected (null otherwise);
+ *   `result()` is the stored name, an error when the field is empty, or null when
+ *   this form saves no text at all.
  */
 export function createCustomField({
   entry,
@@ -133,5 +131,5 @@ export function createCustomField({
     return { name: composeCustomName(target.name, text) };
   }
 
-  return { element, sync, row, result, control: () => input };
+  return { element, sync, row, result };
 }

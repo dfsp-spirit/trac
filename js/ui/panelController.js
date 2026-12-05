@@ -66,13 +66,6 @@ export function createPanelController({
   /** @type {ReturnType<typeof createActivityPanel> | null} */
   let panel = null;
   let lockedRendered = false;
-  /**
-   * The range an open form is holding, drawn on the timeline beside it. Attached
-   * by the diary screen, which owns both halves of that picture.
-   *
-   * @type {{ show: (pending: any) => void, clear: () => void, resync: () => void } | null}
-   */
-  let preview = null;
   // The toast belongs to the panel it reports on, so the panel owner builds it.
   const toast = createToast(toastRegion, {
     undo: () => t('diary.toast.undo'),
@@ -106,7 +99,6 @@ export function createPanelController({
     if (isLocked()) {
       // A submitted diary keeps its timeline, not its editor.
       panel = null;
-      preview?.clear();
       if (dialogHost?.open) dialogHost.close();
       if (sectionHost) {
         const note = document.createElement('p');
@@ -137,12 +129,6 @@ export function createPanelController({
       onDelete: deleteWithUndo,
       toast,
       onFinished: finishForm,
-      onPreview: (pending) => {
-        // Below 1200px the form covers the timeline in a modal dialog, so there
-        // is no side-by-side to preview into.
-        if (!pending || !isWide()) preview?.clear();
-        else preview?.show(pending);
-      },
       getCurrentDay,
       getAnchorMinutes,
       signals,
@@ -229,11 +215,6 @@ export function createPanelController({
     /** Rebuild after a breakpoint change or a submitted/live transition. */
     create,
 
-    /** @param {{ show: (pending: any) => void, clear: () => void, resync: () => void }} next */
-    attachPreview(next) {
-      preview = next;
-    },
-
     /** @param {boolean} locked */
     sync(locked) {
       if (locked === lockedRendered) return;
@@ -241,13 +222,7 @@ export function createPanelController({
       create();
     },
 
-    refresh: () => {
-      // The timeline rebuilds from scratch on every diary change, taking the
-      // preview node with it; drawing the held range again is what keeps a
-      // half-filled form visible while something else updates.
-      preview?.resync();
-      panel?.refresh();
-    },
+    refresh: () => panel?.refresh(),
 
     /** Close the mobile dialog after a stage change; the desktop host is hidden
      *  with the shell, but a top-layer dialog would stay over the new page. */

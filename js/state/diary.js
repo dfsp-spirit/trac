@@ -11,7 +11,6 @@
 import { toCreateItem } from '../domain/diary.js';
 import { withCreated, withUpdated, withoutUuids } from '../domain/diaryMerges.js';
 import { createCopyActions } from './copyDay.js';
-import { createBulkDelete } from './bulkDelete.js';
 import { normalizePolicy, selectTimelineKeys } from '../domain/timelines.js';
 import { newUuid } from '../domain/uuid.js';
 
@@ -257,7 +256,6 @@ export function createDiaryActions({
   }
 
   const copy = createCopyActions({ store, api, onRefused, create, remove, removeGroup });
-  const bulkDelete = createBulkDelete({ store, api, create });
 
   return {
     load,
@@ -265,10 +263,8 @@ export function createDiaryActions({
     update,
     remove,
     removeWithUndo,
-    removeManyWithUndo: bulkDelete.removeManyWithUndo,
     removeGroup,
     copyDay: copy.copyDay,
-    copySelected: copy.copySelected,
     undoCopy: copy.undoCopy,
     submit,
     skip,

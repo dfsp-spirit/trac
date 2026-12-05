@@ -16,8 +16,7 @@ import { scrollToDay } from './timeline.js';
  *   view: ReturnType<typeof import('./diaryView.js').createDiaryView>,
  *   panels: { sync: (locked: boolean) => void, openAt: (day: number, start: number, end: number) => void,
  *     openHere: (day: number, anchorMinutes: number) => void,
- *     openFromEvent: (event: Event) => void, escape: () => boolean, refresh: () => void,
- *     attachPreview: (preview: { show: (pending: any) => void, clear: () => void, resync: () => void }) => void },
+ *     openFromEvent: (event: Event) => void, escape: () => boolean, refresh: () => void },
  *   stageMachine: { incompatible: () => void, setLocked: (locked: boolean) => void },
  *   review: { entries: HTMLElement[], open: () => void },
  *   daysHost: HTMLElement,
@@ -26,11 +25,6 @@ import { scrollToDay } from './timeline.js';
  *   isLocked: () => boolean,
  *   copy: { open: (options?: { sourceDay?: number | null }) => void },
  *   copyDays: { button: HTMLElement | null, hint: HTMLElement | null },
- *   selection: {
- *     sync: () => void,
- *     exit: () => boolean,
- *     handleTimelineClick: (event: Event) => boolean,
- *   },
  * }} deps `review.entries` is every control that opens the review (the top bar's
  *   button and, on desktop, its progress line). `copy` is the day-copy dialog;
  *   the entry points that live in this screen ("this day" in a heading, the
@@ -49,7 +43,6 @@ export function createDiaryScreen({
   isLocked,
   copy,
   copyDays,
-  selection,
 }) {
   /** @param {number} dayIndex */
   function goToDay(dayIndex) {
@@ -78,13 +71,8 @@ export function createDiaryScreen({
       currentDay: state.currentDay,
       locked,
       catalogue: state.catalogue,
-      shortcuts: state.shortcuts,
     });
     panels.sync(locked);
-    // The timeline keeps its DOM while the diary does not change, but a change
-    // rebuilds it from scratch; the selection's rings, pressed state and day
-    // counts have to be laid over the new blocks.
-    selection.sync();
     const button = copyDays?.button ?? null;
     if (button) {
       const canCopy = !locked && copyableDays(state.diary).length > 0;
@@ -108,16 +96,12 @@ export function createDiaryScreen({
   }
 
   function onEscape() {
-    if (selection.exit()) return;
     if (panels.escape()) return;
     if (dialogHost?.open) dialogHost.close();
   }
 
   /** @param {Event} event */
   function onTimelineClick(event) {
-    // While selecting, the whole timeline is the selection surface: no block
-    // opens the editor, no gap opens the add form, no heading opens a copy.
-    if (selection.handleTimelineClick(event)) return;
     const trigger =
       event.target instanceof Element ? event.target.closest('[data-copy-day]') : null;
     if (trigger) {
@@ -137,9 +121,6 @@ export function createDiaryScreen({
   for (const entry of review.entries) entry.addEventListener('click', review.open);
   daysHost.addEventListener('click', onTimelineClick);
   copyDays?.button?.addEventListener('click', onCopyDays);
-  // The form draws the range it is holding into the timeline next to it; both
-  // halves are here, so the two components never need to know about each other.
-  panels.attachPreview(view.preview);
 
   return {
     render,

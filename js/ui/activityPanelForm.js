@@ -34,18 +34,13 @@ import { createFormFooter } from './activityFooter.js';
  *   },
  *   onDone: (intent?: 'close' | 'another' | 'deleted' | 'parallel', detail?: { activity: import('../domain/diary.js').ApiActivity }) => void,
  *   onAddParallel: (activity: import('../domain/diary.js').ApiActivity) => void,
- *   onChangeActivity: (activity: import('../domain/diary.js').ApiActivity) => void,
- *   onPreview: (pending: import('./pendingRange.js').PendingRange | null) => void,
  *   onRefused?: (refusal: { stage: 'activity_save' | 'multi_day', codes: string[] }) => void,
  *   getCurrentDay: () => number,
  *   getAnchorMinutes: (dayIndex: number) => number,
  * }} deps `onRefused` hears the rules that stopped this save, so the team can
  *   see which one participants trip over. `getCurrentDay`/`getAnchorMinutes`
  *   answer "what is the participant looking at" when the form opens without a
- *   slot the participant picked (`domain/suggestSlot.js`). `onChangeActivity`
- *   leaves the form for the catalogue with this row kept; `onPreview` receives
- *   the range the form is holding so the timeline can draw it (`null` when
- *   nothing should be drawn).
+ *   slot the participant picked (`domain/suggestSlot.js`).
  */
 export function createFormController(deps) {
   const {
@@ -61,8 +56,6 @@ export function createFormController(deps) {
     toast,
     onDone,
     onAddParallel,
-    onChangeActivity,
-    onPreview,
     onRefused,
     getCurrentDay,
     getAnchorMinutes,
@@ -99,7 +92,7 @@ export function createFormController(deps) {
     if (!result.ok) {
       onRefused?.({ stage: 'activity_save', codes: [result.code] });
       const message = describeError(t, result.code, result.meta);
-      form.showError(message.title, message.text, result.code);
+      form.showError(message.title, message.text);
       return;
     }
     const values = /** @type {Record<string, any>} */ (result.values);
@@ -190,7 +183,7 @@ export function createFormController(deps) {
       const failure = /** @type {{ code?: string, detail?: Record<string, unknown> }} */ (error);
       onRefused?.({ stage: 'activity_save', codes: failure.code ? [failure.code] : [] });
       const message = describeError(t, failure.code, failure.detail || {});
-      form.showError(message.title, message.text, failure.code);
+      form.showError(message.title, message.text);
     }
   }
 
@@ -239,17 +232,9 @@ export function createFormController(deps) {
         mode: activity ? 'edit' : 'create',
         activity,
         timing: timingFor(diary),
-        // Only a stored row can change its type; a new one is one click from the
-        // catalogue it just came from.
-        onChangeActivity: activity ? () => onChangeActivity(activity) : null,
         // A create-mode range decides whether a sibling fits, and it changes
         // with every committed time.
-        onSelectionChange: (pending) => {
-          footer.refreshParallel();
-          // An edit already has its own block on screen; a grey copy of the same
-          // range would read as a duplicate (the day strip had exactly that bug).
-          onPreview(activity ? null : pending);
-        },
+        onSelectionChange: () => footer.refreshParallel(),
       });
       // Enter saves (D31). Two reasons it is spelled out rather than left to the
       // browser: there is no submit button to be the default action, so implicit

@@ -17,7 +17,6 @@ import { renderDayNav, watchDayInView } from './dayNav.js';
 import { renderDayRail } from './dayRail.js';
 import { frequencyLabelLookup } from './activitySearch.js';
 import { minutesAtViewportTop, renderTimeline } from './timeline.js';
-import { createTimelinePreview } from './timelinePreview.js';
 
 /** @typedef {(key: string, params?: Record<string, string | number>) => string} Translator */
 
@@ -37,6 +36,7 @@ import { createTimelinePreview } from './timelinePreview.js';
  *   },
  *   onDayInView: (index: number) => void,
  *   onTimelineRendered: () => void,
+ *   onAddParallel: (activity: import('../domain/diary.js').ApiActivity) => void,
  * }} deps `review.button` is the top bar's way into the review; it turns black
  *   and says "send" once every day meets its requirement.
  */
@@ -52,6 +52,7 @@ export function createDiaryView({
   review,
   onDayInView,
   onTimelineRendered,
+  onAddParallel,
 }) {
   /** @type {HTMLElement[]} */
   let sections = [];
@@ -62,8 +63,6 @@ export function createDiaryView({
   /** @type {null | (() => void)} */
   let stopSpy = null;
   let parallelHintDismissed = false;
-  // The range an open form is holding, drawn into the timeline it belongs to.
-  const preview = createTimelinePreview({ timelineHost });
 
   /**
    * The timeline is expensive to build and does not depend on which day is in
@@ -77,31 +76,29 @@ export function createDiaryView({
    *   currentDay: number,
    *   locked: boolean,
    *   catalogue: any,
-   *   shortcuts?: boolean,
    * }} view `catalogue` is where the words for a stored frequency key live.
-   *   `shortcuts` is the participant's switch (D31): the block's arrow-key hint
-   *   advertises nothing while it is off.
    */
-  function render({ diary, language, revision, currentDay, locked, catalogue, shortcuts = true }) {
+  function render({ diary, language, revision, currentDay, locked, catalogue }) {
     lastDiary = diary;
     // A submitted diary is read-only: no action is offered on its blocks.
     /** @type {Set<string>} */
     const parallelIds = locked ? new Set() : parallelAllowedIds(diary);
     const parallelUsed = hasParallelEntries(diary);
-    // The inline hint waits for a third entry: after two, the participant has
-    // just learned to add activities - and the second one is often sleep, where
-    // "did you do something at the same time?" has an obvious no. It only makes
-    // sense while some entry still has a free lane beside it.
-    const showParallelNotice =
-      !locked && !parallelUsed && parallelIds.size > 0 && diary.activities.length >= 3;
-    // The block explains its arrow keys on hover; a submitted diary has no
-    // editable block and a switched-off keyboard has nothing to advertise.
-    const showNudgeHint = !locked && shortcuts !== false;
+    // The inline hint waits for a second entry: after the first one it is often
+    // sleep, where "did you do something at the same time?" has an obvious no.
+    const parallelCandidates =
+      diary.activities.length >= 2
+        ? diary.activities
+            .filter((activity) => parallelIds.has(activity.client_uuid))
+            .sort((a, b) =>
+              String(b.created_at || '').localeCompare(String(a.created_at || ''))
+            )
+        : [];
+    const parallelActivity = locked || parallelUsed ? null : parallelCandidates[0] ?? null;
     const upToDate =
       timelineHost.childElementCount > 0 &&
       timelineHost.dataset.language === language &&
-      timelineHost.dataset.revision === String(revision) &&
-      timelineHost.dataset.nudgeHint === String(showNudgeHint);
+      timelineHost.dataset.revision === String(revision);
 
     if (!upToDate) {
       sections = renderTimeline(timelineHost, {
@@ -111,11 +108,9 @@ export function createDiaryView({
         frequencyLabel: frequencyLabelLookup(catalogue),
         parallelIds,
         showParallelHint: !locked && !parallelUsed,
-        showNudgeHint,
       });
       timelineHost.dataset.language = language;
       timelineHost.dataset.revision = String(revision);
-      timelineHost.dataset.nudgeHint = String(showNudgeHint);
       stopSpy?.();
       stopSpy = watchDayInView(sections, topbar, onDayInView);
       onTimelineRendered();
@@ -124,8 +119,9 @@ export function createDiaryView({
     const done = progress(diary);
     const ready = !locked && done.total > 0 && done.done === done.total;
     const parallelHint =
-      showParallelNotice && !parallelHintDismissed
+      parallelActivity && !parallelHintDismissed
         ? {
+            onAdd: () => onAddParallel(parallelActivity),
             onDismiss: () => {
               parallelHintDismissed = true;
               noticesHost.replaceChildren();
@@ -184,9 +180,6 @@ export function createDiaryView({
 
   return {
     render,
-
-    /** The pending-range layer (`ui/timelinePreview.js`), for the panel. */
-    preview,
 
     /** @returns {HTMLElement[]} */
     sections: () => sections,

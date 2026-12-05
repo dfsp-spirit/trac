@@ -208,7 +208,7 @@ In addition to the CLI, the **admin web interface** provides a graphical way to
 validate and create studies:
 
 1. Open the admin interface at `https://your.domain.example.com/<TUD_ROOTPATH>/admin`.
-2. Navigate to **Study Setup**.
+2. Navigate to **File Validation**.
 3. Select the `studies_config.json` file (with embedded activities data or
    activities files you upload in the same form). You can also upload a
    runtime-config export downloaded from the admin interface; the validator
@@ -314,7 +314,7 @@ defines a single study.
 > The long `name` is only a display label and **may** be duplicated:
 > the admin interface still tells you when another study uses the same name (so
 > copied studies stay tellable apart) but it does not block creation. Creating a
-> study through the admin interface (*Study Setup* → *Full study package*)
+> study through the admin interface (*File Validation* → *Full study package*)
 > therefore fails only on a duplicate `name_short`, and that error names the
 > existing study by `name_short` and `name` so it can be found on the overview
 > page. `tud studies import` matches studies by `name_short` only: an upload
@@ -739,13 +739,6 @@ Manage pool tokens via the admin panel:
 - **Generate**: Create N random tokens per task (Admin → Participant Management → "Export pool tokens").
 - **Import**: Add tokens to the pool via CSV upload (participant-less import).
 - **Delete**: Remove individual pool tokens or mass-delete all pool tokens.
-
-Task **definitions** can also be created, edited and deleted at runtime on
-Admin → Studies → Details → **External tasks**. That tab is the single editor:
-the participant management token tab links to it. A newly created task starts
-without tokens (assign them through the CSV or pool tools above), the task key
-and token placeholder name are immutable, and deleting a task also deletes its
-assigned tokens and pool tokens.
 
 #### How External Tasks Work at Runtime
 

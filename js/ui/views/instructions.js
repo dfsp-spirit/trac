@@ -2,9 +2,9 @@
 /**
  * The instructions stage (D37): the study's own text, then one confirmation.
  *
- * No screenshots, no carousel, no "next/next/next" - this page is the study's
- * text and one confirmation. The app's own walk-through is separate and lives in
- * the menu (ui/helpDialog.js), not here.
+ * No screenshots, no carousel, no "next/next/next" - the app-specific help page
+ * was dropped on purpose (Q9), and what is left is the researchers' text plus a
+ * single button that says the participant has read it.
  */
 import { el, button } from '../dom.js';
 import { renderPage, prose } from '../page.js';

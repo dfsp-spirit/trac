@@ -24,7 +24,6 @@ import { adoptParticipantId } from './ui/identity.js';
 import { createPanelController } from './ui/panelController.js';
 import { createPanelHost } from './ui/panelHost.js';
 import { createRouter } from './ui/router.js';
-import { createSelectionMode } from './ui/selectionMode.js';
 import { createStageMachine } from './ui/stageMachine.js';
 import { createLanguageSwitch } from './ui/languageSwitch.js';
 import { createMessageBanners } from './ui/messageBanner.js';
@@ -121,8 +120,6 @@ export function mount({ root, params }) {
 
   copy = createCopyDay({ root, store, actions, t, tCount, toastRegion, signals });
 
-  const selectionMode = createSelectionMode({ handles, store, actions, t, tCount, toastRegion, isWide: () => wide.matches });
-
   const { hostPanel } = createPanelHost({
     section: sectionHost,
     dialog: dialogHost,
@@ -179,10 +176,16 @@ export function mount({ root, params }) {
     stageMachine,
     loadMessages: (language) => loadLocaleWithFallback(language, config.defaultLanguage),
     createTranslator,
-    setTranslator: (next) => { translator = next; },
-    setDocumentLanguage: (language) => { document.documentElement.lang = language; },
+    setTranslator: (next) => {
+      translator = next;
+    },
+    setDocumentLanguage: (language) => {
+      document.documentElement.lang = language;
+    },
     onLanguageChanged: (language) => void messageBanners.refresh(language),
-    loadDiary: async () => { await actions?.load(); },
+    loadDiary: async () => {
+      await actions?.load();
+    },
   });
 
   const view = createDiaryView({
@@ -199,6 +202,7 @@ export function mount({ root, params }) {
       if (index !== store.get().currentDay) store.set({ currentDay: index });
     },
     onTimelineRendered: () => panels.refresh(),
+    onAddParallel: (activity) => panels.openParallel(activity),
   });
   viewRef = view;
 
@@ -224,7 +228,6 @@ export function mount({ root, params }) {
     isLocked,
     copy,
     copyDays: { button: handles.copyDays, hint: handles.copyDaysHint },
-    selection: selectionMode.selection,
   });
 
   const finePointer = window.matchMedia('(pointer: fine)');
@@ -287,7 +290,6 @@ export function mount({ root, params }) {
       shortcuts.destroy();
       review.destroy();
       copy?.destroy();
-      selectionMode.destroy();
       chrome.destroy();
       signals.destroy();
     },

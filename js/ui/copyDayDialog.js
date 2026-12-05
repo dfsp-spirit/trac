@@ -17,7 +17,7 @@ import { previewText, sourceDetail } from './copyDayText.js';
 import { dayChips } from './formFields.js';
 import { describeError } from './messages.js';
 import { renderTargetShortcuts } from './copyDayShortcuts.js';
-import { showAlert } from './notice.js';
+import { notice as noticeBox } from './notice.js';
 
 /** @typedef {(key: string, params?: Record<string, string | number>) => string} Translator */
 /** @typedef {import('../domain/diary.js').ApiDiary} ApiDiary */
@@ -261,9 +261,10 @@ export function createCopyDayDialog({
 
   /** @param {string} heading @param {string} text */
   function showNotice(heading, text) {
-    // One box, not one per attempt: a retry used to prepend a second identical
-    // refusal, and a repeat of the same sentence needs the flash to be seen.
-    showAlert(body, { title: heading, text }, { prepend: true }).focus();
+    const box = noticeBox({ title: heading, text });
+    box.setAttribute('tabindex', '-1');
+    body.prepend(box);
+    box.focus();
   }
 
   closeButton.addEventListener('click', () => close());

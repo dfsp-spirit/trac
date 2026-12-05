@@ -24,25 +24,6 @@ function el(tag, className, text) {
 }
 
 /**
- * Whether choosing a row cannot be saved without the participant's own words.
- *
- * A row is a custom input itself, or a parent whose every sub-activity asks for
- * text: the choice is then only about the prefix. A parent with only some
- * custom children asks after the choice, which the chevron already announces.
- *
- * @param {import('./activitySearch.js').CatalogueEntry} entry
- * @param {import('./activitySearch.js').CatalogueChild | null} child
- * @returns {boolean}
- */
-function needsCustomText(entry, child) {
-  if (child) return child.customInput;
-  return (
-    entry.isCustomInput ||
-    (entry.children.length > 0 && entry.children.every((item) => item.customInput))
-  );
-}
-
-/**
  * @param {HTMLElement} host
  * @param {{
  *   entries: import('./activitySearch.js').CatalogueEntry[],
@@ -60,9 +41,7 @@ export function renderActivityList(host, { entries, recents = [], query, t, onCh
   const fragment = document.createDocumentFragment();
 
   /**
-   * One row: swatch, name, a hint, and on the end edge the markers for what the
-   * form will do next - a chevron for sub-activities, a pencil for rows that
-   * ask for the participant's own words, a ring for a frequency choice.
+   * One row: swatch, name, a hint, chevron for entries with options.
    *
    * A matched sub-activity is its own row: the child name is the title and the
    * parent becomes the hint, so the participant sees what matched and lands in
@@ -111,15 +90,6 @@ export function renderActivityList(host, { entries, recents = [], query, t, onCh
       const end = el('span', 't-activity__end');
       end.setAttribute('aria-hidden', 'true');
       end.textContent = '›';
-      button.append(end);
-    }
-
-    // The same kind of promise as the chevron, one step further on: the form
-    // this row opens will ask for the participant's own words.
-    if (needsCustomText(entry, child)) {
-      const end = el('span', 't-activity__end');
-      end.setAttribute('aria-hidden', 'true');
-      end.append(el('span', 't-activity__custom', '✎'));
       button.append(end);
     }
 

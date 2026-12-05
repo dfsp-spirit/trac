@@ -20,8 +20,6 @@ export const codes = {
   'day.ends_at_midnight': 'diary.error.lastMidnight',
   'day.out_of_range': 'diary.error.dayRange',
   'day.copy_source_empty': 'diary.error.copySourceEmpty',
-  'day.copy_same_day': 'diary.error.copySameDay',
-  'selection_copy.none_selected': 'diary.error.nothingSelected',
   'form.chooseOption': 'diary.error.needsOption',
   'form.needsText': 'diary.error.needsText',
   'study_already_submitted': 'diary.error.submitted',
@@ -57,23 +55,6 @@ export function keyFor(code, meta = {}) {
 }
 
 /**
- * The names a text interpolates (`{{max}}`, `{{step}}`, `{{minutes}}`) are the
- * message's own words, not the field names of the machine code - and the two
- * producers of `overlap.limit_reached` do not even agree on case: the client's
- * `domain/validation.js` reports `maxOverlap`, the server's `detail` carries
- * `max_overlap`. Folded here, so the refusal reads "Up to 2 activities can run
- * at the same time" instead of printing the placeholder itself.
- *
- * @param {Record<string, unknown>} meta
- * @returns {Record<string, unknown>}
- */
-function textParams(meta) {
-  const max = meta.maxOverlap ?? meta.max_overlap;
-  if (max === undefined || max === null) return meta;
-  return { ...meta, max: Number(max) };
-}
-
-/**
  * Turn a machine code into the two strings a notice shows.
  *
  * @param {(key: string, params?: Record<string, string | number>) => string} t
@@ -85,7 +66,7 @@ export function describeError(t, code, meta = {}) {
   const key = keyFor(code, meta);
   return {
     title: t(`${key}.title`),
-    text: t(`${key}.text`, /** @type {Record<string, string | number>} */ (textParams(meta))),
+    text: t(`${key}.text`, /** @type {Record<string, string | number>} */ (meta)),
   };
 }
 

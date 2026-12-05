@@ -14,7 +14,6 @@
 import { formatClock } from '../domain/time.js';
 import { review } from '../domain/review.js';
 import { describeError } from './messages.js';
-import { showAlert } from './notice.js';
 import { renderReviewList } from './reviewList.js';
 import { durationText } from './formFields.js';
 
@@ -106,9 +105,15 @@ export function createReviewModal({ root, t, onEdit, onSubmit }) {
    * @param {string} [text]
    */
   function showNotice(heading, text) {
-    // A retry replaces the box; a repeat of the same sentence is flashed, since
-    // it would otherwise look like the press was never received.
-    showAlert(noticeHost, { title: heading, text }).focus();
+    const notice = el('div', 't-notice t-notice--attention');
+    notice.setAttribute('role', 'alert');
+    notice.setAttribute('tabindex', '-1');
+    const inner = el('div', 't-notice__body');
+    inner.append(el('p', 't-notice__title', heading));
+    if (text) inner.append(el('p', null, text));
+    notice.append(inner);
+    noticeHost.replaceChildren(notice);
+    notice.focus();
   }
 
   function clearNotice() {

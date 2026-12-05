@@ -11,11 +11,15 @@ import { validateActivity } from '../domain/validation.js';
 import { dayLabel } from '../domain/diary.js';
 import { el } from './dom.js';
 import { buildDayStrip } from './dayStrip.js';
-import { chosenEntry, field, frequencyField } from './formFields.js';
-import { createChildField } from './childField.js';
-import { createAlsoOnField } from './alsoOnField.js';
+import {
+  chosenEntry,
+  dayChips,
+  field,
+  frequencyField,
+  syncChips as syncChipsForSelection,
+} from './formFields.js';
 import { createCustomField } from './customField.js';
-import { pendingRangeOf } from './pendingRange.js';
+import { createMultiDayHint } from './multiDayHint.js';
 import { createTimeNeighbours } from './timeNeighbours.js';
 import { createTimeRange } from './timeRange.js';
 import { createFormError } from './formError.js';
@@ -34,15 +38,11 @@ import { createFormError } from './formError.js';
  *   mode: 'create' | 'edit',
  *   activity?: import('../domain/diary.js').ApiActivity | null,
  *   timing?: { step: number, minDuration: number, defaultDuration: number },
- *   onChangeActivity?: (() => void) | null,
- *   onSelectionChange?: (pending: import('./pendingRange.js').PendingRange) => void,
+ *   onSelectionChange?: () => void,
  * }} view `timing` is the study's time grid (`domain/timing.js`). Without it
  *   the historical 10-minute grid / 10-minute minimum applies. `onSelectionChange`
- *   runs after every committed day/time change with the range as it now stands,
- *   so a caller can re-decide what the range still allows (the add-parallel
- *   action) and draw it on the timeline (the preview). `onChangeActivity` adds
- *   the "change" action to the receipt; only an edit offers it, because a new
- *   entry has just come from the catalogue.
+ *   runs after every committed day/time change, so a caller can re-decide what
+ *   the range still allows (the add-parallel action).
  */
 export function renderActivityForm(host, view) {
   const { entry, days, language, t, prefill, existing, dayStartMinutes, maxOverlap, mode } = view;
@@ -57,16 +57,24 @@ export function renderActivityForm(host, view) {
   const form = el('form', 't-form');
   form.noValidate = true;
 
-  form.append(chosenEntry(entry, { t, onChange: view.onChangeActivity }));
+  form.append(chosenEntry(entry));
 
-  const child = createChildField({
-    entry,
-    t,
-    stored: current,
-    preselectedCode: prefill.childCode || null,
-  });
-  const childSelect = child.select;
-  if (child.element) form.append(child.element);
+  /** @type {HTMLSelectElement | null} */
+  let childSelect = null;
+  if (entry.children.length) {
+    childSelect = el('select', 't-select t-select--text');
+    childSelect.append(new Option(t('diary.form.chooseOption'), ''));
+    for (const child of entry.children) {
+      childSelect.append(new Option(child.name, String(child.code)));
+    }
+    if (current && current.parent_activity_code === entry.code) {
+      childSelect.value = String(current.activity_code);
+    } else if (prefill.childCode) {
+      // Chosen in the search results, so the form opens ready to save.
+      childSelect.value = String(prefill.childCode);
+    }
+    form.append(field(t('diary.form.option'), 'form-child', childSelect));
+  }
 
   // Free text belongs to a row, which can be the entry or the chosen
   // sub-activity: the field follows that choice (visibility, prefix, and the
@@ -158,53 +166,45 @@ export function renderActivityForm(host, view) {
   );
   form.append(timeFieldset);
 
-  const alsoOn = createAlsoOnField({
-    days,
-    language,
-    t,
-    mode,
-    existing,
-    dayStartMinutes,
-    maxOverlap,
-    step: timing.step,
-    // The plan repeats the row this form would save, so it needs the chosen
-    // sub-activity, not the entry above it.
-    getChosenCode: () =>
-      childSelect && childSelect.value ? Number(childSelect.value) : entry.code,
-    getSelection: () => timeRange.selection(),
-  });
-  form.append(alsoOn.element);
+  const daysFieldset = el('fieldset', 't-days');
+  daysFieldset.append(el('legend', null, t('diary.form.alsoOn')));
+  const chips = dayChips(days, language);
+  const chipInputs = chips.inputs;
+  daysFieldset.append(chips.element);
+  if (mode === 'edit') daysFieldset.hidden = true;
 
-  // Which field a refusal names lives in `ui/formError.js`; the form only says
-  // where those controls are.
-  const error = createFormError({
-    text: custom.control(), choice: childSelect, day: daySelect,
-    start: timeRange.controls.start, end: timeRange.controls.end,
+  const multiDay = createMultiDayHint({
+    t, days, language, existing, dayStartMinutes, maxOverlap, step: timing.step,
+    getSelection: () => ({
+      ...timeRange.selection(),
+      activityCode: childSelect && childSelect.value ? Number(childSelect.value) : entry.code,
+      checkedDays: chipInputs.filter((input) => input.checked).map((input) => Number(input.value)),
+    }),
   });
+  daysFieldset.append(multiDay.element);
+  for (const input of chipInputs) input.addEventListener('change', multiDay.refresh);
+  form.append(daysFieldset);
+
+  const error = createFormError();
   form.append(error.element);
 
   host.replaceChildren(form);
 
   refreshDerived = () => {
-    alsoOn.markCurrentDay(Number(daySelect.value));
+    syncChipsForSelection(chipInputs, Number(daySelect.value));
     neighbours.refresh();
-    alsoOn.refresh();
+    multiDay.refresh();
     refreshStrip();
-    view.onSelectionChange?.(
-      pendingRangeOf({ selection: timeRange.selection(), entry, childSelect, dayStartMinutes })
-    );
+    view.onSelectionChange?.();
   };
   refreshDerived();
 
   daySelect.addEventListener('change', () => timeRange.setDay(Number(daySelect.value)));
 
-  /** @param {string} title @param {string} message @param {string | null} [code] */
-  function showError(title, message, code = null) {
-    error.show(title, message, code);
+  /** @param {string} title @param {string} message */
+  function showError(title, message) {
+    error.show(title, message);
   }
-
-  // Taken back when the field is edited, or when another row is chosen.
-  error.watch(form, [childSelect]);
 
   /**
    * @returns {{ ok: true, values: Record<string, unknown> } | { ok: false, code: string, meta?: Record<string, unknown> }}
@@ -263,7 +263,7 @@ export function renderActivityForm(host, view) {
 
     const targets = mode === 'edit'
       ? [dayIndex]
-      : [...new Set([dayIndex, ...alsoOn.checkedDays()])];
+      : [...new Set([dayIndex, ...chipInputs.filter((input) => input.checked).map((input) => Number(input.value))])];
 
     return {
       ok: true,

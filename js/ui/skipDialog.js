@@ -13,7 +13,6 @@
  */
 import { SKIP_REASON_CODES, skipConsequences } from '../domain/skip.js';
 import { describeError } from './messages.js';
-import { showAlert } from './notice.js';
 
 /** @typedef {(key: string, params?: Record<string, string | number>) => string} Translator */
 
@@ -165,9 +164,15 @@ export function createSkipDialog({ root, t, onSkip, getSession }) {
 
   /** @param {string} heading @param {string} [text] */
   function showNotice(heading, text) {
-    // One box, not one per attempt: a retry used to prepend a second identical
-    // refusal, and a repeat of the same sentence needs the flash to be seen.
-    showAlert(body, { title: heading, text }, { prepend: true }).focus();
+    const notice = el('div', 't-notice t-notice--attention');
+    notice.setAttribute('role', 'alert');
+    notice.setAttribute('tabindex', '-1');
+    const inner = el('div', 't-notice__body');
+    inner.append(el('p', 't-notice__title', heading));
+    if (text) inner.append(el('p', null, text));
+    notice.append(inner);
+    body.prepend(notice);
+    notice.focus();
   }
 
   function close() {

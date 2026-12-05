@@ -22,12 +22,10 @@
   <link rel="stylesheet" href="styles/topbar.css">
   <link rel="stylesheet" href="styles/panel.css">
   <link rel="stylesheet" href="styles/dialogs.css">
-  <link rel="stylesheet" href="styles/help.css">
   <link rel="stylesheet" href="styles/stage.css">
   <link rel="stylesheet" href="styles/entry.css">
   <link rel="stylesheet" href="styles/layout.css">
   <link rel="stylesheet" href="styles/rail.css">
-  <link rel="stylesheet" href="styles/selection.css">
 </head>
 <body>
 <div class="t-app" id="app">
@@ -38,14 +36,6 @@
         <button class="t-icon-btn" type="button" id="menu-open"
                 aria-label="Menu" data-i18n-aria-label="diary.shell.menu">
           <svg class="t-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-        </button>
-        <!-- The app's own help, beside the menu so it is found without opening
-             it. Phones get it in the menu only (help.css): the topbar there is
-             already menu, title and Review, and the help is about a page a phone
-             participant is looking at anyway. -->
-        <button class="t-icon-btn t-topbar__help" type="button" id="help-open"
-                aria-label="How to use the diary" data-i18n-aria-label="diary.help.open">
-          <svg class="t-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z"/><path d="M9.7 9.3a2.4 2.4 0 1 1 3.3 2.2c-.6.3-1 .8-1 1.5v.3"/><path d="M12 16.7h.01"/></svg>
         </button>
         <div class="t-topbar__title">
           <p class="t-topbar__name" id="app-title" data-i18n="diary.shell.appName">Time diary</p>
@@ -101,37 +91,6 @@
            room, nothing below it moves, and the clue is there before the click. -->
       <p class="t-hint t-rail__copy-hint" id="copy-days-hint" data-i18n="diary.copy.nothingToCopy"
          hidden>There is nothing to copy yet.</p>
-
-      <!-- Desktop-only way into selection mode. Hidden below 1200px with the
-           rest of the rail; selection.css also hides the other rail actions
-           while the tray is open. -->
-      <button class="t-btn t-btn--ghost t-btn--block t-rail__select" type="button" id="select-activities"
-              data-i18n="diary.selection.open">Select activities…</button>
-
-      <!-- The selection tray, pinned to the bottom of the rail while the mode
-           is on. One chip per selected activity, then the two bulk actions. -->
-      <section class="t-selection" id="selection-tray" aria-labelledby="selection-title" tabindex="-1" hidden>
-        <div class="t-selection__head">
-          <h2 class="t-selection__title" id="selection-title" data-i18n="diary.selection.title">Selection</h2>
-          <button class="t-btn t-btn--ghost t-btn--sm" type="button" id="selection-done"
-                  data-i18n="diary.selection.done">Done</button>
-        </div>
-        <div class="t-selection__meta">
-          <p class="t-selection__count" id="selection-count" aria-live="polite"></p>
-          <button class="t-btn t-btn--ghost t-btn--sm" type="button" id="selection-clear"
-                  data-i18n="diary.selection.clear" hidden>Clear</button>
-        </div>
-        <p class="t-hint t-selection__hint" id="selection-hint" data-i18n="diary.selection.hint">Click activities to select them. Esc finishes.</p>
-        <p class="t-hint t-selection__empty" id="selection-empty" data-i18n="diary.selection.empty">No activities selected yet.</p>
-        <ul class="t-selection__chips" id="selection-chips" data-i18n-aria-label="diary.selection.chipsLabel"></ul>
-        <p class="t-selection__error" id="selection-error" role="alert" hidden></p>
-        <div class="t-selection__actions">
-          <button class="t-btn t-btn--primary t-btn--sm t-btn--block" type="button" id="selection-copy"
-                  data-i18n="diary.selection.copy">Copy to day…</button>
-          <button class="t-btn t-btn--secondary t-btn--sm t-btn--block t-selection__delete" type="button"
-                  id="selection-delete" hidden>Delete</button>
-        </div>
-      </section>
     </aside>
 
     <!-- Column 2: the continuous timeline. Day sections are rendered here. -->
@@ -177,21 +136,6 @@
         </button>
       </div>
       <ul class="t-drawer__section" aria-label="Actions" data-i18n-aria-label="diary.shell.menuActions">
-        <!-- Reading the instructions again opens a read-only modal over the
-             diary (ui/instructionsDialog.js): it never marks them completed and
-             never leaves this page. Only offered while the diary is the stage
-             and the study has instructions text (shellChrome.apply). -->
-        <li id="menu-instructions-item" hidden>
-          <button class="t-drawer__item" type="button" id="menu-instructions"
-                  data-i18n="diary.shell.studyInstructions">Study instructions</button>
-        </li>
-        <!-- The app's own help, not the study's text: it explains the diary page
-             itself and is available whenever the diary is (shellChrome.apply).
-             The topbar also opens it on desktop. -->
-        <li id="menu-help-item" hidden>
-          <button class="t-drawer__item" type="button" id="menu-help"
-                  data-i18n="diary.help.menuEntry">How to use the diary</button>
-        </li>
         <li><button class="t-drawer__item" type="button" id="menu-shortcuts" aria-keyshortcuts="?"
                     data-i18n="diary.shell.keyboardShortcuts">Keyboard shortcuts</button></li>
         <!-- Reviewing needs the diary, which is why both of these are hidden
