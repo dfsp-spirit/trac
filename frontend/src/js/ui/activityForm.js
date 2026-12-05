@@ -14,6 +14,7 @@ import { buildDayStrip } from './dayStrip.js';
 import { chosenEntry, field, frequencyField } from './formFields.js';
 import { createAlsoOnField } from './alsoOnField.js';
 import { createCustomField } from './customField.js';
+import { pendingRangeOf } from './pendingRange.js';
 import { createTimeNeighbours } from './timeNeighbours.js';
 import { createTimeRange } from './timeRange.js';
 import { createFormError } from './formError.js';
@@ -33,13 +34,14 @@ import { createFormError } from './formError.js';
  *   activity?: import('../domain/diary.js').ApiActivity | null,
  *   timing?: { step: number, minDuration: number, defaultDuration: number },
  *   onChangeActivity?: (() => void) | null,
- *   onSelectionChange?: () => void,
+ *   onSelectionChange?: (pending: import('./pendingRange.js').PendingRange) => void,
  * }} view `timing` is the study's time grid (`domain/timing.js`). Without it
  *   the historical 10-minute grid / 10-minute minimum applies. `onSelectionChange`
- *   runs after every committed day/time change, so a caller can re-decide what
- *   the range still allows (the add-parallel action). `onChangeActivity` adds the
- *   "change" action to the receipt; only an edit offers it, because a new entry
- *   has just come from the catalogue.
+ *   runs after every committed day/time change with the range as it now stands,
+ *   so a caller can re-decide what the range still allows (the add-parallel
+ *   action) and draw it on the timeline (the preview). `onChangeActivity` adds
+ *   the "change" action to the receipt; only an edit offers it, because a new
+ *   entry has just come from the catalogue.
  */
 export function renderActivityForm(host, view) {
   const { entry, days, language, t, prefill, existing, dayStartMinutes, maxOverlap, mode } = view;
@@ -190,7 +192,9 @@ export function renderActivityForm(host, view) {
     neighbours.refresh();
     alsoOn.refresh();
     refreshStrip();
-    view.onSelectionChange?.();
+    view.onSelectionChange?.(
+      pendingRangeOf({ selection: timeRange.selection(), entry, childSelect, dayStartMinutes })
+    );
   };
   refreshDerived();
 

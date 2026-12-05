@@ -242,12 +242,26 @@ html:has(dialog[open]) { overflow: hidden; }
 /* Crosses midnight: square, dashed edge where it continues */
 .t-event--cont-after .t-event__btn { border-bottom-style: dashed; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .t-event--cont-before .t-event__btn { border-top-style: dashed; border-top-left-radius: 0; border-top-right-radius: 0; }
+/* The range the form is holding, drawn on the timeline beside it: grey and
+   dashed, never an activity colour, and untouchable - it is a preview, not a
+   block (ui/timelinePreview.js). */
+.t-event--pending { z-index: 1; opacity: 0.92; pointer-events: none; }
+.t-event--pending .t-event__btn {
+  border-style: dashed;
+  border-color: var(--line-strong);
+  background: var(--surface-100);
+  color: var(--ink-muted);
+  cursor: default;
+}
 /* The desktop "parallel" chip on a block: appears on hover and on focus, so the
    keyboard reaches it in the same order the eye does. Below 1200px it is not
    rendered at all - on a phone the chip would sit on top of the tap that opens
    the entry, and the footer of the form carries the same action. */
 .t-parallel-chip { display: none; }
-.t-parallel-hint { display: none; }
+/* The block's hover hint: one box, one line per thing worth explaining. The base
+   rule has to come before the width-gated one, or the desktop rules never show
+   it (the same trap the resize grips fell into). */
+.t-event-hint { display: none; }
 @media (min-width: 1200px) {
   .t-parallel-chip {
     position: absolute;
@@ -275,16 +289,18 @@ html:has(dialog[open]) { overflow: hidden; }
   .t-event:hover .t-parallel-chip,
   .t-event:focus-within .t-parallel-chip { opacity: 1; pointer-events: auto; }
   .t-parallel-chip:active { background: var(--surface-300); }
-  /* The chip's first-use explanation, shown with the chip and hidden once the
-     diary contains a parallel entry (ui/timelineItems.js). It never takes the
-     pointer: the chip stays the only thing to click. */
-  .t-parallel-hint {
+  /* The block's explanations, shown while the pointer is over it or anything in
+     it has focus: the parallel chip until the diary contains a parallel entry
+     (ui/timelineItems.js), and the arrow keys wherever a block has room for the
+     words. It never takes the pointer: the chip stays the only thing to click. */
+  .t-event-hint {
     position: absolute;
-    inset-block-start: 32px;
+    inset-block-start: var(--space-1);
     inset-inline-end: var(--space-1);
     z-index: 1;
-    display: block;
-    max-width: 220px;
+    display: grid;
+    gap: 2px;
+    max-width: 240px;
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius-sm);
     background: var(--inverse-bg);
@@ -296,8 +312,12 @@ html:has(dialog[open]) { overflow: hidden; }
     pointer-events: none;
     transition: opacity 0.12s ease-in;
   }
-  .t-event:hover .t-parallel-hint,
-  .t-event:focus-within .t-parallel-hint { opacity: 1; }
+  /* The chip owns the corner, so the hint starts below it when both are there. */
+  .t-event-hint--under-chip { inset-block-start: calc(22px + var(--space-2)); }
+  /* Keys are reference, not a sentence: monospaced and slightly recessed. */
+  .t-event-hint__keys { font-family: var(--font-mono); opacity: 0.8; white-space: nowrap; }
+  .t-event:hover .t-event-hint,
+  .t-event:focus-within .t-event-hint { opacity: 1; }
 }
 .t-gap { inset-inline: 0; }
 .t-gap__btn { display: flex; align-items: center; justify-content: flex-start; gap: 6px; padding: 0 var(--space-2); width: 100%; height: 100%; min-height: 28px; border: 1.5px dashed var(--line-strong); border-radius: var(--radius-sm); background: transparent; color: var(--ink-muted); font-size: 0.875rem; line-height: 1.125rem; cursor: pointer; }

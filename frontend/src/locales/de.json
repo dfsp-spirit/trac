@@ -284,7 +284,8 @@
       "dayActivities": "Aktivitäten am {{day}}",
       "parallelChip": "+ Gleichzeitig",
       "parallelChipLabel": "Gleichzeitig: Aktivität gleichzeitig mit {{name}} hinzufügen",
-      "parallelChipHint": "Füge etwas hinzu, das du gleichzeitig gemacht hast."
+      "parallelChipHint": "Füge etwas hinzu, das du gleichzeitig gemacht hast.",
+      "nudgeHint": "↑↓ verschieben · ⇧↑↓ Ende ändern"
     },
     "rail": {
       "complete": "vollständig",

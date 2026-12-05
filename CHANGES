@@ -3,6 +3,8 @@ TRAC MPIAE Changes
 
 Current WIP
 ------------
+- NEW: a timeline block explains the keyboard path on hover (`↑↓ verschieben · ⇧↑↓ Ende ändern`, desktop only, on entries of an hour or more - a shorter one keeps its time). It shares one hover box with the parallel explanation, which used to be a tooltip of its own; the box is hidden at phone width. The hint disappears while the keyboard shortcuts are switched off.
+- NEW: while the add form is open on a desktop, the range it holds is drawn on the timeline itself - grey and dashed, so it is obviously not saved yet - and follows the day and time fields. Saving turns it into the entry, leaving the form takes it back, and an edit draws nothing because its own block is already on screen. It is a separate layer (`ui/timelinePreview.js`), so a keystroke in the form never rebuilds the week.
 - NEW: an activity's **type can be changed while editing it**, instead of deleting the entry and creating it again with different activity type.
 - FIX: the update endpoint now tells an omitted field (keep the stored value) apart from an explicit `null` (clear it). That is what a type change needs: `parent_activity_code` falls away so a former sub-activity stops reporting its old parent in the export and the admin page, and `frequency_key` is dropped when the new row offers no "how often" answer. Side effect: choosing **Every week (default)** in the form now really removes a stored frequency - a null used to be ignored.
 - CHG: a `PATCH` that changes an activity's code is now validated against the row's own timeline, as a create is, so a type change cannot move an entry into another timeline of a legacy multi-timeline study.

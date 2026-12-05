@@ -13,6 +13,9 @@ import { formatClock } from '../domain/time.js';
 /** Blocks at or below this many minutes share one line with their time. */
 const SHORT_EVENT_MINUTES = 45;
 
+/** Blocks at least this long have room for a hint inside them. */
+const HINT_MINUTES = 60;
+
 /**
  * @template {keyof HTMLElementTagNameMap} K
  * @param {K} tag
@@ -37,9 +40,11 @@ function el(tag, className, text) {
  *   this one (desktop only; the chip is hidden below 1200px in CSS).
  * @param {boolean} [showParallelHint] Whether to explain the chip on hover; off
  *   once the diary already contains a parallel entry.
+ * @param {boolean} [showNudgeHint] Whether the block explains its arrow keys on
+ *   hover (desktop only, and only where there is room for the words).
  * @returns {HTMLElement}
  */
-export function renderEvent(activity, segment, dayStart, t, frequencyLabel = null, canAddParallel = false, showParallelHint = false) {
+export function renderEvent(activity, segment, dayStart, t, frequencyLabel = null, canAddParallel = false, showParallelHint = false, showNudgeHint = false) {
   const start = segment.start;
   const end = segment.end;
   const duration = end - start;
@@ -116,7 +121,8 @@ export function renderEvent(activity, segment, dayStart, t, frequencyLabel = nul
   // Only on two-line blocks. A one-line row puts its time where the chip would
   // sit, so hovering it would hide the time behind the chip; those entries are
   // one tap from the same action in their edit footer.
-  if (canAddParallel && !oneLine) {
+  const chipShown = canAddParallel && !oneLine;
+  if (chipShown) {
     const chip = el('button', 't-parallel-chip', t('diary.timeline.parallelChip'));
     chip.type = 'button';
     chip.dataset.parallelFor = activity.client_uuid;
@@ -125,11 +131,24 @@ export function renderEvent(activity, segment, dayStart, t, frequencyLabel = nul
       t('diary.timeline.parallelChipLabel', { name: activity.activity_name })
     );
     item.append(chip);
-    if (showParallelHint) {
-      const hint = el('span', 't-parallel-hint', t('diary.timeline.parallelChipHint'));
-      hint.setAttribute('aria-hidden', 'true');
-      item.append(hint);
+  }
+  // One dark box per block, one line per thing worth teaching: the two actions
+  // live on the same block, so two tooltips would fight for the same corner.
+  // The keyboard path - arrows move, Shift+arrows change the end - is otherwise
+  // only named in the shortcut list, and a short entry has no room for it.
+  const explainsChip = chipShown && showParallelHint;
+  const explainsKeys = showNudgeHint && duration >= HINT_MINUTES;
+  if (explainsChip || explainsKeys) {
+    const hint = el('span', 't-event-hint');
+    if (chipShown) hint.classList.add('t-event-hint--under-chip');
+    hint.setAttribute('aria-hidden', 'true');
+    if (explainsChip) {
+      hint.append(el('span', 't-event-hint__line', t('diary.timeline.parallelChipHint')));
     }
+    if (explainsKeys) {
+      hint.append(el('span', 't-event-hint__line t-event-hint__keys', t('diary.timeline.nudgeHint')));
+    }
+    item.append(hint);
   }
   return item;
 }

@@ -30,6 +30,7 @@ import { createParallelFlow } from './parallelFlow.js';
  *   onUpdate: (clientUuid: string, changes: Record<string, unknown>) => Promise<any>,
  *   onDelete: (activity: import('../domain/diary.js').ApiActivity) => Promise<void>,
  *   onFinished?: (intent?: 'close' | 'another' | 'deleted') => void,
+ *   onPreview?: (pending: import('./pendingRange.js').PendingRange | null) => void,
  *   getCurrentDay: () => number,
  *   getAnchorMinutes: (dayIndex: number) => number,
  *   toast: {
@@ -55,6 +56,7 @@ export function createActivityPanel(deps) {
     onDelete,
     toast,
     onFinished,
+    onPreview = () => {},
     getCurrentDay,
     getAnchorMinutes,
     signals,
@@ -120,6 +122,8 @@ export function createActivityPanel(deps) {
 
   function showCatalogue({ preserveScroll = false } = {}) {
     mode = 'catalogue';
+    // Nothing is being configured on the timeline any more.
+    onPreview(null);
     title.textContent = parallel.origin
       ? t('diary.panel.chooseParallel')
       : commands.changing
@@ -197,6 +201,7 @@ export function createActivityPanel(deps) {
     onRefused: (refusal) => signals?.track('diary.blocked', refusal),
     onAddParallel: commands.enterParallel,
     onChangeActivity: commands.enterChange,
+    onPreview,
     onDone: (intent, detail) => {
       visit.end(intent === 'deleted' ? 'deleted' : 'saved');
       // The sibling was saved; the next entry is an ordinary one unless the

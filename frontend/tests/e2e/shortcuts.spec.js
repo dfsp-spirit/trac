@@ -11,7 +11,7 @@
  * one test proves a phone gets none of it.
  */
 import { test, expect } from '@playwright/test';
-import { chooseActivity, isPhone, openDiary } from './helpers.js';
+import { addSchlafen, chooseActivity, clearActivities, isPhone, openDiary } from './helpers.js';
 
 const PID = 'diary_02';
 
@@ -116,5 +116,32 @@ test.describe('keyboard shortcuts', () => {
     await page.keyboard.press('PageDown');
     await page.waitForTimeout(300);
     await expect(page.locator('#day-label')).toHaveText('Montag');
+  });
+});
+
+/**
+ * The keyboard path is invisible unless a block says so. One hint, in the same
+ * hover box as the parallel explanation, on blocks with room for the words.
+ */
+test.describe('the arrow-key hint on a block', () => {
+  test.beforeEach(async ({ request }) => clearActivities(request, PID));
+  test.afterEach(async ({ request }) => clearActivities(request, PID));
+
+  test('is offered on hover and names both keys', async ({ page }) => {
+    test.skip(isPhone(test.info()), 'the hint is a desktop affordance');
+    await openDiary(page, PID);
+    // An hour: the fixture's shortest usable range, and long enough to hold the
+    // hint (a 30-minute block keeps its time instead).
+    await addSchlafen(page, { start: 480, end: 540 });
+
+    const block = page.locator('.t-event').first();
+    const hint = block.locator('.t-event-hint');
+    await expect(hint).toHaveAttribute('aria-hidden', 'true');
+    await expect(hint).toContainText('↑↓ verschieben');
+    await expect(hint).toContainText('⇧↑↓ Ende ändern');
+    await expect(hint).toHaveCSS('opacity', '0');
+
+    await block.locator('.t-event__btn').hover();
+    await expect(hint).toHaveCSS('opacity', '1');
   });
 });

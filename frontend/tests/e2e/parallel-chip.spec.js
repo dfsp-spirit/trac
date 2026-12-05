@@ -34,8 +34,8 @@ test.describe('parallel chip', () => {
     await expect(chip).toBeVisible();
     // The first-use explanation rides with the chip. The inline hint waits for
     // a second entry, so a single block has none.
-    await expect(block.locator('.t-parallel-hint')).toBeVisible();
-    await expect(block.locator('.t-parallel-hint')).toContainText(
+    await expect(block.locator('.t-event-hint')).toBeVisible();
+    await expect(block.locator('.t-event-hint')).toContainText(
       'Füge etwas hinzu, das du gleichzeitig gemacht hast.'
     );
     await expect(page.locator('.t-notice--parallel-hint')).toHaveCount(0);
@@ -69,7 +69,9 @@ test.describe('parallel chip', () => {
 
     await expect(page.locator('.t-notice--parallel-hint')).toHaveCount(0);
     await expect(page.locator('.t-parallel-chip')).toHaveCount(0);
-    await expect(page.locator('.t-parallel-hint')).toHaveCount(0);
+    // The block's hover box still teaches the arrow keys, but nothing in it may
+    // offer the parallel action: no chip, so no box hanging off one.
+    await expect(page.locator('.t-event-hint--under-chip')).toHaveCount(0);
   });
 
   test('shows the inline hint on desktop after the second entry', async ({ page }, testInfo) => {
