@@ -346,9 +346,10 @@ async def test_an_invalid_display_name_rejects_the_whole_file():
 
 
 @pytest.mark.asyncio
-async def test_display_name_is_shown_and_searchable_in_the_participant_table():
-    """The name is what an admin knows about a participant, so it is a column
-    and a filter, not just a payload field."""
+async def test_display_name_is_searchable_in_the_roster_and_shown_on_the_details_page():
+    """The name is what an admin knows about a participant, so it filters the
+    roster - but the roster itself stays narrow and the details page carries the
+    name in full."""
     study = "adult_pilot_de2"
     prefix = _prefix()
     participant_id = f"{prefix}_shown"
@@ -363,10 +364,21 @@ async def test_display_name_is_shown_and_searchable_in_the_participant_table():
                 f"pid,display_name\n{participant_id},{display_name}\n".encode("utf-8"),
             )
             page = await _page_containing(client, study, display_name)
+            details = await client.get(
+                f"{BASE_URL}/admin/participant",
+                params={
+                    "study_name_short": study,
+                    "participant_id": participant_id,
+                },
+                auth=ADMIN_AUTH,
+            )
         finally:
             await _remove(client, study, [participant_id])
 
     assert response.status_code == 200, response.text
     assert participant_id in page
-    assert f"<td>{display_name}</td>" in page
     assert "Filter by participant ID or name" in page
+    # The narrow roster does not repeat the name; the per-participant page does.
+    assert f"<td>{display_name}</td>" not in page
+    assert details.status_code == 200, details.text
+    assert f"<td>{display_name}</td>" in details.text

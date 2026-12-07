@@ -135,13 +135,10 @@
                     <tr>
                         <th>Participant ID</th>
                         <th>Supplied ID</th>
-                        <th>Name</th>
                         <th class="col-md-hide">Joined</th>
                         {% if selected_study_requires_consent %}
                         <th>Consent</th>
-                        <th class="col-md-hide">Consent Decided At</th>
                         {% endif %}
-                        <th>Last Activity</th>
                         <th>Activity Count</th>
                         <th>Days Complete</th>
                         <th>Diary</th>
@@ -157,7 +154,6 @@
                     <tr>
                         <td><code>{{ participant.id }}</code></td>
                         <td><code>{{ participant.supplied_participant_id or '-' }}</code></td>
-                        <td>{{ participant.display_name or '-' }}</td>
                         <td class="col-md-hide">{{ participant.created_at.strftime('%Y-%m-%d %H:%M') if participant.created_at else '-' }}</td>
                         {% if selected_study_requires_consent %}
                         <td>
@@ -169,9 +165,7 @@
                                 Denied
                             {% endif %}
                         </td>
-                        <td class="col-md-hide">{{ participant.consent_decided_at.strftime('%Y-%m-%d %H:%M') if participant.consent_decided_at else '-' }}</td>
                         {% endif %}
-                        <td>{{ participant.last_activity_at.strftime('%Y-%m-%d %H:%M') if participant.last_activity_at else '-' }}</td>
                         <td>{{ participant.activity_count }}</td>
                         <td>
                             {% if participant.all_days_meet_min_coverage %}
@@ -201,14 +195,28 @@
                         <td>{{ participant.tokens.get(key, '-') }}</td>
                         {% endfor %}
                         <td>
-                            {% if selected_study_is_proxy and participant.is_proxy_parent and participant.child_count %}
-                            <button type="button" class="btn-danger" disabled
-                                    title="This parent still has children. In the Danger zone, select the parent together with all of its children to remove the family.">
-                                Parent of {{ participant.child_count }} child{{ '' if participant.child_count == 1 else 'ren' }}
-                            </button>
-                            {% else %}
-                            <button type="button" class="btn-danger" data-remove-participant="{{ participant.id }}">Remove user</button>
-                            {% endif %}
+                            <div class="pm-row-actions">
+                                <a class="btn-secondary btn-sm" href="{{ request.scope.root_path }}/admin/participant?study_name_short={{ study_qs }}&amp;participant_id={{ participant.id|urlencode }}" title="Everything known about this participant">Details</a>
+                                {% if selected_study_is_proxy and participant.is_proxy_parent and participant.child_count %}
+                                <button type="button" class="btn-secondary btn-sm" disabled
+                                        title="Consent and instructions belong to the whole family. Reset the diary of one of this parent's children instead.">
+                                    Reset data
+                                </button>
+                                {% else %}
+                                <button type="button" class="btn-secondary btn-sm" data-reset-participant="{{ participant.id }}"
+                                        title="Clear consent, instructions, the diary and the submitted state, keeping the participant and their task tokens">
+                                    Reset data
+                                </button>
+                                {% endif %}
+                                {% if selected_study_is_proxy and participant.is_proxy_parent and participant.child_count %}
+                                <button type="button" class="btn-danger btn-sm" disabled
+                                        title="This parent still has children. In the Danger zone, select the parent together with all of its children to remove the family.">
+                                    Parent of {{ participant.child_count }} child{{ '' if participant.child_count == 1 else 'ren' }}
+                                </button>
+                                {% else %}
+                                <button type="button" class="btn-danger btn-sm" data-remove-participant="{{ participant.id }}">Remove user</button>
+                                {% endif %}
+                            </div>
                         </td>
                     </tr>
                     {% endfor %}
@@ -488,6 +496,7 @@
         <div class="card">
             <h2>Delete users (and their data and tokens) for study {{ selected_study.name_short }}</h2>
             <div class="hint mb-xs">Remove participants from this study and delete ALL their reported diary data and assigned external-task tokens at once.<br /><b>WARNING: Deletions are irreversible. The participant exists only in this study, so removing them here also removes their study association and their diary rows.</b></div>
+            <div class="hint mb-xs">Tokens that still appear in a task's token list remain part of the study configuration; remove them with <em>Delete task tokens</em> above if they must not be handed out again.</div>
             {% if selected_study_is_proxy %}
             <div class="hint mb-xs">In a proxy study, select a parent together with all of its children to remove the family. A parent with an unselected child is refused, so the child is never orphaned.</div>
             {% endif %}
@@ -668,6 +677,54 @@
             }
         }
 
+        /**
+         * Clear one participant's participation state but keep the participant.
+         *
+         * The server endpoint (DELETE .../participants/{pid}/data) is the single
+         * definition of what "participation state" means: consent, instructions,
+         * submitted/skipped state, diary rows, external-task confirmations,
+         * browser snapshot and sessions go; the roster row, its ids and names,
+         * its task tokens and the study configuration stay.
+         */
+        async function resetParticipant(participantId) {
+            const select = document.getElementById('studySelect');
+            const studyName = select?.value;
+            if (!studyName) {
+                alert('Please select a study first.');
+                return;
+            }
+
+            const message =
+                `Reset all participation data for "${participantId}" in study "${studyName}"?\n\n` +
+                'Removed: consent and instructions, the submitted/skipped state, every diary ' +
+                'entry, the external-task confirmations, the stored browser snapshot and all ' +
+                'server sessions.\n\n' +
+                'Kept: the participant, their supplied id and name, their external-task tokens ' +
+                'and the study configuration.\n\n' +
+                'This action cannot be undone.';
+            if (!confirm(message)) {
+                return;
+            }
+
+            try {
+                const response = await fetch(
+                    `${apiBase}/api/admin/studies/${encodeURIComponent(studyName)}/participants/${encodeURIComponent(participantId)}/data`,
+                    { method: 'DELETE', credentials: 'same-origin' }
+                );
+
+                const body = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    const detail = typeof body.detail === 'string' ? body.detail : null;
+                    throw new Error(detail || 'Failed to reset participant data');
+                }
+
+                // Reload keeps the selected study, the filter and the page.
+                window.location.reload();
+            } catch (error) {
+                alert(error.message);
+            }
+        }
+
         // These buttons carry no inline handler, so they can run under a strict
         // Content-Security-Policy (see api.add_csp_nonce).
         document.getElementById('addParticipantsBtn')?.addEventListener('click', addParticipants);
@@ -677,6 +734,13 @@
             .forEach((button) => {
                 button.addEventListener('click', () =>
                     removeParticipant(button.dataset.removeParticipant)
+                );
+            });
+        document
+            .querySelectorAll('[data-reset-participant]')
+            .forEach((button) => {
+                button.addEventListener('click', () =>
+                    resetParticipant(button.dataset.resetParticipant)
                 );
             });
 

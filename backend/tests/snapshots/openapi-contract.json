@@ -26,6 +26,21 @@
         }
       }
     },
+    "/admin/participant": {
+      "get": {
+        "operation_id": "Admin_Participant_Detail_Page_admin_participant_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "text/html"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
     "/admin/participant-management": {
       "get": {
         "operation_id": "Admin_Participant_Management_Page_admin_participant_management_get",

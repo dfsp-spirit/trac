@@ -34,6 +34,10 @@ ADMIN_PAGES = [
     "/admin/study/default",
     "/admin/study/default/texts",
     "/admin/participant-management",
+    # One participant page renders the same shell as the rest; the fixture
+    # participant comes from studies_config.json (closed adult_pilot_de2).
+    "/admin/participant?study_name_short=adult_pilot_de2"
+    "&participant_id=5iKk0ZhDDo0yy0BYh1bybiFSb",
     "/admin/file-validation",
     "/admin/ux-signals",
     "/admin/tools",

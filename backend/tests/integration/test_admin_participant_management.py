@@ -857,11 +857,12 @@ async def test_participant_table_is_filtered_and_paginated_in_the_database():
 
 @pytest.mark.asyncio
 async def test_participant_table_shows_progress_state_and_join_links():
-    """The table is the one place a participant's state is read.
+    """The roster is the one place a participant's state is read at a glance.
 
-    The study detail page only summarizes counts, so the debugging columns that
-    used to live in its participant cards (progress, diary state and the join
-    links that impersonate a participant) have to be here.
+    It carries progress, diary state, the join links that impersonate a
+    participant, and one action cell with Details / Reset data / Remove user.
+    The timestamps and the name moved to the participant details page, which
+    keeps the table narrow.
     """
     import html
 
@@ -888,8 +889,11 @@ async def test_participant_table_shows_progress_state_and_join_links():
             assert page.status_code == 200, page.text
             body = html.unescape(page.text)
 
-            for header in ("Last Activity", "Days Complete", "Diary", "Join"):
+            for header in ("Days Complete", "Diary", "Join", "Action"):
                 assert f"<th>{header}</th>" in body, header
+            # The long tail lives on /admin/participant now.
+            for moved in ("Name", "Consent Decided At", "Last Activity"):
+                assert f"<th>{moved}</th>" not in body, moved
 
             assert participant_id in body
             assert "In progress" in body
@@ -898,6 +902,12 @@ async def test_participant_table_shows_progress_state_and_join_links():
             # The participant's join link is reachable.
             assert f"pid={participant_id}" in body
             assert settings.frontend_url in body
+            # Per-row actions: the details page and the state-only reset.
+            assert f'data-reset-participant="{participant_id}"' in body
+            assert (
+                f"/admin/participant?study_name_short={study_name_short}"
+                f"&participant_id={participant_id}"
+            ) in body
         finally:
             await client.delete(
                 f"{BASE_URL}/api/admin/studies/{study_name_short}"

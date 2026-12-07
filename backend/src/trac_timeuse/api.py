@@ -86,6 +86,7 @@ from .models import (
     Study,
     Timeline,
     DayLabel,
+    ParticipantSession,
     StudyParticipant,
     StudyActivityConfigBlob,
     StudyExternalTask,
@@ -111,12 +112,16 @@ from .study_cleanup import delete_study_data
 from .participant_sessions import (
     delete_participant_sessions,
     delete_study_sessions,
+    session_is_expired,
 )
 from pathlib import Path
 import hashlib
 import html
 import hmac as hmac_lib
-from .api_deps.diary_access import ensure_study_is_currently_available
+from .api_deps.diary_access import (
+    ensure_study_is_currently_available,
+    family_deadline,
+)
 from .api_deps.participant_session import (
     ParticipantSessionContext,
     require_participant_session,
@@ -6598,6 +6603,312 @@ async def admin_lookup_participant_by_supplied_id(
     )
 
 
+def _render_admin_page_not_found(request: Request, message: str) -> HTMLResponse:
+    """A minimal, escaped 404 page for admin links that name no row.
+
+    Mirrors the study-detail page's 404. The message is server-built, but it is
+    escaped anyway: a participant id is a credential in a closed study, and an
+    error page must never reflect request text into HTML.
+    """
+    safe_message = html.escape(message)
+    safe_root_path = html.escape(str(request.scope.get("root_path", "")))
+    return HTMLResponse(
+        content=(
+            f"<html><body><h1>{safe_message}</h1>"
+            f"<a href='{safe_root_path}/admin/participant-management'>"
+            "Back to participant management</a></body></html>"
+        ),
+        status_code=404,
+    )
+
+
+@app.get(
+    "/admin/participant",
+    name="Admin Participant Detail Page",
+    response_class=HTMLResponse,
+)
+async def admin_participant_detail(
+    request: Request,
+    study_name_short: str = Query(
+        ..., description="Short name of the study the participant belongs to."
+    ),
+    participant_id: str = Query(
+        ..., description="The participant app key, as carried by the invitation link."
+    ),
+    identity: AdminIdentity = Depends(require_admin_identity),
+    current_admin: str = Depends(verify_admin),
+    session: Session = Depends(get_session),
+):
+    """Everything the server knows about one participant, on one page.
+
+    The roster table stays narrow (see ``admin_participant_management``); the
+    long tail - consent revision, per-day coverage, browser snapshot, sessions,
+    task tokens and a proxy family's children - lives here, so inspecting one
+    participant never widens the table for everybody else.
+
+    @param request FastAPI request object for template rendering.
+    @param study_name_short Study the participant belongs to.
+    @param participant_id Participant app key (the id in the invitation link).
+    @param identity Authenticated admin identity (role + study scope).
+    @param current_admin Authenticated admin username from Basic Auth dependency.
+    @param session Database session dependency.
+    @returns An HTML page for one participant, or a 404 page when either name
+        matches nothing.
+    """
+    study = session.exec(
+        select(Study).where(Study.name_short == study_name_short)
+    ).first()
+    if not study:
+        return _render_admin_page_not_found(
+            request, f"Study '{study_name_short}' not found"
+        )
+    ensure_can_access_study(identity, study)
+
+    association = session.exec(
+        select(StudyParticipant).where(
+            StudyParticipant.study_id == study.id,
+            StudyParticipant.participant_id == participant_id,
+        )
+    ).first()
+    if association is None:
+        return _render_admin_page_not_found(
+            request,
+            f"Participant '{participant_id}' is not assigned to study "
+            f"'{study.name_short}'",
+        )
+
+    audit_admin_action(
+        current_admin,
+        (
+            f"opened participant detail page for '{participant_id}' in study "
+            f"'{study.name_short}'"
+        ),
+    )
+
+    is_child = association.proxy_participant_id is not None
+    # In a proxy family the credential - the id that signs in and owns sessions
+    # and task tokens - is the parent; the diary belongs to the child row.
+    credential_pid = (
+        association.proxy_participant_id if is_child else association.participant_id
+    )
+    parent_row = None
+    children = []
+    family = None
+    deadline = None
+    if is_proxy_study(study):
+        parent_row = session.exec(
+            select(StudyParticipant).where(
+                StudyParticipant.study_id == study.id,
+                StudyParticipant.participant_id == credential_pid,
+            )
+        ).first()
+        children = list(
+            session.exec(
+                select(StudyParticipant)
+                .where(
+                    StudyParticipant.study_id == study.id,
+                    StudyParticipant.proxy_participant_id == credential_pid,
+                )
+                .order_by(StudyParticipant.id)
+            ).all()
+        )
+        role = "child" if is_child else ("parent" if children else "unlinked")
+        if parent_row is not None:
+            try:
+                family = resolve_family(session, study, parent_row)
+            except ProxyResolutionError:
+                family = None
+            if family is not None:
+                deadline = family_deadline(family)
+    else:
+        role = "self"
+
+    # --- Diary figures. The parent of a proxy family has no diary of its own.
+    activity_count, last_activity_at = session.exec(
+        select(func.count(Activity.id), func.max(Activity.created_at)).where(
+            Activity.study_id == study.id,
+            Activity.participant_id == association.participant_id,
+        )
+    ).first() or (0, None)
+
+    completion = (
+        _build_participant_completion_map(
+            session, study, [association.participant_id]
+        ).get(association.participant_id)
+        or {}
+    )
+    day_status_by_order = completion.get("day_status") or {}
+
+    day_labels = session.exec(
+        select(DayLabel)
+        .where(DayLabel.study_id == study.id)
+        .order_by(DayLabel.display_order)
+    ).all()
+    day_rows = [
+        {
+            "display_name": day_label.display_name or day_label.name,
+            "status": day_status_by_order.get(day_label.display_order, "empty"),
+        }
+        for day_label in day_labels
+    ]
+
+    # --- External task assignments (the credential's, in a proxy study) -------
+    task_rows = session.exec(
+        select(StudyExternalTaskAssignment, StudyExternalTask)
+        .join(
+            StudyExternalTask,
+            StudyExternalTask.id == StudyExternalTaskAssignment.external_task_id,
+        )
+        .where(
+            StudyExternalTask.study_id == study.id,
+            StudyExternalTaskAssignment.participant_id == credential_pid,
+        )
+        .order_by(StudyExternalTask.task_key)
+    ).all()
+    external_tasks = [
+        {
+            "task_key": external_task.task_key,
+            "name": external_task.name,
+            "task_level": external_task.task_level,
+            "token": assignment.assigned_token,
+            "is_confirmed": assignment.is_confirmed,
+            "confirmed_at": assignment.confirmed_at,
+        }
+        for assignment, external_task in task_rows
+    ]
+
+    # --- Server sessions. Only a hash of the cookie token is ever stored. -----
+    timeout_minutes = int(study.inactivity_timeout_minutes or 0)
+    session_rows = [
+        {
+            "created_at": row.created_at,
+            "last_seen_at": row.last_seen_at,
+            "ended_at": row.ended_at,
+            "is_active": row.ended_at is None
+            and not session_is_expired(row.last_seen_at, timeout_minutes),
+        }
+        for row in session.exec(
+            select(ParticipantSession)
+            .where(
+                ParticipantSession.study_id == study.id,
+                ParticipantSession.participant_id == credential_pid,
+            )
+            .order_by(ParticipantSession.created_at.desc())
+            .limit(20)
+        ).all()
+    ]
+
+    # --- Browser/device snapshot ---------------------------------------------
+    client_info = (
+        association.client_info if isinstance(association.client_info, dict) else {}
+    )
+    client_info_rows: List[Dict[str, Any]] = []
+    if client_info or association.client_info_captured_at is not None:
+        captured_at = association.client_info_captured_at
+        screen = _client_info_lookup(client_info, "screen")
+        viewport = _client_info_lookup(client_info, "viewport")
+        client_info_rows = [
+            (
+                "Captured at",
+                captured_at.strftime("%Y-%m-%d %H:%M") if captured_at else None,
+            ),
+            ("Captures", _client_info_lookup(client_info, "capture_count")),
+            (
+                "First captured at",
+                _client_info_lookup(client_info, "first_captured_at"),
+            ),
+            ("Schema version", _client_info_lookup(client_info, "schema_version")),
+            ("User agent", _client_info_lookup(client_info, "user_agent")),
+            ("Platform", _client_info_lookup(client_info, "platform")),
+            ("Language", _client_info_lookup(client_info, "language")),
+            ("Time zone", _client_info_lookup(client_info, "timezone")),
+            (
+                "Screen",
+                (
+                    f"{_client_info_lookup(client_info, 'screen', 'width')} × "
+                    f"{_client_info_lookup(client_info, 'screen', 'height')}"
+                    if isinstance(screen, dict)
+                    else None
+                ),
+            ),
+            (
+                "Viewport",
+                (
+                    f"{_client_info_lookup(client_info, 'viewport', 'width')} × "
+                    f"{_client_info_lookup(client_info, 'viewport', 'height')}"
+                    if isinstance(viewport, dict)
+                    else None
+                ),
+            ),
+            (
+                "Device pixel ratio",
+                _client_info_lookup(client_info, "device_pixel_ratio"),
+            ),
+            (
+                "Max touch points",
+                _client_info_lookup(client_info, "max_touch_points"),
+            ),
+        ]
+
+    child_rows = [
+        {
+            "participant_id": child.participant_id,
+            "display_name": resolve_display_name(child),
+            "study_submitted_at": child.study_submitted_at,
+            "skipped_at": child.skipped_at,
+            "is_active": (
+                family is not None
+                and family.active is not None
+                and child.participant_id == family.active.participant_id
+            ),
+        }
+        for child in children
+    ]
+
+    context_dict = {
+        "request": request,
+        "current_admin": current_admin,
+        "current_time": utc_now(),
+        "study": study,
+        "participant": association,
+        "participant_display_name": resolve_display_name(association),
+        "role": role,
+        "is_proxy_study": is_proxy_study(study),
+        "is_child": is_child,
+        "parent_participant": parent_row if is_child else None,
+        "family_deadline": deadline,
+        "children": child_rows,
+        "credential_pid": credential_pid,
+        # A child never signs in, so it has no invitation link of its own.
+        "study_join_url": (
+            None
+            if is_child
+            else _build_frontend_study_join_url(
+                study.name_short, association.participant_id
+            )
+        ),
+        "activity_count": int(activity_count or 0),
+        "last_activity_at": last_activity_at,
+        "days_meeting_min_coverage": completion.get("days_meeting_min_coverage", 0),
+        "total_days": completion.get("total_days", len(day_labels)),
+        "day_rows": day_rows,
+        "external_tasks": external_tasks,
+        "sessions": session_rows,
+        "session_timeout_minutes": timeout_minutes,
+        "client_info_rows": client_info_rows,
+        "client_info_json": (
+            json.dumps(client_info, indent=2, ensure_ascii=False, default=str)
+            if client_info
+            else None
+        ),
+        "consent_revision_short": (
+            (association.consent_text_revision or "")[:12] or None
+        ),
+    }
+    template = templates.get_template("admin_participant_detail.html")
+    return HTMLResponse(content=template.render(context_dict))
+
+
 @app.get(
     "/admin/participant-management",
     name="Admin Participant Management Page",
@@ -6772,7 +7083,7 @@ async def admin_participant_management(
             .subquery()
         )
         participant_page_rows = session.exec(
-            select(StudyParticipant, last_activity_subquery.c.last_activity_at)
+            select(StudyParticipant)
             .outerjoin(
                 last_activity_subquery,
                 last_activity_subquery.c.participant_id
@@ -6804,7 +7115,7 @@ async def admin_participant_management(
         external_task_ids = [t.id for t in external_tasks]
 
         assignments = []
-        page_participant_ids = [sp.participant_id for sp, _ in participant_page_rows]
+        page_participant_ids = [sp.participant_id for sp in participant_page_rows]
         if external_task_ids and page_participant_ids:
             # Only the tokens for the visible page are needed to render it.
             assignments = session.exec(
@@ -6874,14 +7185,12 @@ async def admin_participant_management(
             day_labels=study_day_labels,
         )
 
-        for association, last_activity_at in participant_page_rows:
+        for association in participant_page_rows:
             participant_id = association.participant_id
             days_meeting = days_meeting_by_participant.get(participant_id, set())
             current_participants.append(
                 {
                     "id": participant_id,
-                    # Decrypts a proxy child's name; plaintext falls through.
-                    "display_name": resolve_display_name(association),
                     "supplied_participant_id": association.supplied_participant_id,
                     # In a proxy study the parent's row has no proxy link; the
                     # children point at it. Only parents can use a join link.
@@ -6891,11 +7200,9 @@ async def admin_participant_management(
                     # record any more.
                     "created_at": association.created_at,
                     "consent_given": association.consent_given,
-                    "consent_decided_at": association.consent_decided_at,
                     "activity_count": activity_counts_by_participant.get(
                         participant_id, 0
                     ),
-                    "last_activity_at": last_activity_at,
                     "study_submitted_at": association.study_submitted_at,
                     "skipped_at": association.skipped_at,
                     "skip_reason_code": association.skip_reason_code,

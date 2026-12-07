@@ -1,0 +1,335 @@
+{% extends "admin_base.html" %}
+{% from "partials/admin_nav.html" import admin_nav with context %}
+
+{% block title %}{{ participant_display_name or participant.participant_id }} · {{ study.name_short }} · TRAC Admin{% endblock %}
+{% block nav %}{{ admin_nav('participants', study) }}{% endblock %}
+
+{% block content %}
+        {% set study_qs = study.name_short|urlencode %}
+        <div class="header">
+            <h1>
+                {{ participant_display_name or 'Participant' }}
+                <span class="badge badge-participant"><code>{{ participant.participant_id }}</code></span>
+            </h1>
+            <p>
+                Everything this server knows about this participant in
+                <strong>{{ study.name }}</strong> ({{ study.name_short }}).
+            </p>
+            <div class="header-info">
+                <div><strong>Admin:</strong> {{ current_admin }}</div>
+                <div>
+                    <strong>Role:</strong>
+                    {% if role == 'self' %}Self-report participant
+                    {% elif role == 'parent' %}Parent (proxy family)
+                    {% elif role == 'child' %}Child (proxy family)
+                    {% else %}Not linked to a parent or child{% endif %}
+                </div>
+                <div><strong>Rendered:</strong> {{ current_time.strftime('%Y-%m-%d %H:%M') }}</div>
+            </div>
+        </div>
+
+        <p class="actions actions--flush">
+            <a class="btn-secondary" href="{{ request.scope.root_path }}/admin/participant-management?study_name_short={{ study_qs }}">Back to participants</a>
+            <a class="btn-secondary" href="{{ request.scope.root_path }}/admin/study/{{ study_qs }}">Study details</a>
+            {% if study_join_url %}
+            <a class="btn-secondary" href="{{ study_join_url }}" target="_blank" rel="noopener noreferrer">Open invitation link</a>
+            {% endif %}
+        </p>
+
+        <div class="card">
+            <h2>Identity</h2>
+            <div class="table-container">
+                <table>
+                    <tbody>
+                        <tr>
+                            <th>Participant ID</th>
+                            <td><code>{{ participant.participant_id }}</code></td>
+                        </tr>
+                        <tr>
+                            <th>Supplied ID</th>
+                            <td><code>{{ participant.supplied_participant_id or '-' }}</code></td>
+                        </tr>
+                        <tr>
+                            <th>Name</th>
+                            <td>{{ participant_display_name or '-' }}</td>
+                        </tr>
+                        <tr>
+                            <th>Joined</th>
+                            <td>{{ participant.created_at.strftime('%Y-%m-%d %H:%M') if participant.created_at else '-' }}</td>
+                        </tr>
+                        {% if study_join_url %}
+                        <tr>
+                            <th>Invitation link</th>
+                            <td><a href="{{ study_join_url }}">{{ study_join_url }}</a></td>
+                        </tr>
+                        {% endif %}
+                        {% if is_child and parent_participant %}
+                        <tr>
+                            <th>Parent</th>
+                            <td>
+                                <a href="{{ request.scope.root_path }}/admin/participant?study_name_short={{ study_qs }}&amp;participant_id={{ parent_participant.participant_id|urlencode }}"><code>{{ parent_participant.participant_id }}</code></a>
+                                {% if parent_participant.display_name %} ({{ parent_participant.display_name }}){% endif %}
+                            </td>
+                        </tr>
+                        {% endif %}
+                        {% if family_deadline %}
+                        <tr>
+                            <th>Family deadline</th>
+                            <td>{{ family_deadline.strftime('%Y-%m-%d') }}</td>
+                        </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Participation state</h2>
+            <div class="table-container">
+                <table>
+                    <tbody>
+                        <tr>
+                            <th>Consent</th>
+                            <td>
+                                {% if participant.consent_given is none %}
+                                Not decided
+                                {% elif participant.consent_given %}
+                                <span class="text-ok">Given</span>
+                                {% else %}
+                                <span class="text-warn">Denied</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>Consent decided at</th>
+                            <td>{{ participant.consent_decided_at.strftime('%Y-%m-%d %H:%M') if participant.consent_decided_at else '-' }}</td>
+                        </tr>
+                        <tr>
+                            <th>Consent text revision</th>
+                            <td>
+                                {% if consent_revision_short %}
+                                <code title="{{ participant.consent_text_revision }}">{{ consent_revision_short }}</code>
+                                {% else %}
+                                -
+                                {% endif %}
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>Instructions</th>
+                            <td>
+                                {% if participant.instructions_completed %}
+                                <span class="text-ok">Completed</span>
+                                {% if participant.instructions_completed_at %}
+                                <small>{{ participant.instructions_completed_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                                {% endif %}
+                                {% else %}
+                                Not completed
+                                {% endif %}
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>Diary</th>
+                            <td>
+                                {% if participant.skipped_at %}
+                                <span class="text-warn">Skipped</span> <small>{{ participant.skipped_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                                {% elif participant.study_submitted_at %}
+                                <span class="text-ok">Submitted</span> <small>{{ participant.study_submitted_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                                {% else %}
+                                In progress
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% if participant.skip_reason_code %}
+                        <tr>
+                            <th>Skip reason</th>
+                            <td>
+                                <code>{{ participant.skip_reason_code }}</code>
+                                {% if participant.skip_note %} &mdash; {{ participant.skip_note }}{% endif %}
+                            </td>
+                        </tr>
+                        {% endif %}
+                        <tr>
+                            <th>Activities logged</th>
+                            <td>{{ activity_count }}</td>
+                        </tr>
+                        <tr>
+                            <th>Days meeting minimum coverage</th>
+                            <td>{{ days_meeting_min_coverage }} of {{ total_days }}</td>
+                        </tr>
+                        <tr>
+                            <th>Last activity</th>
+                            <td>{{ last_activity_at.strftime('%Y-%m-%d %H:%M') if last_activity_at else '-' }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            {% if day_rows %}
+            <h3>Per-day status</h3>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr><th>Day</th><th>Status</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for day in day_rows %}
+                        <tr>
+                            <td>{{ day.display_name }}</td>
+                            <td>
+                                {% if day.status == 'complete' %}
+                                <span class="text-ok">Complete</span>
+                                {% elif day.status == 'partial' %}
+                                <span class="text-warn">Partial</span>
+                                {% else %}
+                                <span class="muted">No entries</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+            <p class="hint">
+                Use <strong>Reset data</strong> on the participant management page to clear the
+                participation state above while keeping the participant and their task tokens.
+            </p>
+        </div>
+
+        <div class="card">
+            <h2>External tasks</h2>
+            {% if is_child %}
+            <p class="hint">In a proxy study, task tokens belong to the parent. This child has none of its own.</p>
+            {% elif external_tasks %}
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr><th>Task</th><th>Name</th><th>Level</th><th>Token</th><th>Status</th><th>Confirmed at</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for task in external_tasks %}
+                        <tr>
+                            <td><code>{{ task.task_key }}</code></td>
+                            <td>{{ task.name }}</td>
+                            <td>{{ task.task_level }}</td>
+                            <td><code>{{ task.token }}</code></td>
+                            <td>
+                                {% if task.is_confirmed %}
+                                <span class="text-ok">Confirmed</span>
+                                {% else %}
+                                Not confirmed
+                                {% endif %}
+                            </td>
+                            <td>{{ task.confirmed_at.strftime('%Y-%m-%d %H:%M') if task.confirmed_at else '-' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="hint">No external-task tokens are assigned to this participant.</p>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <h2>Server sessions</h2>
+            {% if sessions %}
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr><th>Created</th><th>Last seen</th><th>Ended</th><th>State</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for row in sessions %}
+                        <tr>
+                            <td>{{ row.created_at.strftime('%Y-%m-%d %H:%M') if row.created_at else '-' }}</td>
+                            <td>{{ row.last_seen_at.strftime('%Y-%m-%d %H:%M') if row.last_seen_at else '-' }}</td>
+                            <td>{{ row.ended_at.strftime('%Y-%m-%d %H:%M') if row.ended_at else '-' }}</td>
+                            <td>
+                                {% if row.is_active %}
+                                <span class="text-ok">Active</span>
+                                {% else %}
+                                <span class="muted">Ended</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <p class="hint">Only a hash of the browser's session cookie is stored; the token itself is never kept.</p>
+            {% else %}
+            <p class="hint">
+                No server sessions recorded.
+                {% if session_timeout_minutes == 0 %}
+                This study has the inactivity timeout off, so no sessions are created.
+                {% endif %}
+            </p>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <h2>Browser &amp; device</h2>
+            {% if client_info_rows %}
+            <div class="table-container">
+                <table>
+                    <tbody>
+                        {% for label, value in client_info_rows %}
+                        <tr>
+                            <th>{{ label }}</th>
+                            <td>{% if value is none %}<span class="muted">-</span>{% else %}{{ value }}{% endif %}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if client_info_json %}
+            <details>
+                <summary>Raw stored snapshot</summary>
+                <pre>{{ client_info_json }}</pre>
+            </details>
+            {% endif %}
+            {% else %}
+            <p class="hint">No browser snapshot is stored. The study either has browser identification turned off, or this participant never loaded the participant frontend.</p>
+            {% endif %}
+        </div>
+
+        {% if is_proxy_study and not is_child %}
+        <div class="card">
+            <h2>Children in this family</h2>
+            {% if children %}
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr><th>Participant ID</th><th>Name</th><th>Diary</th><th>Action</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for child in children %}
+                        <tr>
+                            <td>
+                                <code>{{ child.participant_id }}</code>
+                                {% if child.is_active %}<span class="badge badge-study">active</span>{% endif %}
+                            </td>
+                            <td>{{ child.display_name or '-' }}</td>
+                            <td>
+                                {% if child.skipped_at %}
+                                <span class="text-warn">Skipped</span> <small>{{ child.skipped_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                                {% elif child.study_submitted_at %}
+                                <span class="text-ok">Submitted</span> <small>{{ child.study_submitted_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                                {% else %}
+                                In progress
+                                {% endif %}
+                            </td>
+                            <td>
+                                <a class="btn-secondary" href="{{ request.scope.root_path }}/admin/participant?study_name_short={{ study_qs }}&amp;participant_id={{ child.participant_id|urlencode }}">Details</a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="hint">This participant is not listed as a parent in this study's roster.</p>
+            {% endif %}
+        </div>
+        {% endif %}
+{% endblock %}

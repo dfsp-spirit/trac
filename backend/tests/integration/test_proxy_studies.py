@@ -499,8 +499,30 @@ async def test_participant_management_marks_parents_and_uses_the_roster_help():
         assert f"index.html?study={study}&amp;pid=p1" in body
         assert f"index.html?study={study}&amp;pid=c1" not in body
         assert "via parent" in body
-        # The child's decrypted name is shown, not just the id.
-        assert "Ada" in body
+
+        # The roster stays narrow: the decrypted child name moved to the
+        # participant details page, which shows the family both ways round.
+        assert "Ada" not in body
+
+        child_details = await client.get(
+            f"{BASE_URL}/admin/participant",
+            params={"study_name_short": study, "participant_id": "c1"},
+            auth=ADMIN_AUTH,
+        )
+        assert child_details.status_code == 200, child_details.text
+        assert "Ada" in child_details.text
+        # A child never signs in, so it has no invitation link of its own.
+        assert "Open invitation link" not in child_details.text
+
+        parent_details = await client.get(
+            f"{BASE_URL}/admin/participant",
+            params={"study_name_short": study, "participant_id": "p1"},
+            auth=ADMIN_AUTH,
+        )
+        assert parent_details.status_code == 200, parent_details.text
+        assert "Children in this family" in parent_details.text
+        assert "Ada" in parent_details.text
+        assert "Open invitation link" in parent_details.text
 
         # The danger zone explains who owns task tokens and how to remove a
         # whole family without orphaning a child.

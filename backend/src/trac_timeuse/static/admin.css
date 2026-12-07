@@ -403,6 +403,17 @@ code {
     white-space: nowrap;
 }
 
+/* The participant table's action cell: Details, Reset data, Remove user.
+   Wraps instead of widening the table, and keeps link- and button-styles
+   looking like one row of actions. */
+.pm-row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    align-items: center;
+    white-space: nowrap;
+}
+
 .btn-sm {
     padding: 0.35rem 0.7rem;
     font-size: 0.8125rem;
