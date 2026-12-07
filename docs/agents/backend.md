@@ -345,6 +345,10 @@ longer protocol - can close it from the menu:
   `task_level`, `null` when open) next to `task_level`, so a client renders the
   lock instead of guessing from an empty `continuation_url`. Level locks come
   from `_build_participant_external_task_unlock_map` and nowhere else.
+  The same payload carries `launched_at` (migration 0034), written by the launch
+  redirect. A callback task that was launched but not confirmed is rendered as
+  "awaiting confirmation"; it stays a hint for the participant, never a
+  confirmation, and only the provider's callback changes `is_confirmed`.
 - **External-task return URL:** `_build_external_task_expected_return_url_template`
   builds the one shape: `{TUD_FRONTEND_URL}/index.html?study=...&pid={participant_id}&callback_task_key=...&callback_token={assigned_token}#/tasks`.
   It is shown in the admin study card; reuse it rather than formatting a return URL again, and

@@ -201,14 +201,14 @@ test.describe('accessibility', () => {
     await expect(page.locator('.t-page__title')).toBeVisible();
     await expectNoA11yViolations(page, 'tasks');
 
-    // The provider confirms out of band, and "check again" is what moves the
+    // The provider confirms out of band, and "refresh" is what moves the
     // participant on - the same path a real one takes.
     const confirmed = await request.post(
       `${participantsUrl(SPEND_STUDY)}/${SPEND_PID}/external-tasks/confirm`,
       { data: { task_key: 'fixture_survey', assigned_token: 'fixture-token-tasks-03' } }
     );
     expect(confirmed.ok(), 'confirming the callback task').toBeTruthy();
-    await page.getByRole('button', { name: 'Erneut prüfen' }).click();
+    await page.getByRole('button', { name: 'Aktualisieren' }).click();
 
     await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/thanks');
     await expect(page.locator('.t-page__title')).toBeVisible();

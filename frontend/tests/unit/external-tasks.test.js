@@ -11,7 +11,9 @@ import {
   TASK_DONE,
   TASK_LOCKED,
   TASK_OPEN,
+  TASK_PENDING,
   parseCallbackParams,
+  remainingTaskCount,
   taskState,
   withoutCallbackParams,
 } from '../../src/js/domain/externalTasks.js';
@@ -95,4 +97,51 @@ test('a task without a link is never rendered as a link', () => {
     reason: 'task_level',
   });
   assert.deepEqual(taskState({}), { state: TASK_LOCKED, reason: 'task_level' });
+});
+
+test('a launched callback task waits for confirmation', () => {
+  assert.deepEqual(
+    taskState({
+      confirmation_type: 'callback',
+      launched_at: '2026-12-07T10:00:00Z',
+      continuation_url: '/api/launch?assigned_token=t',
+    }),
+    { state: TASK_PENDING, reason: null }
+  );
+});
+
+test('a launched task that needs no callback is not pending', () => {
+  assert.deepEqual(
+    taskState({
+      confirmation_type: 'none',
+      launched_at: '2026-12-07T10:00:00Z',
+      continuation_url: '/api/launch?assigned_token=t',
+    }),
+    { state: TASK_OPEN, reason: null }
+  );
+});
+
+test('a confirmed task wins over a recorded launch', () => {
+  assert.deepEqual(
+    taskState({
+      is_confirmed: true,
+      confirmation_type: 'callback',
+      launched_at: '2026-12-07T10:00:00Z',
+      continuation_url: '',
+    }),
+    { state: TASK_DONE, reason: null }
+  );
+});
+
+test('the title counts the tasks still owed', () => {
+  assert.equal(remainingTaskCount(null), 0);
+  assert.equal(remainingTaskCount([]), 0);
+  assert.equal(
+    remainingTaskCount([
+      { is_confirmed: false },
+      { is_confirmed: true },
+      { is_confirmed: false },
+    ]),
+    2
+  );
 });

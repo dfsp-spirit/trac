@@ -9,7 +9,7 @@
  *
  * This runs once, before the stage is read. Without it a participant who
  * finished a survey would come back to a page that still lists it as owed - and
- * their only way forward would be a "check again" button that never learns
+ * their only way forward would be a "refresh" button that never learns
  * anything, because nobody had sent the confirmation.
  *
  * A failure is not surfaced. A stale, forged or expired callback must not break

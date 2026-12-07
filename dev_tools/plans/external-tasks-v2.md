@@ -122,7 +122,7 @@ Security effect:
 
 `GET …/study-config` returns one entry per assigned task with `task_key`, `name`, `description`,
 `confirmation_type`, `assigned_token`, `continuation_url`, `is_confirmed`, `confirmed_at`,
-`task_level` and `locked_reason`.
+`launched_at`, `task_level` and `locked_reason`.
 
 - `continuation_url` is the launch URL while the task may be opened, and empty while it may not.
 - `locked_reason` is `null` when the participant may open the task now, and otherwise names the gate:

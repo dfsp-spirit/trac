@@ -3,7 +3,7 @@
  *
  * Nothing else covers this page. `review-modal.spec.js` borrows the same fixture
  * to reach a complete week, but it stops at the review dialog, so the list, the
- * launch link, the "check again" button and the refusal-then-success of the
+ * launch link, the "refresh" button and the refusal-then-success of the
  * diary gate had no browser test at all.
  *
  * The flow is one-way: `tasks_01_d2mwr0p7` is submitted and its task confirmed, so a
@@ -33,7 +33,7 @@ async function diaryOf(request) {
 }
 
 test.describe('tasks stage', () => {
-  test('submitting unlocks the task, and checking again is what moves it', async ({
+  test('submitting unlocks the task, and refreshing is what moves it', async ({
     page,
     request,
   }) => {
@@ -56,7 +56,7 @@ test.describe('tasks stage', () => {
 
     // The diary is over, so the study's remaining task is what is left.
     await expect.poll(() => currentHash(page)).toBe('#/tasks');
-    await expect(page.locator('.t-page__title')).toHaveText('Noch ein Schritt');
+    await expect(page.locator('.t-page__title')).toHaveText('Noch 1 Schritt');
     await expect(page.locator('.t-page__lead')).toHaveText(
       'Das Forschungsteam braucht dies, um Ihre Teilnahme abzuschließen.'
     );
@@ -79,9 +79,9 @@ test.describe('tasks stage', () => {
       new RegExp(`/external-tasks/${TASK_KEY}/launch\\?assigned_token=${TOKEN}$`)
     );
 
-    // The provider has not confirmed anything yet, so checking again changes
+    // The provider has not confirmed anything yet, so refreshing changes
     // nothing - the page never guesses that a click on "Open" finished the task.
-    const again = page.getByRole('button', { name: 'Erneut prüfen' });
+    const again = page.getByRole('button', { name: 'Aktualisieren' });
     await again.click();
     await expect(page.locator('.t-task__done')).toHaveCount(0);
     await expect.poll(() => currentHash(page)).toBe('#/tasks');
@@ -93,8 +93,8 @@ test.describe('tasks stage', () => {
     );
     expect(confirmed.ok(), 'confirming the callback task').toBeTruthy();
 
-    // Only now does checking again move the participant on.
-    await page.getByRole('button', { name: 'Erneut prüfen' }).click();
+    // Only now does refreshing move the participant on.
+    await page.getByRole('button', { name: 'Aktualisieren' }).click();
     await expect.poll(() => currentHash(page)).toBe('#/thanks');
     await expect(page.locator('.t-page__title')).toHaveText('Vielen Dank');
     await expect(page.locator('.t-task')).toHaveCount(0);

@@ -792,6 +792,11 @@ def _get_participant_external_tasks(
                         if existing_assignment
                         else None
                     ),
+                    launched_at=(
+                        existing_assignment.launched_at
+                        if existing_assignment
+                        else None
+                    ),
                 )
             )
         return tasks
@@ -831,6 +836,7 @@ def _get_participant_external_tasks(
                 ),
                 is_confirmed=assignment.is_confirmed,
                 confirmed_at=assignment.confirmed_at,
+                launched_at=assignment.launched_at,
                 task_level=_get_external_task_level(external_task),
                 locked_reason=_external_task_locked_reason(
                     is_confirmed=assignment.is_confirmed,
@@ -9841,6 +9847,7 @@ async def reset_participant_study_data(
         for assignment in participant_assignments:
             assignment.is_confirmed = False
             assignment.confirmed_at = None
+            assignment.launched_at = None
             session.add(assignment)
 
         reset_external_task_assignment_rows = len(participant_assignments)
@@ -12417,6 +12424,10 @@ class ParticipantExternalTaskResponse(BaseModel):
     continuation_url: str
     is_confirmed: bool = False
     confirmed_at: Optional[datetime] = None
+    #: When the participant last followed this task's launch link. A hint that
+    #: the task was started but the provider has not confirmed it yet; never a
+    #: confirmation itself.
+    launched_at: Optional[datetime] = None
     task_level: int = 1
     #: None when the participant may open the task now. "task_level" while an
     #: unconfirmed lower-level task holds it closed, "diary" while the study
@@ -13287,6 +13298,14 @@ def launch_external_task(
             status_code=409,
             detail="External task is locked until lower-level tasks are completed",
         )
+
+    # The participant is leaving for the provider. Record it so a return without
+    # a callback can say "confirmation pending" instead of "not started"; only
+    # the provider's confirmation changes `is_confirmed`.
+    assignment.launched_at = utc_now()
+    session.add(assignment)
+    session.commit()
+    session.refresh(assignment)
 
     target_url = _build_external_task_continuation_url(
         external_task,

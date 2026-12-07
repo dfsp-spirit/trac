@@ -4,7 +4,7 @@
  * The provider returns the browser to the tasks page with the callback
  * parameters in the URL. Redeeming that confirmation is the client's job -
  * nothing else sends it - so a participant whose return was ignored would sit
- * on a task they had already finished, with a "check again" button that could
+ * on a task they had already finished, with a "refresh" button that could
  * never learn anything.
  *
  * The same visit carries the `return_url` from the invitation link, so this also
@@ -60,7 +60,7 @@ test.describe('returning from an external task', () => {
       `${invitation}&callback_task_key=${TASK_KEY}&callback_token=${TOKEN}#/tasks`
     );
 
-    // No click on "check again": the confirmation is redeemed before the stage is
+    // No click on "refresh": the confirmation is redeemed before the stage is
     // read, so the participant is already where the server puts them.
     await expect.poll(() => currentHash(page)).toBe('#/thanks');
     await expect(page.locator('.t-page__title')).toHaveText('Vielen Dank');

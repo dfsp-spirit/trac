@@ -20,6 +20,8 @@
 export const TASK_DONE = 'done';
 /** A task the participant can open right now. */
 export const TASK_OPEN = 'open';
+/** A task the participant opened; the provider has not confirmed it yet. */
+export const TASK_PENDING = 'pending';
 /** A task the server says is closed, with the reason it gave. */
 export const TASK_LOCKED = 'locked';
 
@@ -29,7 +31,7 @@ const TOKEN_PARAMS = ['callback_token', 'token'];
 
 /**
  * @typedef {{ taskKey: string, assignedToken: string, hmac: string | null }} CallbackParams
- * @typedef {{ state: 'done' | 'open' | 'locked', reason: 'task_level' | 'diary' | null }} TaskState
+ * @typedef {{ state: 'done' | 'open' | 'pending' | 'locked', reason: 'task_level' | 'diary' | null }} TaskState
  */
 
 /**
@@ -86,7 +88,12 @@ export function withoutCallbackParams(search) {
  * the server withheld for the same reason): a task with no link cannot be
  * opened, so rendering no link is the only honest option.
  *
- * @param {{ is_confirmed?: boolean, locked_reason?: string | null, continuation_url?: string }} task
+ * `launched_at` only means the participant left for the provider. A callback
+ * task that was launched but not confirmed is "pending": worth showing as such,
+ * but still open, because reopening is the only way to resume if they did not
+ * finish. A task that completes without a callback never becomes pending.
+ *
+ * @param {{ is_confirmed?: boolean, locked_reason?: string | null, continuation_url?: string, launched_at?: string | null, confirmation_type?: string }} task
  * @returns {TaskState}
  */
 export function taskState(task) {
@@ -96,5 +103,23 @@ export function taskState(task) {
     return { state: TASK_LOCKED, reason: 'task_level' };
   }
   if (!task?.continuation_url) return { state: TASK_LOCKED, reason: 'task_level' };
+  if (task.launched_at && task.confirmation_type === 'callback') {
+    return { state: TASK_PENDING, reason: null };
+  }
   return { state: TASK_OPEN, reason: null };
+}
+
+/**
+ * How many tasks are still owed, for the page title.
+ *
+ * Confirmed tasks are done; everything else still counts, whether it is open
+ * now or waits behind a level or the diary. The list below shows the same tasks,
+ * so the number and the list cannot drift apart.
+ *
+ * @param {Array<{ is_confirmed?: boolean }> | null | undefined} tasks
+ * @returns {number}
+ */
+export function remainingTaskCount(tasks) {
+  if (!Array.isArray(tasks)) return 0;
+  return tasks.filter((task) => !task?.is_confirmed).length;
 }

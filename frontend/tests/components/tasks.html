@@ -10,7 +10,10 @@
       Query parameters:
         confirmed    1 renders the task as already done
         description  0 drops it, so the hint line has to disappear
-        fail         1 makes "check again" reject, for the busy/error path
+        fail         1 makes "refresh" reject, for the busy/error path
+        launched     1 records that the participant opened the task, so the
+                     "awaiting confirmation" status has to appear
+        second       1 adds another open task, so the title counts two
         lock         level | diary renders a task the server closed, with the
                      reason it gave, and no link at all
 
@@ -25,29 +28,44 @@
       const confirmed = flag('confirmed');
       const withDescription = flag('description', true);
       const shouldFail = flag('fail');
+      const launched = flag('launched');
+      const second = flag('second');
       const lock = param('lock');
 
       window.__refreshes = 0;
 
+      const tasks = [
+        {
+          task_key: 'fixture_survey',
+          name: 'Fixture: Umfrage ausfüllen',
+          description: withDescription ? 'Externe Aufgabe für den Test.' : '',
+          confirmation_type: 'callback',
+          assigned_token: 'fixture-token',
+          continuation_url: lock
+            ? ''
+            : '/tud_backend/api/studies/demo/external-tasks/launch?token=fixture-token',
+          is_confirmed: confirmed,
+          launched_at: launched ? '2026-12-07T10:00:00Z' : null,
+          locked_reason: lock === 'diary' ? 'diary' : lock === 'level' ? 'task_level' : null,
+        },
+      ];
+      if (second) {
+        tasks.push({
+          task_key: 'fixture_second',
+          name: 'Fixture: Zweite Aufgabe',
+          description: '',
+          confirmation_type: 'callback',
+          assigned_token: 'fixture-token-2',
+          continuation_url: '/tud_backend/api/studies/demo/external-tasks/launch?token=fixture-token-2',
+          is_confirmed: false,
+          launched_at: null,
+          locked_reason: null,
+        });
+      }
+
       renderTasks(root, {
         t,
-        session: session({
-          stage: 'tasks',
-          external_tasks: [
-            {
-              task_key: 'fixture_survey',
-              name: 'Fixture: Umfrage ausfüllen',
-              description: withDescription ? 'Externe Aufgabe für den Test.' : '',
-              confirmation_type: 'callback',
-              assigned_token: 'fixture-token',
-              continuation_url: lock
-                ? ''
-                : '/tud_backend/api/studies/demo/external-tasks/launch?token=fixture-token',
-              is_confirmed: confirmed,
-              locked_reason: lock === 'diary' ? 'diary' : lock === 'level' ? 'task_level' : null,
-            },
-          ],
-        }),
+        session: session({ stage: 'tasks', external_tasks: tasks }),
         onRefresh: async () => {
           window.__refreshes += 1;
           await new Promise((resolve) => setTimeout(resolve, 120));

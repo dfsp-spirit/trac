@@ -1926,6 +1926,7 @@
         "continuation_url": "string",
         "description": "null | string",
         "is_confirmed": "boolean",
+        "launched_at": "null | string",
         "locked_reason": "null | string",
         "name": "string",
         "task_key": "string",

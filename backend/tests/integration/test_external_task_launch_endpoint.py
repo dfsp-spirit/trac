@@ -127,6 +127,21 @@ async def test_external_task_launch_redirects_to_provider_url_with_assigned_toke
         assert assigned_token in flattened_values
         assert participant_id in flattened_values
 
+        # The launch is recorded so a return without a callback can render
+        # "confirmation pending" instead of "not started".
+        after_launch = await client.get(
+            f"{BASE_URL}/api/studies/{study_name_short}/study-config",
+            params={"participant_id": participant_id, "lang": "en"},
+        )
+        assert after_launch.status_code == 200
+        launched_task = next(
+            task
+            for task in after_launch.json()["external_tasks"]
+            if task["task_key"] == first_task["task_key"]
+        )
+        assert launched_task["launched_at"] is not None
+        assert launched_task["is_confirmed"] is False
+
         delete_response = await client.delete(
             f"{BASE_URL}/api/admin/studies/{study_name_short}",
             auth=ADMIN_AUTH,

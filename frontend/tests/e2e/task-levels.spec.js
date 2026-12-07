@@ -63,7 +63,7 @@ test.describe('task levels', () => {
     );
 
     // Checking again changes nothing: nobody confirmed the first task.
-    await page.getByRole('button', { name: 'Erneut prüfen' }).click();
+    await page.getByRole('button', { name: 'Aktualisieren' }).click();
     await expect(tasks.nth(1).locator('.t-task__locked')).toBeVisible();
 
     // The provider confirms the first task server-side, as a real one would.
@@ -73,7 +73,7 @@ test.describe('task levels', () => {
     );
     expect(first.ok(), 'confirming the level-1 task').toBeTruthy();
 
-    await page.getByRole('button', { name: 'Erneut prüfen' }).click();
+    await page.getByRole('button', { name: 'Aktualisieren' }).click();
     await expect(tasks.nth(0).locator('.t-task__done')).toHaveCount(1);
     await expect(tasks.nth(1).locator('.t-task__locked')).toHaveCount(0);
     await expect(tasks.nth(1).locator('a.t-btn')).toHaveCount(1);
@@ -89,7 +89,7 @@ test.describe('task levels', () => {
     );
     expect(second.ok(), 'confirming the level-2 task').toBeTruthy();
 
-    await page.getByRole('button', { name: 'Erneut prüfen' }).click();
+    await page.getByRole('button', { name: 'Aktualisieren' }).click();
     await expect.poll(() => currentHash(page)).toBe('#/thanks');
     await expect(page.locator('.t-page__title')).toHaveText('Vielen Dank');
   });

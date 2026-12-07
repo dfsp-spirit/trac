@@ -3,8 +3,9 @@
  *
  * The e2e spec proves the flow; this one proves the view's own contract: an open
  * task is a link, a confirmed task is not, a locked one shows the reason the
- * server gave and never a link, and "check again" is disabled while it is in
- * flight so a nervous participant cannot fire it twice.
+ * server gave and never a link, a launched-but-unconfirmed task says so, and
+ * "refresh" is disabled while it is in flight so a nervous participant cannot
+ * fire it twice.
  */
 import { test, expect } from '@playwright/test';
 
@@ -62,10 +63,18 @@ test.describe('tasks view', () => {
     await expect(page.locator('.t-task__hint')).toHaveCount(0);
   });
 
-  test('checking again disables the button while it runs', async ({ page }) => {
+  test('a launched task says the confirmation is pending', async ({ page }) => {
+    await page.goto('tasks.html?launched=1');
+
+    await expect(page.locator('.t-task__pending')).toHaveText('Bestätigung ausstehend');
+    await expect(page.locator('.t-task a.t-btn')).toHaveText('Erneut öffnen');
+    await expect(page.locator('.t-task__done')).toHaveCount(0);
+  });
+
+  test('refreshing disables the button while it runs', async ({ page }) => {
     await page.goto('tasks.html');
 
-    const again = page.getByRole('button', { name: 'Erneut prüfen' });
+    const again = page.getByRole('button', { name: 'Aktualisieren' });
     await again.click();
     await expect(again).toBeDisabled();
     await expect(again).toBeEnabled();
@@ -76,21 +85,34 @@ test.describe('tasks view', () => {
   test('a failed refresh still re-enables the button', async ({ page }) => {
     await page.goto('tasks.html?fail=1');
 
-    const again = page.getByRole('button', { name: 'Erneut prüfen' });
+    const again = page.getByRole('button', { name: 'Aktualisieren' });
     await again.click();
     await expect(page.locator('.t-page__actions')).toBeVisible();
     // The view re-throws after the finally block; the button must not stay dead.
     await expect(again).toBeEnabled();
   });
 
-  test('is a page frame with a lead and one action', async ({ page }) => {
+  test('the title counts the tasks still owed', async ({ page }) => {
+    await page.goto('tasks.html?second=1');
+
+    await expect(page.locator('.t-task')).toHaveCount(2);
+    await expect(page.locator('.t-page__title')).toHaveText('Noch 2 Schritte');
+  });
+
+  test('is a page frame with a lead, an explanation and one action', async ({ page }) => {
     await page.goto('tasks.html');
 
-    await expect(page.locator('.t-page__title')).toHaveText('Noch ein Schritt');
+    await expect(page.locator('.t-page__title')).toHaveText('Noch 1 Schritt');
     await expect(page.locator('.t-page__lead')).toHaveText(
       'Das Forschungsteam braucht dies, um Ihre Teilnahme abzuschließen.'
     );
+    await expect(page.locator('.t-hint')).toHaveText(
+      'Die Aufgaben öffnen sich auf externen Seiten. Sobald Sie dort fertig sind, kehren Sie automatisch hierher zurück.'
+    );
     await expect(page.locator('h1')).toHaveCount(1);
     await expect(page.locator('.t-page__actions button')).toHaveCount(1);
+    // Nothing on this page submits the study, so nothing is the primary action.
+    await expect(page.locator('.t-btn--primary')).toHaveCount(0);
+    await expect(page.locator('.t-page__actions button')).toHaveClass(/t-btn--secondary/);
   });
 });
