@@ -61,7 +61,11 @@ test('the picture follows the layout: desktop above 1200px, phone below it', asy
   await open(page);
   const image = page.locator('#help-dialog img');
   await expect(image).toHaveAttribute('alt', /.+/);
-  expect(await image.evaluate((node) => node.currentSrc)).toContain('diary-desktop-de.webp');
+  // `currentSrc` is empty until the browser has picked a source for the
+  // `<picture>`, so a one-shot read races it on a loaded CI runner.
+  await expect
+    .poll(() => image.evaluate((node) => node.currentSrc))
+    .toContain('diary-desktop-de.webp');
 
   await page.setViewportSize({ width: 390, height: 800 });
   // `<picture>` re-evaluates its media query on resize; give the browser the
@@ -77,9 +81,9 @@ test('the picture follows the layout: desktop above 1200px, phone below it', asy
 
 test('the picture is translated with the interface', async ({ page }) => {
   await open(page, '?lang=en');
-  expect(await page.locator('#help-dialog img').evaluate((node) => node.currentSrc)).toContain(
-    'diary-desktop-en.webp'
-  );
+  await expect
+    .poll(() => page.locator('#help-dialog img').evaluate((node) => node.currentSrc))
+    .toContain('diary-desktop-en.webp');
 });
 
 test('Escape closes it and returns focus to the opener', async ({ page }) => {

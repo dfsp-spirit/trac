@@ -41,6 +41,11 @@ test('entering the mode shows the tray and the block indicators', async ({ page 
   await expect(page.locator('.t-timeline-day').first().locator('.t-timeline-day__selected')).toHaveText(
     '0/3'
   );
+  // ... and the visible counter is part of the name (WCAG 2.5.3): otherwise a
+  // screen reader user never hears it and voice control cannot reach the button.
+  await expect(
+    page.locator('.t-timeline-day').first().locator('.t-timeline-day__selected')
+  ).toHaveAttribute('aria-label', '0/3 ausgewählt, alle 3 Aktivitäten am Montag auswählen');
 });
 
 test('clicking blocks toggles the selection and paints chips, ring, count and duration', async ({
@@ -98,6 +103,10 @@ test('the day heading takes the whole day and gives it back', async ({ page }) =
   await control.click();
   await expect(control).toHaveText('3/3');
   await expect(control).toHaveAttribute('aria-pressed', 'true');
+  await expect(control).toHaveAttribute(
+    'aria-label',
+    '3/3 ausgewählt, Auswahl am Montag aufheben'
+  );
   await expect(page.locator('#selection-chips .t-selection__chip')).toHaveCount(3);
 
   await control.click();
