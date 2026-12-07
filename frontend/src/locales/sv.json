@@ -370,6 +370,8 @@
       "retry": "Försök igen",
       "noInvitationTitle": "Ingen inbjudan hittades",
       "noInvitationText": "Öppna länken i din inbjudan. Den innehåller uppgifterna om din studie.",
+      "invalidInvitationTitle": "Den här inbjudningslänken är inte giltig",
+      "invalidInvitationText": "Den hör inte till någon deltagare i den här studien. Öppna den senaste inbjudningslänken du fick, eller kontakta forskargruppen.",
       "incompatibleTitle": "Den här studien kan inte visas här",
       "incompatibleText": "Den här versionen av dagboken stöder en tidslinje per studie. Kontakta forskningsteamet och berätta vilken länk du använde.",
       "taskLockedLevel": "Tillgänglig när de föregående uppgifterna är klara.",
