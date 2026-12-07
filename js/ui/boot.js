@@ -140,6 +140,17 @@ export async function loadFirstStage({ api, store, stageMachine, t, listStudies,
       return;
     }
     store.set({ status: 'error', error });
+    // This page says "check your connection" for every failure it cannot name,
+    // so print the real answer: the HTTP status, the backend's code and detail,
+    // and the error itself. `request.js` already logs each failed API call; this
+    // ties that log to the page the participant actually saw.
+    console.error('[boot] could not load the study config:', {
+      status,
+      code,
+      message: /** @type {{ message?: unknown } | null} */ (error)?.message,
+      detail: /** @type {{ detail?: unknown } | null} */ (error)?.detail,
+      error,
+    });
     stageMachine.fail(t('diary.stage.failedText'));
   }
 }

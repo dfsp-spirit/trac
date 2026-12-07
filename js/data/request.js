@@ -5,6 +5,9 @@
  * machine-readable code.
  */
 
+/** Enough of a non-JSON body to recognize an HTML error page, small enough not to flood the console. */
+const MAX_LOGGED_BODY_CHARS = 2000;
+
 export class ApiError extends Error {
   /**
    * @param {string} message
@@ -93,6 +96,13 @@ export function createRequest(
         headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
       });
     } catch (error) {
+      // The browser only says "fetch failed"; which request and why (CORS,
+      // DNS, offline, mixed content) is what makes this debuggable.
+      console.error('[api] could not reach the server', {
+        method,
+        route: routeOf(url),
+        error,
+      });
       onError?.({ method, route: routeOf(url), status: 0 });
       throw error;
     }
@@ -100,8 +110,10 @@ export function createRequest(
     if (response.status === 204) return null;
 
     let payload = null;
+    let body = null;
     try {
-      payload = await response.json();
+      body = await response.text();
+      payload = body ? JSON.parse(body) : null;
     } catch {
       payload = null;
     }
@@ -109,6 +121,21 @@ export function createRequest(
     if (!response.ok) {
       const detail = payload && typeof payload === 'object' ? payload.detail : null;
       const code = codeFromDetail(detail);
+      // A failed request the participant sees as "check your connection" is
+      // usually one of these: log the route (with the participant id redacted),
+      // the status, the backend's code/detail, and - when the response was not
+      // JSON - the first part of the body, which is where a proxy error page
+      // shows up.
+      console.error('[api] request failed', {
+        method,
+        route: routeOf(url),
+        status: response.status,
+        code,
+        detail,
+        ...(payload === null && body
+          ? { body: body.slice(0, MAX_LOGGED_BODY_CHARS) }
+          : {}),
+      });
       if (response.status === 401 && isSessionErrorCode(code)) {
         onSessionExpired?.({ code: /** @type {string} */ (code) });
       }
