@@ -18,15 +18,16 @@ import {
   FLUSH_THRESHOLD,
   MAX_BUFFERED_EVENTS,
   MAX_EVENTS_PER_BATCH,
-  MIN_REPORTED_QUERY,
   buildBatch,
   createLoadId,
-  foldQuery,
   isKnownEvent,
   normaliseProps,
   shouldCollectSignals,
   viewportClass,
 } from '../domain/uxEvents.js';
+import { createSearchReporter } from './searchReporter.js';
+
+export { SEARCH_DEBOUNCE_MS } from './searchReporter.js';
 
 const FLUSH_INTERVAL_MS = 15_000;
 
@@ -85,6 +86,8 @@ export function createSignalSender(baseUrl, studyName) {
  *   createId?: () => string,
  *   schedule?: (fn: () => void, ms: number) => any,
  *   cancel?: (handle: any) => void,
+ *   scheduleTimeout?: (fn: () => void, ms: number) => any,
+ *   cancelTimeout?: (handle: any) => void,
  *   addWindowListener?: (type: string, fn: (event: any) => void) => void,
  *   removeWindowListener?: (type: string, fn: (event: any) => void) => void,
  *   addDocumentListener?: (type: string, fn: () => void) => void,
@@ -104,6 +107,8 @@ export function createSignals({
   createId = () => createLoadId(),
   schedule = (fn, ms) => setInterval(fn, ms),
   cancel = (handle) => clearInterval(handle),
+  scheduleTimeout = (fn, ms) => setTimeout(fn, ms),
+  cancelTimeout = (handle) => clearTimeout(handle),
   addWindowListener = (type, fn) => window.addEventListener(type, fn),
   removeWindowListener = (type, fn) => window.removeEventListener(type, fn),
   addDocumentListener = (type, fn) => document.addEventListener(type, fn),
@@ -118,10 +123,14 @@ export function createSignals({
   let reportedStart = false;
   /** @type {any} */
   let timer = null;
-  /** @type {string | null} */
-  let lastDeadEnd = null;
   /** @type {Array<[string, (event: any) => void]>} */
   const windowHandlers = [];
+  const searchReporter = createSearchReporter({
+    report: (term) => track('search.no_result', { query: term }),
+    isCollecting: () => collecting,
+    scheduleTimeout,
+    cancelTimeout,
+  });
 
   /** @param {import('../domain/uxEvents.js').Signal[]} events */
   function ship(events, { beacon = false } = {}) {
@@ -142,8 +151,9 @@ export function createSignals({
     }
   }
 
-  /** @param {{ beacon?: boolean }} [options] */
-  function flush({ beacon = false } = {}) {
+  /** @param {{ beacon?: boolean, commitPending?: boolean }} [options] */
+  function flush({ beacon = false, commitPending = false } = {}) {
+    if (commitPending) searchReporter.commit();
     if (!buffer.length) return;
     const events = buffer;
     buffer = [];
@@ -189,11 +199,11 @@ export function createSignals({
   }
 
   function onVisibilityChange() {
-    if (document.visibilityState === 'hidden') flush({ beacon: true });
+    if (document.visibilityState === 'hidden') flush({ beacon: true, commitPending: true });
   }
 
   function onPageHide() {
-    flush({ beacon: true });
+    flush({ beacon: true, commitPending: true });
   }
 
   function start() {
@@ -231,6 +241,7 @@ export function createSignals({
         // may even sit in memory waiting for a later stage.
         collecting = false;
         buffer = [];
+        searchReporter.reset();
         return;
       }
       collecting = true;
@@ -254,22 +265,16 @@ export function createSignals({
      * @param {number} hits
      */
     trackSearch(query, hits) {
-      if (hits > 0) {
-        lastDeadEnd = null;
-        return;
-      }
-      const folded = foldQuery(query);
-      if (folded.length < MIN_REPORTED_QUERY || folded === lastDeadEnd) return;
-      lastDeadEnd = folded;
-      track('search.no_result', { query: folded });
+      searchReporter.observe(query, hits);
     },
 
     flush,
 
     destroy() {
-      flush({ beacon: true });
+      flush({ beacon: true, commitPending: true });
       if (timer !== null) cancel(timer);
       timer = null;
+      searchReporter.cancel();
       for (const [type, handler] of windowHandlers) removeWindowListener(type, handler);
       windowHandlers.length = 0;
       removeDocumentListener('visibilitychange', onVisibilityChange);

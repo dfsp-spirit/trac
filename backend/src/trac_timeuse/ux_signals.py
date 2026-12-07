@@ -1,4 +1,4 @@
-# ux_signals.py -- aggregation for the admin "UX Signals" page.
+# ux_signals.py -- aggregation for the "UX Signals" tab of Study Insights.
 """Turn ``ux_events`` rows into the few tables an admin actually reads.
 
 Kept separate from :mod:`api` and free of SQL so the arithmetic is testable
@@ -49,10 +49,13 @@ def _share(numerator: float, denominator: float) -> Optional[float]:
 
 
 def kpis(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """The headline numbers: rates per 100 page loads, and form completion.
+    """The headline numbers: rates per 100 loads, and form completion.
 
     Rates are per *load*, not per participant: there is deliberately no
     participant in the data, and a load is the only denominator available.
+    ``no_result_load_share`` is the bounded headline (the share of loads that
+    saw at least one failed search); ``no_result_per_100_loads`` counts events,
+    so one load can contribute several and the value may exceed 100.
     """
     loads = len(_loads(rows))
     opened = [r for r in rows if r["name"] == ACTIVITY_FORM_OPENED]
@@ -63,6 +66,9 @@ def kpis(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
     no_result = [r for r in rows if r["name"] == SEARCH_NO_RESULT]
     api_errors = [r for r in rows if r["name"] == API_ERROR]
     client_errors = [r for r in rows if r["name"] == CLIENT_ERROR]
+
+    no_result_loads = _loads(no_result)
+    blocked_loads = _loads(blocked)
 
     return {
         "loads": loads,
@@ -75,10 +81,15 @@ def kpis(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
         # mid-form - the one signal no server-side table can provide.
         "form_unclosed": max(0, len(opened) - len(closed)),
         "blocked": len(blocked),
+        "blocked_loads": len(blocked_loads),
         "blocked_per_100_loads": _rate(len(blocked), loads),
         "no_result": len(no_result),
+        "loads_with_no_result": len(no_result_loads),
+        "no_result_load_share": _share(len(no_result_loads), loads),
         "no_result_per_100_loads": _rate(len(no_result), loads),
+        "api_errors": len(api_errors),
         "api_errors_per_100_loads": _rate(len(api_errors), loads),
+        "client_errors": len(client_errors),
         "client_errors_per_100_loads": _rate(len(client_errors), loads),
     }
 
@@ -328,3 +339,14 @@ def delta_pct(
     if before == 0:
         return None
     return round((now - before) / before * 100.0, 1)
+
+
+def delta_abs(
+    current: Dict[str, Any], previous: Dict[str, Any], key: str
+) -> Optional[float]:
+    """Change of a KPI in its own unit (percentage points for shares)."""
+    now = current.get(key)
+    before = previous.get(key)
+    if not isinstance(now, (int, float)) or not isinstance(before, (int, float)):
+        return None
+    return round(now - before, 1)

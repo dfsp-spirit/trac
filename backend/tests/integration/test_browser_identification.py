@@ -533,3 +533,76 @@ async def test_participant_export_csv_and_filter(created_studies_for_cleanup):
             expected_column in header_columns
         ), f"CSV header missing '{expected_column}': {header_columns}"
     assert participant_without_client_info in csv_response.text
+
+
+FIREFOX_UA = (
+    "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:156.0) Gecko/20100101 Firefox/156.0"
+)
+
+
+@pytest.mark.asyncio
+async def test_study_insights_page_renders_the_browser_distribution(
+    created_studies_for_cleanup,
+):
+    """The admin page turns stored snapshots into an aggregate browser table.
+
+    The page is intentionally not a participant view: the raw UA and the
+    participant ids that own the snapshots must never appear in the HTML.
+    """
+    study_name_short = f"it_browser_admin_{uuid.uuid4().hex[:8]}"
+    created_studies_for_cleanup.append(study_name_short)
+    iphone_participant = f"it_ba_1_{uuid.uuid4().hex[:6]}"
+    firefox_participant = f"it_ba_2_{uuid.uuid4().hex[:6]}"
+
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        await _import_study(client, study_name_short, save_browser_identification=True)
+
+        # `send_header=False` makes the endpoint fall back to the reported UA;
+        # without it httpx's own header would be the one that gets stored.
+        assert (
+            await _submit_client_info(
+                client,
+                study_name_short,
+                iphone_participant,
+                user_agent=TEST_USER_AGENT,
+                send_header=False,
+            )
+        ).status_code == 200
+        assert (
+            await _submit_client_info(
+                client,
+                study_name_short,
+                firefox_participant,
+                user_agent=FIREFOX_UA,
+                send_header=False,
+            )
+        ).status_code == 200
+
+        page = await client.get(
+            f"{BASE_URL}/admin/ux-signals",
+            params={"study_name_short": study_name_short, "days": 30},
+            auth=ADMIN_AUTH,
+        )
+        assert page.status_code == 200, page.text
+        body = page.text
+        assert "Browsers &amp; devices" in body
+        assert "Browsers and versions" in body
+        assert "Safari" in body and "Firefox" in body
+        assert iphone_participant not in body
+        assert firefox_participant not in body
+        assert TEST_USER_AGENT not in body
+        assert FIREFOX_UA not in body
+
+        csv_response = await client.get(
+            f"{BASE_URL}/admin/ux-signals/export.csv",
+            params={
+                "study_name_short": study_name_short,
+                "dataset": "browsers",
+                "days": 30,
+            },
+            auth=ADMIN_AUTH,
+        )
+        assert csv_response.status_code == 200
+        assert csv_response.text.splitlines()[0] == "browser,version,count,share"
+        assert "Safari" in csv_response.text
+        assert "Firefox" in csv_response.text

@@ -835,6 +835,18 @@ textarea {
     letter-spacing: 0.06em;
 }
 
+/* Secondary line under a stat: raw counts and the comparison, kept out of the
+   uppercase label so mixed-case units ("/ 100 loads") stay readable. */
+.stat-note {
+    font-size: 0.72rem;
+    line-height: 1.35;
+    margin-top: 0.3rem;
+}
+
+.stat-note + .stat-note {
+    margin-top: 0.15rem;
+}
+
 .study-section {
     background: var(--surface);
     border: 1px solid var(--border);

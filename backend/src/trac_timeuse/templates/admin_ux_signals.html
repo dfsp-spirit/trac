@@ -1,13 +1,13 @@
 {% extends "admin_base.html" %}
 {% from "partials/admin_nav.html" import admin_nav with context %}
 
-{% block title %}UX Signals · TRAC Admin{% endblock %}
+{% block title %}Study Insights · TRAC Admin{% endblock %}
 {% block nav %}{{ admin_nav('ux-signals', selected) }}{% endblock %}
 
 {% block content %}
     <div class="header">
-        <h1>UX Signals</h1>
-        <p>Where participants get stuck: refused saves, searches that found nothing, errors.</p>
+        <h1>Study Insights</h1>
+        <p>Where participants get stuck, and which browsers they use.</p>
         <div class="header-info">
             <div><strong>Admin:</strong> {{ current_admin }}</div>
             <div><strong>Last Updated:</strong> {{ current_time.strftime('%Y-%m-%d %H:%M:%S UTC') }}</div>
@@ -16,10 +16,8 @@
 
     <div class="card">
         <p class="muted">
-            These numbers are <strong>aggregates only</strong>. The signal rows carry no participant
-            id, no IP address and no user agent, so nothing here can be traced back to a person or
-            joined to the research data. Events are reported only if a study opts in with
-            <code>save_ux_events</code>.
+            Two optional, per-study datasets. Each tab states what it contains and how it may be
+            used; both render aggregates only. Nothing is collected unless the study opts in.
         </p>
         <form class="filter-form" method="get" action="{{ request.scope.root_path }}/admin/ux-signals">
             <label for="uxStudySelect">Study</label>
@@ -27,7 +25,7 @@
                 {% for option in studies %}
                     <option value="{{ option.name_short }}"
                             {% if selected and option.name_short == selected.name_short %}selected{% endif %}>
-                        {{ option.name }}{% if not option.save_ux_events %} (collection off){% endif %}
+                        {{ option.name }}{% if not option.save_ux_events and not option.save_browser_identification %} (collection off){% endif %}
                     </option>
                 {% endfor %}
             </select>
@@ -43,292 +41,483 @@
 
     {% if not selected %}
         <div class="empty-state">No study in your scope yet.</div>
-    {% elif not report %}
-        <div class="card">
-            <h2>Collection is off for {{ selected.name }}</h2>
-            <p>
-                This study does not collect usability signals, so there is nothing to show. Enable
-                it deliberately, per study, in the studies config file:
-            </p>
-            <pre>{
+    {% else %}
+        <div data-tab-group data-tab-persist>
+            <div class="tabs">
+                <button class="tab active" type="button" data-tab="ux-signals">UX Signals</button>
+                <button class="tab" type="button" data-tab="browsers">Browsers &amp; devices</button>
+            </div>
+            <div class="tab-content">
+                <div id="ux-signals" class="tab-panel active">
+                    <div class="card">
+                        <p class="muted">
+                            These numbers are <strong>aggregates only</strong>. The signal rows carry
+                            no participant id, no IP address and no user agent, so nothing here can
+                            be traced back to a person or joined to the research data. Events are
+                            reported only if a study opts in with <code>save_ux_events</code>.
+                        </p>
+                    </div>
+
+                    {% if not report %}
+                        <div class="card">
+                            <h2>Collection is off for {{ selected.name }}</h2>
+                            <p>
+                                This study does not collect usability signals, so there is nothing
+                                to show. Enable it deliberately, per study, in the studies config
+                                file:
+                            </p>
+                            <pre>{
   "name_short": "{{ selected.name_short }}",
   "save_ux_events": true
 }</pre>
-            <p class="muted">
-                Re-import the studies config to apply it. Participants of a study that requires
-                consent are only instrumented after they consented; mention the collection in the
-                consent text.
-            </p>
-        </div>
-    {% else %}
-        {% set kpis = report.kpis %}
-        <div class="stats-grid">
-            <div class="stat-card">
-                <div class="stat-value">{{ kpis.loads }}</div>
-                <div class="stat-label">Page loads</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-value">
-                    {% if kpis.form_completion_rate is not none %}{{ kpis.form_completion_rate }}%{% else %}–{% endif %}
+                            <p class="muted">
+                                Re-import the studies config to apply it. Participants of a study
+                                that requires consent are only instrumented after they consented;
+                                mention the collection in the consent text.
+                            </p>
+                        </div>
+                    {% else %}
+                        {% set kpis = report.kpis %}
+                        <div class="stats-grid">
+                            <div class="stat-card">
+                                <div class="stat-value">{{ kpis.loads }}</div>
+                                <div class="stat-label">Instrumented loads</div>
+                                <div class="stat-note muted">loads that sent at least one signal</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-value">
+                                    {% if kpis.form_completion_rate is not none %}{{ kpis.form_completion_rate }}%{% else %}–{% endif %}
+                                </div>
+                                <div class="stat-label">Form completion</div>
+                                {% if report.deltas.form_completion_rate is not none %}
+                                    <div class="stat-note muted">{{ '%+.1f'|format(report.deltas.form_completion_rate) }} pp vs previous</div>
+                                {% endif %}
+                            </div>
+                            <div class="stat-card"
+                                 title="Share of instrumented loads with at least one failed search. The per-100 figure counts events, not distinct searches.">
+                                <div class="stat-value">
+                                    {% if kpis.no_result_load_share is not none %}{{ kpis.no_result_load_share }}%{% else %}–{% endif %}
+                                </div>
+                                <div class="stat-label">Loads with a failed search</div>
+                                <div class="stat-note muted">
+                                    {{ kpis.no_result }} event{{ '' if kpis.no_result == 1 else 's' }}
+                                    &middot; {{ kpis.loads_with_no_result }} of {{ kpis.loads }} load{{ '' if kpis.loads == 1 else 's' }}
+                                    {% if kpis.no_result_per_100_loads is not none %}&middot; {{ kpis.no_result_per_100_loads }} / 100 loads{% endif %}
+                                </div>
+                                {% if report.deltas.no_result_load_share is not none %}
+                                    <div class="stat-note muted">{{ '%+.1f'|format(report.deltas.no_result_load_share) }} pp vs previous</div>
+                                {% endif %}
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-value">{% if kpis.blocked_per_100_loads is not none %}{{ kpis.blocked_per_100_loads }}{% else %}–{% endif %}</div>
+                                <div class="stat-label">Blocked saves / 100 loads</div>
+                                <div class="stat-note muted">{{ kpis.blocked }} refusal{{ '' if kpis.blocked == 1 else 's' }} &middot; {{ kpis.blocked_loads }} loads</div>
+                                {% if report.deltas.blocked_per_100_loads is not none %}
+                                    <div class="stat-note muted">{{ '%+.1f'|format(report.deltas.blocked_per_100_loads) }} / 100 loads vs previous</div>
+                                {% endif %}
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-value">{% if kpis.client_errors_per_100_loads is not none %}{{ kpis.client_errors_per_100_loads }}{% else %}–{% endif %}</div>
+                                <div class="stat-label">Client errors / 100 loads</div>
+                                <div class="stat-note muted">{{ kpis.client_errors }} error{{ '' if kpis.client_errors == 1 else 's' }} &middot; {{ kpis.loads }} loads</div>
+                                {% if report.deltas.client_errors_per_100_loads is not none %}
+                                    <div class="stat-note muted">{{ '%+.1f'|format(report.deltas.client_errors_per_100_loads) }} / 100 loads vs previous</div>
+                                {% endif %}
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-value">{{ kpis.form_unclosed }}</div>
+                                <div class="stat-label">Forms left mid-way</div>
+                                <div class="stat-note muted">opened but never closed</div>
+                            </div>
+                        </div>
+
+                        {% if kpis.events == 0 %}
+                            <div class="empty-state">
+                                Collection is on, but no signals arrived in the last {{ days }} days.
+                            </div>
+                        {% endif %}
+
+                        <div class="study-section">
+                            <div class="study-header">
+                                <h2>Where people get stuck</h2>
+                                <p class="muted">Validation refusals, by machine code. The top row is
+                                    the rule participants trip over most.</p>
+                                {% if report.blocked_codes %}
+                                    <a class="btn-secondary"
+                                       href="{{ request.scope.root_path }}/admin/ux-signals/export.csv?study_name_short={{ selected.name_short|urlencode }}&dataset=blocked&days={{ days }}">CSV</a>
+                                {% endif %}
+                            </div>
+                            {% if report.blocked_codes %}
+                                <div class="table-container">
+                                    <table>
+                                        <thead>
+                                        <tr><th>Validation code</th><th>Refusals</th><th>Loads affected</th></tr>
+                                        </thead>
+                                        <tbody>
+                                        {% for entry in report.blocked_codes %}
+                                            <tr>
+                                                <td><code>{{ entry.code }}</code></td>
+                                                <td>{{ entry.count }}</td>
+                                                <td>{{ entry.loads }}</td>
+                                            </tr>
+                                        {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            {% else %}
+                                <div class="empty-state">No refused saves in this window.</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="study-section">
+                            <div class="study-header">
+                                <h2>Searches that found nothing</h2>
+                                <p class="muted">Folded and capped at 48 characters by the server.
+                                    This is the shortlist for activity aliases. Current clients
+                                    report a term once it settles; older clients may contribute
+                                    prefix variants.</p>
+                                {% if report.no_result_queries %}
+                                    <a class="btn-secondary"
+                                       href="{{ request.scope.root_path }}/admin/ux-signals/export.csv?study_name_short={{ selected.name_short|urlencode }}&dataset=queries&days={{ days }}">CSV</a>
+                                {% endif %}
+                            </div>
+                            {% if report.no_result_queries %}
+                                <div class="table-container">
+                                    <table>
+                                        <thead>
+                                        <tr><th>Term</th><th>Events</th><th>Loads</th></tr>
+                                        </thead>
+                                        <tbody>
+                                        {% for entry in report.no_result_queries %}
+                                            <tr>
+                                                <td>{{ entry.query }}</td>
+                                                <td>{{ entry.count }}</td>
+                                                <td>{{ entry.loads }}</td>
+                                            </tr>
+                                        {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            {% else %}
+                                <div class="empty-state">Every search in this window matched something.</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="study-section">
+                            <div class="study-header">
+                                <h2>Activity entry paths</h2>
+                                <p class="muted">Where an entry started, and how it ended.
+                                    "Unclosed" means the participant left the form without saving
+                                    or cancelling.</p>
+                                {% if report.form_by_source %}
+                                    <a class="btn-secondary"
+                                       href="{{ request.scope.root_path }}/admin/ux-signals/export.csv?study_name_short={{ selected.name_short|urlencode }}&dataset=form&days={{ days }}">CSV</a>
+                                {% endif %}
+                            </div>
+                            {% if report.form_by_source %}
+                                <div class="table-container">
+                                    <table>
+                                        <thead>
+                                        <tr><th>Started from</th><th>Opened</th><th>Saved</th><th>Cancelled</th><th>Unclosed</th></tr>
+                                        </thead>
+                                        <tbody>
+                                        {% for entry in report.form_by_source %}
+                                            <tr>
+                                                <td>{{ entry.source }}</td>
+                                                <td>{{ entry.opened }}</td>
+                                                <td>{{ entry.saved }}</td>
+                                                <td>{{ entry.cancelled }}</td>
+                                                <td>{{ entry.unclosed }}</td>
+                                            </tr>
+                                        {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            {% else %}
+                                <div class="empty-state">No activity form was opened in this window.</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="study-section">
+                            <div class="study-header">
+                                <h2>Errors</h2>
+                                <p class="muted">Server responses the diary did not accept, and
+                                    client-side exceptions. Routes are templated, so no participant
+                                    id appears here.</p>
+                            </div>
+                            <h3>API errors</h3>
+                            {% if report.api_errors %}
+                                <div class="table-container">
+                                    <table>
+                                        <thead>
+                                        <tr><th>Method</th><th>Route</th><th>Status</th><th>Code</th><th>Count</th></tr>
+                                        </thead>
+                                        <tbody>
+                                        {% for entry in report.api_errors %}
+                                            <tr>
+                                                <td>{{ entry.method }}</td>
+                                                <td><code>{{ entry.route }}</code></td>
+                                                <td>{% if entry.status is not none %}{{ entry.status }}{% else %}–{% endif %}</td>
+                                                <td>{{ entry.code or '–' }}</td>
+                                                <td>{{ entry.count }}</td>
+                                            </tr>
+                                        {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            {% else %}
+                                <div class="empty-state">No API errors in this window.</div>
+                            {% endif %}
+
+                            <h3>Client errors</h3>
+                            {% if report.client_errors %}
+                                <div class="table-container">
+                                    <table>
+                                        <thead>
+                                        <tr><th>Kind</th><th>Error</th><th>Source</th><th>Line</th><th>Count</th></tr>
+                                        </thead>
+                                        <tbody>
+                                        {% for entry in report.client_errors %}
+                                            <tr>
+                                                <td>{{ entry.kind }}</td>
+                                                <td><code>{{ entry.name }}</code></td>
+                                                <td><code>{{ entry.source }}</code></td>
+                                                <td>{% if entry.line is not none %}{{ entry.line }}{% else %}–{% endif %}</td>
+                                                <td>{{ entry.count }}</td>
+                                            </tr>
+                                        {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            {% else %}
+                                <div class="empty-state">No client errors in this window.</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="study-section">
+                            <div class="study-header">
+                                <h2>Signals per day</h2>
+                                <p class="muted">{{ report.start }} &ndash; {{ report.days }} day window.</p>
+                            </div>
+                            <div class="day-bars">
+                                {% for day in report.daily_totals %}
+                                    <div class="day-bar-row">
+                                        <span class="muted day-bar-label">{{ day.day }}</span>
+                                        <span class="day-bar-track">
+                                            <span class="day-bar-fill" data-fill-pct="{{ day.pct }}"></span>
+                                        </span>
+                                        <span class="muted day-bar-count">{{ day.count }}</span>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <div class="study-section">
+                            <div class="study-header">
+                                <h2>Event mix and context</h2>
+                            </div>
+                            <div class="table-container">
+                                <table>
+                                    <thead>
+                                    <tr><th>Event</th><th>Count</th><th>Share</th></tr>
+                                    </thead>
+                                    <tbody>
+                                    {% for entry in report.by_name %}
+                                        <tr>
+                                            <td><code>{{ entry.name }}</code></td>
+                                            <td>{{ entry.count }}</td>
+                                            <td>{{ entry.share }}%</td>
+                                        </tr>
+                                    {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="table-container">
+                                <table>
+                                    <thead>
+                                    <tr><th>Language</th><th>Count</th></tr>
+                                    </thead>
+                                    <tbody>
+                                    {% for entry in report.context.language %}
+                                        <tr><td>{{ entry.value }}</td><td>{{ entry.count }}</td></tr>
+                                    {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="table-container">
+                                <table>
+                                    <thead>
+                                    <tr><th>Viewport</th><th>Count</th><th>Share</th></tr>
+                                    </thead>
+                                    <tbody>
+                                    {% for entry in report.context.viewport %}
+                                        <tr><td>{{ entry.value }}</td><td>{{ entry.count }}</td><td>{{ entry.share }}%</td></tr>
+                                    {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="table-container">
+                                <table>
+                                    <thead>
+                                    <tr><th>App version</th><th>Count</th></tr>
+                                    </thead>
+                                    <tbody>
+                                    {% for entry in report.context.app_version %}
+                                        <tr><td>{{ entry.value }}</td><td>{{ entry.count }}</td></tr>
+                                    {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    {% endif %}
                 </div>
-                <div class="stat-label">Form completion</div>
-                {% if report.deltas.form_completion_rate is not none %}
-                    <div class="muted">{{ '%+.1f'|format(report.deltas.form_completion_rate) }}% vs previous</div>
-                {% endif %}
-            </div>
-            <div class="stat-card">
-                <div class="stat-value">{% if kpis.blocked_per_100_loads is not none %}{{ kpis.blocked_per_100_loads }}{% else %}–{% endif %}</div>
-                <div class="stat-label">Blocked saves / 100 loads</div>
-                {% if report.deltas.blocked_per_100_loads is not none %}
-                    <div class="muted">{{ '%+.1f'|format(report.deltas.blocked_per_100_loads) }}% vs previous</div>
-                {% endif %}
-            </div>
-            <div class="stat-card">
-                <div class="stat-value">{% if kpis.no_result_per_100_loads is not none %}{{ kpis.no_result_per_100_loads }}{% else %}–{% endif %}</div>
-                <div class="stat-label">Dead-end searches / 100 loads</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-value">{% if kpis.client_errors_per_100_loads is not none %}{{ kpis.client_errors_per_100_loads }}{% else %}–{% endif %}</div>
-                <div class="stat-label">Client errors / 100 loads</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-value">{{ kpis.form_unclosed }}</div>
-                <div class="stat-label">Forms left mid-way</div>
-            </div>
-        </div>
 
-        {% if kpis.events == 0 %}
-            <div class="empty-state">
-                Collection is on, but no signals arrived in the last {{ days }} days.
-            </div>
-        {% endif %}
-
-        <div class="study-section">
-            <div class="study-header">
-                <h2>Where people get stuck</h2>
-                <p class="muted">Validation refusals, by machine code. The top row is the rule
-                    participants trip over most.</p>
-                {% if report.blocked_codes %}
-                    <a class="btn-secondary"
-                       href="{{ request.scope.root_path }}/admin/ux-signals/export.csv?study_name_short={{ selected.name_short|urlencode }}&dataset=blocked&days={{ days }}">CSV</a>
-                {% endif %}
-            </div>
-            {% if report.blocked_codes %}
-                <div class="table-container">
-                    <table>
-                        <thead>
-                        <tr><th>Validation code</th><th>Refusals</th><th>Loads affected</th></tr>
-                        </thead>
-                        <tbody>
-                        {% for entry in report.blocked_codes %}
-                            <tr>
-                                <td><code>{{ entry.code }}</code></td>
-                                <td>{{ entry.count }}</td>
-                                <td>{{ entry.loads }}</td>
-                            </tr>
-                        {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            {% else %}
-                <div class="empty-state">No refused saves in this window.</div>
-            {% endif %}
-        </div>
-
-        <div class="study-section">
-            <div class="study-header">
-                <h2>Searches that found nothing</h2>
-                <p class="muted">Folded and capped at 48 characters by the server. This is the
-                    shortlist for activity aliases.</p>
-                {% if report.no_result_queries %}
-                    <a class="btn-secondary"
-                       href="{{ request.scope.root_path }}/admin/ux-signals/export.csv?study_name_short={{ selected.name_short|urlencode }}&dataset=queries&days={{ days }}">CSV</a>
-                {% endif %}
-            </div>
-            {% if report.no_result_queries %}
-                <div class="table-container">
-                    <table>
-                        <thead>
-                        <tr><th>Term</th><th>Searches</th><th>Loads</th></tr>
-                        </thead>
-                        <tbody>
-                        {% for entry in report.no_result_queries %}
-                            <tr>
-                                <td>{{ entry.query }}</td>
-                                <td>{{ entry.count }}</td>
-                                <td>{{ entry.loads }}</td>
-                            </tr>
-                        {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            {% else %}
-                <div class="empty-state">Every search in this window matched something.</div>
-            {% endif %}
-        </div>
-
-        <div class="study-section">
-            <div class="study-header">
-                <h2>Activity entry paths</h2>
-                <p class="muted">Where an entry started, and how it ended. "Unclosed" means the
-                    participant left the form without saving or cancelling.</p>
-                {% if report.form_by_source %}
-                    <a class="btn-secondary"
-                       href="{{ request.scope.root_path }}/admin/ux-signals/export.csv?study_name_short={{ selected.name_short|urlencode }}&dataset=form&days={{ days }}">CSV</a>
-                {% endif %}
-            </div>
-            {% if report.form_by_source %}
-                <div class="table-container">
-                    <table>
-                        <thead>
-                        <tr><th>Started from</th><th>Opened</th><th>Saved</th><th>Cancelled</th><th>Unclosed</th></tr>
-                        </thead>
-                        <tbody>
-                        {% for entry in report.form_by_source %}
-                            <tr>
-                                <td>{{ entry.source }}</td>
-                                <td>{{ entry.opened }}</td>
-                                <td>{{ entry.saved }}</td>
-                                <td>{{ entry.cancelled }}</td>
-                                <td>{{ entry.unclosed }}</td>
-                            </tr>
-                        {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            {% else %}
-                <div class="empty-state">No activity form was opened in this window.</div>
-            {% endif %}
-        </div>
-
-        <div class="study-section">
-            <div class="study-header">
-                <h2>Errors</h2>
-                <p class="muted">Server responses the diary did not accept, and client-side
-                    exceptions. Routes are templated, so no participant id appears here.</p>
-            </div>
-            <h3>API errors</h3>
-            {% if report.api_errors %}
-                <div class="table-container">
-                    <table>
-                        <thead>
-                        <tr><th>Method</th><th>Route</th><th>Status</th><th>Code</th><th>Count</th></tr>
-                        </thead>
-                        <tbody>
-                        {% for entry in report.api_errors %}
-                            <tr>
-                                <td>{{ entry.method }}</td>
-                                <td><code>{{ entry.route }}</code></td>
-                                <td>{% if entry.status is not none %}{{ entry.status }}{% else %}–{% endif %}</td>
-                                <td>{{ entry.code or '–' }}</td>
-                                <td>{{ entry.count }}</td>
-                            </tr>
-                        {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            {% else %}
-                <div class="empty-state">No API errors in this window.</div>
-            {% endif %}
-
-            <h3>Client errors</h3>
-            {% if report.client_errors %}
-                <div class="table-container">
-                    <table>
-                        <thead>
-                        <tr><th>Kind</th><th>Error</th><th>Source</th><th>Line</th><th>Count</th></tr>
-                        </thead>
-                        <tbody>
-                        {% for entry in report.client_errors %}
-                            <tr>
-                                <td>{{ entry.kind }}</td>
-                                <td><code>{{ entry.name }}</code></td>
-                                <td><code>{{ entry.source }}</code></td>
-                                <td>{% if entry.line is not none %}{{ entry.line }}{% else %}–{% endif %}</td>
-                                <td>{{ entry.count }}</td>
-                            </tr>
-                        {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            {% else %}
-                <div class="empty-state">No client errors in this window.</div>
-            {% endif %}
-        </div>
-
-        <div class="study-section">
-            <div class="study-header">
-                <h2>Signals per day</h2>
-                <p class="muted">{{ report.start }} &ndash; {{ report.days }} day window.</p>
-            </div>
-            <div class="day-bars">
-                {% for day in report.daily_totals %}
-                    <div class="day-bar-row">
-                        <span class="muted day-bar-label">{{ day.day }}</span>
-                        <span class="day-bar-track">
-                            <span class="day-bar-fill" data-fill-pct="{{ day.pct }}"></span>
-                        </span>
-                        <span class="muted day-bar-count">{{ day.count }}</span>
+                <div id="browsers" class="tab-panel">
+                    <div class="card">
+                        <p class="muted">
+                            These numbers are <strong>aggregates only</strong>. The underlying
+                            browser/device snapshot is stored per participant, so it can be linked
+                            to participant data; this page never renders a participant id or a raw
+                            user agent. Snapshots are opt-in with
+                            <code>save_browser_identification</code> and can be cleared with the
+                            study's <em>Delete optional data</em> action or
+                            <code>tud data purge</code>.
+                        </p>
                     </div>
-                {% endfor %}
-            </div>
-        </div>
 
-        <div class="study-section">
-            <div class="study-header">
-                <h2>Event mix and context</h2>
-            </div>
-            <div class="table-container">
-                <table>
-                    <thead>
-                    <tr><th>Event</th><th>Count</th><th>Share</th></tr>
-                    </thead>
-                    <tbody>
-                    {% for entry in report.by_name %}
-                        <tr>
-                            <td><code>{{ entry.name }}</code></td>
-                            <td>{{ entry.count }}</td>
-                            <td>{{ entry.share }}%</td>
-                        </tr>
-                    {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            <div class="table-container">
-                <table>
-                    <thead>
-                    <tr><th>Language</th><th>Count</th></tr>
-                    </thead>
-                    <tbody>
-                    {% for entry in report.context.language %}
-                        <tr><td>{{ entry.value }}</td><td>{{ entry.count }}</td></tr>
-                    {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            <div class="table-container">
-                <table>
-                    <thead>
-                    <tr><th>Viewport</th><th>Count</th><th>Share</th></tr>
-                    </thead>
-                    <tbody>
-                    {% for entry in report.context.viewport %}
-                        <tr><td>{{ entry.value }}</td><td>{{ entry.count }}</td><td>{{ entry.share }}%</td></tr>
-                    {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            <div class="table-container">
-                <table>
-                    <thead>
-                    <tr><th>App version</th><th>Count</th></tr>
-                    </thead>
-                    <tbody>
-                    {% for entry in report.context.app_version %}
-                        <tr><td>{{ entry.value }}</td><td>{{ entry.count }}</td></tr>
-                    {% endfor %}
-                    </tbody>
-                </table>
+                    {% if browser_report and browser_report.snapshots %}
+                        {% if not selected.save_browser_identification %}
+                            <div class="card">
+                                <p class="muted">
+                                    <strong>Collection is currently off.</strong> The snapshots below
+                                    are historical; they disappear when the retention window removes
+                                    them or someone clears them from the study page.
+                                </p>
+                            </div>
+                        {% endif %}
+
+                        <div class="stats-grid">
+                            <div class="stat-card">
+                                <div class="stat-value">{{ browser_report.snapshots }}</div>
+                                <div class="stat-label">Participants with a snapshot</div>
+                                <div class="stat-note muted">one latest snapshot per participant</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-value">{{ browser_report.top_browser or '–' }}</div>
+                                <div class="stat-label">Top browser</div>
+                                <div class="stat-note muted">by participant count</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-value">{{ browser_report.top_os or '–' }}</div>
+                                <div class="stat-label">Top operating system</div>
+                                <div class="stat-note muted">by participant count</div>
+                            </div>
+                        </div>
+
+                        <div class="study-section">
+                            <div class="study-header">
+                                <h2>Browsers and versions</h2>
+                                <p class="muted">Parsed from the stored user agent when the page is
+                                    rendered, not captured in the browser. Unicode or reduced user
+                                    agents fall into <em>Unknown</em> rather than being dropped.
+                                    Last captured in the last {{ days }} days; an unchanged
+                                    device is not a new capture.</p>
+                                <a class="btn-secondary"
+                                   href="{{ request.scope.root_path }}/admin/ux-signals/export.csv?study_name_short={{ selected.name_short|urlencode }}&dataset=browsers&days={{ days }}">CSV</a>
+                            </div>
+                            <div class="table-container">
+                                <table>
+                                    <thead>
+                                    <tr><th>Browser</th><th>Version</th><th>Participants</th><th>Share</th></tr>
+                                    </thead>
+                                    <tbody>
+                                    {% for entry in browser_report.browsers %}
+                                        <tr>
+                                            <td>{{ entry.browser }}</td>
+                                            <td>{{ entry.version }}</td>
+                                            <td>{{ entry.count }}</td>
+                                            <td>{% if entry.share is not none %}{{ entry.share }}%{% else %}–{% endif %}</td>
+                                        </tr>
+                                    {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="study-section">
+                            <div class="study-header">
+                                <h2>Operating systems</h2>
+                                <p class="muted">Derived from the same user agent. The OS family is
+                                    what the browser reports; minor versions are intentionally not
+                                    shown.</p>
+                            </div>
+                            <div class="table-container">
+                                <table>
+                                    <thead>
+                                    <tr><th>Operating system</th><th>Participants</th><th>Share</th></tr>
+                                    </thead>
+                                    <tbody>
+                                    {% for entry in browser_report.oses %}
+                                        <tr>
+                                            <td>{{ entry.os }}</td>
+                                            <td>{{ entry.count }}</td>
+                                            <td>{% if entry.share is not none %}{{ entry.share }}%{% else %}–{% endif %}</td>
+                                        </tr>
+                                    {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="study-section">
+                            <div class="study-header">
+                                <h2>Device class</h2>
+                                <p class="muted">A coarse desktop / phone / tablet split, useful to
+                                    check whether the diary is being filled in where you expect.</p>
+                            </div>
+                            <div class="table-container">
+                                <table>
+                                    <thead>
+                                    <tr><th>Device</th><th>Participants</th><th>Share</th></tr>
+                                    </thead>
+                                    <tbody>
+                                    {% for entry in browser_report.devices %}
+                                        <tr>
+                                            <td>{{ entry.device }}</td>
+                                            <td>{{ entry.count }}</td>
+                                            <td>{% if entry.share is not none %}{{ entry.share }}%{% else %}–{% endif %}</td>
+                                        </tr>
+                                    {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    {% elif not selected.save_browser_identification %}
+                        <div class="card">
+                            <h2>Collection is off for {{ selected.name }}</h2>
+                            <p>
+                                This study does not collect browser/device snapshots, so there is
+                                nothing to show. Enable it deliberately, per study, in the studies
+                                config file:
+                            </p>
+                            <pre>{
+  "name_short": "{{ selected.name_short }}",
+  "save_browser_identification": true
+}</pre>
+                            <p class="muted">
+                                Re-import the studies config to apply it. Participants of a study
+                                that requires consent are only captured after they consented;
+                                mention the collection in the consent text. Snapshots are subject
+                                to the retention window.
+                            </p>
+                        </div>
+                    {% else %}
+                        <div class="empty-state">
+                            Collection is on, but no browser snapshots arrived in the last
+                            {{ days }} days.
+                        </div>
+                    {% endif %}
+                </div>
             </div>
         </div>
     {% endif %}

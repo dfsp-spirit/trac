@@ -65,7 +65,7 @@ async def test_admin_page_uses_the_shared_shell(page_path):
         "Studies",
         "Participant Management",
         "Study Setup",
-        "UX Signals",
+        "Study Insights",
         "Tools",
     ):
         assert f">{label}</a>" in body.replace("\n", ""), label
@@ -75,8 +75,8 @@ async def test_admin_page_uses_the_shared_shell(page_path):
 async def test_the_open_study_stays_one_click_away():
     """Every page that knows the open study renders it in the second nav row.
 
-    Switching between Study Details, Texts, Participants and UX Signals for the
-    *same* study is the common admin loop, so the row never drops one of them -
+    Switching between Study Details, Texts, Participants and Study Insights for
+    the *same* study is the common admin loop, so the row never drops one of them -
     and the page you are on is the one marked active.
     """
     pages = (
@@ -92,7 +92,7 @@ async def test_the_open_study_stays_one_click_away():
             row = response.text.split('aria-label="Selected study"', 1)[1].split(
                 "</nav>", 1
             )[0]
-            for label in ("Study Details", "Texts", "Participants", "UX Signals"):
+            for label in ("Study Details", "Texts", "Participants", "Study Insights"):
                 assert f">{label}</a>" in row.replace("\n", ""), (page_path, label)
             assert "study_name_short=default" in row, page_path
 
@@ -104,7 +104,7 @@ async def test_the_open_study_stays_one_click_away():
         )[0]
         position = row.index("ux-signals?study_name_short=default")
         assert " active" in row[max(0, position - 160) : position], (
-            "the UX Signals tab of the open study should be the active one"
+            "the Study Insights link of the open study should be the active one"
         )
 
 

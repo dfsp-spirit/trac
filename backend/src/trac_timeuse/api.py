@@ -70,7 +70,7 @@ from .formats import (
 )
 import secrets
 from .logging_config import setup_logging, get_admin_audit_logger
-from . import ux_signals
+from . import browser_insights, ux_signals
 from .ux_events import (
     LoadRateLimiter,
     MAX_BODY_BYTES as UX_EVENTS_MAX_BODY_BYTES,
@@ -13451,6 +13451,47 @@ def _load_ux_event_rows(
     ]
 
 
+def _load_client_info_rows(
+    session: Session,
+    study_id: int,
+    since: datetime,
+    until: Optional[datetime] = None,
+    limit: int = 200_000,
+) -> List[Dict[str, Any]]:
+    """Read one window of browser/device snapshots for aggregation.
+
+    Only the blob and its capture time leave the query - not the participant
+    row - so an id cannot leak into the report or the template.
+    """
+    statement = (
+        select(
+            StudyParticipant.client_info,
+            StudyParticipant.client_info_captured_at,
+        )
+        .where(StudyParticipant.study_id == study_id)
+        .where(StudyParticipant.client_info_captured_at.is_not(None))
+        .where(StudyParticipant.client_info_captured_at >= since)
+        .order_by(StudyParticipant.client_info_captured_at)
+        .limit(limit)
+    )
+    if until is not None:
+        statement = statement.where(StudyParticipant.client_info_captured_at < until)
+
+    rows: List[Dict[str, Any]] = []
+    for blob, captured_at in session.exec(statement).all():
+        if not isinstance(blob, dict):
+            continue
+        user_agent = blob.get("user_agent")
+        rows.append(
+            {
+                "user_agent": user_agent if isinstance(user_agent, str) else None,
+                "client_info": blob,
+                "captured_at": captured_at,
+            }
+        )
+    return rows
+
+
 @app.get(
     "/admin/ux-signals",
     name="Admin UX Signals Page",
@@ -13466,11 +13507,12 @@ async def admin_ux_signals(
     current_admin: str = Depends(verify_admin),
     session: Session = Depends(get_session),
 ):
-    """Aggregate usability signals per study.
+    """Aggregate usability signals and browser snapshots per study.
 
-    Shows where participants get stuck - refused saves, searches that found
-    nothing, errors - without exposing anyone: the page only ever renders
-    aggregates, never an event row and never a ``load_id``.
+    The UX tab shows where participants get stuck without exposing anyone: it
+    only ever renders aggregates, never an event row and never a ``load_id``.
+    The browser tab is derived from per-participant snapshots but likewise
+    renders aggregates only - never a participant id and never a raw UA.
     """
     logger.info("Admin '%s' accessed the ux-signals page.", current_admin)
     audit_admin_action(current_admin, "opened ux signals page")
@@ -13489,30 +13531,45 @@ async def admin_ux_signals(
                 detail=f"Study '{study_name_short}' not found or not accessible",
             )
     elif studies:
-        # Prefer a study that actually collects signals: that is what the page
-        # is for, and an empty page for a disabled study reads like a bug.
+        # Prefer a study that actually collects one of the two datasets: that is
+        # what the page is for, and an empty page for a disabled study reads
+        # like a bug.
         selected = next(
-            (study for study in studies if study.save_ux_events), studies[0]
+            (
+                study
+                for study in studies
+                if study.save_ux_events or study.save_browser_identification
+            ),
+            studies[0],
         )
 
     now = datetime.now(timezone.utc)
     report = None
+    browser_report = None
     previous_kpis: Dict[str, Any] = {}
-    if selected is not None and selected.save_ux_events:
+    if selected is not None:
         since = now - timedelta(days=days)
-        rows = _load_ux_event_rows(session, selected.id, since)
-        previous_rows = _load_ux_event_rows(
-            session, selected.id, since - timedelta(days=days), until=since
+        if selected.save_ux_events:
+            rows = _load_ux_event_rows(session, selected.id, since)
+            previous_rows = _load_ux_event_rows(
+                session, selected.id, since - timedelta(days=days), until=since
+            )
+            report = ux_signals.build_report(
+                rows, start=(now - timedelta(days=days - 1)).date(), days=days
+            )
+            previous_kpis = ux_signals.kpis(previous_rows)
+            # Absolute deltas keep the unit of the KPI: percentage points for a
+            # share, and the same per-100 rate for an event rate.
+            report["deltas"] = {
+                key: ux_signals.delta_abs(report["kpis"], previous_kpis, key)
+                for key in report["kpis"]
+            }
+
+        # Historical snapshots are shown even when collection is currently off:
+        # turning the flag off stops new captures but does not delete old ones.
+        browser_report = browser_insights.build_report(
+            _load_client_info_rows(session, selected.id, since)
         )
-        report = ux_signals.build_report(
-            rows, start=(now - timedelta(days=days - 1)).date(), days=days
-        )
-        previous_kpis = ux_signals.kpis(previous_rows)
-        deltas = {
-            key: ux_signals.delta_pct(report["kpis"], previous_kpis, key)
-            for key in report["kpis"]
-        }
-        report["deltas"] = deltas
 
     context_dict = {
         "request": request,
@@ -13522,6 +13579,7 @@ async def admin_ux_signals(
         "selected": selected,
         "days": days,
         "report": report,
+        "browser_report": browser_report,
         "previous_kpis": previous_kpis,
     }
     template = templates.get_template("admin_ux_signals.html")
@@ -13537,6 +13595,8 @@ _UX_SIGNAL_EXPORTS = {
     "form": ("source", lambda report: report["form_by_source"]),
 }
 
+_BROWSER_EXPORT_DATASETS = {"browsers"}
+
 
 @app.get("/admin/ux-signals/export.csv", name="Admin UX Signals CSV")
 async def admin_ux_signals_export(
@@ -13548,10 +13608,11 @@ async def admin_ux_signals_export(
     session: Session = Depends(get_session),
 ):
     """Export one aggregate table as CSV, for a paper or an alias workshop."""
-    if dataset not in _UX_SIGNAL_EXPORTS:
+    allowed_datasets = set(_UX_SIGNAL_EXPORTS) | _BROWSER_EXPORT_DATASETS
+    if dataset not in allowed_datasets:
         raise HTTPException(
             status_code=400,
-            detail=f"dataset must be one of {sorted(_UX_SIGNAL_EXPORTS)}",
+            detail=f"dataset must be one of {sorted(allowed_datasets)}",
         )
 
     study = session.exec(
@@ -13565,24 +13626,32 @@ async def admin_ux_signals_export(
     )
 
     now = datetime.now(timezone.utc)
-    rows = (
-        _load_ux_event_rows(session, study.id, now - timedelta(days=days))
-        if study.save_ux_events
-        else []
-    )
-    report = ux_signals.build_report(
-        rows, start=(now - timedelta(days=days - 1)).date(), days=days
-    )
-
-    table = _UX_SIGNAL_EXPORTS[dataset][1](report)
-    fieldnames = list(table[0].keys()) if table else ["count"]
+    if dataset in _BROWSER_EXPORT_DATASETS:
+        # Browsers are a per-participant snapshot dataset, independent of the
+        # UX-events flag: an old snapshot survives turning collection off.
+        browser_report = browser_insights.build_report(
+            _load_client_info_rows(session, study.id, now - timedelta(days=days))
+        )
+        table = browser_report["browsers"]
+        fieldnames = ["browser", "version", "count", "share"]
+    else:
+        rows = (
+            _load_ux_event_rows(session, study.id, now - timedelta(days=days))
+            if study.save_ux_events
+            else []
+        )
+        report = ux_signals.build_report(
+            rows, start=(now - timedelta(days=days - 1)).date(), days=days
+        )
+        table = _UX_SIGNAL_EXPORTS[dataset][1](report)
+        fieldnames = list(table[0].keys()) if table else ["count"]
     buffer = io.StringIO()
     writer = csv.DictWriter(buffer, fieldnames=fieldnames)
     writer.writeheader()
     for entry in table:
         writer.writerow(entry)
 
-    filename = f"ux_signals_{study_name_short}_{dataset}_{days}d.csv"
+    filename = f"study_insights_{study_name_short}_{dataset}_{days}d.csv"
     return StreamingResponse(
         iter([buffer.getvalue()]),
         media_type="text/csv",

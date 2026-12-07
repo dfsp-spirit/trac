@@ -12,7 +12,7 @@ import {
   shouldCollectSignals,
   viewportClass,
 } from '../../src/js/domain/uxEvents.js';
-import { createSignals } from '../../src/js/data/signals.js';
+import { SEARCH_DEBOUNCE_MS, createSignals } from '../../src/js/data/signals.js';
 import { createFormVisit } from '../../src/js/ui/formVisit.js';
 
 // Usability signals: opt-in per study, unlinked at source. The tests below pin
@@ -38,6 +38,33 @@ function fakeSender() {
   };
 }
 
+/** A controllable clock for the search debounce. */
+function fakeTimers() {
+  let now = 0;
+  let nextId = 0;
+  /** @type {Map<number, { fn: () => void, at: number }>} */
+  const timers = new Map();
+  return {
+    scheduleTimeout(fn, ms) {
+      const id = ++nextId;
+      timers.set(id, { fn, at: now + ms });
+      return id;
+    },
+    cancelTimeout(id) {
+      timers.delete(id);
+    },
+    advance(ms) {
+      now += ms;
+      for (const [id, timer] of [...timers]) {
+        if (timer.at <= now) {
+          timers.delete(id);
+          timer.fn();
+        }
+      }
+    },
+  };
+}
+
 /** Signals with every browser dependency stubbed out. */
 function signalsWith(sender, overrides = {}) {
   return createSignals({
@@ -45,6 +72,8 @@ function signalsWith(sender, overrides = {}) {
     createId: () => LOAD_ID,
     schedule: () => 0,
     cancel: () => {},
+    scheduleTimeout: () => 0,
+    cancelTimeout: () => {},
     addWindowListener: () => {},
     removeWindowListener: () => {},
     addDocumentListener: () => {},
@@ -187,27 +216,38 @@ test('destroy flushes what is left, by beacon', () => {
 // Dead-end searches
 // ---------------------------------------------------------------------------
 
-test('a dead end is reported once per term, not once per keystroke', () => {
+test('prefix typing settles into one event for one search attempt', () => {
   const sender = fakeSender();
-  const signals = signalsWith(sender);
+  const timers = fakeTimers();
+  const signals = signalsWith(sender, {
+    scheduleTimeout: timers.scheduleTimeout,
+    cancelTimeout: timers.cancelTimeout,
+  });
   signals.onSession(SESSION);
-  signals.trackSearch('fruh', 0);
-  signals.trackSearch('fruhstuck', 0);
-  signals.trackSearch('fruhstuck', 0);
+  signals.trackSearch('azu', 0);
+  signals.trackSearch('azub', 0);
+  signals.trackSearch('azubi', 0);
+  timers.advance(SEARCH_DEBOUNCE_MS);
   signals.flush();
   const queries = sender.batches
     .flatMap((batch) => batch.events)
     .filter((event) => event.name === 'search.no_result')
     .map((event) => event.props.query);
-  assert.deepEqual(queries, ['fruh', 'fruhstuck']);
+  assert.deepEqual(queries, ['azubi']);
 });
 
 test('short queries and successful searches are not reported', () => {
   const sender = fakeSender();
-  const signals = signalsWith(sender);
+  const timers = fakeTimers();
+  const signals = signalsWith(sender, {
+    scheduleTimeout: timers.scheduleTimeout,
+    cancelTimeout: timers.cancelTimeout,
+  });
   signals.onSession(SESSION);
   signals.trackSearch('ka', 0);
+  timers.advance(SEARCH_DEBOUNCE_MS);
   signals.trackSearch('kaffee', 2);
+  timers.advance(SEARCH_DEBOUNCE_MS);
   signals.flush();
   const queries = sender.batches
     .flatMap((batch) => batch.events)
@@ -217,16 +257,57 @@ test('short queries and successful searches are not reported', () => {
 
 test('a successful search lets the same term be reported again later', () => {
   const sender = fakeSender();
-  const signals = signalsWith(sender);
+  const timers = fakeTimers();
+  const signals = signalsWith(sender, {
+    scheduleTimeout: timers.scheduleTimeout,
+    cancelTimeout: timers.cancelTimeout,
+  });
   signals.onSession(SESSION);
   signals.trackSearch('kaffee', 0);
+  timers.advance(SEARCH_DEBOUNCE_MS);
   signals.trackSearch('kaffee', 1);
+  timers.advance(SEARCH_DEBOUNCE_MS);
   signals.trackSearch('kaffee', 0);
+  timers.advance(SEARCH_DEBOUNCE_MS);
   signals.flush();
   const queries = sender.batches
     .flatMap((batch) => batch.events)
     .filter((event) => event.name === 'search.no_result').length;
   assert.equal(queries, 2);
+});
+
+test('a search typed before consent is never reported later', () => {
+  const sender = fakeSender();
+  const timers = fakeTimers();
+  const signals = signalsWith(sender, {
+    scheduleTimeout: timers.scheduleTimeout,
+    cancelTimeout: timers.cancelTimeout,
+  });
+  signals.trackSearch('kaffee', 0);
+  signals.onSession({ ...SESSION, require_consent: true, consent_given: true });
+  timers.advance(SEARCH_DEBOUNCE_MS);
+  signals.flush();
+  const queries = sender.batches
+    .flatMap((batch) => batch.events)
+    .filter((event) => event.name === 'search.no_result');
+  assert.deepEqual(queries, []);
+});
+
+test('destroy reports a search that was still settling', () => {
+  const sender = fakeSender();
+  const timers = fakeTimers();
+  const signals = signalsWith(sender, {
+    scheduleTimeout: timers.scheduleTimeout,
+    cancelTimeout: timers.cancelTimeout,
+  });
+  signals.onSession(SESSION);
+  signals.trackSearch('kaffee', 0);
+  signals.destroy();
+  const queries = sender.batches
+    .flatMap((batch) => batch.events)
+    .filter((event) => event.name === 'search.no_result')
+    .map((event) => event.props.query);
+  assert.deepEqual(queries, ['kaffee']);
 });
 
 // ---------------------------------------------------------------------------

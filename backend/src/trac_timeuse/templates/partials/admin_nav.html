@@ -13,7 +13,7 @@
     <a class="admin-nav-link{% if active == 'file-validation' %} active{% endif %}"
        href="{{ request.scope.root_path }}/admin/file-validation">Study Setup</a>
     <a class="admin-nav-link{% if active == 'ux-signals' %} active{% endif %}"
-       href="{{ request.scope.root_path }}/admin/ux-signals">UX Signals</a>
+       href="{{ request.scope.root_path }}/admin/ux-signals">Study Insights</a>
     <a class="admin-nav-link{% if active == 'tools' %} active{% endif %}"
        href="{{ request.scope.root_path }}/admin/tools">Tools</a>
 </nav>
@@ -29,7 +29,7 @@
     <a class="admin-nav-link{% if active == 'participants' %} active{% endif %}"
        href="{{ request.scope.root_path }}/admin/participant-management?study_name_short={{ study.name_short|urlencode }}">Participants</a>
     <a class="admin-nav-link{% if active == 'ux-signals' %} active{% endif %}"
-       href="{{ request.scope.root_path }}/admin/ux-signals?study_name_short={{ study.name_short|urlencode }}">UX Signals</a>
+       href="{{ request.scope.root_path }}/admin/ux-signals?study_name_short={{ study.name_short|urlencode }}">Study Insights</a>
 </nav>
 {% endif %}
 {%- endmacro %}

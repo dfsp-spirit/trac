@@ -73,8 +73,15 @@ def test_kpis_use_loads_as_the_denominator():
     # 3 opens, 2 closes -> one participant left mid-form
     assert kpis["form_unclosed"] == 1
     assert kpis["blocked"] == 3
+    assert kpis["blocked_loads"] == 2
     assert kpis["blocked_per_100_loads"] == 150.0
+    # Three no-result events in two loads: the event rate exceeds 100, while
+    # the bounded share stays at 100 % because every load saw a failed search.
+    assert kpis["no_result"] == 3
+    assert kpis["loads_with_no_result"] == 2
+    assert kpis["no_result_load_share"] == 100.0
     assert kpis["no_result_per_100_loads"] == 150.0
+    assert kpis["client_errors"] == 1
     assert kpis["client_errors_per_100_loads"] == 50.0
 
 
@@ -148,3 +155,10 @@ def test_delta_pct_handles_missing_and_zero_baselines():
     assert us.delta_pct({"x": 12}, {"x": 0}, "x") is None
     assert us.delta_pct({"x": None}, {"x": 10}, "x") is None
     assert us.delta_pct({}, {}, "x") is None
+
+
+def test_delta_abs_keeps_the_unit_of_the_kpi():
+    assert us.delta_abs({"x": 12.5}, {"x": 10.0}, "x") == 2.5
+    assert us.delta_abs({"x": 8}, {"x": 10}, "x") == -2.0
+    assert us.delta_abs({"x": 12}, {"x": None}, "x") is None
+    assert us.delta_abs({}, {}, "x") is None

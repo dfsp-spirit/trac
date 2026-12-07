@@ -38,6 +38,7 @@ dependencies = [
     "gunicorn>=23.0.0", # Production WSGI server
     "jinja2>=3.1.6",
     "cryptography>=50.0.2",
+    "ua-parser>=1.0.0",
 ]
 requires-python = ">=3.11"
 
