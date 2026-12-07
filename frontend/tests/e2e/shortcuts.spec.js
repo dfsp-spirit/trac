@@ -11,7 +11,7 @@
  * one test proves a phone gets none of it.
  */
 import { test, expect } from '@playwright/test';
-import { chooseActivity, isPhone, openDiary } from './helpers.js';
+import { addSchlafen, chooseActivity, clearActivities, isPhone, openDiary } from './helpers.js';
 
 const PID = 'diary_02';
 
@@ -116,5 +116,39 @@ test.describe('keyboard shortcuts', () => {
     await page.keyboard.press('PageDown');
     await page.waitForTimeout(300);
     await expect(page.locator('#day-label')).toHaveText('Montag');
+  });
+});
+
+/**
+ * The keyboard path is invisible unless a block says so. One hint, in the same
+ * hover box as the parallel explanation, on blocks with room for the words.
+ */
+test.describe('the arrow-key hint on a block', () => {
+  test.beforeEach(async ({ request }) => clearActivities(request, PID));
+  test.afterEach(async ({ request }) => clearActivities(request, PID));
+
+  test('is offered on focus and names both keys', async ({ page }) => {
+    test.skip(isPhone(test.info()), 'the hint is a desktop affordance');
+    await openDiary(page, PID);
+    // An hour: the fixture's shortest usable range, and long enough to hold the
+    // hint (a 30-minute block keeps its time instead).
+    await addSchlafen(page, { start: 480, end: 540 });
+
+    const block = page.locator('.t-event').first();
+    const hint = block.locator('.t-event-hint');
+    await expect(hint).toHaveAttribute('aria-hidden', 'true');
+    await expect(hint).toContainText('↑↓ verschieben');
+    await expect(hint).toContainText('⇧↑↓ Ende ändern');
+
+    // Hovering must not promise the keys: a click on the block opens the form and
+    // puts the cursor in it, where the arrows belong to the fields, and a hint
+    // shown on hover reads like another chip to click.
+    await block.locator('.t-event__btn').hover();
+    await expect(hint.locator('.t-event-hint__keys')).toBeHidden();
+
+    // Focus is where the keys work - and where a keyboard reaches the block.
+    await block.locator('.t-event__btn').focus();
+    await expect(hint).toHaveCSS('opacity', '1');
+    await expect(hint.locator('.t-event-hint__keys')).toBeVisible();
   });
 });

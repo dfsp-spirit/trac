@@ -14,7 +14,7 @@ from trac_timeuse.settings import settings
 from trac_timeuse.utils import utc_now
 
 BASE_SCHEME = os.getenv("TUD_BASE_SCHEME", "http://localhost:3000")
-BASE_URL = f"{BASE_SCHEME}/" + settings.rootpath.strip("/")
+BASE_URL = f"{BASE_SCHEME}/{settings.rootpath.strip('/')}".rstrip("/")
 ADMIN_AUTH = (settings.admin_username, settings.admin_password)
 
 

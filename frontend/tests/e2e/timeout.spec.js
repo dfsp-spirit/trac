@@ -1,11 +1,16 @@
 /**
  * The opt-in inactivity timeout: a static menu note, an invisible timer, and a
  * standalone timeout page that never carries the invitation identity.
+ *
+ * The timed study is its own open fixture. It used to be the pilot study, which
+ * meant every debugging session on the dev stack ended on the timeout page after
+ * 20 idle minutes; the pilot now runs without a timeout, and this study carries
+ * the feature (open, so the tests can use any pid, but not publicly listed).
  */
 import { test, expect } from '@playwright/test';
 import { BASE_URL, openDiary } from './helpers.js';
 
-const TIMED_STUDY = 'pilot_mpiae_01_open';
+const TIMED_STUDY = 'newui_17_timeout';
 const UNTIMED_STUDY = 'newui_06_diary';
 
 test('shows a static note and redirects after the configured inactivity period', async ({

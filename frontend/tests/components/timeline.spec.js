@@ -19,6 +19,10 @@ async function open(page, query = '') {
 /** The event box of one activity, by the uuid the fixture gave it. */
 const event = (page, uuid) => page.locator(`.t-event__btn[data-uuid="${uuid}"]`);
 
+/** The whole block (the box plus whatever hint or chip rides on it). */
+const block = (page, uuid) =>
+  page.locator('.t-event').filter({ has: event(page, uuid) });
+
 test.describe('a stored frequency', () => {
   test('is shown with its catalogue label, next to the time', async ({ page }) => {
     await open(page);
@@ -101,7 +105,7 @@ test.describe('the parallel chip', () => {
     await open(page, '?overlap=1&hint=1');
 
     await expect(chip(page)).toHaveCount(0);
-    await expect(page.locator('.t-parallel-hint')).toHaveCount(0);
+    await expect(page.locator('.t-event-hint')).toHaveCount(0);
   });
 
   test('is not rendered on a phone, where the block itself is the target', async ({ page }) => {
@@ -117,8 +121,8 @@ test.describe('the parallel chip', () => {
     await open(page, '?hint=1');
 
     const first = chip(page).first();
-    const hint = page.locator('.t-parallel-hint').first();
-    await expect(page.locator('.t-parallel-hint')).toHaveCount(2);
+    const hint = page.locator('.t-event-hint').first();
+    await expect(page.locator('.t-event-hint')).toHaveCount(2);
     await expect(hint).toHaveText('diary.timeline.parallelChipHint');
     await expect(hint).toHaveAttribute('aria-hidden', 'true');
     await expect(hint).toHaveCSS('opacity', '0');
@@ -131,6 +135,65 @@ test.describe('the parallel chip', () => {
   test('has no explanation once the timeline itself shows the result', async ({ page }) => {
     await open(page);
 
-    await expect(page.locator('.t-parallel-hint')).toHaveCount(0);
+    await expect(page.locator('.t-event-hint')).toHaveCount(0);
+  });
+});
+
+/**
+ * The block's arrow-key hint (D31).
+ *
+ * The keyboard path exists - arrows move a focused block, Shift+arrows change
+ * its end - but nothing on the page says so; the shortcut list is behind `?`.
+ * The hint rides in the same box as the parallel explanation, because both
+explain an action that lives on the block.
+ */
+test.describe('the arrow-key hint', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test('is offered where the block has room for the words', async ({ page }) => {
+    await open(page, '?keys=1');
+
+    // `a` and `b` are an hour long; `c` is 30 minutes, so it keeps its time
+    // instead of carrying a hint.
+    await expect(page.locator('.t-event-hint')).toHaveCount(2);
+    await expect(page.locator('.t-event-hint').first()).toContainText(
+      'diary.timeline.nudgeHint'
+    );
+    await expect(block(page, 'c').locator('.t-event-hint')).toHaveCount(0);
+
+    // The keys belong to the focused block only: a click opens the form and puts
+    // the cursor in it, so a hovered block answers nothing - and a dark box that
+    // appears on hover would read like another control to click.
+    const hint = page.locator('.t-event-hint').first();
+    await event(page, 'a').hover();
+    await expect(hint).toBeHidden();
+
+    await event(page, 'a').focus();
+    await expect(hint).toBeVisible();
+    await expect(hint).toHaveCSS('opacity', '1');
+  });
+
+  test('shares one box with the parallel explanation', async ({ page }) => {
+    await open(page, '?hint=1&keys=1');
+
+    const hint = page.locator('.t-event-hint').first();
+    await expect(hint).toHaveText(/parallelChipHint[\s\S]*nudgeHint/);
+    await expect(hint).toHaveAttribute('aria-hidden', 'true');
+
+    // On hover the box speaks for the chip it explains; the keys line is added by
+    // focus, because that is when the keys actually do something.
+    await event(page, 'a').hover();
+    await expect(hint).toBeVisible();
+    await expect(hint.locator('.t-event-hint__keys')).toBeHidden();
+
+    await event(page, 'a').focus();
+    await expect(hint.locator('.t-event-hint__keys')).toBeVisible();
+  });
+
+  test('stays out of the phone layout', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 780 });
+    await open(page, '?keys=1');
+
+    await expect(page.locator('.t-event-hint').first()).toBeHidden();
   });
 });

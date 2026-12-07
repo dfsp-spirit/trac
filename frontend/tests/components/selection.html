@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>mount: selection mode</title>
+    <link rel="stylesheet" href="/src/styles/tokens.css" />
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/components.css" />
+    <link rel="stylesheet" href="/src/styles/dialogs.css" />
+    <link rel="stylesheet" href="/src/styles/layout.css" />
+    <link rel="stylesheet" href="/src/styles/rail.css" />
+    <link rel="stylesheet" href="/src/styles/selection.css" />
+    <link rel="stylesheet" href="/src/styles/selectionBulk.css" />
+  </head>
+  <body>
+    <div class="t-app" id="root">
+      <div class="t-shell">
+        <aside class="t-rail" aria-labelledby="rail-title">
+          <h2 class="t-rail__title" id="rail-title">Tage</h2>
+          <ol class="t-rail__list" id="rail-list"></ol>
+          <button class="t-btn t-btn--ghost t-btn--block t-rail__copy" type="button" id="copy-days">
+            Tage kopieren…
+          </button>
+          <p class="t-hint t-rail__copy-hint" id="copy-days-hint" hidden>Noch nichts zu kopieren.</p>
+
+          <button class="t-btn t-btn--ghost t-btn--block t-rail__select" type="button" id="select-activities">
+            Aktivitäten auswählen…
+          </button>
+
+          <section class="t-selection" id="selection-tray" aria-labelledby="selection-title" tabindex="-1" hidden>
+            <div class="t-selection__head">
+              <h2 class="t-selection__title" id="selection-title">Auswahl</h2>
+              <button class="t-btn t-btn--ghost t-btn--sm" type="button" id="selection-done">Fertig</button>
+            </div>
+            <div class="t-selection__meta">
+              <p class="t-selection__count" id="selection-count" aria-live="polite"></p>
+              <button class="t-btn t-btn--ghost t-btn--sm" type="button" id="selection-clear" hidden>Leeren</button>
+            </div>
+            <p class="t-hint t-selection__hint" id="selection-hint">
+              Klicke Aktivitäten an, um sie auszuwählen. Esc beendet die Auswahl.
+            </p>
+            <p class="t-hint t-selection__empty" id="selection-empty">Noch keine Aktivitäten ausgewählt.</p>
+            <ul class="t-selection__chips" id="selection-chips"></ul>
+            <p class="t-selection__error" id="selection-error" role="alert" hidden></p>
+            <div class="t-selection__actions">
+              <button class="t-btn t-btn--primary t-btn--sm t-btn--block" type="button" id="selection-copy">
+                Auf Tag kopieren…
+              </button>
+              <button class="t-btn t-btn--secondary t-btn--sm t-btn--block" type="button" id="selection-move">
+                Auf Tag verschieben…
+              </button>
+              <button class="t-btn t-btn--secondary t-btn--sm t-btn--block" type="button" id="selection-change">
+                Aktivität ändern…
+              </button>
+              <button class="t-btn t-btn--secondary t-btn--sm t-btn--block t-selection__delete" type="button"
+                      id="selection-delete" hidden>Löschen</button>
+            </div>
+          </section>
+        </aside>
+
+        <main class="t-timeline" id="timeline">
+          <h1 class="t-vh">Zeitnutzungstagebuch</h1>
+          <div id="days" class="t-timeline__days"></div>
+        </main>
+      </div>
+      <div class="t-toast-region" id="toast-region" role="status" aria-live="polite"></div>
+    </div>
+
+    <script type="module">
+      import { context } from './fixture.js';
+      import { renderTimeline } from '/src/js/ui/timeline.js';
+      import { renderDayRail } from '/src/js/ui/dayRail.js';
+      import { createSelectionMode } from '/src/js/ui/selectionMode.js';
+
+      const { root, t, tCount } = await context('de');
+      const daysHost = document.getElementById('days');
+      const toastRegion = document.getElementById('toast-region');
+
+      const labels = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+      const days = labels.map((label, index) => ({
+        index,
+        name: `day_${index}`,
+        display_name: label,
+        display_names: { de: label, en: label },
+        has_data: index < 2,
+        coverage_minutes: index < 2 ? 120 : 0,
+        meets_requirement: false,
+      }));
+
+      const activity = (uuid, day, code, name, start, end) => ({
+        client_uuid: uuid,
+        day_label_index: day,
+        activity_code: code,
+        activity_name: name,
+        category: 'General',
+        color: null,
+        parent_activity_code: null,
+        frequency_key: null,
+        start_minutes: start,
+        end_minutes: end,
+      });
+
+      const diary = {
+        schema_version: 1,
+        study: {
+          name_short: 'demo',
+          name: 'Demo',
+          default_language: 'de',
+          day_start_minutes: 0,
+          submitted_at: null,
+          time_step_minutes: 10,
+        },
+        timeline: { key: 'primary', display_name: 'Primary', min_coverage: 0, max_overlap: 1 },
+        days,
+        day_groups: [
+          { key: 'workdays', names: { de: 'Werktage', en: 'Workdays' }, day_indexes: [0, 1, 2, 3, 4] },
+        ],
+        activities: [
+          activity('mon-a', 0, 100, 'Frühstück', 480, 540),
+          activity('mon-b', 0, 101, 'Arbeit', 540, 720),
+          activity('mon-c', 0, 100, 'Frühstück', 900, 960),
+          activity('tue-a', 1, 102, 'Sport', 600, 660),
+        ],
+      };
+
+      const catalogue = {
+        general: { app_name: 'TRAC', version: '1.0', language: 'de' },
+        timeline: {
+          primary: {
+            name: 'Primary',
+            min_coverage: 0,
+            max_overlap: 1,
+            categories: [
+              {
+                name: 'General',
+                activities: [
+                  { name: 'Frühstück', code: 100, childItems: [] },
+                  { name: 'Arbeit', code: 101, childItems: [] },
+                  { name: 'Sport', code: 102, childItems: [{ code: 1021, name: 'Joggen' }] },
+                ],
+              },
+            ],
+          },
+        },
+      };
+
+      renderTimeline(daysHost, { diary, language: 'de', t });
+      renderDayRail(document.getElementById('rail-list'), {
+        diary,
+        language: 'de',
+        t,
+        currentDay: 0,
+      });
+
+      const state = { diary, language: 'de', catalogue };
+      const store = { get: () => state };
+      /** @type {string[]} */
+      const deleted = [];
+      /** @type {any} */
+      let copyBody = null;
+      /** @type {any[]} */
+      let changed = [];
+
+      window.__selectionFixture = {
+        getDeleted: () => deleted,
+        getCopyBody: () => copyBody,
+        getChanged: () => changed,
+        getDiary: () => state.diary,
+      };
+
+      const mode = createSelectionMode({
+        handles: {
+          root,
+          daysHost,
+          selectActivities: document.getElementById('select-activities'),
+          selectionTray: document.getElementById('selection-tray'),
+          selectionCount: document.getElementById('selection-count'),
+          selectionClear: document.getElementById('selection-clear'),
+          selectionHint: document.getElementById('selection-hint'),
+          selectionEmpty: document.getElementById('selection-empty'),
+          selectionChips: document.getElementById('selection-chips'),
+          selectionError: document.getElementById('selection-error'),
+          selectionCopy: document.getElementById('selection-copy'),
+          selectionMove: document.getElementById('selection-move'),
+          selectionChange: document.getElementById('selection-change'),
+          selectionDelete: document.getElementById('selection-delete'),
+          selectionDone: document.getElementById('selection-done'),
+        },
+        store,
+        actions: {
+          removeManyWithUndo: async (uuids) => {
+            deleted.push(...uuids);
+            return async () => {};
+          },
+          copySelected: async (body) => {
+            copyBody = body;
+            return {
+              group_id: 'copy-group',
+              results: body.target_day_indexes.map((day) => ({
+                day_label_index: day,
+                status: 'copied',
+                copied: 1,
+                replaced: 0,
+              })),
+              activities: [],
+              replaced: [],
+            };
+          },
+          undoCopy: async () => {},
+          setActivityMany: async (updates) => {
+            changed = updates;
+            return {
+              result: {
+                updated: updates.map((update) => ({
+                  ...update,
+                  day_label_index: 0,
+                  start_minutes: 480,
+                  end_minutes: 540,
+                })),
+                skipped: [],
+                previous: [],
+              },
+              undo: async () => {},
+            };
+          },
+        },
+        t,
+        tCount,
+        toastRegion,
+        isWide: () => true,
+      });
+
+      daysHost.addEventListener('click', (event) => mode.selection.handleTimelineClick(event));
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') mode.selection.exit();
+      });
+    </script>
+  </body>
+</html>

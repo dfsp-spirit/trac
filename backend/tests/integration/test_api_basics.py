@@ -9,9 +9,9 @@ from trac_timeuse.settings import settings
 # Get the base URL from environment (default to CI Nginx port)
 # In your CI, you will set BASE_URL=http://localhost:3000/tud_backend
 BASE_SCHEME = os.getenv("TUD_BASE_SCHEME", "http://localhost:3000")
-BASE_URL = f"{BASE_SCHEME}/" + settings.rootpath.strip(
-    "/"
-)  # Ensure no leading or trailing slash
+# The public base URL. At the domain root (no proxy prefix) this has no trailing
+# slash either, so callers can append "/api/...".
+BASE_URL = f"{BASE_SCHEME}/{settings.rootpath.strip('/')}".rstrip("/")
 
 
 @pytest.mark.asyncio

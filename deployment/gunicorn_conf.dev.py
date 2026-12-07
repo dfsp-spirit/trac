@@ -14,8 +14,10 @@
 
 import multiprocessing
 
+from trac_timeuse.gunicorn_worker import TracUvicornWorker
+
 workers = max(1, min(multiprocessing.cpu_count() * 2 - 1, 8))  # Scale with CPU count, max 8 workers
-worker_class = "uvicorn.workers.UvicornWorker"
+worker_class = TracUvicornWorker
 
 # Socket binding
 bind = "127.0.0.1:8000"

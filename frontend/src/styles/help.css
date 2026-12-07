@@ -1,0 +1,131 @@
+/* App help (ui/helpDialog.js): four short steps and one annotated picture of
+   the layout, chosen per viewport. Tokens only, no id selectors. */
+
+.t-help__lead {
+  margin: 0;
+  max-width: 62ch;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+.t-help__layout {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--ink-muted);
+}
+/* A phone has no columns to describe; step 1 names the button instead. */
+@media (max-width: 1199px) {
+  .t-help__layout {
+    display: none;
+  }
+}
+
+/* The sentence and the screenshot follow the layout: the form is a column on a
+   wide screen and a sheet behind "Add activity" on a phone. */
+.t-help__only-desktop {
+  display: none;
+}
+.t-help__only-mobile {
+  display: inline;
+}
+@media (min-width: 1200px) {
+  .t-help__only-desktop {
+    display: inline;
+  }
+  .t-help__only-mobile {
+    display: none;
+  }
+}
+
+.t-help__figure {
+  margin: 0;
+}
+.t-help__figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-100);
+}
+
+.t-help .t-modal__body {
+  gap: var(--space-4);
+}
+
+.t-help__steps {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: help-step;
+}
+.t-help__steps > li {
+  display: grid;
+  grid-template-columns: 1.75rem 1fr;
+  gap: var(--space-3);
+  align-items: start;
+  counter-increment: help-step;
+}
+/* The number matches the marker in the picture above. */
+.t-help__steps > li::before {
+  content: counter(help-step);
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.t-help__steps h3 {
+  margin: 0 0 var(--space-1);
+  font-size: 1rem;
+  line-height: 1.25rem;
+}
+.t-help__steps p {
+  margin: 0;
+  max-width: 62ch;
+}
+/* The parallel tip is a second, shorter line of step 1, not another step: it
+   keeps the step's own one-sentence wording intact. */
+.t-help__steps .t-help__parallel {
+  margin-top: var(--space-2);
+  color: var(--ink-muted);
+}
+
+.t-help__note {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--ink-muted);
+  font-size: 0.9375rem;
+}
+
+/* On a phone the first screen should be the text, not the padding: the modal
+   has no room for the picture anyway, so the four steps have to fit. */
+@media (max-width: 1199px) {
+  .t-help .t-modal__body {
+    padding-block: var(--space-4);
+  }
+}
+
+/* On a wide screen the modal is centred and should not grow taller than the
+   window; the screenshot is the tallest part and simply scrolls with the body.
+   The help page is wider than the other centred dialogs: its subject is a
+   three-column screenshot, and squeezing it into 45rem made the interface in it
+   unreadable. */
+@media (min-width: 1200px) {
+  .t-help {
+    max-width: 60rem;
+  }
+  .t-help .t-modal__body {
+    gap: var(--space-5);
+  }
+  .t-help__steps {
+    gap: var(--space-5);
+  }
+}

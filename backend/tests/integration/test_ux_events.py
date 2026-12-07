@@ -21,7 +21,7 @@ from trac_timeuse.settings import settings
 
 
 BASE_SCHEME = os.getenv("TUD_BASE_SCHEME", "http://localhost:3000")
-BASE_URL = f"{BASE_SCHEME}/" + settings.rootpath.strip("/")
+BASE_URL = f"{BASE_SCHEME}/{settings.rootpath.strip('/')}".rstrip("/")
 ADMIN_AUTH = (settings.admin_username, settings.admin_password)
 
 LOAD_ID = "3f2b8c1e-9a4d-4f7b-8c2e-1d5a6b7c8d90"

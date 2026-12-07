@@ -84,19 +84,23 @@ export function timeInput(step = STEP_MINUTES) {
  * language* ("Mo", "Di", "Mi" in German, "Må", "Ti" in Swedish) - the internal
  * name is English, so slicing it gave "mo", "tu", "we" to everyone.
  *
- * `options` exists for the copy dialog, which reuses the same grid with two
- * differences: the chips that already hold entries get a dot, and the source day
- * is inert (it is where the entries come from, not a target). Both states are
+ * `options` exists for the copy dialogs, which reuse the same grid with two
+ * differences: the chips that already hold entries get a dot, and a source day
+ * is inert (it is where the entries come from, not a target). A selection that
+ * spans days passes several, and each is marked the same way. Both states are
  * part of the accessible name, because a dot alone says nothing to a screen
  * reader.
  *
  * @param {Array<{ index: number, name: string, display_name?: string | null, display_names?: Record<string, string> }>} days
  * @param {string} language
- * @param {{ filled?: number[], source?: number | null, filledLabel?: string, sourceLabel?: string }} [options]
+ * @param {{ filled?: number[], source?: number | number[] | null, filledLabel?: string, sourceLabel?: string }} [options]
  * @returns {{ element: HTMLElement, inputs: HTMLInputElement[] }}
  */
 export function dayChips(days, language = '', options = {}) {
   const { filled = [], source = null, filledLabel = '', sourceLabel = '' } = options;
+  // One source in the day-copy dialog, several in a selection that spans days:
+  // every day that cannot receive anything is marked the same way.
+  const sources = source == null ? [] : Array.isArray(source) ? source : [source];
   const element = el('div', 't-days__grid');
   /** @type {HTMLInputElement[]} */
   const inputs = [];
@@ -108,7 +112,7 @@ export function dayChips(days, language = '', options = {}) {
     input.name = 'days';
     input.value = String(day.index);
     const label = dayLabel(day, language);
-    const isSource = source === day.index;
+    const isSource = sources.includes(day.index);
     const isFilled = filled.includes(day.index);
 
     if (isSource) {
@@ -209,14 +213,33 @@ export function frequencyField(options, t, selectedKey = null) {
  * The receipt at the top of the form: the activity's colour and its name, so a
  * sub-activity or a custom label never leaves "what am I editing?" open.
  *
+ * A stored entry also gets a way out of a wrong choice: the type is a decision
+ * the participant made earlier, and "this is the wrong activity" must not cost a
+ * delete and a retype. `onChange` hands over to the catalogue, which keeps this
+ * entry's day and times (`ui/panelCommands.js`). A new entry passes nothing -
+ * there the catalogue was one step ago.
+ *
  * @param {{ name: string, color?: string | null }} entry
+ * @param {{
+ *   t?: ((key: string, params?: Record<string, string | number>) => string) | null,
+ *   onChange?: (() => void) | null,
+ * }} [options] `t` names the action; the visible word is one verb, and what it
+ *   changes is only clear from the name beside it, so the accessible name says
+ *   both.
  * @returns {HTMLElement}
  */
-export function chosenEntry(entry) {
+export function chosenEntry(entry, { t = null, onChange = null } = {}) {
   const node = el('div', 't-chosen');
   const swatch = el('span', 't-pat');
   swatch.setAttribute('aria-hidden', 'true');
   if (entry.color) swatch.style.background = entry.color;
   node.append(swatch, el('span', 't-chosen__text', entry.name));
+  if (onChange && t) {
+    const button = el('button', 't-btn t-btn--ghost t-btn--sm t-chosen__change', t('diary.form.changeType'));
+    button.type = 'button';
+    button.setAttribute('aria-label', t('diary.form.changeTypeLabel', { name: entry.name }));
+    button.addEventListener('click', onChange);
+    node.append(button);
+  }
   return node;
 }

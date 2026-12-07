@@ -5,6 +5,7 @@
  * backend's machine-readable `code` so the UI can map one set of messages.
  */
 
+import { bulkActivities } from './apiBulk.js';
 import { ApiError, createRequest } from './request.js';
 
 export { ApiError } from './request.js';
@@ -212,6 +213,14 @@ export function createApi(
     deleteGroup: (groupId) =>
       request(`${diaryRoot}/activity-groups/${encodeURIComponent(groupId)}`, {
         method: 'DELETE',
+      }),
+
+    ...bulkActivities(request, diaryRoot),
+    /** @param {{ client_uuids: string[], target_day_indexes: number[], move_sources?: boolean }} body @returns {Promise<any>} */
+    copySelectedActivities: (body) =>
+      request(`${diaryRoot}/selected-copies`, {
+        method: 'POST',
+        body: JSON.stringify(body),
       }),
 
     /**

@@ -7,8 +7,8 @@
  * week is the researcher's decision, and the API has already resolved each
  * group to day indexes. A preset means "exactly these": it replaces the
  * selection, so pressing a second one does not leave the first one's days
- * ticked. The source day is never a target and is filtered out; a group that
- * ends up empty renders no button. A study without day groups gets no section.
+ * ticked. Days that cannot be targets are filtered out; a group that ends up
+ * empty renders no button. A study without day groups gets no section.
  */
 import { localizedText } from '../domain/diary.js';
 import { el } from './dom.js';
@@ -38,7 +38,7 @@ export function selectTargets(inputs, indexes) {
 /**
  * @param {{
  *   groups: DayGroup[] | null | undefined,
- *   sourceDay: number | null,
+ *   excludeDays: number[],
  *   inputs: HTMLInputElement[],
  *   t: Translator,
  *   language: string,
@@ -48,7 +48,7 @@ export function selectTargets(inputs, indexes) {
  */
 export function renderTargetShortcuts({
   groups,
-  sourceDay,
+  excludeDays,
   inputs,
   t,
   language,
@@ -58,7 +58,9 @@ export function renderTargetShortcuts({
   const presets = [];
   for (const group of groups || []) {
     const text = localizedText(group?.names, language, defaultLanguage);
-    const indexes = (group?.day_indexes || []).filter((index) => index !== sourceDay);
+    const indexes = (group?.day_indexes || []).filter(
+      (index) => !excludeDays.includes(index)
+    );
     if (!text || !indexes.length) continue;
     presets.push({ key: String(group.key ?? text), text, indexes });
   }

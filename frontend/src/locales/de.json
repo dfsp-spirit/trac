@@ -253,7 +253,30 @@
       "dataProtection": "Datenschutz",
       "contact": "Kontakt",
       "language": "Sprache",
-      "noScript": "Diese Seite benötigt JavaScript, um Ihr Tagebuch anzuzeigen."
+      "noScript": "Diese Seite benötigt JavaScript, um Ihr Tagebuch anzuzeigen.",
+      "studyInstructions": "Studienanleitung"
+    },
+    "help": {
+      "menuEntry": "So funktioniert das Tagebuch",
+      "open": "So funktioniert das Tagebuch",
+      "title": "So funktioniert das Tagebuch",
+      "lead": "Sie tragen ein, was Sie an den Studientagen gemacht haben. Nichts wird gesendet, bevor Sie absenden.",
+      "layoutDesktop": "Links sind die Tage, in der Mitte der Zeitstrahl und rechts die Aktivitäten.",
+      "imageAlt": "Die Tagebuchseite mit nummerierten Markierungen, die zu den Schritten oben passen.",
+      "steps": {
+        "addTitle": "Aktivität hinzufügen",
+        "addText": "Wählen Sie rechts eine Aktivität und legen Sie Beginn und Ende fest.",
+        "addTextMobile": "Tippen Sie auf „Aktivität hinzufügen“, wählen Sie eine Aktivität und legen Sie Beginn und Ende fest.",
+        "addParallel": "Wenn die Studie es erlaubt, können Sie zwei Dinge gleichzeitig erfassen: Öffnen Sie einen Eintrag und wählen Sie „Gleichzeitig…“, klicken Sie auf dem Desktop auf „+ Gleichzeitig“ an einem Block, oder geben Sie einer neuen Aktivität eine Zeit, die sich mit einem vorhandenen Eintrag überschneidet.",
+        "editTitle": "Ändern oder löschen",
+        "editText": "Tippen Sie auf einen Eintrag, um Uhrzeit oder Aktivität zu ändern oder ihn zu löschen.",
+        "daysTitle": "Jeden Tag prüfen",
+        "daysText": "Die Tagesübersicht zeigt, wie viel an jedem Tag noch fehlt. Studien legen meist eine Mindestzahl an Minuten pro Tag fest; die App zeigt sie. Ähnliche Tage lassen sich kopieren.",
+        "submitTitle": "Prüfen und absenden",
+        "submitText": "„Tagebuch prüfen“ zeigt, was an jedem Tag fehlt. Sind alle Tage vollständig, senden Sie ab; danach ist das Tagebuch nur noch lesbar."
+      },
+      "note": "Sie können die Seite schließen und später zurückkehren. Was Sie gespeichert haben, bleibt erhalten.",
+      "close": "Verstanden"
     },
     "timeline": {
       "continuesNextDay": "läuft nach Mitternacht weiter",
@@ -261,7 +284,8 @@
       "dayActivities": "Aktivitäten am {{day}}",
       "parallelChip": "+ Gleichzeitig",
       "parallelChipLabel": "Gleichzeitig: Aktivität gleichzeitig mit {{name}} hinzufügen",
-      "parallelChipHint": "Füge etwas hinzu, das du gleichzeitig gemacht hast."
+      "parallelChipHint": "Füge etwas hinzu, das du gleichzeitig gemacht hast.",
+      "nudgeHint": "↑↓ verschieben · ⇧↑↓ Ende ändern"
     },
     "rail": {
       "complete": "vollständig",
@@ -368,8 +392,8 @@
       "submittedText": "Das Forschungsteam hat es erhalten. Du kannst es noch lesen, aber nicht mehr ändern.",
       "locked": "Abgeschickt. Das Tagebuch ist lesbar, aber nicht mehr änderbar.",
       "parallelHintTitle": "Manche Dinge passieren gleichzeitig",
-      "parallelHintText": "Du kannst beides erfassen. Tippe auf einen Eintrag und wähle „Gleichzeitig…“, oder füge es hier hinzu.",
-      "parallelHintAction": "Gleichzeitig hinzufügen…",
+      "parallelHintExample": "Beim Kochen Musik gehört? In der Straßenbahn am Handy gewesen?",
+      "parallelHintText": "Du kannst beides erfassen: Tippe auf einen Eintrag, um ihn zu bearbeiten, und wähle dann „Gleichzeitig…“.",
       "parallelHintDismiss": "Hinweis schließen"
     },
     "copy": {
@@ -401,11 +425,13 @@
       "chooseActivity": "Aktivität wählen",
       "chooseParallel": "Was haben Sie gleichzeitig gemacht?",
       "parallelContext": "Gleichzeitig mit {{name}} · {{range}}",
+      "changeContext": "{{name}} ändern · {{range}}",
       "sameTime": "Gleichzeitig…",
       "parallelBlocked": "Zu dieser Zeit sind bereits {{max}} Aktivitäten eingetragen ({{when}}).",
       "recent": "Zuletzt verwendet",
       "addActivity": "Aktivität hinzufügen",
       "editActivity": "Aktivität bearbeiten",
+      "changeActivity": "Aktivität ändern",
       "addToTimeline": "Zum Zeitplan hinzufügen",
       "addAnother": "Speichern und weitere hinzufügen",
       "saveChanges": "Änderungen speichern",
@@ -420,6 +446,8 @@
     "form": {
       "option": "Welche Variante?",
       "chooseOption": "Option wählen",
+      "changeType": "Ändern",
+      "changeTypeLabel": "Aktivität ändern ({{name}})",
       "what": "Was haben Sie gemacht?",
       "frequency": "Wie oft?",
       "frequencyUnset": "Jede Woche (Standard)",
@@ -539,6 +567,14 @@
       "deadline": {
         "title": "Frist überschritten",
         "text": "Die Abgabefrist für diese Studie ist überschritten, daher wurde Ihre letzte Änderung nicht gespeichert. Bereits gespeicherte Angaben bleiben erhalten, weitere Änderungen sind jedoch nicht mehr möglich."
+      },
+      "copySameDay": {
+        "title": "Schon an diesem Tag",
+        "text": "Diese Aktivität steht bereits an dem gewählten Tag."
+      },
+      "nothingSelected": {
+        "title": "Nichts ausgewählt",
+        "text": "Wähle mindestens eine Aktivität aus."
       }
     },
     "skip": {
@@ -578,6 +614,72 @@
       "noEntries": "Im Tagebuch für {{previous_child}} gibt es keine Einträge zum Übernehmen.",
       "copyFailedTitle": "Einträge konnten nicht übernommen werden",
       "copyFailedText": "Bitte versuche es erneut oder beginne mit einem leeren Tagebuch."
+    },
+    "selection": {
+      "open": "Aktivitäten auswählen…",
+      "title": "Auswahl",
+      "chipsLabel": "Ausgewählte Aktivitäten",
+      "count_one": "{{count}} ausgewählt",
+      "count_other": "{{count}} ausgewählt",
+      "hint": "Klicke Aktivitäten an, um sie auszuwählen; Umschalt-Klick wählt einen Bereich. Die Zahl in einer Tagesüberschrift wählt den ganzen Tag. Esc beendet die Auswahl.",
+      "empty": "Noch keine Aktivitäten ausgewählt.",
+      "clear": "Leeren",
+      "dayAll": "{{progress}} ausgewählt, alle {{count}} Aktivitäten am {{day}} auswählen",
+      "dayClear": "{{progress}} ausgewählt, Auswahl am {{day}} aufheben",
+      "done": "Fertig",
+      "deleteCount": "{{count}} löschen",
+      "deleting": "Wird gelöscht…",
+      "deleted_one": "{{count}} Aktivität gelöscht",
+      "deleted_other": "{{count}} Aktivitäten gelöscht",
+      "deleteFailed": "Löschen fehlgeschlagen. Bitte versuche es erneut.",
+      "copy": "Auf Tag kopieren…",
+      "move": "Auf Tag verschieben…",
+      "removeChip": "{{name}} aus der Auswahl entfernen",
+      "selectMore": "Die anderen {{count}} wie {{name}} ergänzen",
+      "activities_one": "{{count}} Aktivität",
+      "activities_other": "{{count}} Aktivitäten",
+      "copyTitle": "Aktivitäten kopieren",
+      "copySource_one": "{{count}} Aktivität ausgewählt",
+      "copySource_other": "{{count}} Aktivitäten ausgewählt",
+      "copyTargets": "Kopieren nach",
+      "copyPickTargets": "Wähle einen oder mehrere Tage.",
+      "copyTarget": "{{day}}: {{count}}",
+      "copyTargetReplaces": "(ersetzt {{count}})",
+      "copyTargetSkips": "({{count}} nicht kopiert)",
+      "copyReplaces": "Wird ersetzt: {{names}}.",
+      "copySkips": "Nicht kopiert: {{names}}.",
+      "copySkipItem": "{{name}} ({{reason}})",
+      "andMore": "und {{count}} weitere",
+      "copySubmit": "Kopieren",
+      "copySubmitReplace": "Kopieren und {{count}} ersetzen",
+      "copyCancel": "Abbrechen",
+      "copyFailed": "Kopieren fehlgeschlagen. Bitte versuche es erneut.",
+      "copied": "Nach {{days}} kopiert",
+      "copySkippedToast_one": "{{count}} nicht kopiert",
+      "copySkippedToast_other": "{{count}} nicht kopiert",
+      "nothingCopied": "Es konnte nichts kopiert werden.",
+      "moveTitle": "Aktivitäten verschieben",
+      "moveTargets": "Verschieben nach",
+      "moveSubmit": "Verschieben",
+      "moveSubmitReplace": "Verschieben und {{count}} ersetzen",
+      "moveNote": "Die {{count}} Einträge am Ursprungstag werden entfernt.",
+      "moveFailed": "Verschieben fehlgeschlagen. Bitte versuche es erneut.",
+      "moved": "Nach {{days}} verschoben",
+      "moveSkippedToast_one": "{{count}} nicht verschoben",
+      "moveSkippedToast_other": "{{count}} nicht verschoben",
+      "change": "Aktivität ändern…",
+      "changeTitle": "Aktivität ändern",
+      "changeHint_one": "Die ausgewählte Aktivität behält Tag und Uhrzeit.",
+      "changeHint_other": "Die {{count}} ausgewählten Aktivitäten behalten Tag und Uhrzeit.",
+      "changeSearch": "Aktivitäten durchsuchen",
+      "changeSubmit_one": "{{count}} Aktivität ändern",
+      "changeSubmit_other": "{{count}} Aktivitäten ändern",
+      "changing": "Wird geändert…",
+      "changeFailed": "Ändern fehlgeschlagen. Bitte versuche es erneut.",
+      "changeNothing": "Es konnte nichts geändert werden.",
+      "changed_one": "{{count}} Aktivität geändert",
+      "changed_other": "{{count}} Aktivitäten geändert",
+      "changedSome": "{{count}} geändert · {{skipped}} unverändert"
     }
   }
 }

@@ -49,6 +49,7 @@ from .parsers.activities_config import (
 from .parsers.studies_config import (
     CfgFileDayGroup,
     CfgFileExternalTask,
+    CfgFileExternalTaskOutboundToken,
     OLDEST_READABLE_STUDIES_CONFIG_SCHEMA_VERSION,
     get_external_task_callback_tokens,
     rewrite_external_task_token_keys,
@@ -1398,7 +1399,6 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Timeusediary (TUD) API",
     version=tud_version,
-    root_path=settings.rootpath,
     lifespan=lifespan,
 )
 
@@ -2493,6 +2493,38 @@ async def admin_studies(
     return HTMLResponse(content=template.render(context_dict))
 
 
+def _render_admin_study_config_error(
+    request: Request,
+    study: Study,
+    problems: List[Dict[str, str]],
+    current_admin: str,
+    *,
+    error: Optional[str] = None,
+    status_code: int = 200,
+) -> HTMLResponse:
+    """Explain that a study's stored activities config cannot be read.
+
+    The detail page validates that payload before rendering, so a payload
+    written by an older release (e.g. one that still carries the removed
+    activity ``label`` key) makes the page unavailable. Deleting the study is
+    offered here because that is what an admin may want for a study they no
+    longer need, but it sits behind the same typed-name confirmation as the
+    danger zone: a data-format error must never turn into a one-click deletion.
+    """
+    template = templates.get_template("admin_study_config_error.html")
+    return HTMLResponse(
+        content=template.render(
+            request=request,
+            study=study,
+            current_admin=current_admin,
+            problems=problems,
+            error=error,
+            root_path=str(request.scope.get("root_path", "")),
+        ),
+        status_code=status_code,
+    )
+
+
 @app.get(
     "/admin/study/{name_short}",
     name="Admin Study Detail Page",
@@ -2547,13 +2579,45 @@ async def admin_study_detail(
     if selected_cfg_language not in supported_cfg_languages:
         selected_cfg_language = study.default_language
 
-    activities_config, activities_config_source, selected_cfg_language_effective = (
-        get_study_activities_config_model(
-            session=session,
-            study=study,
-            lang=selected_cfg_language,
+    try:
+        activities_config, activities_config_source, selected_cfg_language_effective = (
+            get_study_activities_config_model(
+                session=session,
+                study=study,
+                lang=selected_cfg_language,
+            )
         )
-    )
+    except ValidationError as exc:
+        # The stored payload predates a schema change (or was written by hand).
+        # Show what is wrong and how to fix it instead of the generic 422.
+        return _render_admin_study_config_error(
+            request,
+            study,
+            [
+                {
+                    "field": (
+                        " -> ".join(str(part) for part in entry.get("loc", ()))
+                        or "(configuration)"
+                    ),
+                    "message": entry.get("msg", "invalid value"),
+                }
+                for entry in exc.errors()
+            ],
+            current_admin,
+            error=(
+                "The typed name_short did not match. Nothing was deleted."
+                if request.query_params.get("delete_error") == "name_mismatch"
+                else None
+            ),
+        )
+    except HTTPException as exc:
+        # No activities blob at all: same page, same delete confirmation.
+        return _render_admin_study_config_error(
+            request,
+            study,
+            [{"field": "(configuration)", "message": str(exc.detail)}],
+            current_admin,
+        )
     selected_cfg_language = selected_cfg_language_effective
 
     day_labels = session.exec(
@@ -2757,6 +2821,11 @@ async def admin_study_detail(
                 ),
                 "confirmation_type": external_task.confirmation_type,
                 "task_level": external_task.task_level,
+                "token_group_name": (
+                    outbound_tokens[0].get("name")
+                    if outbound_tokens and isinstance(outbound_tokens[0], dict)
+                    else "token"
+                ),
                 "assignment_count": len(assignment_rows),
                 "has_open_pool": has_open_pool,
                 "has_by_participant": not has_open_pool,
@@ -2776,6 +2845,26 @@ async def admin_study_detail(
                 ],
             }
         )
+
+    # Definition editor payload: only the fields the add/edit dialog needs.
+    external_tasks_client = [
+        {
+            "task_key": task["task_key"],
+            "name": task["name"],
+            "description": task["description"] or "",
+            "outbound_url": task["url"],
+            "confirmation_type": task["confirmation_type"],
+            "task_level": task["task_level"],
+            "token_group_name": task["token_group_name"],
+            "has_open_pool": task["has_open_pool"],
+            "assignment_count": task["assignment_count"],
+            "confirmed_count": sum(
+                1 for assignment in task["assignments"] if assignment["is_confirmed"]
+            ),
+            "pool_total": task["pool_total"],
+        }
+        for task in external_tasks
+    ]
 
     # --- Timeline stats ---
     num_activities_in_cfgfile_by_timeline = get_num_activities_in_cfg_per_timeline(
@@ -2968,8 +3057,10 @@ async def admin_study_detail(
         "day_labels": day_labels,
         "timeline_stats": timeline_stats,
         "external_tasks": external_tasks,
+        "external_tasks_client": external_tasks_client,
         "external_task_count": len(external_tasks),
         "external_task_assignment_count": external_task_assignment_count,
+        "study_is_open": bool(study.allow_unlisted_participants),
         "activities_preview": enriched_activities,
         "total_activities_logged": total_activities_logged,
         "total_activities_cfg": num_activities_in_cfgfile_total,
@@ -3000,6 +3091,54 @@ async def admin_study_detail(
     template = templates.get_template("admin_study_detail.html")
     html_content = template.render(context_dict)
     return HTMLResponse(content=html_content)
+
+
+@app.post(
+    "/admin/study/{name_short}/delete",
+    name="Admin Delete Study From Configuration Error Page",
+    response_class=HTMLResponse,
+)
+async def admin_study_delete_from_config_error(
+    request: Request,
+    name_short: str,
+    confirm_name_short: str = Form(""),
+    identity: AdminIdentity = Depends(require_admin_identity),
+    current_admin: str = Depends(verify_admin),
+    session: Session = Depends(get_session),
+):
+    """Delete a study from the configuration-error page.
+
+    The typed name is compared here, not only in the browser: the page exists
+    because the study's stored activities config cannot be read, and deleting
+    the study must never be a single accidental click on a warning. A mismatch
+    redirects back to the explanation without touching anything.
+    """
+    study = session.exec(select(Study).where(Study.name_short == name_short)).first()
+    if study is None:
+        raise HTTPException(status_code=404, detail=f"Study '{name_short}' not found")
+
+    root_path = str(request.scope.get("root_path", ""))
+    if confirm_name_short != study.name_short:
+        return RedirectResponse(
+            url=f"{root_path}/admin/study/{quote(study.name_short)}?delete_error=name_mismatch",
+            status_code=303,
+        )
+
+    if not delete_study_data(session, study.name_short):
+        raise HTTPException(status_code=404, detail=f"Study '{name_short}' not found")
+    session.commit()
+
+    logger.info(
+        "Admin '%s' deleted study '%s' from the configuration error page",
+        current_admin,
+        study.name_short,
+    )
+    audit_admin_action(
+        current_admin,
+        f"deleted study '{study.name_short}' from the configuration error page",
+    )
+
+    return RedirectResponse(url=f"{root_path}/admin/studies", status_code=303)
 
 
 @app.get(
@@ -3362,6 +3501,42 @@ class UpdateStudyRuntimeSettingsRequest(BaseModel):
     min_duration_minutes: Optional[int] = Field(default=None, ge=1)
     inactivity_timeout_minutes: Optional[int] = Field(default=None, ge=0)
     hide_server_wide_links: Optional[bool] = None
+
+
+class CreateStudyExternalTaskRequest(BaseModel):
+    """Definition of a new external task, entered in the admin study page.
+
+    Only the definition is created here; tokens stay unassigned and are added
+    through the existing token tools on participant management.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    task_key: str
+    name: str
+    description: Optional[str] = None
+    outbound_url: str
+    confirmation_type: Literal["none", "callback"] = "none"
+    task_level: int = Field(default=1, ge=1)
+    token_group_name: str = "token"
+    callback_token_name: Optional[str] = None
+    hmac_secret_reference: Optional[str] = None
+
+
+class UpdateStudyExternalTaskRequest(BaseModel):
+    """Partial update of an external task definition.
+
+    The task key and token group names are immutable: callback URLs and token
+    assignments reference them.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: Optional[str] = None
+    description: Optional[str] = None
+    outbound_url: Optional[str] = None
+    confirmation_type: Optional[Literal["none", "callback"]] = None
+    task_level: Optional[int] = Field(default=None, ge=1)
 
 
 class RenameStudyRequest(BaseModel):
@@ -4686,6 +4861,142 @@ async def _prepare_embedded_full_study_import_from_upload(
     return import_study_payload, validated, available_studies
 
 
+def _add_external_task_row(
+    session: Session,
+    study_id: int,
+    external_task_payload: CfgFileExternalTask,
+    default_language: str,
+    participant_ids_in_order: List[str],
+    participant_id_by_supplied: Optional[Dict[str, str]] = None,
+) -> StudyExternalTask:
+    """Persist one external task definition and return the new row.
+
+    Shared by study import and the runtime admin editor so both write the same
+    ``config`` shape and token list. ``participant_ids_in_order`` are app keys.
+    """
+    rewrite_external_task_token_keys(external_task_payload, participant_id_by_supplied)
+    row = StudyExternalTask(
+        study_id=study_id,
+        task_key=external_task_payload.task_key,
+        name=external_task_payload.name.get(default_language)
+        or next(iter(external_task_payload.name.values())),
+        description=(external_task_payload.description or {}).get(default_language)
+        or next(iter((external_task_payload.description or {}).values()), None),
+        url=external_task_payload.outbound_url,
+        confirmation_type=external_task_payload.confirmation_type,
+        task_level=external_task_payload.task_level,
+        tokens=get_external_task_callback_tokens(
+            external_task_payload, participant_ids_in_order
+        ),
+        config=get_external_task_effective_config(
+            external_task_payload, participant_id_by_supplied
+        ),
+    )
+    session.add(row)
+    return row
+
+
+def _external_task_payload_for_validation(
+    external_task: StudyExternalTask, study: Study
+) -> CfgFileExternalTask:
+    """Rebuild a validator payload from a stored row, without credentials.
+
+    Token maps are intentionally empty: editing a definition must not fail
+    because participants were added after the tokens were imported. The
+    validator only uses the token maps to check the participant set, so empty
+    maps keep every other rule (task key, placeholders, callback token, HMAC)
+    in force.
+    """
+    config = external_task.config if isinstance(external_task.config, dict) else {}
+
+    name_i18n = config.get("name_i18n")
+    if not isinstance(name_i18n, dict) or not name_i18n:
+        name_i18n = {study.default_language: external_task.name}
+
+    description_i18n = config.get("description")
+    if not isinstance(description_i18n, dict) or not description_i18n:
+        description_i18n = (
+            {study.default_language: external_task.description}
+            if external_task.description
+            else None
+        )
+
+    empty_token_group = (
+        CfgFileExternalTaskOutboundToken(name="token", open_pool=[])
+        if study.allow_unlisted_participants
+        else CfgFileExternalTaskOutboundToken(name="token", by_participant={})
+    )
+    token_groups: List[CfgFileExternalTaskOutboundToken] = []
+    for raw_group in config.get("outbound_tokens") or []:
+        if not isinstance(raw_group, dict):
+            continue
+        group_name = raw_group.get("name")
+        if not isinstance(group_name, str) or not group_name:
+            continue
+        token_groups.append(
+            CfgFileExternalTaskOutboundToken(name=group_name, open_pool=[])
+            if study.allow_unlisted_participants
+            else CfgFileExternalTaskOutboundToken(name=group_name, by_participant={})
+        )
+    if not token_groups:
+        token_groups.append(empty_token_group)
+
+    callback_token_name = config.get("callback_token_name")
+    if not isinstance(callback_token_name, str) or not callback_token_name:
+        callback_token_name = token_groups[0].name
+
+    level_from_config = config.get("task_level")
+    task_level = (
+        level_from_config
+        if isinstance(level_from_config, int) and level_from_config >= 1
+        else external_task.task_level
+    )
+
+    hmac_secret_reference = config.get("hmac_secret_reference")
+    if not isinstance(hmac_secret_reference, str) or not hmac_secret_reference:
+        hmac_secret_reference = None
+
+    return CfgFileExternalTask(
+        task_key=external_task.task_key,
+        name=dict(name_i18n),
+        description=dict(description_i18n) if description_i18n else None,
+        outbound_url=external_task.url,
+        confirmation_type=external_task.confirmation_type,
+        outbound_tokens=token_groups,
+        callback_token_name=callback_token_name,
+        task_level=task_level,
+        hmac_secret_reference=hmac_secret_reference,
+    )
+
+
+def _require_valid_external_task(
+    study: Study,
+    external_task_payload: CfgFileExternalTask,
+    participant_ids_in_order: List[str],
+) -> None:
+    """Run the config-file validator and report problems as HTTP 400."""
+    try:
+        validate_external_tasks_for_study(
+            study_name_short=study.name_short,
+            allow_unlisted_participants=bool(study.allow_unlisted_participants),
+            study_participant_ids=participant_ids_in_order,
+            external_tasks=[external_task_payload],
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+def _ordered_study_participant_ids(session: Session, study: Study) -> List[str]:
+    """App keys of the study's participants in their stable assignment order."""
+    return list(
+        session.exec(
+            select(StudyParticipant.participant_id)
+            .where(StudyParticipant.study_id == study.id)
+            .order_by(StudyParticipant.id)
+        ).all()
+    )
+
+
 def _create_study_from_import_payload(
     session: Session,
     study_payload: ImportStudiesConfigStudy,
@@ -4848,36 +5159,18 @@ def _create_study_from_import_payload(
                 identity_map.register_row(child_row)
                 session.add(child_row)
 
+    participant_ids_in_order = [
+        participant_id_by_supplied.get(supplied_id, supplied_id)
+        for supplied_id in study_payload.study_participant_ids
+    ]
     for external_task_payload in study_payload.external_tasks:
-        rewrite_external_task_token_keys(
-            external_task_payload, participant_id_by_supplied
-        )
-        session.add(
-            StudyExternalTask(
-                study_id=study.id,
-                task_key=external_task_payload.task_key,
-                name=external_task_payload.name.get(default_language)
-                or next(iter(external_task_payload.name.values())),
-                description=(
-                    (external_task_payload.description or {}).get(default_language)
-                    or next(
-                        iter((external_task_payload.description or {}).values()), None
-                    )
-                ),
-                url=external_task_payload.outbound_url,
-                confirmation_type=external_task_payload.confirmation_type,
-                task_level=external_task_payload.task_level,
-                tokens=get_external_task_callback_tokens(
-                    external_task_payload,
-                    [
-                        participant_id_by_supplied.get(supplied_id, supplied_id)
-                        for supplied_id in study_payload.study_participant_ids
-                    ],
-                ),
-                config=get_external_task_effective_config(
-                    external_task_payload, participant_id_by_supplied
-                ),
-            )
+        _add_external_task_row(
+            session,
+            study.id,
+            external_task_payload,
+            default_language,
+            participant_ids_in_order,
+            participant_id_by_supplied,
         )
 
     for day_label_data in sorted(
@@ -5048,7 +5341,7 @@ async def import_studies_config(
 
     Restricted to super admins: this bulk path creates several studies at once,
     so it has no meaningful per-study ownership scope. Scientists create studies
-    through the file-validation upload flow instead.
+    through the Study Setup upload flow instead.
     """
     allowed_modes = {"create_only"}
     allowed_transaction_modes = {"all_or_nothing", "per_study"}
@@ -6700,6 +6993,295 @@ async def admin_participant_management(
 
 
 @app.post(
+    "/api/admin/studies/{study_name_short}/external-tasks",
+    name="Create external task",
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_study_external_task(
+    study_name_short: str,
+    payload: CreateStudyExternalTaskRequest,
+    current_admin: str = Depends(verify_admin),
+    session: Session = Depends(get_session),
+):
+    """Create an external task definition at runtime.
+
+    The task starts without tokens: a closed study gets its ``by_participant``
+    tokens from the existing CSV import, an open study gets its ``open_pool``
+    tokens from the pool tools on participant management.
+    """
+    study = _get_study_or_404(session, study_name_short)
+
+    task_key = payload.task_key.strip()
+    existing = session.exec(
+        select(StudyExternalTask).where(
+            StudyExternalTask.study_id == study.id,
+            StudyExternalTask.task_key == task_key,
+        )
+    ).first()
+    if existing:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"External task '{task_key}' already exists in study "
+                f"'{study.name_short}'"
+            ),
+        )
+
+    token_group_name = (payload.token_group_name or "token").strip()
+    token_group = (
+        CfgFileExternalTaskOutboundToken(name=token_group_name, open_pool=[])
+        if study.allow_unlisted_participants
+        else CfgFileExternalTaskOutboundToken(name=token_group_name, by_participant={})
+    )
+    description = (payload.description or "").strip()
+    external_task_payload = CfgFileExternalTask(
+        task_key=task_key,
+        name={study.default_language: (payload.name or "").strip()},
+        description=({study.default_language: description} if description else None),
+        outbound_url=(payload.outbound_url or "").strip(),
+        confirmation_type=payload.confirmation_type,
+        outbound_tokens=[token_group],
+        callback_token_name=(payload.callback_token_name or token_group_name).strip(),
+        task_level=payload.task_level,
+        hmac_secret_reference=(
+            payload.hmac_secret_reference.strip()
+            if payload.hmac_secret_reference
+            else None
+        ),
+    )
+
+    participant_ids_in_order = _ordered_study_participant_ids(session, study)
+    _require_valid_external_task(study, external_task_payload, participant_ids_in_order)
+
+    row = _add_external_task_row(
+        session,
+        study.id,
+        external_task_payload,
+        study.default_language,
+        participant_ids_in_order,
+    )
+    session.commit()
+    session.refresh(row)
+
+    logger.info(
+        "Admin '%s' created external task '%s' in study '%s'.",
+        current_admin,
+        row.task_key,
+        study.name_short,
+    )
+    audit_admin_action(
+        current_admin,
+        f"created external task '{row.task_key}' in study '{study.name_short}'",
+    )
+
+    return {
+        "task_key": row.task_key,
+        "name": row.name,
+        "description": row.description,
+        "outbound_url": row.url,
+        "confirmation_type": row.confirmation_type,
+        "task_level": row.task_level,
+        "token_group_name": token_group_name,
+        "token_mode": (
+            "open_pool" if study.allow_unlisted_participants else "by_participant"
+        ),
+    }
+
+
+@app.patch(
+    "/api/admin/studies/{study_name_short}/external-tasks/{task_key}",
+    name="Update external task",
+)
+async def update_study_external_task(
+    study_name_short: str,
+    task_key: str,
+    payload: UpdateStudyExternalTaskRequest,
+    current_admin: str = Depends(verify_admin),
+    session: Session = Depends(get_session),
+):
+    """Edit an existing external task definition.
+
+    Only the fields sent in the body change. Task key and token group names are
+    immutable, because callback URLs and token assignments reference them.
+    """
+    study = _get_study_or_404(session, study_name_short)
+    row = session.exec(
+        select(StudyExternalTask).where(
+            StudyExternalTask.study_id == study.id,
+            StudyExternalTask.task_key == task_key,
+        )
+    ).first()
+    if not row:
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                f"External task '{task_key}' not found in study "
+                f"'{study.name_short}'"
+            ),
+        )
+
+    changes = payload.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(
+            status_code=400, detail="At least one field must be provided"
+        )
+
+    external_task_payload = _external_task_payload_for_validation(row, study)
+
+    if "name" in changes:
+        new_name = (changes["name"] or "").strip()
+        if not new_name:
+            raise HTTPException(
+                status_code=400, detail="External task name must not be empty"
+            )
+        external_task_payload.name = {
+            **external_task_payload.name,
+            study.default_language: new_name,
+        }
+    if "description" in changes:
+        new_description = (changes["description"] or "").strip()
+        external_task_payload.description = (
+            {
+                **(external_task_payload.description or {}),
+                study.default_language: new_description,
+            }
+            if new_description
+            else None
+        )
+    if "outbound_url" in changes:
+        external_task_payload.outbound_url = (changes["outbound_url"] or "").strip()
+    if "confirmation_type" in changes:
+        external_task_payload.confirmation_type = changes["confirmation_type"]
+    if "task_level" in changes:
+        external_task_payload.task_level = changes["task_level"]
+
+    participant_ids_in_order = _ordered_study_participant_ids(session, study)
+    _require_valid_external_task(study, external_task_payload, participant_ids_in_order)
+
+    config = dict(row.config) if isinstance(row.config, dict) else {}
+    config["name_i18n"] = dict(external_task_payload.name)
+    if external_task_payload.description:
+        config["description"] = dict(external_task_payload.description)
+    else:
+        config.pop("description", None)
+    config["task_level"] = external_task_payload.task_level
+
+    row.name = external_task_payload.name.get(study.default_language) or next(
+        iter(external_task_payload.name.values())
+    )
+    row.description = (external_task_payload.description or {}).get(
+        study.default_language
+    ) or next(iter((external_task_payload.description or {}).values()), None)
+    row.url = external_task_payload.outbound_url
+    row.confirmation_type = external_task_payload.confirmation_type
+    row.task_level = external_task_payload.task_level
+    row.config = config
+    row.updated_at = utc_now()
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+
+    changed_fields = ", ".join(sorted(changes))
+    logger.info(
+        "Admin '%s' updated external task '%s' in study '%s' (%s).",
+        current_admin,
+        row.task_key,
+        study.name_short,
+        changed_fields,
+    )
+    audit_admin_action(
+        current_admin,
+        "updated external task "
+        f"'{row.task_key}' in study '{study.name_short}' ({changed_fields})",
+    )
+
+    return {
+        "task_key": row.task_key,
+        "name": row.name,
+        "description": row.description,
+        "outbound_url": row.url,
+        "confirmation_type": row.confirmation_type,
+        "task_level": row.task_level,
+    }
+
+
+@app.delete(
+    "/api/admin/studies/{study_name_short}/external-tasks/{task_key}",
+    name="Delete external task",
+)
+async def delete_study_external_task(
+    study_name_short: str,
+    task_key: str,
+    current_admin: str = Depends(verify_admin),
+    session: Session = Depends(get_session),
+):
+    """Delete an external task definition and its token assignments.
+
+    There is no database cascade on the assignment table, so the assignments
+    are removed explicitly. Pool tokens live on the task row and disappear with
+    it.
+    """
+    study = _get_study_or_404(session, study_name_short)
+    row = session.exec(
+        select(StudyExternalTask).where(
+            StudyExternalTask.study_id == study.id,
+            StudyExternalTask.task_key == task_key,
+        )
+    ).first()
+    if not row:
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                f"External task '{task_key}' not found in study "
+                f"'{study.name_short}'"
+            ),
+        )
+
+    assignment_rows = session.exec(
+        select(StudyExternalTaskAssignment).where(
+            StudyExternalTaskAssignment.external_task_id == row.id
+        )
+    ).all()
+    deleted_assignments = len(assignment_rows)
+    deleted_confirmed_assignments = sum(1 for a in assignment_rows if a.is_confirmed)
+    deleted_pool_tokens = len(row.tokens or [])
+
+    session.exec(
+        delete(StudyExternalTaskAssignment).where(
+            StudyExternalTaskAssignment.external_task_id == row.id
+        )
+    )
+    session.delete(row)
+    session.commit()
+
+    logger.info(
+        "Admin '%s' deleted external task '%s' in study '%s' "
+        "(assignments=%s, confirmed=%s, pool_tokens=%s).",
+        current_admin,
+        task_key,
+        study.name_short,
+        deleted_assignments,
+        deleted_confirmed_assignments,
+        deleted_pool_tokens,
+    )
+    audit_admin_action(
+        current_admin,
+        "deleted external task "
+        f"'{task_key}' in study '{study.name_short}' "
+        f"(assignments={deleted_assignments}, "
+        f"confirmed={deleted_confirmed_assignments}, "
+        f"pool_tokens={deleted_pool_tokens})",
+    )
+
+    return {
+        "task_key": task_key,
+        "deleted_assignments": deleted_assignments,
+        "deleted_confirmed_assignments": deleted_confirmed_assignments,
+        "deleted_pool_tokens": deleted_pool_tokens,
+    }
+
+
+@app.post(
     "/api/admin/studies/{study_name_short}/import-external-tokens",
     name="Import external task tokens for participants",
 )
@@ -7684,16 +8266,16 @@ async def admin_tools(
 
 @app.get(
     "/admin/file-validation",
-    name="Admin File Validation Page",
+    name="Admin Study Setup Page",
     response_class=HTMLResponse,
 )
 async def admin_file_validation(
     request: Request,
     current_admin: str = Depends(verify_admin),
 ):
-    """Render admin file-validation utilities page."""
-    logger.info("Admin '%s' accessed the admin file validation page.", current_admin)
-    audit_admin_action(current_admin, "opened admin file validation page")
+    """Render admin study setup utilities page."""
+    logger.info("Admin '%s' accessed the admin study setup page.", current_admin)
+    audit_admin_action(current_admin, "opened admin study setup page")
 
     context_dict = {
         "request": request,
@@ -8023,14 +8605,14 @@ async def validate_files_in_memory(
 
     except Exception as error:
         logger.warning(
-            "Admin '%s' file validation failed in mode '%s': %s",
+            "Admin '%s' study setup validation failed in mode '%s': %s",
             current_admin,
             mode,
             error,
         )
         audit_admin_action(
             current_admin,
-            f"attempted file validation in mode '{mode}' and received validation errors",
+            f"attempted study setup validation in mode '{mode}' and received validation errors",
         )
         return {
             "ok": False,
@@ -8140,7 +8722,7 @@ async def create_study_from_validated_uploads(
         session.commit()
 
         logger.info(
-            "Admin '%s' created study from file validation package: study_name_short='%s', owner_usernames=%s",
+            "Admin '%s' created study from study setup package: study_name_short='%s', owner_usernames=%s",
             current_admin,
             import_study_payload.name_short,
             new_study_owner_usernames,
@@ -9696,56 +10278,20 @@ def _validate_export_format(
     return normalized
 
 
-@app.get("/api/admin/export/{study_name_short}/activities")
-async def export_study_activities(
-    request: Request,
-    study_name_short: str,
-    format: Optional[str] = Query("csv", description="Output format: 'csv' or 'json'"),
-    include_metadata: Optional[bool] = Query(
-        True, description="Include metadata columns"
-    ),
-    include_path: Optional[bool] = Query(
-        True, description="Include activity path columns"
-    ),
-    current_admin: str = Depends(verify_admin),
-    session: Session = Depends(get_session),
-):
+def build_study_activity_export_rows(
+    session: Session,
+    study: Study,
+    *,
+    include_metadata: bool = True,
+    include_path: bool = True,
+) -> List[Dict[str, Any]]:
+    """Rows of the study activities export (the admin CSV/JSON download).
+
+    Shared by ``GET /api/admin/export/{study}/activities`` and
+    ``tud studies export-results-csv`` so both produce identical columns.
+    Empty when the study has no activities; the caller decides whether that
+    is a 404 or a skip.
     """
-    Export activities for a specific study in CSV or JSON format.
-    Defaults to CSV format for scientific analysis.
-
-    Rows are ordered by participant, then day label display order, then start
-    time. On top of the stored clock values each row carries
-    `start_minutes_since_diary_start` / `end_minutes_since_diary_start`: derived,
-    non-authoritative minutes since the start of the first reporting day (day
-    label 0), so day 0 22:00 is 1320 and 04:00 on day 1 is 1440.
-    `study_day_start_minutes` (metadata) documents the origin of that axis.
-
-    @param request FastAPI request object.
-    @param study_name_short Short name of the study to export.
-    @param format Output format, either `csv` or `json`.
-    @param include_metadata Whether metadata columns are included.
-    @param include_path Whether activity path columns are included.
-    @param current_admin Authenticated admin username from Basic Auth dependency.
-    @param session Database session dependency.
-    @returns A file-download response containing exported activities for the study.
-    """
-
-    format = _validate_export_format(format)
-    logger.info(
-        f"Admin '{current_admin}' requested export of activities for study '{study_name_short}' in format '{format}'"
-    )
-
-    # Validate study exists
-    study = session.exec(
-        select(Study).where(Study.name_short == study_name_short)
-    ).first()
-
-    if not study:
-        raise HTTPException(
-            status_code=404, detail=f"Study '{study_name_short}' not found"
-        )
-
     # Get all activities for this study with related data
     activities = session.exec(
         select(Activity, DayLabel, Timeline)
@@ -9756,12 +10302,6 @@ async def export_study_activities(
             Activity.participant_id, DayLabel.display_order, Activity.start_minutes
         )
     ).all()
-
-    if not activities:
-        raise HTTPException(
-            status_code=404,
-            detail=f"No activities found for study '{study_name_short}'",
-        )
 
     # Load the study-participant associations once. Needed for the consent
     # fields (consent studies) and for the instructions-completion timestamp
@@ -9973,107 +10513,26 @@ async def export_study_activities(
 
         export_data.append(record)
 
-    # Generate filename with timestamp
-    timestamp = utc_now().strftime("%Y%m%d_%H%M%S")
-    filename = f"{study_name_short}_activities_{timestamp}"
-
-    audit_admin_action(
-        current_admin,
-        (
-            f"downloaded activities export for study '{study_name_short}' "
-            f"(format={format}, records={len(export_data)}, include_metadata={include_metadata}, include_path={include_path})"
-        ),
-    )
-
-    if format == "json":
-        return export_json(export_data, filename)
-    else:
-        return export_csv(export_data, filename, utf8_bom=True)
+    return export_data
 
 
-@app.get("/api/admin/export/{study_name_short}/participants")
-async def export_study_participants(
-    request: Request,
-    study_name_short: str,
-    format: Optional[str] = Query("csv", description="Output format: 'csv' or 'json'"),
-    only_with_client_info: Optional[bool] = Query(
-        False,
-        description=(
-            "When true, export only participants for whom browser identification "
-            "data was actually stored. Requires a study that collects it."
-        ),
-    ),
-    current_admin: str = Depends(verify_admin),
-    session: Session = Depends(get_session),
-):
-    """Export one row per study participant.
+def build_study_participant_export_rows(
+    session: Session,
+    study: Study,
+    *,
+    only_with_client_info: bool = False,
+) -> List[Dict[str, Any]]:
+    """Rows of the study participant export (the admin CSV/JSON download).
 
-    This export has a participant-level grain, in contrast to the activities
-    export (one row per activity), so participants who never logged a single
-    activity -- the drop-outs most likely to reveal device problems -- are still
-    represented. It intentionally contains **no activity data**; join it to the
-    activities export on ``participant_id`` when per-activity context is needed.
-
-    It is also the only export that carries the browser/device identification
-    (``client_*`` columns), because that data is captured once per participant:
-    repeating it on every activity row would add columns without information.
-    A study with ``save_browser_identification`` disabled gets no ``client_*``
-    columns at all. A proxy study stores the snapshot on the parent
-    (decision 14), so ``only_with_client_info`` selects parent rows and omits
-    the children whose diaries were filled in from that browser.
-
-    Studies that allow skipping (``allow_skip_timeuse``) also get the three
-    ``participant_skip*`` columns; ``study_submitted_at`` alone cannot tell a
-    skipped diary from a filled one.
-
-    Display names are deliberately absent: the participant label ("Tim") lives
-    in the runtime config backup, and never in a result export, so analysis
-    data cannot be associated with a person's name.
-
-    @param request FastAPI request object.
-    @param study_name_short Short name of the study to export.
-    @param format Output format, either `csv` or `json`.
-    @param only_with_client_info When true, skip participants without stored
-        browser data.
-    @param current_admin Authenticated admin username from Basic Auth dependency.
-    @param session Database session dependency.
-    @returns A file-download response with one record per study participant.
+    Shared by ``GET /api/admin/export/{study}/participants`` and
+    ``tud studies export-results-csv``. Empty when the study has no matching
+    participants; the caller decides whether that is a 404 or a skip.
     """
-    format = _validate_export_format(format)
-    logger.info(
-        f"Admin '{current_admin}' requested participant export for study '{study_name_short}' in format '{format}'"
-    )
-
-    study = session.exec(
-        select(Study).where(Study.name_short == study_name_short)
-    ).first()
-
-    if not study:
-        raise HTTPException(
-            status_code=404, detail=f"Study '{study_name_short}' not found"
-        )
-
-    if only_with_client_info and not study.save_browser_identification:
-        # "Nothing to filter" is a configuration answer, not an empty result.
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                f"Study '{study_name_short}' does not collect browser "
-                "identification (save_browser_identification is disabled)"
-            ),
-        )
-
     study_participants = session.exec(
         select(StudyParticipant)
         .where(StudyParticipant.study_id == study.id)
         .order_by(StudyParticipant.participant_id)
     ).all()
-
-    if not study_participants:
-        raise HTTPException(
-            status_code=404,
-            detail=f"No participants found for study '{study_name_short}'",
-        )
 
     completion_map = _build_participant_completion_map(session, study)
     roles = roles_for(study_participants, study)
@@ -10199,7 +10658,182 @@ async def export_study_participants(
 
         export_data.append(record)
 
+    return export_data
+
+
+@app.get("/api/admin/export/{study_name_short}/activities")
+async def export_study_activities(
+    request: Request,
+    study_name_short: str,
+    format: Optional[str] = Query("csv", description="Output format: 'csv' or 'json'"),
+    include_metadata: Optional[bool] = Query(
+        True, description="Include metadata columns"
+    ),
+    include_path: Optional[bool] = Query(
+        True, description="Include activity path columns"
+    ),
+    current_admin: str = Depends(verify_admin),
+    session: Session = Depends(get_session),
+):
+    """
+    Export activities for a specific study in CSV or JSON format.
+    Defaults to CSV format for scientific analysis.
+
+    Rows are ordered by participant, then day label display order, then start
+    time. On top of the stored clock values each row carries
+    `start_minutes_since_diary_start` / `end_minutes_since_diary_start`: derived,
+    non-authoritative minutes since the start of the first reporting day (day
+    label 0), so day 0 22:00 is 1320 and 04:00 on day 1 is 1440.
+    `study_day_start_minutes` (metadata) documents the origin of that axis.
+
+    @param request FastAPI request object.
+    @param study_name_short Short name of the study to export.
+    @param format Output format, either `csv` or `json`.
+    @param include_metadata Whether metadata columns are included.
+    @param include_path Whether activity path columns are included.
+    @param current_admin Authenticated admin username from Basic Auth dependency.
+    @param session Database session dependency.
+    @returns A file-download response containing exported activities for the study.
+    """
+
+    format = _validate_export_format(format)
+    logger.info(
+        f"Admin '{current_admin}' requested export of activities for study '{study_name_short}' in format '{format}'"
+    )
+
+    # Validate study exists
+    study = session.exec(
+        select(Study).where(Study.name_short == study_name_short)
+    ).first()
+
+    if not study:
+        raise HTTPException(
+            status_code=404, detail=f"Study '{study_name_short}' not found"
+        )
+
+    export_data = build_study_activity_export_rows(
+        session,
+        study,
+        include_metadata=bool(include_metadata),
+        include_path=bool(include_path),
+    )
+
     if not export_data:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No activities found for study '{study_name_short}'",
+        )
+
+    # Generate filename with timestamp
+    timestamp = utc_now().strftime("%Y%m%d_%H%M%S")
+    filename = f"{study_name_short}_activities_{timestamp}"
+
+    audit_admin_action(
+        current_admin,
+        (
+            f"downloaded activities export for study '{study_name_short}' "
+            f"(format={format}, records={len(export_data)}, include_metadata={include_metadata}, include_path={include_path})"
+        ),
+    )
+
+    if format == "json":
+        return export_json(export_data, filename)
+    else:
+        return export_csv(export_data, filename, utf8_bom=True)
+
+
+@app.get("/api/admin/export/{study_name_short}/participants")
+async def export_study_participants(
+    request: Request,
+    study_name_short: str,
+    format: Optional[str] = Query("csv", description="Output format: 'csv' or 'json'"),
+    only_with_client_info: Optional[bool] = Query(
+        False,
+        description=(
+            "When true, export only participants for whom browser identification "
+            "data was actually stored. Requires a study that collects it."
+        ),
+    ),
+    current_admin: str = Depends(verify_admin),
+    session: Session = Depends(get_session),
+):
+    """Export one row per study participant.
+
+    This export has a participant-level grain, in contrast to the activities
+    export (one row per activity), so participants who never logged a single
+    activity -- the drop-outs most likely to reveal device problems -- are still
+    represented. It intentionally contains **no activity data**; join it to the
+    activities export on ``participant_id`` when per-activity context is needed.
+
+    It is also the only export that carries the browser/device identification
+    (``client_*`` columns), because that data is captured once per participant:
+    repeating it on every activity row would add columns without information.
+    A study with ``save_browser_identification`` disabled gets no ``client_*``
+    columns at all. A proxy study stores the snapshot on the parent
+    (decision 14), so ``only_with_client_info`` selects parent rows and omits
+    the children whose diaries were filled in from that browser.
+
+    Studies that allow skipping (``allow_skip_timeuse``) also get the three
+    ``participant_skip*`` columns; ``study_submitted_at`` alone cannot tell a
+    skipped diary from a filled one.
+
+    Display names are deliberately absent: the participant label ("Tim") lives
+    in the runtime config backup, and never in a result export, so analysis
+    data cannot be associated with a person's name.
+
+    @param request FastAPI request object.
+    @param study_name_short Short name of the study to export.
+    @param format Output format, either `csv` or `json`.
+    @param only_with_client_info When true, skip participants without stored
+        browser data.
+    @param current_admin Authenticated admin username from Basic Auth dependency.
+    @param session Database session dependency.
+    @returns A file-download response with one record per study participant.
+    """
+    format = _validate_export_format(format)
+    logger.info(
+        f"Admin '{current_admin}' requested participant export for study '{study_name_short}' in format '{format}'"
+    )
+
+    study = session.exec(
+        select(Study).where(Study.name_short == study_name_short)
+    ).first()
+
+    if not study:
+        raise HTTPException(
+            status_code=404, detail=f"Study '{study_name_short}' not found"
+        )
+
+    if only_with_client_info and not study.save_browser_identification:
+        # "Nothing to filter" is a configuration answer, not an empty result.
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Study '{study_name_short}' does not collect browser "
+                "identification (save_browser_identification is disabled)"
+            ),
+        )
+
+    export_data = build_study_participant_export_rows(
+        session,
+        study,
+        only_with_client_info=bool(only_with_client_info),
+    )
+
+    if not export_data:
+        has_any_participant = (
+            session.exec(
+                select(StudyParticipant.id)
+                .where(StudyParticipant.study_id == study.id)
+                .limit(1)
+            ).first()
+            is not None
+        )
+        if not has_any_participant:
+            raise HTTPException(
+                status_code=404,
+                detail=f"No participants found for study '{study_name_short}'",
+            )
         raise HTTPException(
             status_code=404,
             detail=(

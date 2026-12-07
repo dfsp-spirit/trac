@@ -1,7 +1,9 @@
 import multiprocessing
 
+from trac_timeuse.gunicorn_worker import TracUvicornWorker
+
 workers = max(1, min(multiprocessing.cpu_count() * 2 - 1, 8))
-worker_class = "uvicorn.workers.UvicornWorker"
+worker_class = TracUvicornWorker
 
 bind = "0.0.0.0:8000"
 

@@ -26,6 +26,9 @@ test.describe('stage machine proxy handoff', () => {
 
   test('copying mounts the next diary with a reset', async ({ page }) => {
     await page.goto('stagehandoff.html');
+    // The module may still be evaluating when `goto` resolves (the other tests
+    // poll for `__enters` first, which hides the same race).
+    await expect.poll(() => page.evaluate(() => typeof window.__next)).toBe('function');
     await page.evaluate(() => window.__next());
 
     await page.locator('.t-page__actions .t-btn--primary').click();
@@ -37,6 +40,7 @@ test.describe('stage machine proxy handoff', () => {
 
   test('starting empty mounts the next diary without copying', async ({ page }) => {
     await page.goto('stagehandoff.html');
+    await expect.poll(() => page.evaluate(() => typeof window.__next)).toBe('function');
     await page.evaluate(() => window.__next());
 
     await page.locator('.t-page__actions .t-btn--secondary').click();

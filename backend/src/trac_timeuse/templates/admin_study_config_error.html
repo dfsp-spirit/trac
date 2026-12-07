@@ -1,0 +1,101 @@
+{% extends "admin_base.html" %}
+{% from "partials/admin_nav.html" import admin_nav with context %}
+
+{% block title %}Study configuration error · {{ study.name_short }} · TRAC Admin{% endblock %}
+{% block nav %}{{ admin_nav('studies', study) }}{% endblock %}
+
+{% block content %}
+        <div class="header">
+            <h1>Study configuration cannot be read</h1>
+            <p>
+                The stored activities configuration of <strong>{{ study.name }}</strong>
+                <span class="badge badge-study">{{ study.name_short }}</span>
+                does not match the schema this release expects, so the study page cannot be shown.
+            </p>
+        </div>
+
+        <div class="card">
+            <h2>What this means</h2>
+            <p>
+                This is a data-format problem in the study's stored configuration, not a problem with
+                the app. Participant data is intact. Participants of this study cannot load their diary
+                until the configuration is fixed, so this is not only an admin-page issue.
+            </p>
+
+            <h2>The reported problems</h2>
+            {% if problems %}
+            <ul>
+                {% for problem in problems %}
+                <li><code>{{ problem.field }}</code>: {{ problem.message }}</li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p>No details were captured for this page load.</p>
+            {% endif %}
+
+            <h2>How to fix it</h2>
+            <ol>
+                <li>
+                    Re-import the study from its studies config file:
+                    <code>tud studies import --config &lt;studies_config.json&gt;</code>
+                    (the importer also refreshes the activities configuration of existing studies).
+                </li>
+                <li>
+                    If the study is not part of any config file, refresh its activities configuration
+                    through the admin Study Setup flow, using a current activities file.
+                </li>
+            </ol>
+            <p class="hint">
+                Messages naming <code>label</code>, <code>short</code> or <code>vshort</code> mean the
+                activities file still uses fields that no longer exist; move any searchable wording
+                into <code>search_terms</code> and delete the old keys.
+            </p>
+        </div>
+
+        <div class="danger-zone">
+            <h4>Danger zone</h4>
+            <p>
+                Deleting removes this study and <strong>all</strong> of its data (participants, activities,
+                labels and task assignments). This cannot be undone.
+            </p>
+            <p>
+                Do this only if you want to discard the study. It is <strong>not</strong> a way to repair a
+                configuration error: a re-import fixes the error and keeps the data.
+            </p>
+            {% if error %}
+            <p class="danger-modal-status error" role="alert">{{ error }}</p>
+            {% endif %}
+            <form method="post"
+                  action="{{ root_path }}/admin/study/{{ study.name_short|urlencode }}/delete"
+                  class="stack mt-sm"
+                  data-confirm-study-name="{{ study.name_short }}">
+                <p>
+                    To confirm, type the study <strong>name_short</strong> exactly (case-sensitive):
+                    <code>{{ study.name_short }}</code>
+                </p>
+                <input id="confirm-study-name" name="confirm_name_short" class="danger-modal-input"
+                       type="text" autocomplete="off" spellcheck="false"
+                       aria-label="Type the study name_short to confirm deletion">
+                <button type="submit" class="danger-btn" id="confirm-study-delete" disabled>
+                    Delete study permanently
+                </button>
+            </form>
+        </div>
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ request.state.csp_nonce }}">
+    (function () {
+        const form = document.querySelector('form[data-confirm-study-name]');
+        if (!form) return;
+        const expected = form.dataset.confirmStudyName;
+        const input = form.querySelector('input[name="confirm_name_short"]');
+        const button = form.querySelector('button[type="submit"]');
+        function sync() {
+            button.disabled = input.value !== expected;
+        }
+        input.addEventListener('input', sync);
+        sync();
+    })();
+</script>
+{% endblock %}

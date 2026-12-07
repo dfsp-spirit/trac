@@ -145,6 +145,13 @@ server {
         # deny all;
         limit_req zone=trac_api burst=30 nodelay;
 
+        # Strip only the deployment prefix before forwarding; uvicorn sets
+        # scope["root_path"] from TUD_ROOTPATH. `proxy_pass http://tud_backend/`
+        # would also strip `/admin`, which this location matches. Do not add a
+        # URI part to proxy_pass (`...:8000/tud_backend`): without a matching
+        # rewrite, nginx then replaces the location prefix and the app answers
+        # a JSON "Not Found".
+        rewrite ^/tud_backend(/.*)$ $1 break;
         proxy_pass http://tud_backend;
         proxy_http_version 1.1;
         proxy_set_header Connection "";
@@ -182,6 +189,7 @@ server {
     location /tud_backend/docs {
         limit_req zone=trac_api burst=30 nodelay;
 
+        rewrite ^/tud_backend(/.*)$ $1 break;
         proxy_pass http://tud_backend;
         proxy_http_version 1.1;
         proxy_set_header Connection "";
@@ -211,9 +219,10 @@ server {
         # sharing one zone.
         limit_req zone=trac_api burst=100 nodelay;
 
-        # No trailing slash: the app is mounted at TUD_ROOTPATH=/tud_backend,
-        # so the prefix must reach FastAPI unchanged. `proxy_pass ... /` would
-        # strip it and every route would 404.
+        # The app is mounted at TUD_ROOTPATH=/tud_backend. The proxy strips the
+        # prefix and the ASGI server re-adds it to scope["path"] while setting
+        # scope["root_path"], which is what the templates and redirects use.
+        rewrite ^/tud_backend(/.*)$ $1 break;
         proxy_pass http://tud_backend;
 
         # Keep-alive to the upstream (see the upstream block).

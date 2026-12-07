@@ -12,6 +12,7 @@ import { createFormController } from './activityPanelForm.js';
 import { createCatalogueStep } from './activityCatalogue.js';
 import { createFormVisit } from './formVisit.js';
 import { must } from './dom.js';
+import { createPanelCommands } from './panelCommands.js';
 import { renderPanelContext } from './panelContext.js';
 import { createParallelFlow } from './parallelFlow.js';
 
@@ -29,6 +30,7 @@ import { createParallelFlow } from './parallelFlow.js';
  *   onUpdate: (clientUuid: string, changes: Record<string, unknown>) => Promise<any>,
  *   onDelete: (activity: import('../domain/diary.js').ApiActivity) => Promise<void>,
  *   onFinished?: (intent?: 'close' | 'another' | 'deleted') => void,
+ *   onPreview?: (pending: import('./pendingRange.js').PendingRange | null) => void,
  *   getCurrentDay: () => number,
  *   getAnchorMinutes: (dayIndex: number) => number,
  *   toast: {
@@ -54,6 +56,7 @@ export function createActivityPanel(deps) {
     onDelete,
     toast,
     onFinished,
+    onPreview = () => {},
     getCurrentDay,
     getAnchorMinutes,
     signals,
@@ -79,10 +82,30 @@ export function createActivityPanel(deps) {
     t,
     signals,
     isActive: () => mode === 'catalogue',
-    onChoose: (hit, groupKind) =>
-      showForm(hit.entry, null, hit.child, groupKind, hit.prefillText ?? null),
+    onChoose: (hit, groupKind) => {
+      // A type change reopens the form for the row being changed, so its day and
+      // times survive the choice; an ordinary pick starts a new entry.
+      const target = commands.changing;
+      showForm(hit.entry, target, hit.child, groupKind, hit.prefillText ?? null);
+    },
   });
   const parallel = createParallelFlow({ catalogue, toast, t });
+  // Built before the form controller, which needs `enterChange`; the controller
+  // itself is reached through a lazy getter for the same reason.
+  const commands = createPanelCommands({
+    t,
+    toast,
+    visit,
+    catalogue,
+    parallel,
+    backButton,
+    getMode: () => mode,
+    getFormController: () => formController,
+    showForm,
+    showCatalogue,
+    updateContext,
+  });
+
   function updateContext() {
     const diary = getDiary();
     if (!diary) return;
@@ -90,6 +113,7 @@ export function createActivityPanel(deps) {
       diary,
       mode,
       parallel: parallel.origin,
+      changing: commands.changing,
       dayIndex: mode === 'form' ? formController.dayIndex : 0,
       language,
       t,
@@ -98,11 +122,15 @@ export function createActivityPanel(deps) {
 
   function showCatalogue({ preserveScroll = false } = {}) {
     mode = 'catalogue';
+    // Nothing is being configured on the timeline any more.
+    onPreview(null);
     title.textContent = parallel.origin
       ? t('diary.panel.chooseParallel')
-      : t('diary.panel.chooseActivity');
+      : commands.changing
+        ? t('diary.panel.changeActivity')
+        : t('diary.panel.chooseActivity');
     searchRow.hidden = false;
-    backButton.hidden = !parallel.origin;
+    backButton.hidden = !(parallel.origin || commands.changing);
     foot.hidden = true;
     foot.replaceChildren();
     catalogue.render();
@@ -125,6 +153,8 @@ export function createActivityPanel(deps) {
     prefillText = null
   ) {
     mode = 'form';
+    // The form is the answer to whatever catalogue step came before it.
+    commands.clearChange();
     catalogue.rememberScroll();
     const isParallel = Boolean(parallel.origin) && !activity;
     visit.begin({
@@ -157,25 +187,6 @@ export function createActivityPanel(deps) {
     if (first instanceof HTMLElement) first.focus();
   }
 
-  /**
-   * "At the same time…": pick the activity from the normal catalogue, with the
-   * source's day and range carried into the form.
-   *
-   * @param {import('../domain/diary.js').ApiActivity} activity
-   */
-  function enterParallel(activity) {
-    if (!parallel.enter(activity)) return;
-    visit.end('parallel');
-    showCatalogue();
-    catalogue.focus();
-  }
-
-  /** Back from the parallel catalogue, not from the panel. */
-  function returnToSourceEdit() {
-    const origin = parallel.take();
-    if (origin) showForm(origin.entry, origin.activity);
-  }
-
   const formController = createFormController({
     content,
     foot,
@@ -188,7 +199,9 @@ export function createActivityPanel(deps) {
     onDelete,
     toast,
     onRefused: (refusal) => signals?.track('diary.blocked', refusal),
-    onAddParallel: enterParallel,
+    onAddParallel: commands.enterParallel,
+    onChangeActivity: commands.enterChange,
+    onPreview,
     onDone: (intent, detail) => {
       visit.end(intent === 'deleted' ? 'deleted' : 'saved');
       // The sibling was saved; the next entry is an ordinary one unless the
@@ -197,7 +210,7 @@ export function createActivityPanel(deps) {
       // "Save and add at the same time" continues in this panel: the stored
       // entry is the source, so no round trip through the timeline is needed.
       if (intent === 'parallel' && detail?.activity) {
-        enterParallel(detail.activity);
+        commands.enterParallel(detail.activity);
         return;
       }
       showCatalogue();
@@ -211,8 +224,8 @@ export function createActivityPanel(deps) {
 
   if (backButton) {
     backButton.addEventListener('click', () => {
-      if (mode === 'catalogue' && parallel.origin) {
-        returnToSourceEdit();
+      if (mode === 'catalogue' && (parallel.origin || commands.changing)) {
+        commands.returnToSourceEdit();
         return;
       }
       visit.end('cancelled');
@@ -221,74 +234,13 @@ export function createActivityPanel(deps) {
   }
 
   return {
-    // A gap the participant clicked: that exact range, on that day.
-    /** @param {{ dayIndex: number, startMinutes: number, endMinutes: number }} next */
-    open(next) {
-      parallel.clear();
-      formController.setSlot(next);
-      showCatalogue();
-      catalogue.focus(false);
-    },
-
-    // "Add an entry here": only the minute they are looking at (see entrySlot).
-    /** @param {{ dayIndex: number, anchorMinutes: number }} next */
-    openHere(next) {
-      parallel.clear();
-      formController.setAnchor(next);
-      showCatalogue();
-      catalogue.focus(false);
-    },
-
-    /** The timeline chip: same flow as the footer action, without the edit form. @param {import('../domain/diary.js').ApiActivity} activity */
-    openParallel(activity) {
-      enterParallel(activity);
-    },
-
-    /** @param {import('../domain/diary.js').ApiActivity} activity */
-    openEdit(activity) {
-      parallel.clear();
-      const entry = catalogue.entries().find(
-        (item) => item.code === (activity.parent_activity_code || activity.activity_code)
-      );
-      if (!entry) {
-        toast.show(t('diary.error.generic.title'));
-        return;
-      }
-      showForm(entry, activity);
-    },
-
-    refresh() {
-      if (mode === 'catalogue') showCatalogue({ preserveScroll: true });
-      else updateContext();
-    },
-
-    /** `/`: a fresh catalogue; never a stale parallel flow after a reopen. */
-    focusSearch() {
-      const wasParallel = parallel.origin !== null;
-      parallel.clear();
-      if (wasParallel || mode !== 'catalogue') showCatalogue();
-      catalogue.focus();
-    },
-
-    /** `Esc`: form → catalogue, query → cleared, parallel → source edit. */
-    escape() {
-      if (mode === 'form') {
-        visit.end('cancelled');
-        showCatalogue({ preserveScroll: true });
-        backButton.focus();
-        return true;
-      }
-      if (catalogue.query) {
-        catalogue.clear();
-        return true;
-      }
-      if (parallel.origin) {
-        returnToSourceEdit();
-        return true;
-      }
-      return false;
-    },
-
+    open: commands.open,
+    openHere: commands.openHere,
+    openParallel: commands.openParallel,
+    openEdit: commands.openEdit,
+    refresh: commands.refresh,
+    focusSearch: commands.focusSearch,
+    escape: commands.escape,
     showCatalogue,
   };
 }

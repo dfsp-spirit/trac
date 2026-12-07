@@ -135,8 +135,17 @@
 
                 <!-- External Tasks -->
                 <div id="externaltasks-{{ study.name_short }}" class="tab-panel">
+                    <div class="participant-toolbar">
+                        <h2 class="m-0">External tasks in study {{ study.name_short }} ({{ external_task_count }})</h2>
+                        <button type="button" class="btn-primary btn-sm" id="addExternalTaskBtn">Add external task</button>
+                    </div>
+                    <p class="hint mt-sm">
+                        Task definitions are managed here only. A new task starts without tokens:
+                        assign them on
+                        <a href="{{ request.scope.root_path }}/admin/participant-management?study_name_short={{ study.name_short|urlencode }}#pm-tokens">Participant Management</a>.
+                    </p>
                     {% if external_tasks %}
-                    <div class="timeline-grid">
+                    <div class="timeline-grid mt-sm">
                         {% for external_task in external_tasks %}
                         <div class="timeline-card" id="et-card-{{ study.name_short }}-{{ external_task.task_key }}">
                             <h3>
@@ -161,10 +170,14 @@
                             <p><strong>Description:</strong> {{ external_task.description }}</p>
                             {% endif %}
 
-                            <p class="mt-sm">
-                                <a href="{{ request.scope.root_path }}/admin/participant-management?study_name_short={{ study.name_short }}"
+                            <div class="actions actions--flush mt-sm">
+                                <a href="{{ request.scope.root_path }}/admin/participant-management?study_name_short={{ study.name_short|urlencode }}#pm-tokens"
                                    class="btn-primary btn-sm">Manage tokens</a>
-                            </p>
+                                <button type="button" class="btn-secondary btn-sm external-task-edit-btn"
+                                        data-task-key="{{ external_task.task_key }}">Edit</button>
+                                <button type="button" class="btn-danger btn-sm external-task-delete-btn"
+                                        data-task-key="{{ external_task.task_key }}">Delete task</button>
+                            </div>
 
                             {% if external_task.assignments %}
                             <div class="table-container mt-sm">
@@ -186,7 +199,10 @@
                         {% endfor %}
                     </div>
                     {% else %}
-                    <div class="empty-state"><p>No external tasks configured for this study.</p></div>
+                    <div class="empty-state">
+                        <p>No external tasks configured for this study.</p>
+                        <p class="hint">Use <strong>Add external task</strong> above to create the first one.</p>
+                    </div>
                     {% endif %}
                 </div>
 
@@ -707,6 +723,82 @@
                 <button type="button" id="purgeAuxDataConfirmBtn" class="danger-btn" disabled>Delete optional data</button>
             </div>
             <div id="purgeAuxDataModalStatus" class="danger-modal-status"></div>
+        </div>
+    </div>
+
+    <!-- Add / edit external task -->
+    <div id="externalTaskModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="externalTaskModalTitle">
+        <div class="modal-dialog modal-dialog--wide">
+            <h3 id="externalTaskModalTitle">Add external task</h3>
+            <p class="modal-intro" id="externalTaskModalIntro">
+                Define the task once. Tokens are assigned afterwards on the participant management page.
+            </p>
+            <div class="external-task-form">
+                <div class="field">
+                    <label for="etTaskKey">Task key</label>
+                    <input id="etTaskKey" type="text" autocomplete="off" spellcheck="false" placeholder="payment_survey">
+                    <p class="hint">Lowercase letters, numbers and underscores only. Cannot be changed later.</p>
+                </div>
+                <div class="field">
+                    <label for="etName">Display name</label>
+                    <input id="etName" type="text" autocomplete="off" placeholder="Payment survey">
+                    <p class="hint">Shown in the study's default language ({{ study.default_language }}); other languages fall back to it.</p>
+                </div>
+                <div class="field">
+                    <label for="etDescription">Description (optional)</label>
+                    <textarea id="etDescription" rows="2"></textarea>
+                </div>
+                <div class="field">
+                    <label for="etUrl">Outbound URL</label>
+                    <input id="etUrl" type="text" autocomplete="off" spellcheck="false" placeholder="https://example.org/survey?pid={participant_id}&token={token}">
+                    <p class="hint">
+                        Allowed placeholders: <code>{participant_id}</code>, <code>{study_name}</code>,
+                        <code>{task_key}</code> and the token placeholder. The token placeholder is required.
+                    </p>
+                </div>
+                <div class="external-task-form-row">
+                    <div class="field">
+                        <label for="etTokenGroup">Token placeholder name</label>
+                        <input id="etTokenGroup" type="text" autocomplete="off" spellcheck="false" value="token">
+                        <p class="hint">For example <code>token</code> needs <code>{token}</code> in the URL.</p>
+                    </div>
+                    <div class="field">
+                        <label for="etLevel">Task level</label>
+                        <input id="etLevel" type="number" min="1" step="1" value="1">
+                        <p class="hint">Higher levels unlock after lower ones are completed.</p>
+                    </div>
+                    <div class="field">
+                        <label for="etConfirmation">Confirmation</label>
+                        <select id="etConfirmation">
+                            <option value="none">none (manual)</option>
+                            <option value="callback">callback (signed return)</option>
+                        </select>
+                    </div>
+                </div>
+                <p class="hint" id="etTokenModeHint"></p>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn-secondary" id="etCancelBtn">Cancel</button>
+                <button type="button" class="btn-primary" id="etSaveBtn">Save task</button>
+            </div>
+            <div id="etModalStatus" class="status" role="status" aria-live="polite"></div>
+        </div>
+    </div>
+
+    <!-- Delete external task -->
+    <div id="deleteExternalTaskModal" class="danger-modal" role="dialog" aria-modal="true" aria-labelledby="deleteExternalTaskModalTitle">
+        <div class="danger-modal-card">
+            <h2 id="deleteExternalTaskModalTitle" class="danger-modal-title">Delete external task</h2>
+            <p class="danger-modal-warning">This removes the definition and all tokens assigned to it. The deletion cannot be undone.</p>
+            <p class="danger-modal-hint" id="deleteExternalTaskTarget"></p>
+            <p class="danger-modal-hint" id="deleteExternalTaskImpact"></p>
+            <p class="danger-modal-hint">Deleting a task can unlock higher-level tasks for participants. Type the task key <strong id="deleteExternalTaskKeyLabel"></strong> to confirm:</p>
+            <input id="deleteExternalTaskInput" class="danger-modal-input" type="text" autocomplete="off" spellcheck="false" placeholder="Type task key to confirm">
+            <div class="danger-modal-actions">
+                <button type="button" class="secondary-btn" id="deleteExternalTaskCancelBtn">Cancel</button>
+                <button type="button" id="deleteExternalTaskConfirmBtn" class="danger-btn" disabled>Delete task</button>
+            </div>
+            <div id="deleteExternalTaskStatus" class="danger-modal-status"></div>
         </div>
     </div>
 {% endblock %}
@@ -1736,6 +1828,254 @@
             renderOwners();
             applyRuntimeSettingsAvailability();
         }
+
+        // --- External task definitions (add / edit / delete) ---
+        const EXTERNAL_TASKS_CLIENT = {{ external_tasks_client | tojson }};
+        const STUDY_IS_OPEN = {{ study_is_open | tojson }};
+        const externalTasksByKey = new Map(
+            EXTERNAL_TASKS_CLIENT.map((task) => [task.task_key, task])
+        );
+        let editingExternalTaskKey = null;
+
+        const externalTaskModal = document.getElementById('externalTaskModal');
+        const externalTaskModalTitle = document.getElementById('externalTaskModalTitle');
+        const externalTaskModalIntro = document.getElementById('externalTaskModalIntro');
+        const etTaskKeyInput = document.getElementById('etTaskKey');
+        const etNameInput = document.getElementById('etName');
+        const etDescriptionInput = document.getElementById('etDescription');
+        const etUrlInput = document.getElementById('etUrl');
+        const etTokenGroupInput = document.getElementById('etTokenGroup');
+        const etLevelInput = document.getElementById('etLevel');
+        const etConfirmationSelect = document.getElementById('etConfirmation');
+        const etTokenModeHint = document.getElementById('etTokenModeHint');
+        const etSaveBtn = document.getElementById('etSaveBtn');
+        const etModalStatus = document.getElementById('etModalStatus');
+
+        const deleteExternalTaskModal = document.getElementById('deleteExternalTaskModal');
+        const deleteExternalTaskTarget = document.getElementById('deleteExternalTaskTarget');
+        const deleteExternalTaskImpact = document.getElementById('deleteExternalTaskImpact');
+        const deleteExternalTaskKeyLabel = document.getElementById('deleteExternalTaskKeyLabel');
+        const deleteExternalTaskInput = document.getElementById('deleteExternalTaskInput');
+        const deleteExternalTaskConfirmBtn = document.getElementById('deleteExternalTaskConfirmBtn');
+        const deleteExternalTaskStatus = document.getElementById('deleteExternalTaskStatus');
+        let deleteExternalTaskKey = null;
+
+        function setExternalTaskStatus(message, kind = 'info') {
+            setStatus(etModalStatus, message, kind);
+        }
+
+        function setDeleteExternalTaskStatus(message, kind = '') {
+            if (!deleteExternalTaskStatus) return;
+            deleteExternalTaskStatus.textContent = message || '';
+            deleteExternalTaskStatus.className = `danger-modal-status ${kind}`.trim();
+        }
+
+        function externalTaskRequest(method, path, body) {
+            const options = { method, headers: {} };
+            if (body !== undefined) {
+                options.headers['Content-Type'] = 'application/json';
+                options.body = JSON.stringify(body);
+            }
+            return fetch(`${ADMIN_ROOT_PATH}${path}`, options).then(async (response) => {
+                const payload = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    const detail = payload.detail;
+                    const message = detail && typeof detail === 'object'
+                        ? (detail.message || JSON.stringify(detail))
+                        : (detail || `Request failed (${response.status}).`);
+                    throw new Error(message);
+                }
+                return payload;
+            });
+        }
+
+        function openExternalTaskModal(taskKey) {
+            if (!externalTaskModal) return;
+            editingExternalTaskKey = taskKey || null;
+            const editing = Boolean(editingExternalTaskKey);
+            const task = editing ? externalTasksByKey.get(editingExternalTaskKey) : null;
+
+            externalTaskModalTitle.textContent = editing ? 'Edit external task' : 'Add external task';
+            externalTaskModalIntro.textContent = editing
+                ? 'The task key and token placeholder name cannot be changed.'
+                : 'Define the task once. Tokens are assigned afterwards on the participant management page.';
+
+            etTaskKeyInput.value = task ? task.task_key : '';
+            etTaskKeyInput.disabled = editing;
+            etNameInput.value = task ? task.name : '';
+            etDescriptionInput.value = task ? task.description : '';
+            etUrlInput.value = task ? task.outbound_url : '';
+            etTokenGroupInput.value = task ? (task.token_group_name || 'token') : 'token';
+            etTokenGroupInput.disabled = editing;
+            etLevelInput.value = task ? task.task_level : 1;
+            etConfirmationSelect.value = task ? task.confirmation_type : 'none';
+            etTokenModeHint.textContent = STUDY_IS_OPEN
+                ? 'Open study: tokens come from a shared pool.'
+                : 'Closed study: tokens are assigned per participant.';
+
+            setExternalTaskStatus('');
+            etSaveBtn.disabled = false;
+            etSaveBtn.textContent = editing ? 'Save changes' : 'Save task';
+            externalTaskModal.classList.add('active');
+            (editing ? etUrlInput : etTaskKeyInput).focus();
+        }
+
+        function closeExternalTaskModal() {
+            if (!externalTaskModal) return;
+            externalTaskModal.classList.remove('active');
+            editingExternalTaskKey = null;
+            setExternalTaskStatus('');
+        }
+
+        function collectExternalTaskForm() {
+            const taskKey = (etTaskKeyInput.value || '').trim();
+            const name = (etNameInput.value || '').trim();
+            const outboundUrl = (etUrlInput.value || '').trim();
+            const tokenGroup = (etTokenGroupInput.value || '').trim();
+            const description = (etDescriptionInput.value || '').trim();
+            const taskLevel = Number(etLevelInput.value);
+
+            if (!editingExternalTaskKey) {
+                if (!/^[a-z0-9_]+$/.test(taskKey)) {
+                    throw new Error('Task key must use lowercase letters, numbers and underscores only.');
+                }
+                if (!/^[a-z0-9_]+$/.test(tokenGroup)) {
+                    throw new Error('Token placeholder name must use lowercase letters, numbers and underscores only.');
+                }
+            }
+            if (!name) {
+                throw new Error('Display name is required.');
+            }
+            if (!outboundUrl) {
+                throw new Error('Outbound URL is required.');
+            }
+            if (!outboundUrl.includes(`{${tokenGroup}}`)) {
+                throw new Error(`Outbound URL must contain the token placeholder {${tokenGroup}}.`);
+            }
+            if (!Number.isInteger(taskLevel) || taskLevel < 1) {
+                throw new Error('Task level must be a whole number of at least 1.');
+            }
+
+            const payload = {
+                name,
+                description: description || null,
+                outbound_url: outboundUrl,
+                confirmation_type: etConfirmationSelect.value,
+                task_level: taskLevel,
+            };
+            if (!editingExternalTaskKey) {
+                payload.task_key = taskKey;
+                payload.token_group_name = tokenGroup;
+            }
+            return payload;
+        }
+
+        async function saveExternalTask() {
+            let payload;
+            try {
+                payload = collectExternalTaskForm();
+            } catch (error) {
+                setExternalTaskStatus(error.message, 'error');
+                return;
+            }
+
+            etSaveBtn.disabled = true;
+            setExternalTaskStatus('Saving…');
+            const base = `/api/admin/studies/${encodeURIComponent(STUDY_NAME_SHORT)}/external-tasks`;
+            try {
+                if (editingExternalTaskKey) {
+                    await externalTaskRequest(
+                        'PATCH',
+                        `${base}/${encodeURIComponent(editingExternalTaskKey)}`,
+                        payload
+                    );
+                } else {
+                    await externalTaskRequest('POST', base, payload);
+                }
+                setExternalTaskStatus('Saved. Reloading…', 'ok');
+                setTimeout(() => { window.location.reload(); }, 500);
+            } catch (error) {
+                setExternalTaskStatus(error.message, 'error');
+                etSaveBtn.disabled = false;
+            }
+        }
+
+        function openDeleteExternalTaskModal(taskKey) {
+            if (!deleteExternalTaskModal) return;
+            const task = externalTasksByKey.get(taskKey);
+            if (!task) return;
+            deleteExternalTaskKey = taskKey;
+            deleteExternalTaskTarget.textContent = `Task: ${task.name} (${task.task_key})`;
+            const tokenSummary = task.has_open_pool
+                ? `Pool tokens: ${task.pool_total}.`
+                : `Assigned tokens: ${task.assignment_count} (confirmed: ${task.confirmed_count}).`;
+            deleteExternalTaskImpact.textContent = tokenSummary;
+            deleteExternalTaskKeyLabel.textContent = taskKey;
+            deleteExternalTaskInput.value = '';
+            deleteExternalTaskConfirmBtn.disabled = true;
+            deleteExternalTaskConfirmBtn.textContent = 'Delete task';
+            setDeleteExternalTaskStatus('Type the task key to enable deletion.');
+            deleteExternalTaskModal.classList.add('open');
+            deleteExternalTaskInput.focus();
+        }
+
+        function closeDeleteExternalTaskModal() {
+            if (!deleteExternalTaskModal) return;
+            deleteExternalTaskModal.classList.remove('open');
+            deleteExternalTaskKey = null;
+            deleteExternalTaskInput.value = '';
+            deleteExternalTaskConfirmBtn.disabled = true;
+            setDeleteExternalTaskStatus('');
+        }
+
+        function updateDeleteExternalTaskConfirmState() {
+            if (!deleteExternalTaskKey) return;
+            const matches = deleteExternalTaskInput.value === deleteExternalTaskKey;
+            deleteExternalTaskConfirmBtn.disabled = !matches;
+            if (!deleteExternalTaskInput.value) {
+                setDeleteExternalTaskStatus('Type the task key to enable deletion.');
+            } else if (!matches) {
+                setDeleteExternalTaskStatus('Typed value does not match the task key.', 'error');
+            } else {
+                setDeleteExternalTaskStatus('Task key confirmed. You can now delete.', 'ok');
+            }
+        }
+
+        async function deleteExternalTask() {
+            if (!deleteExternalTaskKey) return;
+            if (deleteExternalTaskInput.value !== deleteExternalTaskKey) {
+                setDeleteExternalTaskStatus('Typed value does not match the task key.', 'error');
+                return;
+            }
+            deleteExternalTaskConfirmBtn.disabled = true;
+            deleteExternalTaskConfirmBtn.textContent = 'Deleting…';
+            setDeleteExternalTaskStatus('Deleting task…');
+            try {
+                await externalTaskRequest(
+                    'DELETE',
+                    `/api/admin/studies/${encodeURIComponent(STUDY_NAME_SHORT)}/external-tasks/${encodeURIComponent(deleteExternalTaskKey)}`
+                );
+                setDeleteExternalTaskStatus('Deleted. Reloading…', 'ok');
+                setTimeout(() => { window.location.reload(); }, 500);
+            } catch (error) {
+                setDeleteExternalTaskStatus(error.message, 'error');
+                deleteExternalTaskConfirmBtn.disabled = false;
+                deleteExternalTaskConfirmBtn.textContent = 'Delete task';
+            }
+        }
+
+        document.getElementById('addExternalTaskBtn')?.addEventListener('click', () => openExternalTaskModal(null));
+        document.querySelectorAll('.external-task-edit-btn').forEach((button) => {
+            button.addEventListener('click', () => openExternalTaskModal(button.dataset.taskKey));
+        });
+        document.querySelectorAll('.external-task-delete-btn').forEach((button) => {
+            button.addEventListener('click', () => openDeleteExternalTaskModal(button.dataset.taskKey));
+        });
+        etSaveBtn?.addEventListener('click', saveExternalTask);
+        document.getElementById('etCancelBtn')?.addEventListener('click', closeExternalTaskModal);
+        deleteExternalTaskInput?.addEventListener('input', updateDeleteExternalTaskConfirmState);
+        document.getElementById('deleteExternalTaskCancelBtn')?.addEventListener('click', closeDeleteExternalTaskModal);
+        deleteExternalTaskConfirmBtn?.addEventListener('click', deleteExternalTask);
 
     </script>
 {% endblock %}

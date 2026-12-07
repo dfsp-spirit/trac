@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>mount: alert notice</title>
+    <!-- A refused action can be retried, and a retry must not stack a second
+         identical box (that is what `ui/notice.js`'s `showAlert` prevents) nor
+         change nothing on screen (that is its flash). -->
+    <link rel="stylesheet" href="/src/styles/tokens.css" />
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/components.css" />
+  </head>
+  <body>
+    <div id="host"><p id="before">Der Inhalt des Dialogs</p></div>
+    <script type="module">
+      import { showAlert } from '/src/js/ui/notice.js';
+
+      const host = document.getElementById('host');
+
+      // Same call the dialogs make: the refusal goes above what the body shows.
+      window.__refuse = (text) =>
+        showAlert(host, { title: 'Nicht gespeichert', text }, { prepend: true });
+
+      // What a dialog re-render does: the body is rebuilt without the box.
+      window.__rebuild = () => {
+        const content = document.createElement('p');
+        content.id = 'before';
+        content.textContent = 'Der Inhalt des Dialogs';
+        host.replaceChildren(content);
+      };
+
+      window.__done = true;
+    </script>
+  </body>
+</html>

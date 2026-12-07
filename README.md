@@ -213,6 +213,23 @@ cd backend/
 uv run tud studies list
 ```
 
+The same numbers can be written to disk as CSV, for one study or for all of
+them, without a running server:
+
+```bash
+cd backend/
+uv run tud studies export-results-csv --out-dir ./exports --study my_study
+uv run tud studies export-results-csv --out-dir ./exports   # every study
+```
+
+This writes `my_study_activities.csv` and `my_study_participants.csv` with the
+same columns, sorted column order and UTF-8 BOM as the admin downloads
+(*Export study data*), because both call the same row builders. Activities and
+participants live in separate files with different grains: one row per activity
+and one row per participant. Add `--no-metadata` / `--no-path` to drop those
+optional column groups from the activities file. Studies that have no
+participants or no activities are reported and skipped.
+
 ```
 name_short,is_proxy,status,participants,activities
 adult_pilot_de,false,closed,15,1240
@@ -232,7 +249,7 @@ Each study uses `name_short` as its technical identifier, used in the frontend
 configuration and in participant invitation links via the `study` URL
 parameter. It must consist of lowercase letters (`a-z`), digits (`0-9`) and `_`,
 2 to 50 characters. The admin interface shows the same rule in the study rename
-form and when resolving a short-name clash during file validation.
+form and when resolving a short-name clash during study setup.
 
 
 
@@ -279,7 +296,7 @@ In a typical production setup a single web server (or reverse proxy) handles all
 - Static frontend files are served directly from the `frontend/src/` directory.
 - Requests to the backend API path (e.g., `/tud_backend/`) are forwarded to the running backend process.
 
-Make sure the proxy passes the correct `X-Forwarded-*` headers so that the backend can construct correct URLs, and configure `TUD_ROOTPATH` and `TUD_ALLOWED_ORIGINS` accordingly.
+Make sure the proxy passes the correct `X-Forwarded-*` headers so that the backend can construct correct URLs, and configure `TUD_ROOTPATH` and `TUD_ALLOWED_ORIGINS` accordingly. The proxy must **strip** `TUD_ROOTPATH` before forwarding and the ASGI server sets it as the request's `root_path`; the shipped gunicorn config and nginx template already do this (see [deployment/README.md](deployment/README.md)).
 
 A complete nginx configuration — TLS, security headers, compression, caching,
 rate limits and a path whitelist — ships in [`deployment/nginx/`](deployment/nginx/),
@@ -306,8 +323,9 @@ One file is per-deployment:
   it (for example `/tud_backend/api`), without a trailing slash. **Set it on the
   copy you deploy.** That file is tracked in git, and the development and CI
   setups each overwrite it with their own variant (see *4. Frontend
-  Configuration*); keep your production version outside the checkout, or restore
-  it after a local run, or a deployment will ship development values.
+  Configuration*); keep your production version outside the installation
+  directory, or restore it after a local run, or a deployment will ship
+  development values.
 
 The app needs a browser with `<dialog>` support: **Safari/iOS 15.4+, Chrome 105+
 or Firefox 121+** (the last two are set by `:has()`, and the missing pieces below
@@ -455,7 +473,7 @@ TUD_API_SCIENTISTS='[{"name": "alice", "password": "secret1", "studies": ["exist
 
 - `studies` is optional and grants access to studies that are not (yet) owned by that scientist (values are study `name_short` names).
 - A username must not appear both in `TUD_API_ADMIN_USERNAME` and in `TUD_API_SCIENTISTS`; the backend refuses to start otherwise.
-- A study created by a scientist (admin interface, *File Validation* → create study) is owned by that scientist. Studies created by a super admin, or imported with `tud studies import` / `POST /api/admin/studies/import-config`, are **unowned** and can only be managed by super admins.
+- A study created by a scientist (admin interface, *Study Setup* → create study) is owned by that scientist. Studies created by a super admin, or imported with `tud studies import` / `POST /api/admin/studies/import-config`, are **unowned** and can only be managed by super admins.
 - Ownership is edited in the *Study Owners* section at the bottom of the study detail page. It sits in the danger zone, so it only becomes editable after clicking *Enable Editing* - removing an owner revokes their access immediately. A study can have several owners. Scientists may add and remove co-owners but cannot remove themselves, so they cannot lock themselves out of a study they administer. A super admin can also remove all owners, which makes the study unowned again.
 - Every ownership change is recorded as its own entry in the admin audit log (`added owner 'bob' to study 'x'`, `removed owner ...`).
 - A super admin sees an **Admin Users** section at the bottom of the admin overview page: every configured super admin, scientist (with the studies she manages) and backup account, plus a warning for study owner entries whose account is no longer configured as a scientist. Scientists do not get that section at all.

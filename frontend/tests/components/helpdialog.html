@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>mount: help dialog</title>
+    <link rel="stylesheet" href="/src/styles/tokens.css" />
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/components.css" />
+    <link rel="stylesheet" href="/src/styles/dialogs.css" />
+    <link rel="stylesheet" href="/src/styles/help.css" />
+  </head>
+  <body>
+    <button id="opener" type="button">open</button>
+    <div id="root"></div>
+    <!--
+      Query parameters:
+        lang  de (default) | en | sv - picks the locale and the screenshot.
+    -->
+    <script type="module">
+      import { context, param } from './fixture.js';
+      import { createHelpDialog } from '/src/js/ui/helpDialog.js';
+
+      const language = param('lang', 'de');
+      const { root, t } = await context(language);
+      const dialog = createHelpDialog({ root, t, getLanguage: () => language });
+
+      document.getElementById('opener')?.addEventListener('click', () => {
+        dialog.open();
+      });
+
+      window.__dialog = dialog;
+      window.__done = true;
+    </script>
+  </body>
+</html>

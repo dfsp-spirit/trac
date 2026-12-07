@@ -25,6 +25,7 @@
   --inverse-bg: #111111;
   --inverse-ink: #ffffff;
   --focus: #000000;
+  --danger: #b42318;
   --overlay: rgba(0, 0, 0, 0.5);
   --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.12);
   --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.24);

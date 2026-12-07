@@ -94,6 +94,9 @@ test.describe('activity nudging', () => {
     await page.keyboard.press('ArrowUp');
 
     await expect(page.locator('.t-toast')).toBeVisible();
+    // The sentence names the limit the study allows; the placeholder used to
+    // reach the participant verbatim ("Bis zu {{max}} Aktivitäten …").
+    await expect(page.locator('.t-toast')).toContainText('Bis zu 2 Aktivitäten');
     await expect(page.locator('.t-event__time').last()).toHaveText(/09:00\s*–\s*10:00/);
 
     // The refused range is still on screen only because nothing was written.

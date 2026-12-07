@@ -10,6 +10,7 @@
  * a timed message that sits over the flow (a participant adding entries one
  * after another) needs a way out that does not wait for the timer.
  */
+import { pulse } from './attention.js';
 
 /**
  * @param {HTMLElement} host Element with role="status".
@@ -34,6 +35,10 @@ export function createToast(host, labels) {
    * @param {{ label?: string, run?: () => void | Promise<void> }} [action]
    */
   function show(message, action) {
+    // The same sentence again (a save refused twice, a nudge that keeps failing)
+    // is a new node with identical text: nothing on screen would change. Flash
+    // it, so a repeated report does not look like a press that was lost.
+    const repeated = host.querySelector('.t-toast__text')?.textContent === message;
     hide();
     const toast = document.createElement('div');
     toast.className = 't-toast';
@@ -67,6 +72,7 @@ export function createToast(host, labels) {
     toast.append(close);
 
     host.replaceChildren(toast);
+    if (repeated) pulse(toast);
     timer = setTimeout(hide, 6000);
   }
 

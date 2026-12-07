@@ -25,7 +25,7 @@ import pytest
 from trac_timeuse.settings import settings
 
 BASE_SCHEME = os.getenv("TUD_BASE_SCHEME", "http://localhost:3000")
-BASE_URL = f"{BASE_SCHEME}/" + settings.rootpath.strip("/")
+BASE_URL = f"{BASE_SCHEME}/{settings.rootpath.strip('/')}".rstrip("/")
 ADMIN_AUTH = (settings.admin_username, settings.admin_password)
 
 ADMIN_PAGES = [
@@ -52,6 +52,10 @@ async def test_admin_page_uses_the_shared_shell(page_path):
     assert "/static/tokens.css" in body
     assert "/static/admin.css" in body
     assert "/static/admin.js" in body
+    # The server-provided ASGI root path reaches the templates and every link
+    # built from it; the app itself no longer sets root_path.
+    assert f'data-root-path="{settings.rootpath}"' in body
+    assert f'href="{settings.rootpath}/admin/studies"' in body
     # One stylesheet, no per-page <style> block.
     assert "<style" not in body
 
@@ -60,7 +64,7 @@ async def test_admin_page_uses_the_shared_shell(page_path):
         "Overview",
         "Studies",
         "Participant Management",
-        "File Validation",
+        "Study Setup",
         "UX Signals",
         "Tools",
     ):

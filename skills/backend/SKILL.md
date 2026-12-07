@@ -15,7 +15,7 @@ Use this skill to implement or modify TRAC backend behavior in FastAPI.
 1. Identify impacted backend modules (`api.py`, `api_deps/`, `parsers/`, `templates/`, `settings.py`, `models.py`).
 2. Implement changes using FastAPI patterns already present in the codebase.
 3. Preserve request/response validation and explicit schema handling.
-4. Ensure deployment path assumptions remain compatible with reverse proxy usage (`root_path` style deployments).
+4. Ensure deployment path assumptions remain compatible with reverse proxy usage: the ASGI server owns `root_path` (`TUD_ROOTPATH` via `TracUvicornWorker` or `--root-path`), the proxy strips the prefix, and the app must not pass `root_path` to `FastAPI()`.
 5. Keep startup behavior API-only (no schema/data bootstrap during app startup).
 6. Prefer migration-first and explicit import workflows (`tud db upgrade`, optional `tud studies import`).
 7. Run the smallest relevant backend tests first, then broaden if needed.

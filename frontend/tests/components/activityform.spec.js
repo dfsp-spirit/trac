@@ -215,3 +215,90 @@ test.describe('a frequency the activity offers', () => {
     });
   });
 });
+
+/**
+ * A refused save has to be noticeable - especially the second time, when a
+ * participant presses the same button again without having read the box (on a
+ * phone it sits below the whole "When?" fieldset, while the empty text field is
+ * at the top). Nothing used to change on a repeat: same text, same place,
+ * `focus()` on an already focused element.
+ */
+test.describe('a refused save', () => {
+  const notice = (page) => page.locator('.t-form .t-notice');
+
+  test('marks the field it names and puts the cursor there', async ({ page }) => {
+    await open(page);
+    await childSelect(page).selectOption('1173');
+
+    await page.evaluate(() => window.__showError('form.needsText'));
+
+    await expect(notice(page)).toBeVisible();
+    await expect(notice(page)).toHaveAttribute('role', 'alert');
+    await expect(textField(page)).toBeFocused();
+    await expect(textField(page)).toHaveAttribute('aria-invalid', 'true');
+    // The reason travels with the field, not only in the box at the end.
+    await expect(textField(page)).toHaveAttribute(
+      'aria-describedby',
+      await notice(page).locator('p').nth(1).getAttribute('id')
+    );
+    await expect(page.locator('label[for="form-text"]').locator('..')).toHaveClass(
+      /t-field--invalid/
+    );
+  });
+
+  test('the same refusal twice flashes again instead of standing still', async ({ page }) => {
+    await open(page);
+    await childSelect(page).selectOption('1173');
+
+    const first = await page.evaluate(() => {
+      window.__showError('form.needsText');
+      return document.querySelector('.t-form .t-notice').classList.contains('is-pulsing');
+    });
+    expect(first).toBe(true);
+
+    // One pulse per attempt, never an endless blink: the class leaves with the
+    // animation, which is what lets the next press add it again.
+    await expect(notice(page)).not.toHaveClass(/is-pulsing/, { timeout: 5_000 });
+
+    const repeat = await page.evaluate(() => {
+      window.__showError('form.needsText');
+      return document.querySelector('.t-form .t-notice').classList.contains('is-pulsing');
+    });
+    expect(repeat).toBe(true);
+  });
+
+  test('typing in the field withdraws the complaint', async ({ page }) => {
+    await open(page);
+    await childSelect(page).selectOption('1173');
+    await page.evaluate(() => window.__showError('form.needsText'));
+    await expect(notice(page)).toBeVisible();
+
+    await textField(page).fill('Yoga');
+
+    // A stale "Say what you did" over a filled field is wrong, and it also
+    // leaves the next refusal nothing to change on screen.
+    await expect(notice(page)).toBeHidden();
+    await expect(textField(page)).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  test('a times complaint marks both fields, since either end may be the fix', async ({ page }) => {
+    await open(page);
+
+    await page.evaluate(() => window.__showError('time.end_not_after_start'));
+
+    await expect(page.locator('#form-start')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#form-end')).toHaveAttribute('aria-invalid', 'true');
+    // The first field takes the cursor, so a phone opens on the value to read.
+    await expect(page.locator('#form-start')).toBeFocused();
+  });
+
+  test('a refusal about no field takes focus itself and is read out', async ({ page }) => {
+    await open(page);
+
+    // "The study is paused right now" has no field to point at.
+    await page.evaluate(() => window.__showError('study_unavailable'));
+
+    await expect(notice(page)).toBeFocused();
+    await expect(page.locator('.t-field--invalid')).toHaveCount(0);
+  });
+});

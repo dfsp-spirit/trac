@@ -10,10 +10,14 @@
  */
 import { config } from '../config.js';
 import { documentTitle, forWhomLabel } from '../domain/displayName.js';
+import { canShowAppHelp } from '../domain/help.js';
+import { canShowInstructions } from '../domain/instructions.js';
 import { offersLanguageChoice, studyLanguageOptions } from '../domain/language.js';
 import { canSkipDiary } from '../domain/skip.js';
 import { createDrawer } from './drawer.js';
+import { createHelpDialog } from './helpDialog.js';
 import { restrictLanguageOptions } from './i18n-dom.js';
+import { createInstructionsDialog } from './instructionsDialog.js';
 import { createLegalLinks } from './legalLinks.js';
 import { createSessionLifecycle, isTimedStage } from './sessionLifecycle.js';
 import { createSkipDialog } from './skipDialog.js';
@@ -25,12 +29,17 @@ import { createSkipDialog } from './skipDialog.js';
  *     menu: HTMLDialogElement | null,
  *     menuOpen: HTMLElement | null,
  *     menuClose: HTMLElement | null,
+ *     helpOpen: HTMLElement | null,
  *     menuSkip: HTMLElement | null,
  *     menuSkipItem: HTMLElement | null,
  *     menuCopy: HTMLElement | null,
  *     menuCopyItem: HTMLElement | null,
  *     menuReview: HTMLElement | null,
  *     menuReviewItem: HTMLElement | null,
+ *     menuInstructions: HTMLElement | null,
+ *     menuInstructionsItem: HTMLElement | null,
+ *     menuHelp: HTMLElement | null,
+ *     menuHelpItem: HTMLElement | null,
  *     menuPagesBlock: HTMLElement | null,
  *     menuPages: HTMLElement | null,
  *     footer: HTMLElement | null,
@@ -100,6 +109,34 @@ export function createShellChrome({
     skipDialog.open();
   };
   shell.menuSkip?.addEventListener('click', onSkipClick);
+
+  // Reading the instructions again is a read-only modal: the drawer closes, the
+  // diary stays mounted and its stage is untouched (issue #179).
+  const instructionsDialog = createInstructionsDialog({
+    root: shell.root,
+    t,
+    getSession: () => session,
+  });
+  const onInstructionsClick = () => {
+    closeMenu();
+    instructionsDialog.open();
+  };
+  shell.menuInstructions?.addEventListener('click', onInstructionsClick);
+
+  // The app's own help is a static modal: ours, not the study's text, so it is
+  // built from the locale and needs no payload. Same dialog from the topbar
+  // button on desktop.
+  const helpDialog = createHelpDialog({
+    root: shell.root,
+    t,
+    getLanguage,
+  });
+  const onHelpClick = () => {
+    closeMenu();
+    helpDialog.open();
+  };
+  shell.menuHelp?.addEventListener('click', onHelpClick);
+  shell.helpOpen?.addEventListener('click', onHelpClick);
 
   // Copying a day is a diary action: the entry is only there while the diary is
   // the current stage (apply() sets that).
@@ -186,6 +223,13 @@ export function createShellChrome({
       legal.render(session);
       if (shell.menuSkipItem) shell.menuSkipItem.hidden = !canSkipDiary(session);
       const inDiary = session?.stage === 'diary';
+      if (shell.menuInstructionsItem) {
+        shell.menuInstructionsItem.hidden = !canShowInstructions(session);
+      }
+      const helpAvailable = canShowAppHelp(session);
+      if (shell.menuHelpItem) shell.menuHelpItem.hidden = !helpAvailable;
+      shell.helpOpen?.classList.toggle('is-available', helpAvailable);
+      if (!helpAvailable) helpDialog.close();
       if (shell.menuCopyItem) shell.menuCopyItem.hidden = !inDiary;
       if (shell.menuReviewItem) shell.menuReviewItem.hidden = !inDiary;
     },
@@ -214,9 +258,14 @@ export function createShellChrome({
       shell.menuSkip?.removeEventListener('click', onSkipClick);
       shell.menuCopy?.removeEventListener('click', onCopyClick);
       shell.menuReview?.removeEventListener('click', onReviewClick);
+      shell.menuInstructions?.removeEventListener('click', onInstructionsClick);
+      shell.menuHelp?.removeEventListener('click', onHelpClick);
+      shell.helpOpen?.removeEventListener('click', onHelpClick);
       sessionLifecycle.destroy();
       drawer?.destroy();
       skipDialog.destroy();
+      instructionsDialog.destroy();
+      helpDialog.destroy();
       legal.destroy();
     },
   };

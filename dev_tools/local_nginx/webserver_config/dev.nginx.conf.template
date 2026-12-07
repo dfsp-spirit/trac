@@ -52,6 +52,9 @@ http {
         }
 
         location /tud_backend/ {
+            # The app is mounted at TUD_ROOTPATH=/tud_backend: strip the prefix,
+            # the ASGI server sets scope["root_path"] from it.
+            rewrite ^/tud_backend(/.*)$ $1 break;
             proxy_pass http://127.0.0.1:8000;
 
             # Standard proxy headers

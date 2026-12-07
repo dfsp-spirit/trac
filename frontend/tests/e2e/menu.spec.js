@@ -65,4 +65,13 @@ test.describe('drawer menu', () => {
     // diary part of the study must not be there (D41).
     await expect(page.locator('#menu-skip-item')).toBeHidden();
   });
+
+  test('a study without instructions does not offer to show them again', async ({ page }) => {
+    await openDiary(page, 'diary_02');
+    await page.locator('#menu-open').click();
+    // `newui_06_diary` ships no `study_text_instructions`, so an entry that could
+    // only open an empty modal must not be there (issue #179).
+    await expect(page.locator('#menu-instructions-item')).toBeHidden();
+    await expect(page.locator('#menu-instructions')).toBeHidden();
+  });
 });

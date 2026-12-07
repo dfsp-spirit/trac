@@ -20,11 +20,14 @@ import { renderMarkdown } from '../domain/markdown.js';
  * Study text as body content.
  *
  * @param {string | null | undefined} markdown
+ * @param {{ headingOffset?: number }} [options] Levels between the owning heading
+ *   and the text's own first heading. A page owns an `h1` (offset 1); a dialog
+ *   whose title is an `h2` needs 2.
  * @returns {HTMLElement}
  */
-export function prose(markdown) {
+export function prose(markdown, { headingOffset = 1 } = {}) {
   const node = el('div', 't-prose');
-  node.innerHTML = renderMarkdown(markdown, { headingOffset: 1 });
+  node.innerHTML = renderMarkdown(markdown, { headingOffset });
   return node;
 }
 

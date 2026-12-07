@@ -48,14 +48,21 @@ class TUDBackendSettings:
 
     @property
     def rootpath(self):
-        """Get the root path for the application, i.e., the path part of the URL where the application is hosted.
-           Defaults to '/' if not set. If you have configured your webserver to server the backend
-           at http://yourdomain.com/tud_backend, you would set this to '/tud_backend'.
+        """The path prefix the app is served under, as an ASGI ``root_path``.
+
+        Empty when the app is served at the domain root, otherwise something
+        like ``/tud_backend`` (no trailing slash). The reverse proxy strips
+        this prefix before forwarding and the ASGI server sets
+        ``request.scope["root_path"]`` from it (see
+        ``deployment/gunicorn_conf.py``); the app itself never configures it.
 
         Returns:
-            str: The root path of the application.
+            str: The deployment prefix, or an empty string for the root.
         """
-        return os.getenv("TUD_ROOTPATH", "/")
+        raw = (os.getenv("TUD_ROOTPATH") or "").strip()
+        if raw in {"", "/"}:
+            return ""
+        return "/" + raw.strip("/")
 
     @property
     def imprint_url(self) -> Optional[str]:

@@ -1,0 +1,102 @@
+/**
+ * `ui/helpDialog.js` on a fixture page (D33 rule 8).
+ *
+ * The app's own help is static: four steps from the locale, one annotated
+ * screenshot per layout and language, and a close control. What matters here is
+ * that it renders our text (not a study's), that the picture follows the
+ * viewport, and that it closes like every other modal.
+ */
+import { test, expect } from '@playwright/test';
+
+/** @param {import('@playwright/test').Page} page @param {string} [query] */
+async function open(page, query = '') {
+  await page.goto(`helpdialog.html${query}`);
+  await page.waitForFunction(() => window.__done === true);
+  await page.locator('#opener').click();
+}
+
+/** @param {import('@playwright/test').Page} page @param {string} [language] */
+async function messages(page, language = 'de') {
+  return page.evaluate(async (lang) => {
+    const response = await fetch(`/src/locales/${lang}.json`);
+    return response.json();
+  }, language);
+}
+
+test('shows the app help text in four steps', async ({ page }) => {
+  await open(page);
+  const help = (await messages(page)).diary.help;
+
+  const dialog = page.locator('#help-dialog');
+  await expect(dialog).toHaveAttribute('open', '');
+  await expect(dialog.locator('.t-modal__head h2')).toHaveText(help.title);
+  await expect(dialog.locator('.t-help__lead')).toHaveText(help.lead);
+
+  const steps = dialog.locator('.t-help__steps > li');
+  await expect(steps).toHaveCount(4);
+  await expect(steps.locator('h3')).toHaveText([
+    help.steps.addTitle,
+    help.steps.editTitle,
+    help.steps.daysTitle,
+    help.steps.submitTitle,
+  ]);
+  // Step 1 names the form differently per layout; everything else is shared.
+  await expect(steps.first().locator('.t-help__only-desktop')).toHaveText(help.steps.addText);
+  await expect(steps.first().locator('.t-help__only-mobile')).toHaveText(help.steps.addTextMobile);
+  // The parallel tip is a second line of step 1, not a fifth step: the picture
+  // shows four markers, and the tip states the study's permission as a condition.
+  await expect(steps.first().locator('.t-help__parallel')).toHaveText(help.steps.addParallel);
+  await expect(dialog.locator('.t-help__parallel')).toHaveCount(1);
+  await expect(steps.nth(1).locator('.t-help__parallel')).toHaveCount(0);
+});
+
+test('the parallel tip is translated, not hard-coded', async ({ page }) => {
+  await open(page, '?lang=sv');
+  const help = (await messages(page, 'sv')).diary.help;
+  await expect(page.locator('.t-help__parallel')).toHaveText(help.steps.addParallel);
+  await expect(page.locator('.t-help__parallel')).toContainText('Samtidigt');
+});
+
+test('the picture follows the layout: desktop above 1200px, phone below it', async ({ page }) => {
+  await open(page);
+  const image = page.locator('#help-dialog img');
+  await expect(image).toHaveAttribute('alt', /.+/);
+  // `currentSrc` is empty until the browser has picked a source for the
+  // `<picture>`, so a one-shot read races it on a loaded CI runner.
+  await expect
+    .poll(() => image.evaluate((node) => node.currentSrc))
+    .toContain('diary-desktop-de.webp');
+
+  await page.setViewportSize({ width: 390, height: 800 });
+  // `<picture>` re-evaluates its media query on resize; give the browser the
+  // frame it needs before reading the chosen source.
+  await expect
+    .poll(() => image.evaluate((node) => node.currentSrc))
+    .toContain('diary-mobile-de.webp');
+  // A phone also gets the phone wording and loses the columns sentence.
+  await expect(page.locator('.t-help__layout')).toBeHidden();
+  await expect(page.locator('.t-help__steps > li').first().locator('.t-help__only-mobile')).toBeVisible();
+  await expect(page.locator('.t-help__steps > li').first().locator('.t-help__only-desktop')).toBeHidden();
+});
+
+test('the picture is translated with the interface', async ({ page }) => {
+  await open(page, '?lang=en');
+  await expect
+    .poll(() => page.locator('#help-dialog img').evaluate((node) => node.currentSrc))
+    .toContain('diary-desktop-en.webp');
+});
+
+test('Escape closes it and returns focus to the opener', async ({ page }) => {
+  await open(page);
+  await expect(page.locator('#help-dialog')).toHaveAttribute('open', '');
+
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#help-dialog')).not.toHaveAttribute('open', '');
+  await expect(page.locator('#opener')).toBeFocused();
+});
+
+test('the footer button closes it too', async ({ page }) => {
+  await open(page);
+  await page.locator('#help-dialog .t-modal__foot .t-btn').click();
+  await expect(page.locator('#help-dialog')).not.toHaveAttribute('open', '');
+});

@@ -280,7 +280,7 @@ def require_admin_identity(
     # Backup accounts are deliberately not admins: they may only call the
     # extraction endpoints. Denying them here - at the one gate every admin
     # route depends on - is what makes that restriction hold for routes without
-    # a study name in their path (the admin overview, file validation, study
+    # a study name in their path (the admin overview, study setup, study
     # creation from files) and for admin routes added later. Study scope alone
     # would not cover those, because it only fires for study-scoped paths.
     if identity.is_backup:

@@ -70,8 +70,15 @@ CODE_BAD_TIME = "time.end_not_after_start"
 CODE_TOO_LONG = "time.too_long"
 CODE_COPY_SOURCE_EMPTY = "day.copy_source_empty"
 CODE_COPY_SAME_DAY = "day.copy_same_day"
+CODE_SELECTED_COPY_EMPTY = "selection_copy.none_selected"
 
 MINUTES_PER_DAY = 1440
+
+#: Fields an update may *clear* by sending null, as opposed to leaving alone by
+#: omitting them. Changing what an activity is needs both meanings: "Sport ->
+#: Swimming" becoming "Reading" must drop the parent code, and a type that
+#: offers no "how often" answer must drop the frequency.
+CLEARABLE_UPDATE_FIELDS = ("parent_activity_code", "frequency_key")
 
 
 # --------------------------------------------------------------------------- #
@@ -118,6 +125,53 @@ class CopyDayRequest(BaseModel):
     target_day_indexes: List[int] = Field(default_factory=list)
     group_id: Optional[str] = None
     catalogue_version: Optional[str] = None
+
+
+class SelectedCopyRequest(BaseModel):
+    """Copy chosen activities onto other days, keeping their time of day.
+
+    Unlike ``CopyDayRequest`` the target day keeps everything the copy does not
+    collide with: a free parallel lane is filled, and only a row fully covered by
+    a copied activity is replaced. A partial overlap is refused for that activity
+    so the copy never leaves an uncovered hole in someone else's entry.
+    """
+
+    client_uuids: List[str] = Field(default_factory=list)
+    target_day_indexes: List[int] = Field(default_factory=list)
+    group_id: Optional[str] = None
+    catalogue_version: Optional[str] = None
+    #: Remove each source row once it has been placed on at least one target,
+    #: in the same transaction. This is what "move" means: a target that could
+    #: not take a row leaves that row where it was, and only rows that travelled
+    #: are removed.
+    move_sources: bool = False
+
+
+class BulkDeleteRequest(BaseModel):
+    client_uuids: List[str] = Field(default_factory=list)
+
+
+class BulkActivityUpdate(BaseModel):
+    """What one row of a bulk activity change becomes.
+
+    The full identity of the chosen activity travels per row (not one target for
+    the whole request) because the same request shape is the undo: restoring a
+    selection means writing each row's own previous values back.
+    """
+
+    client_uuid: str
+    activity_code: int
+    activity_name: str = Field(min_length=1)
+    activity_path: Optional[str] = None
+    category: Optional[str] = None
+    color: Optional[str] = None
+    parent_activity_code: Optional[int] = None
+    frequency_key: Optional[str] = None
+    catalogue_version: Optional[str] = None
+
+
+class BulkUpdateRequest(BaseModel):
+    updates: List[BulkActivityUpdate] = Field(default_factory=list)
 
 
 class UpdateActivityRequest(BaseModel):
@@ -415,12 +469,17 @@ def _timeline_names(session: Session, study: Study) -> Dict[int, str]:
     return {int(timeline.id): timeline.name for timeline in timelines}
 
 
-def _validate_codes_and_frequency(
-    *,
-    session: Session,
-    study: Study,
-    items: Sequence[ActivityFields],
-) -> None:
+def _activity_rule_problems(
+    *, study: Study, session: Session, items: Sequence[Tuple[Optional[str], ActivityFields]]
+) -> List[Tuple[Optional[str], dict]]:
+    """Code and frequency problems, tagged with the caller's own key per row.
+
+    A code from another timeline is refused instead of being re-homed, and a
+    frequency answer is only accepted for the code it belongs to. Returned rather
+    than raised because a bulk write reports a bad row and keeps the others,
+    while the create and single-update paths refuse the whole request (they pass
+    ``None`` as the key and turn the list back into an HTTP error).
+    """
     activities_config, _source, _lang = get_study_activities_config_model(
         session=session, study=study, lang=None
     )
@@ -428,45 +487,70 @@ def _validate_codes_and_frequency(
     # named timeline can be checked on its own.
     codes_by_timeline = get_activity_codes_by_timeline(activities_config)
     all_codes = get_activity_codes_set(activities_config)
+    allowed_by_code = allowed_frequency_keys_by_code(activities_config)
 
-    def allowed_codes(item: ActivityFields) -> Set[int]:
-        """A code from another timeline is refused instead of being re-homed."""
-        return codes_by_timeline.get(item.timeline_key or "", all_codes)
+    problems: List[Tuple[Optional[str], dict]] = []
+    for key, item in items:
+        allowed = codes_by_timeline.get(item.timeline_key or "", all_codes)
+        if item.activity_code not in allowed:
+            problems.append(
+                (
+                    key,
+                    {
+                        "code": "invalid_activity_code",
+                        "activity_code": item.activity_code,
+                    },
+                )
+            )
+            continue
+        for error in frequency_key_errors(
+            frequency_key=item.frequency_key,
+            candidate_codes=[item.activity_code],
+            allowed_by_code=allowed_by_code,
+            timeline_key=item.timeline_key,
+            activity_name=item.activity_name,
+        ):
+            problems.append((key, {"code": "invalid_frequency_key", "errors": [error]}))
+    return problems
 
-    invalid = [
-        item.activity_code
-        for item in items
-        if item.activity_code not in allowed_codes(item)
+
+def _validate_codes_and_frequency(
+    *,
+    session: Session,
+    study: Study,
+    items: Sequence[ActivityFields],
+) -> None:
+    problems = _activity_rule_problems(
+        study=study, session=session, items=[(None, item) for item in items]
+    )
+    invalid_codes = [
+        problem["activity_code"]
+        for _key, problem in problems
+        if problem["code"] == "invalid_activity_code"
     ]
-    if invalid:
+    if invalid_codes:
         raise HTTPException(
             status_code=400,
             detail={
                 "code": "invalid_activity_code",
                 "message": "Activity code not found in the study configuration.",
-                "activity_codes": sorted(set(invalid)),
+                "activity_codes": sorted(set(invalid_codes)),
             },
         )
 
-    allowed_by_code = allowed_frequency_keys_by_code(activities_config)
-    errors: List[dict] = []
-    for item in items:
-        errors.extend(
-            frequency_key_errors(
-                frequency_key=item.frequency_key,
-                candidate_codes=[item.activity_code],
-                allowed_by_code=allowed_by_code,
-                timeline_key=item.timeline_key,
-                activity_name=item.activity_name,
-            )
-        )
-    if errors:
+    frequency_errors = [
+        error
+        for _key, problem in problems
+        if problem["code"] == "invalid_frequency_key"
+        for error in problem["errors"]
+    ]
+    if frequency_errors:
         raise HTTPException(
             status_code=400,
             detail={
                 "code": "invalid_frequency_key",
                 "message": "Invalid frequency_key for one or more activities.",
-                "errors": errors,
+                "errors": frequency_errors,
             },
         )
 
@@ -1124,7 +1208,11 @@ def update_activity(
     context: DiaryContext = Depends(get_writable_diary_context),
     session: Session = Depends(get_session),
 ):
-    """Change one activity: move it, retime it, or change what it is."""
+    """Change one activity: move it, retime it, or change what it is.
+
+    A field the body omits keeps its stored value; the ones in
+    ``CLEARABLE_UPDATE_FIELDS`` are cleared when the body sends them as null.
+    """
     study = context.study
     participant_id = context.study_participant.participant_id
 
@@ -1141,6 +1229,7 @@ def update_activity(
     day_labels = _ordered_day_labels(session, study)
     day_ids_by_index = _day_ids_by_index(day_labels)
     index_by_day_id = _index_by_day_id(day_labels)
+    timeline_names = _timeline_names(session, study)
 
     if payload.day_label_index is not None:
         day_label_id = day_ids_by_index.get(payload.day_label_index)
@@ -1148,6 +1237,9 @@ def update_activity(
             raise HTTPException(status_code=400, detail={"code": CODE_DAY_RANGE})
         row.day_label_id = day_label_id
 
+    sent = payload.model_fields_set
+    # Everything in this loop has to hold a value, so an explicit null means
+    # "leave it" - only the request actually saying which value it wants counts.
     for field in (
         "start_minutes",
         "end_minutes",
@@ -1156,16 +1248,20 @@ def update_activity(
         "category",
         "activity_path",
         "color",
-        "parent_activity_code",
-        "frequency_key",
         "original_selection",
         "catalogue_version",
     ):
         value = getattr(payload, field)
-        if value is not None:
+        if field in sent and value is not None:
             setattr(row, field, value)
 
-    if payload.activity_name is not None:
+    # These two also have a meaning for null: "this row has no parent any more",
+    # "this row answers no frequency". Omitting them still keeps the value.
+    for field in CLEARABLE_UPDATE_FIELDS:
+        if field in sent:
+            setattr(row, field, getattr(payload, field))
+
+    if "activity_name" in sent and payload.activity_name is not None:
         row.activity_path_frontend = payload.activity_path or (
             f"activity:{payload.activity_name}"
         )
@@ -1177,6 +1273,9 @@ def update_activity(
             study=study,
             items=[
                 ActivityFields(
+                    # The row's own timeline, so a changed code cannot move the
+                    # entry into another timeline that the create path refuses.
+                    timeline_key=timeline_names.get(row.timeline_id),
                     activity_code=row.activity_code,
                     activity_name=row.activity_name,
                     frequency_key=row.frequency_key,
@@ -1232,7 +1331,7 @@ def update_activity(
         )
     session.refresh(row)
 
-    return _serialize_activity(row, index_by_day_id, _timeline_names(session, study))
+    return _serialize_activity(row, index_by_day_id, timeline_names)
 
 
 @router.delete("/activities/{client_uuid}")
@@ -1279,6 +1378,527 @@ def delete_activity_group(
     )
     session.commit()
     return {"deleted": result.rowcount or 0}
+
+
+def _covered_victim(
+    rows: Sequence[Activity],
+    *,
+    candidate_start: int,
+    candidate_end: int,
+    conflict_minute: int,
+    target_label_id: int,
+    planned_uuids: Set[str],
+    day_start_minutes: int,
+    index_by_day_id: Dict[int, int],
+    step: int,
+) -> Optional[Activity]:
+    """The row to replace when a copied activity finds the lane full.
+
+    Only a row of the target day that is *completely* inside the copied range may
+    be removed: trimming a partly overlapping row would leave the minutes after
+    the copy uncovered. The conflict minute narrows the choice to rows that
+    actually stand in the way, and the shortest one loses the least.
+    """
+    probe = conflict_minute + step / 2
+    best: Optional[Tuple[float, int, str, Activity]] = None
+    for row in rows:
+        if row.client_uuid in planned_uuids or row.day_label_id != target_label_id:
+            continue
+        start, end = _absolute_interval(
+            day_label_id=row.day_label_id,
+            start_minutes=row.start_minutes,
+            end_minutes=row.end_minutes,
+            day_start_minutes=day_start_minutes,
+            index_by_day_id=index_by_day_id,
+        )
+        if start < candidate_start or end > candidate_end:
+            continue
+        if not (start <= probe < end):
+            continue
+        key = (end - start, start, str(row.client_uuid), row)
+        if best is None or key[:3] < best[:3]:
+            best = key
+    return best[3] if best else None
+
+
+@router.post("/selected-copies", status_code=201)
+def copy_selected_activities(
+    payload: SelectedCopyRequest,
+    context: DiaryContext = Depends(get_writable_diary_context),
+    session: Session = Depends(get_session),
+):
+    """Copy chosen activities onto other days at the same time of day.
+
+    A free parallel lane is filled; a full lane replaces only a target row that
+    the copied activity completely covers. A partial overlap is refused for that
+    activity instead of trimming someone else's entry, so the target day never
+    gains uncovered minutes. All targets land in one transaction and share one
+    ``group_id``; the replaced rows travel back with the response for the undo.
+    """
+    study = context.study
+    participant_id = context.study_participant.participant_id
+
+    targets = sorted(set(payload.target_day_indexes))
+    if not targets:
+        raise HTTPException(status_code=400, detail="No target days given.")
+
+    day_labels = _ordered_day_labels(session, study)
+    day_ids_by_index = _day_ids_by_index(day_labels)
+    index_by_day_id = _index_by_day_id(day_labels)
+    day_count = len(day_labels)
+    step = int(study.time_step_minutes or 10)
+
+    existing = _activity_rows(session, study, participant_id)
+    by_uuid = {row.client_uuid: row for row in existing}
+    requested = list(dict.fromkeys(payload.client_uuids))
+    sources = [by_uuid[client_uuid] for client_uuid in requested if client_uuid in by_uuid]
+    if not sources:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": CODE_SELECTED_COPY_EMPTY,
+                "message": "None of the selected activities exist any more.",
+            },
+        )
+    sources.sort(
+        key=lambda row: (
+            index_by_day_id.get(row.day_label_id, 0),
+            row.start_minutes,
+            row.client_uuid,
+        )
+    )
+
+    max_overlap_by_timeline = {
+        int(timeline.id): timeline.max_overlap
+        for timeline in session.exec(
+            select(Timeline).where(Timeline.study_id == study.id)
+        ).all()
+    }
+    group_id = payload.group_id or str(uuid.uuid4())
+    current_rows = list(existing)
+    results: List[dict] = []
+    created: List[Activity] = []
+    replaced: List[Activity] = []
+    #: Sources that reached at least one target. A move removes exactly these, so
+    #: a row that no target could take stays where the participant put it.
+    travelled: Set[str] = set()
+
+    for day_index in targets:
+        target_label_id = day_ids_by_index.get(day_index)
+        if target_label_id is None:
+            results.append(
+                {
+                    "day_label_index": day_index,
+                    "status": "skipped",
+                    "code": CODE_DAY_RANGE,
+                    "copied": 0,
+                    "replaced": 0,
+                    "skips": [],
+                }
+            )
+            continue
+
+        planned: List[Activity] = []
+        planned_uuids: Set[str] = set()
+        target_replaced: List[Activity] = []
+        skips: List[dict] = []
+
+        for source in sources:
+            if source.day_label_id == target_label_id:
+                skips.append(
+                    {
+                        "client_uuid": source.client_uuid,
+                        "activity_name": source.activity_name,
+                        "code": CODE_COPY_SAME_DAY,
+                    }
+                )
+                continue
+            if day_index >= day_count - 1 and _crosses_day_window(
+                source, study.day_start_minutes
+            ):
+                skips.append(
+                    {
+                        "client_uuid": source.client_uuid,
+                        "activity_name": source.activity_name,
+                        "code": CODE_LAST_MIDNIGHT,
+                    }
+                )
+                continue
+            if _duplicate_exists(
+                current_rows,
+                day_label_id=target_label_id,
+                activity_code=source.activity_code,
+                start_minutes=source.start_minutes,
+                end_minutes=source.end_minutes,
+            ):
+                skips.append(
+                    {
+                        "client_uuid": source.client_uuid,
+                        "activity_name": source.activity_name,
+                        "code": CODE_DUPLICATE,
+                    }
+                )
+                continue
+
+            candidate = Activity(
+                study_id=study.id,
+                participant_id=participant_id,
+                day_label_id=target_label_id,
+                timeline_id=source.timeline_id,
+                activity_code=source.activity_code,
+                start_minutes=source.start_minutes,
+                end_minutes=source.end_minutes,
+                activity_name=source.activity_name,
+                activity_path_frontend=source.activity_path_frontend,
+                color=source.color,
+                category=source.category,
+                frequency_key=source.frequency_key,
+                parent_activity_code=source.parent_activity_code,
+                client_uuid=_row_uuid(None, day_index),
+                group_id=group_id,
+                catalogue_version=source.catalogue_version or payload.catalogue_version,
+            )
+            candidate_start, candidate_end = _absolute_interval(
+                day_label_id=target_label_id,
+                start_minutes=candidate.start_minutes,
+                end_minutes=candidate.end_minutes,
+                day_start_minutes=study.day_start_minutes,
+                index_by_day_id=index_by_day_id,
+            )
+            max_overlap = max_overlap_by_timeline.get(int(source.timeline_id), 1)
+
+            attempt_rows = list(current_rows)
+            attempt_replaced: List[Activity] = []
+            violation = _overlap_violation(
+                attempt_rows,
+                candidate=(candidate_start, candidate_end),
+                max_overlap=max_overlap,
+                day_start_minutes=study.day_start_minutes,
+                index_by_day_id=index_by_day_id,
+                step=step,
+            )
+            while violation:
+                victim = _covered_victim(
+                    attempt_rows,
+                    candidate_start=candidate_start,
+                    candidate_end=candidate_end,
+                    conflict_minute=int(violation["minute"]),
+                    target_label_id=target_label_id,
+                    planned_uuids=planned_uuids,
+                    day_start_minutes=study.day_start_minutes,
+                    index_by_day_id=index_by_day_id,
+                    step=step,
+                )
+                if victim is None:
+                    break
+                attempt_rows = [row for row in attempt_rows if row is not victim]
+                attempt_replaced.append(victim)
+                violation = _overlap_violation(
+                    attempt_rows,
+                    candidate=(candidate_start, candidate_end),
+                    max_overlap=max_overlap,
+                    day_start_minutes=study.day_start_minutes,
+                    index_by_day_id=index_by_day_id,
+                    step=step,
+                )
+
+            if violation:
+                skips.append(
+                    {
+                        "client_uuid": source.client_uuid,
+                        "activity_name": source.activity_name,
+                        "code": violation["code"],
+                        "meta": violation,
+                    }
+                )
+                continue
+
+            current_rows = [*attempt_rows, candidate]
+            planned.append(candidate)
+            planned_uuids.add(candidate.client_uuid)
+            travelled.add(source.client_uuid)
+            target_replaced.extend(attempt_replaced)
+
+        created.extend(planned)
+        replaced.extend(target_replaced)
+        if planned:
+            results.append(
+                {
+                    "day_label_index": day_index,
+                    "status": "copied",
+                    "copied": len(planned),
+                    "replaced": len(target_replaced),
+                    "skips": skips,
+                }
+            )
+        else:
+            results.append(
+                {
+                    "day_label_index": day_index,
+                    "status": "skipped",
+                    "copied": 0,
+                    "replaced": 0,
+                    "code": skips[0]["code"] if skips else CODE_OVERLAP,
+                    "skips": skips,
+                }
+            )
+
+    timeline_names = _timeline_names(session, study)
+    replaced_payload = [
+        _serialize_activity(row, index_by_day_id, timeline_names) for row in replaced
+    ]
+    # A row that was itself replaced on a target day is already gone; it travels
+    # back in `replaced`, so the undo restores it once, not twice.
+    replaced_ids = {row.client_uuid for row in replaced}
+    moved = (
+        [
+            row
+            for row in sources
+            if row.client_uuid in travelled and row.client_uuid not in replaced_ids
+        ]
+        if payload.move_sources
+        else []
+    )
+    moved_payload = [
+        _serialize_activity(row, index_by_day_id, timeline_names) for row in moved
+    ]
+
+    try:
+        for row in replaced:
+            session.delete(row)
+        for row in moved:
+            session.delete(row)
+        session.flush()
+        for row in created:
+            session.add(row)
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": CODE_DUPLICATE,
+                "message": "This activity was already saved. Reload the diary.",
+            },
+        )
+    for row in created:
+        session.refresh(row)
+
+    logger.info(
+        "Participant '%s' %s %d selected activities onto %d day(s) in study '%s': %d row(s), %d replaced, %d removed",
+        participant_id,
+        "moved" if payload.move_sources else "copied",
+        len(sources),
+        len(targets),
+        study.name_short,
+        len(created),
+        len(replaced),
+        len(moved),
+    )
+
+    return {
+        "group_id": group_id,
+        "results": results,
+        "activities": [
+            _serialize_activity(row, index_by_day_id, timeline_names) for row in created
+        ],
+        "replaced": replaced_payload,
+        "moved": moved_payload,
+    }
+
+
+@router.post("/activities/bulk-delete")
+def bulk_delete_activities(
+    payload: BulkDeleteRequest,
+    context: DiaryContext = Depends(get_writable_diary_context),
+    session: Session = Depends(get_session),
+):
+    """Delete several activities in one transaction and return them for the undo.
+
+    The rows are serialised before they are removed: after the commit their
+    attributes are gone, and the client's undo recreates them under fresh
+    identities, exactly like the single delete.
+    """
+    study = context.study
+    participant_id = context.study_participant.participant_id
+    requested = list(dict.fromkeys(payload.client_uuids))
+    if not requested:
+        return {"deleted": [], "count": 0}
+
+    rows = session.exec(
+        select(Activity).where(
+            Activity.study_id == study.id,
+            Activity.participant_id == participant_id,
+            Activity.client_uuid.in_(requested),
+        )
+    ).all()
+    if not rows:
+        return {"deleted": [], "count": 0}
+
+    day_labels = _ordered_day_labels(session, study)
+    index_by_day_id = _index_by_day_id(day_labels)
+    timeline_names = _timeline_names(session, study)
+    payload_rows = [
+        _serialize_activity(row, index_by_day_id, timeline_names) for row in rows
+    ]
+    for row in rows:
+        session.delete(row)
+    session.commit()
+
+    logger.info(
+        "Participant '%s' deleted %d selected activities in study '%s'",
+        participant_id,
+        len(rows),
+        study.name_short,
+    )
+    return {"deleted": payload_rows, "count": len(payload_rows)}
+
+
+@router.post("/activities/bulk-update")
+def bulk_update_activities(
+    payload: BulkUpdateRequest,
+    context: DiaryContext = Depends(get_writable_diary_context),
+    session: Session = Depends(get_session),
+):
+    """Change what several activities are, in one transaction.
+
+    Time and day are not part of a bulk change: the selection keeps every row
+    where it is and only writes the chosen activity's identity. A row that cannot
+    take the code (another timeline) or that would duplicate an existing slot is
+    reported and left untouched, so one impossible row does not undo the rest.
+
+    The rows are serialised *before* they change and travel back in ``previous``:
+    that list is the undo's request body, because the same per-row shape restores
+    each row's own former identity.
+    """
+    study = context.study
+    participant_id = context.study_participant.participant_id
+
+    requested = list(dict.fromkeys(update.client_uuid for update in payload.updates))
+    if not requested:
+        return {"updated": [], "skipped": [], "previous": []}
+
+    day_labels = _ordered_day_labels(session, study)
+    index_by_day_id = _index_by_day_id(day_labels)
+    timeline_names = _timeline_names(session, study)
+
+    rows = _activity_rows(session, study, participant_id)
+    by_uuid = {row.client_uuid: row for row in rows}
+    known = [update for update in payload.updates if update.client_uuid in by_uuid]
+
+    problems: Dict[str, dict] = {}
+    for key, problem in _activity_rule_problems(
+        study=study,
+        session=session,
+        items=[
+            (
+                update.client_uuid,
+                ActivityFields(
+                    timeline_key=timeline_names.get(by_uuid[update.client_uuid].timeline_id),
+                    activity_code=update.activity_code,
+                    activity_name=update.activity_name,
+                    frequency_key=update.frequency_key,
+                    start_minutes=by_uuid[update.client_uuid].start_minutes,
+                    end_minutes=by_uuid[update.client_uuid].end_minutes,
+                ),
+            )
+            for update in known
+        ],
+    ):
+        if key is not None:
+            problems.setdefault(key, problem)
+
+    #: One (day, code, start, end) can only be occupied once, so the checks run in
+    #: order against a map that earlier updates have already moved.
+    occupancy: Dict[Tuple[int, int, int, int], str] = {
+        (row.day_label_id, row.activity_code, row.start_minutes, row.end_minutes): row.client_uuid
+        for row in rows
+    }
+
+    updated: List[Activity] = []
+    previous: List[dict] = []
+    skipped: List[dict] = []
+    seen: Set[str] = set()
+    for update in payload.updates:
+        row = by_uuid.get(update.client_uuid)
+        if row is None:
+            skipped.append(
+                {"client_uuid": update.client_uuid, "code": "activity.not_found"}
+            )
+            continue
+        if row.client_uuid in seen:
+            continue
+        seen.add(row.client_uuid)
+        problem = problems.get(row.client_uuid)
+        if problem is not None:
+            skipped.append({"client_uuid": row.client_uuid, **problem})
+            continue
+
+        target_key = (
+            row.day_label_id,
+            update.activity_code,
+            row.start_minutes,
+            row.end_minutes,
+        )
+        owner = occupancy.get(target_key)
+        if owner is not None and owner != row.client_uuid:
+            skipped.append({"client_uuid": row.client_uuid, "code": CODE_DUPLICATE})
+            continue
+
+        previous.append(_serialize_activity(row, index_by_day_id, timeline_names))
+        occupancy.pop(
+            (row.day_label_id, row.activity_code, row.start_minutes, row.end_minutes),
+            None,
+        )
+        occupancy[target_key] = row.client_uuid
+
+        row.activity_code = update.activity_code
+        row.activity_name = update.activity_name
+        row.activity_path_frontend = update.activity_path or (
+            f"activity:{update.activity_name}"
+        )
+        row.category = update.category
+        row.color = update.color
+        row.parent_activity_code = update.parent_activity_code
+        row.frequency_key = update.frequency_key
+        if update.catalogue_version is not None:
+            row.catalogue_version = update.catalogue_version
+        row.updated_at = utc_now()
+        session.add(row)
+        updated.append(row)
+
+    if not updated:
+        return {"updated": [], "skipped": skipped, "previous": []}
+
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": CODE_DUPLICATE,
+                "message": "This activity was already saved. Reload the diary.",
+            },
+        )
+    for row in updated:
+        session.refresh(row)
+
+    logger.info(
+        "Participant '%s' changed %d activities in study '%s' (%d skipped)",
+        participant_id,
+        len(updated),
+        study.name_short,
+        len(skipped),
+    )
+
+    return {
+        "updated": [
+            _serialize_activity(row, index_by_day_id, timeline_names) for row in updated
+        ],
+        "skipped": skipped,
+        "previous": previous,
+    }
 
 
 @router.post("/day-copies", status_code=201)

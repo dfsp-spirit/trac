@@ -1,0 +1,173 @@
+// @ts-check
+/**
+ * The app's own help, opened from the menu and from the topbar on desktop.
+ *
+ * This is not the study's instructions (ui/instructionsDialog.js): nothing here
+ * comes from the study, so the text is ours and lives in the locale files. It
+ * explains the diary page only - adding and editing entries, reading the day
+ * overview, and submitting - in four short steps, with one annotated picture of
+ * the layout. Step 1 carries one extra sentence for parallel activities, phrased
+ * with the study's permission as a condition because the dialog never asks the
+ * payload. Studies differ in their rules, so the text says what studies
+ * *usually* ask for and leaves the numbers to the app.
+ *
+ * The picture follows the layout: the desktop screenshot above 1200px, the phone
+ * screenshot below it, and each ships per language because the interface in it
+ * is translated too.
+ */
+import { el, icon } from './dom.js';
+
+/** Layouts and languages the screenshots exist in. */
+const LANGUAGES = new Set(['de', 'en', 'sv']);
+
+const IMAGE_BASE = new URL('../../assets/help/', import.meta.url).href;
+
+/** @typedef {(key: string, params?: Record<string, string | number>) => string} Translator */
+
+/**
+ * @param {string} language
+ * @param {'desktop' | 'mobile'} layout
+ * @returns {string}
+ */
+function imageUrl(language, layout) {
+  const lang = LANGUAGES.has(language) ? language : 'en';
+  return `${IMAGE_BASE}diary-${layout}-${lang}.webp`;
+}
+
+const STEPS = [
+  {
+    title: 'diary.help.steps.addTitle',
+    text: 'diary.help.steps.addText',
+    textMobile: 'diary.help.steps.addTextMobile',
+    // Whether a study records overlaps is a study rule, so the sentence states
+    // the condition instead of the dialog asking the payload.
+    extra: 'diary.help.steps.addParallel',
+  },
+  { title: 'diary.help.steps.editTitle', text: 'diary.help.steps.editText' },
+  { title: 'diary.help.steps.daysTitle', text: 'diary.help.steps.daysText' },
+  { title: 'diary.help.steps.submitTitle', text: 'diary.help.steps.submitText' },
+];
+
+/**
+ * @param {{
+ *   root: HTMLElement,
+ *   t: Translator,
+ *   getLanguage: () => string,
+ * }} deps
+ */
+export function createHelpDialog({ root, t, getLanguage }) {
+  const dialog = el('dialog', 't-modal t-modal--centred t-help');
+  dialog.id = 'help-dialog';
+
+  const head = el('div', 't-modal__head');
+  const title = el('h2');
+  title.id = 'help-title';
+  const closeButton = el('button', 't-icon-btn');
+  closeButton.type = 'button';
+  closeButton.append(icon(['M6 6l12 12M18 6L6 18']));
+  head.append(title, closeButton);
+
+  const body = el('div', 't-modal__body');
+  // The body scrolls on a phone: a scroll container a keyboard cannot reach is
+  // not scrollable for everyone (WCAG 2.1.1).
+  body.tabIndex = 0;
+
+  const lead = el('p', 't-help__lead');
+  // The layout sentence is for the wide screen; a phone gets the button's name
+  // in step 1 instead, which is shorter and more useful than a description of
+  // columns it does not have.
+  const layout = el('p', 't-help__layout');
+  const layoutDesktop = el('span', 't-help__only-desktop');
+  layout.append(layoutDesktop);
+
+  const figure = el('figure', 't-help__figure');
+  const picture = el('picture');
+  const desktopSource = el('source');
+  desktopSource.media = '(min-width: 1200px)';
+  const shot = el('img');
+  shot.loading = 'lazy';
+  shot.decoding = 'async';
+  picture.append(desktopSource, shot);
+  figure.append(picture);
+
+  const steps = el('ol', 't-help__steps');
+  /** @type {Array<{ heading: HTMLElement, text: HTMLElement, textMobile: HTMLElement | null, extra: HTMLElement | null }>} */
+  const stepNodes = [];
+  for (let index = 0; index < STEPS.length; index += 1) {
+    const step = STEPS[index];
+    const item = el('li');
+    const box = el('div');
+    const heading = el('h3');
+    const text = el('p');
+    /** @type {HTMLElement} */
+    let main = text;
+    /** @type {HTMLElement | null} */
+    let textMobile = null;
+    if (step.textMobile) {
+      main = el('span', 't-help__only-desktop');
+      textMobile = el('span', 't-help__only-mobile');
+      text.append(main, textMobile);
+    }
+    // A second, shorter line under the step (the parallel tip): kept out of the
+    // step's main paragraph so the desktop/mobile wording stays one sentence.
+    const extra = step.extra ? el('p', 't-help__parallel') : null;
+    box.append(heading, text);
+    if (extra) box.append(extra);
+    item.append(box);
+    steps.append(item);
+    stepNodes.push({ heading, text: main, textMobile, extra });
+  }
+
+  const note = el('p', 't-help__note');
+
+  const foot = el('div', 't-modal__foot');
+  const done = el('button', 't-btn t-btn--primary t-btn--block');
+  done.type = 'button';
+  foot.append(done);
+
+  body.append(lead, layout, steps, figure, note);
+  dialog.append(head, body, foot);
+  dialog.setAttribute('aria-labelledby', title.id);
+  root.append(dialog);
+
+  function close() {
+    if (dialog.open) dialog.close();
+  }
+
+  closeButton.addEventListener('click', close);
+  done.addEventListener('click', close);
+  dialog.addEventListener('cancel', close);
+
+  function render() {
+    const language = getLanguage();
+    title.textContent = t('diary.help.title');
+    closeButton.setAttribute('aria-label', t('diary.shell.close'));
+    lead.textContent = t('diary.help.lead');
+    layoutDesktop.textContent = t('diary.help.layoutDesktop');
+    desktopSource.srcset = imageUrl(language, 'desktop');
+    shot.src = imageUrl(language, 'mobile');
+    shot.alt = t('diary.help.imageAlt');
+    for (const [index, { heading, text, textMobile, extra }] of stepNodes.entries()) {
+      const step = STEPS[index];
+      heading.textContent = t(step.title);
+      text.textContent = t(step.text);
+      if (textMobile && step.textMobile) textMobile.textContent = t(step.textMobile);
+      if (extra && step.extra) extra.textContent = t(step.extra);
+    }
+    note.textContent = t('diary.help.note');
+    done.textContent = t('diary.help.close');
+  }
+
+  return {
+    open() {
+      render();
+      body.scrollTop = 0;
+      if (!dialog.open) dialog.showModal();
+    },
+    close,
+    isOpen: () => dialog.open,
+    destroy() {
+      dialog.remove();
+    },
+  };
+}
