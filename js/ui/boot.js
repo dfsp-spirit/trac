@@ -123,6 +123,22 @@ export async function loadFirstStage({ api, store, stageMachine, t, listStudies,
         return;
       }
     }
+    // A closed study admits only the ids on its invitation list, so a link that
+    // names nobody in it is a stale or partial invitation - not a broken
+    // connection. Reloading cannot change the answer (the same id gets the same
+    // 403), so this page offers no *Try again*; it names the real problem
+    // instead. A shared link for a study that has since been closed ends up
+    // here too, because the app had to invent an id for it (see
+    // ui/identity.js): nobody can be authorized by an id nobody handed out.
+    const code = /** @type {{ code?: unknown } | null} */ (error)?.code;
+    if (code === 'study_access_denied') {
+      store.set({ status: 'error', error });
+      stageMachine.fail(t('diary.stage.invalidInvitationText'), {
+        title: t('diary.stage.invalidInvitationTitle'),
+        retry: false,
+      });
+      return;
+    }
     store.set({ status: 'error', error });
     stageMachine.fail(t('diary.stage.failedText'));
   }

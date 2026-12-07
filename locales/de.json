@@ -370,6 +370,8 @@
       "retry": "Erneut versuchen",
       "noInvitationTitle": "Keine Einladung gefunden",
       "noInvitationText": "Bitte öffnen Sie den Link aus Ihrer Einladung. Er enthält die Angaben zu Ihrer Studie.",
+      "invalidInvitationTitle": "Dieser Einladungslink ist ungültig",
+      "invalidInvitationText": "Er gehört zu keiner teilnehmenden Person in dieser Studie. Bitte öffnen Sie den zuletzt erhaltenen Einladungslink oder wenden Sie sich an das Forschungsteam.",
       "incompatibleTitle": "Diese Studie kann hier nicht angezeigt werden",
       "incompatibleText": "Diese Version des Tagebuchs unterstützt eine Zeitleiste pro Studie. Bitte wenden Sie sich an das Forschungsteam und nennen Sie den Link, den Sie benutzt haben.",
       "taskLockedLevel": "Verfügbar, sobald die vorherigen Aufgaben erledigt sind.",

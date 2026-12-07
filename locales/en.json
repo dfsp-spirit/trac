@@ -370,6 +370,8 @@
       "retry": "Try again",
       "noInvitationTitle": "No invitation found",
       "noInvitationText": "Please open the link from your invitation. It contains the details of your study.",
+      "invalidInvitationTitle": "This invitation link is not valid",
+      "invalidInvitationText": "It does not belong to a participant in this study. Please open the most recent invitation link you received, or contact the research team.",
       "incompatibleTitle": "This study cannot be shown here",
       "incompatibleText": "This version of the diary supports one timeline per study. Please contact the research team and tell them which link you used.",
       "taskLockedLevel": "Available once the previous tasks are done.",
