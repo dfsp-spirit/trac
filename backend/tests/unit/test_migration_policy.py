@@ -122,6 +122,23 @@ def test_the_1_0_baseline_is_in_the_chain():
     assert BASELINE_REVISION in _chain(revisions)
 
 
+def test_revision_ids_fit_the_alembic_version_column():
+    """A revision id longer than 32 chars fails when Alembic writes its head.
+
+    Alembic creates ``alembic_version.version_num`` as ``VARCHAR(32)``. A longer
+    id migrates fine on SQLite (which ignores the length) but aborts a
+    PostgreSQL upgrade with "value too long for type character varying(32)",
+    which is exactly what a live run would hit. Keep ids short rather than
+    widening the table, which every existing deployment would have to migrate.
+    """
+    too_long = sorted(name for name in _revisions() if len(name) > 32)
+
+    assert not too_long, (
+        "revision ids must fit alembic_version.version_num (VARCHAR(32)); "
+        f"too long: {too_long}"
+    )
+
+
 def test_upgrades_after_the_1_0_baseline_are_additive():
     revisions = _revisions()
     chain = _chain(revisions)

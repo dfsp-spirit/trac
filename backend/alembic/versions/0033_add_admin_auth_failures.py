@@ -1,6 +1,6 @@
 """add aggregated failed admin login counters for the dashboard
 
-Revision ID: 0033_add_admin_auth_failure_buckets
+Revision ID: 0033_add_admin_auth_failures
 Revises: 0032_drop_stress_time_left
 Create Date: 2026-12-07 00:00:00.000000
 
@@ -22,7 +22,7 @@ import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision = "0033_add_admin_auth_failure_buckets"
+revision = "0033_add_admin_auth_failures"
 down_revision = "0032_drop_stress_time_left"
 branch_labels = None
 depends_on = None
