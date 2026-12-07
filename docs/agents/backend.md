@@ -254,6 +254,16 @@ call entirely when the study has the flag off (it answers `saved: false`).
   nulls. The activities export carries none of it: the values are per
   participant, so join on `participant_id`. `only_with_client_info=true` is a 400
   on a study that does not collect the data.
+- **Reading it:** `/admin/ux-signals` → *Browsers & devices* tab, aggregated per
+  study and window by `browser_insights.py` and
+  `…/export.csv?dataset=browsers`. The user agent is parsed at read time with
+  `ua-parser`, so improved parsing rules apply retroactively. The denominator is
+  the number of participants with a latest snapshot, not page loads, and the page
+  renders no participant id and no raw user agent. The window filters on
+  `client_info_captured_at`, which only moves when the snapshot changes; a
+  returning participant on the same device is therefore not a new capture.
+  Historical snapshots stay visible after the flag is turned off until retention
+  or an explicit purge removes them.
 - **Retention:** `POST /api/admin/studies/{s}/auxiliary-data/purge` (or
   `tud data purge`) clears `client_info`/`client_info_captured_at` older than
   the chosen age while keeping the participant row. Clearing is durable only
@@ -294,10 +304,14 @@ answer "where do participants get stuck?" without observing *who* got stuck.
   `save_browser_identification`, D38). The server cannot check consent, because
   it never learns who is asking; that is the price of the rows staying
   unlinkable, and it belongs in the consent text.
-- **Reading it:** `/admin/ux-signals` (aggregates per study and window) and
+- **Reading it:** `/admin/ux-signals` (the *Study Insights* page; aggregates per
+  study and window) and
   `/admin/ux-signals/export.csv?study_name_short=…&dataset=queries|blocked|…`.
   The "searches that found nothing" table is the alias shortlist for
-  `activities_*.json`.
+  `activities_*.json`. Its headline KPI is the bounded share of instrumented
+  loads with at least one failed search; the per-100-load figure counts events,
+  so one load can contribute several and the number may exceed 100. Current
+  clients debounce the search and report one settled term per attempt.
 - **Retention:** `TUD_UX_EVENT_RETENTION_DAYS` (default 90). Per study:
   `POST /api/admin/studies/{s}/auxiliary-data/purge` (the study detail page has
   a "Delete optional data" action with a preview); server-wide:
