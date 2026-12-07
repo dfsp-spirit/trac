@@ -562,8 +562,6 @@ TRAC was written by Tim Schäfer as part of employment at the [Department of Cog
 
 Copyright 2025-2026 Max-Planck Institute for Empirical Aesthetics.
 
-The participant frontend in `frontend/` is an independent implementation and is not derived from [o-timeusediary (O-TUD) by Andrei Tamas Foldes et al.](https://github.com/andreifoldes/o-timeusediary).
-
 TRAC is published under the very permissive [MIT License](./LICENSE).
 
 There is no academic paper on TRAC yet, but this software has a [DOI](https://doi.org/10.5281/zenodo.19594929) and is fully citeable. Please see the [CITATION.cff file](./CITATION.cff) for full information on how to properly cite TRAC in academic work.
