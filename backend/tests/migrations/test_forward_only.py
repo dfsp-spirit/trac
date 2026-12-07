@@ -37,9 +37,11 @@ BASELINE_TABLES = (
 REVISIONS = all_revisions()  # head first
 HEAD = REVISIONS[0]
 
-# Columns that migrations 0005-0016 add, i.e. the difference between a database
+# Columns that migrations after 0003 add, i.e. the difference between a database
 # created by create_all() before Alembic existed (which is what `stamp
-# 0003_add_study_footer_links` assumes) and the current models.
+# 0003_add_study_footer_links` assumes) and the current models. Every additive
+# column must be listed here, or an adopted database keeps it from create_all()
+# and the migration that adds it fails with "column already exists".
 COLUMNS_ADDED_AFTER_0003 = (
     ("studies", "study_text_instructions"),
     ("studies", "study_text_instructions_title"),
@@ -75,6 +77,7 @@ COLUMNS_ADDED_AFTER_0003 = (
     ("activities", "group_id"),
     ("activities", "catalogue_version"),
     ("activities", "updated_at"),
+    ("study_external_task_assignments", "launched_at"),
 )
 
 # Whole tables that later migrations add. A pre-Alembic database cannot have
