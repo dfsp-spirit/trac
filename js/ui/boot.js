@@ -139,6 +139,26 @@ export async function loadFirstStage({ api, store, stageMachine, t, listStudies,
       });
       return;
     }
+    // A throttled or unavailable server is not the participant's connection:
+    // 429 is nginx refusing an extra request, and 502/503/504 mean the backend
+    // (or the proxy in front of it) is not answering. Say so, and keep the
+    // retry - waiting a moment can actually succeed.
+    if (status === 429) {
+      store.set({ status: 'error', error });
+      stageMachine.fail(t('diary.stage.busyText'), {
+        title: t('diary.stage.busyTitle'),
+        retry: true,
+      });
+      return;
+    }
+    if (status === 502 || status === 503 || status === 504) {
+      store.set({ status: 'error', error });
+      stageMachine.fail(t('diary.stage.serverUnavailableText'), {
+        title: t('diary.stage.serverUnavailableTitle'),
+        retry: true,
+      });
+      return;
+    }
     store.set({ status: 'error', error });
     // This page says "check your connection" for every failure it cannot name,
     // so print the real answer: the HTTP status, the backend's code and detail,
