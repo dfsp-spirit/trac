@@ -69,15 +69,20 @@ export function paintSelection(host, { selected, active, t, onSelectDay }) {
       control = button;
     }
 
-    control.textContent = `${count}/${total}`;
+    const progress = `${count}/${total}`;
+    control.textContent = progress;
     control.setAttribute('aria-pressed', count === total && count > 0 ? 'true' : 'false');
     control.classList.toggle('is-complete', count === total && count > 0);
     const dayName = section.querySelector('.t-timeline-day__title')?.textContent || '';
+    // WCAG 2.5.3 (label in name): the counter is the button's visible text, so
+    // the accessible name has to repeat it. Without it a screen reader user
+    // never learns how much of the day is picked, and voice control cannot say
+    // "2/3" to reach the button.
     control.setAttribute(
       'aria-label',
       count === total && count > 0
-        ? t('diary.selection.dayClear', { day: dayName })
-        : t('diary.selection.dayAll', { day: dayName, count: total })
+        ? t('diary.selection.dayClear', { day: dayName, progress })
+        : t('diary.selection.dayAll', { day: dayName, count: total, progress })
     );
   }
 }
