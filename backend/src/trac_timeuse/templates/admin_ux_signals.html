@@ -25,7 +25,7 @@
                 {% for option in studies %}
                     <option value="{{ option.name_short }}"
                             {% if selected and option.name_short == selected.name_short %}selected{% endif %}>
-                        {{ option.name }}{% if not option.save_ux_events and not option.save_browser_identification %} (collection off){% endif %}
+                        {{ option.name_short }} - {{ option.name }}{% if not option.save_ux_events and not option.save_browser_identification %} (collection off){% endif %}
                     </option>
                 {% endfor %}
             </select>
