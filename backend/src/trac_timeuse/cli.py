@@ -98,6 +98,22 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Delete without asking for interactive confirmation.",
     )
 
+    delete_all_parser = studies_subparsers.add_parser(
+        "delete-all",
+        help=(
+            "Delete every study on this server. Without --yes-all the command "
+            "only reports how many studies would be deleted."
+        ),
+    )
+    delete_all_parser.add_argument(
+        "--yes-all",
+        action="store_true",
+        help=(
+            "Actually delete every study (and all data that belongs to it). "
+            "Without this flag nothing is changed."
+        ),
+    )
+
     studies_subparsers.add_parser(
         "list",
         help=(
@@ -690,6 +706,67 @@ def _run_studies_delete(study_name_short: str, dry_run: bool, assume_yes: bool) 
     return 0
 
 
+def _run_studies_delete_all(assume_yes_all: bool) -> int:
+    """Delete every study on this server, or only report how many there are.
+
+    The default is a report, not a prompt: this is the one command that can wipe
+    a whole server, so the destructive form must be asked for explicitly with
+    ``--yes-all`` - a forgotten or mistyped flag can never delete data. Each
+    study goes through ``delete_study_data`` (the same cascade as the admin API
+    and ``tud studies delete``) and is committed on its own, so one failing
+    study is reported without hiding the studies that were deleted.
+
+    @param assume_yes_all When true, delete; otherwise print the count only.
+    @returns 0 on success (including the report-only run), 1 when at least one
+        study could not be deleted.
+    """
+    with Session(engine) as session:
+        study_names = list(
+            session.exec(select(Study.name_short).order_by(Study.name_short)).all()
+        )
+        if not study_names:
+            print("No studies found; nothing to delete.")
+            return 0
+
+        if not assume_yes_all:
+            participant_counts = _count_rows_per_study(session, StudyParticipant)
+            activity_counts = _count_rows_per_study(session, Activity)
+            noun = "study" if len(study_names) == 1 else "studies"
+            print(
+                f"{len(study_names)} {noun} would be deleted "
+                f"({sum(participant_counts.values())} participants, "
+                f"{sum(activity_counts.values())} activities)."
+            )
+            print(
+                "Nothing was deleted. Re-run with --yes-all to delete every "
+                "study on this server."
+            )
+            return 0
+
+        deleted: list[str] = []
+        failed: list[str] = []
+        for study_name_short in study_names:
+            try:
+                if not delete_study_data(session, study_name_short):
+                    session.rollback()
+                    failed.append(f"{study_name_short} (not found)")
+                    continue
+                session.commit()
+                deleted.append(study_name_short)
+            except Exception as error:  # noqa: BLE001 - one study must not stop the rest
+                session.rollback()
+                failed.append(f"{study_name_short} ({error})")
+
+    noun = "study" if len(study_names) == 1 else "studies"
+    print(f"Deleted {len(deleted)} of {len(study_names)} {noun}.")
+    if failed:
+        print("Could not delete:")
+        for entry in failed:
+            print(f"- {entry}")
+        return 1
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
@@ -726,6 +803,8 @@ def main(argv: list[str] | None = None) -> int:
             assume_yes=args.yes,
         )
 
+    if args.command == "studies" and args.studies_command == "delete-all":
+        return _run_studies_delete_all(args.yes_all)
 
     if args.command == "data" and args.data_command == "purge":
         return _run_data_purge(args.datasets, args.days, args.study, args.dry_run)

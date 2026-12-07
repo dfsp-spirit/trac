@@ -204,6 +204,15 @@ uv run tud studies delete my_study             # asks for confirmation
 uv run tud studies delete my_study --yes       # non-interactive
 ```
 
+To wipe the whole server (for example between test runs), `delete-all` reports
+what it would remove and only deletes when told to explicitly:
+
+```bash
+cd backend/
+uv run tud studies delete-all            # report only, nothing is deleted
+uv run tud studies delete-all --yes-all  # delete every study on this server
+```
+
 To get an overview of every study in the database, use `tud studies list`. It
 prints one CSV row per study (header first), sorted by short name, with the same
 participant and activity numbers as the study detail page in the admin portal:

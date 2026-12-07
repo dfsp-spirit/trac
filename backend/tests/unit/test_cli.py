@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
-from sqlmodel import Session, SQLModel, create_engine
+from sqlmodel import Session, SQLModel, create_engine, select
 
 os.environ.setdefault("TUD_DATABASE_URL", "sqlite:///:memory:")
 os.environ.setdefault("TUD_ALLOWED_ORIGINS", '["http://localhost:3000"]')
@@ -460,6 +460,91 @@ def test_cli_studies_delete_reports_missing_study(monkeypatch, capsys):
     assert exit_code == 1
     assert calls == []
     assert "Study 'missing' not found." in capsys.readouterr().out
+
+
+def _engine_with_studies(*specs):
+    """An in-memory database holding ``(name_short, participants, activities)``."""
+    engine = create_engine("sqlite:///:memory:")
+    SQLModel.metadata.create_all(engine)
+    with Session(engine) as session:
+        for name_short, participants, activities in specs:
+            _add_study_with_data(
+                session,
+                name_short,
+                participants=participants,
+                activities=activities,
+            )
+    return engine
+
+
+def test_cli_studies_delete_all_reports_without_deleting(monkeypatch, capsys):
+    """Without --yes-all the command is a report: it must not touch anything."""
+    engine = _engine_with_studies(("a_study", 2, 3), ("b_study", 1, 0))
+    monkeypatch.setattr(cli, "engine", engine)
+
+    exit_code = cli.main(["studies", "delete-all"])
+
+    assert exit_code == 0
+    output = capsys.readouterr().out
+    assert "2 studies would be deleted" in output
+    assert "(3 participants, 3 activities)" in output
+    assert "Nothing was deleted" in output
+    assert "--yes-all" in output
+    with Session(engine) as session:
+        assert session.exec(select(Study.name_short)).all() == ["a_study", "b_study"]
+
+
+def test_cli_studies_delete_all_with_yes_all_deletes_every_study(monkeypatch, capsys):
+    engine = _engine_with_studies(("a_study", 1, 2), ("b_study", 0, 0))
+    monkeypatch.setattr(cli, "engine", engine)
+
+    exit_code = cli.main(["studies", "delete-all", "--yes-all"])
+
+    assert exit_code == 0
+    assert "Deleted 2 of 2 studies." in capsys.readouterr().out
+    with Session(engine) as session:
+        assert session.exec(select(Study.name_short)).all() == []
+        assert session.exec(select(Activity.id)).all() == []
+        assert session.exec(select(StudyParticipant.id)).all() == []
+
+
+def test_cli_studies_delete_all_reports_when_there_is_nothing_to_delete(
+    monkeypatch, capsys
+):
+    engine = create_engine("sqlite:///:memory:")
+    SQLModel.metadata.create_all(engine)
+    monkeypatch.setattr(cli, "engine", engine)
+
+    exit_code = cli.main(["studies", "delete-all", "--yes-all"])
+
+    assert exit_code == 0
+    assert "No studies found; nothing to delete." in capsys.readouterr().out
+
+
+def test_cli_studies_delete_all_continues_after_a_failed_study(monkeypatch, capsys):
+    """One failing study must not stop the others, and must fail the run."""
+    engine = _engine_with_studies(("a_study", 0, 0), ("b_study", 0, 0))
+    monkeypatch.setattr(cli, "engine", engine)
+
+    real_delete_study_data = cli.delete_study_data
+
+    def _flaky_delete(session, study_name_short):
+        if study_name_short == "a_study":
+            raise RuntimeError("boom")
+        return real_delete_study_data(session, study_name_short)
+
+    monkeypatch.setattr(cli, "delete_study_data", _flaky_delete)
+
+    exit_code = cli.main(["studies", "delete-all", "--yes-all"])
+
+    assert exit_code == 1
+    output = capsys.readouterr().out
+    assert "Deleted 1 of 2 studies." in output
+    assert "Could not delete:" in output
+    assert "- a_study (boom)" in output
+    with Session(engine) as session:
+        # The failing study is still there; the one after it was deleted.
+        assert session.exec(select(Study.name_short)).all() == ["a_study"]
 
 
 def _add_study_with_data(

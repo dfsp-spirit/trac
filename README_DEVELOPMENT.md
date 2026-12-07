@@ -365,6 +365,7 @@ so it uses the project environment, e.g. `uv run tud db upgrade`.
 | `tud studies export-runtime-config [--output <file>]` | Write the configuration backup ZIP (the same content as `GET /api/admin/export/studies-runtime-config`). |
 | `tud studies export-results-csv --out-dir <dir> [--study <name_short> ...] [--no-metadata] [--no-path]` | Write `<name_short>_activities.csv` and `<name_short>_participants.csv` for the named studies (default: all) without a running server. Same columns, sorted order and UTF-8 BOM as the admin downloads, because both call the same row builders. |
 | `tud studies delete <name_short> [--dry-run] [--yes]` | Delete a study and all data that belongs to it. |
+| `tud studies delete-all [--yes-all]` | Delete every study on the server. Without `--yes-all` it only reports how many studies (and participants/activities) would be deleted; with it, every study is deleted through the same cascade as `studies delete`. |
 | `tud data purge [--datasets ux_events,client_info] [--days <n>] [--study <name_short>] [--dry-run]` | Delete the opt-in auxiliary data older than the retention window (default `TUD_UX_EVENT_RETENTION_DAYS`, 90): unlinked usability signals and browser/device snapshots. Diary data and participant records are untouched. This is the server-wide path the retention timer calls; the admin UI has the same action per study. |
 | `tud ux-events purge [--days <n>] [--study <name_short>] [--dry-run]` | Backwards-compatible UX-only shorthand for `tud data purge --datasets ux_events`. |
 
