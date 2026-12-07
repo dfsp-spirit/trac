@@ -4,6 +4,7 @@ TRAC MPIAE Changes
 Current WIP
 ------------
 
+* NEW: the admin overview's **Needs attention** block now warns super admins about failed administrator logins: the last 24 hours and last 7 days, each split into attempts that named an existing account and attempts with an unknown account name. It is a server-scoped row, hidden from scientists, and exists because the admin audit log is a file that an administrator without shell access cannot reach. Only per-minute totals are stored (no username, no address); the thresholds are `TUD_ADMIN_AUTH_FAILURE_KNOWN_THRESHOLD` and `TUD_ADMIN_AUTH_FAILURE_UNKNOWN_THRESHOLD`, and the row points the operator at the web server's rate limits.
 
 v0.34.0 -- Selections to change several logged activities at once on desktop, other fixes
 ------------------------------------------------------------------------------------------

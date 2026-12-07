@@ -445,6 +445,25 @@ class TUDBackendSettings:
         return int(value)
 
     @property
+    def admin_auth_failure_known_threshold(self) -> int:
+        """Failed admin logins naming a configured account before the dashboard warns.
+
+        Applied to both the 24-hour and the 7-day total, so an operator who does
+        not check daily still sees an attempt that happened earlier in the week.
+        The default of 10 allows for a few typos; a burst is the signal.
+        """
+        return int(os.getenv("TUD_ADMIN_AUTH_FAILURE_KNOWN_THRESHOLD", "10"))
+
+    @property
+    def admin_auth_failure_unknown_threshold(self) -> int:
+        """Failed admin logins with unknown account names before the dashboard warns.
+
+        Unknown names are mostly internet scanning, so the default is higher
+        than for real account names.
+        """
+        return int(os.getenv("TUD_ADMIN_AUTH_FAILURE_UNKNOWN_THRESHOLD", "100"))
+
+    @property
     def external_task_hmac_secrets(self) -> dict[str, str]:
         """HMAC shared secrets for external task callback signing, keyed by reference name.
 

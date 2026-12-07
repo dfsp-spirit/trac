@@ -70,6 +70,10 @@ from .formats import (
 )
 import secrets
 from .logging_config import setup_logging, get_admin_audit_logger
+from .admin_auth_events import (
+    failed_login_summary,
+    purge_expired_admin_auth_failures,
+)
 from . import browser_insights, ux_signals
 from .ux_events import (
     LoadRateLimiter,
@@ -2223,6 +2227,30 @@ def _encryption_attention_detail(studies: Sequence["Study"]) -> Optional[str]:
     )
 
 
+def _auth_failure_attention(
+    session: Session, now: datetime
+) -> Optional[Dict[str, Any]]:
+    """The dashboard's failed-login row, or None below the alert thresholds.
+
+    Super-admin only: the totals describe the whole server, not a study. Two
+    numbers per window keep the row small - attempts that named a configured
+    account and attempts that did not. No address is shown: the app cannot see
+    the real client address behind a reverse proxy, and blocking is the
+    operator's job at the edge.
+    """
+    summary = failed_login_summary(session, now)
+    known_threshold = settings.admin_auth_failure_known_threshold
+    unknown_threshold = settings.admin_auth_failure_unknown_threshold
+    if (
+        summary["known_24h"] < known_threshold
+        and summary["known_7d"] < known_threshold
+        and summary["unknown_24h"] < unknown_threshold
+        and summary["unknown_7d"] < unknown_threshold
+    ):
+        return None
+    return summary
+
+
 @app.get("/admin", name="Admin Overview Page", response_class=HTMLResponse)
 async def admin_overview(
     request: Request,
@@ -2292,6 +2320,12 @@ async def admin_overview(
     )
     attention_items = _build_study_attention(studies_data, session)
     encryption_attention = _encryption_attention_detail(studies)
+    # Server-wide security signal; the two totals are meaningless to a scientist
+    # and must not be visible to one.
+    auth_failure_attention = None
+    if identity.is_super_admin:
+        purge_expired_admin_auth_failures(session, now_utc)
+        auth_failure_attention = _auth_failure_attention(session, now_utc)
 
     # Get statistics, scoped to the studies the caller may access.
     # Participant counts are per study: a participant belongs to a study, and the
@@ -2417,6 +2451,7 @@ async def admin_overview(
         "completion_progress": completion_progress,
         "attention_items": attention_items,
         "encryption_attention": encryption_attention,
+        "auth_failure_attention": auth_failure_attention,
         # Server-wide legal pages; a study can only hide them, not override them.
         "legal_links": {
             "imprint_url": settings.imprint_url,

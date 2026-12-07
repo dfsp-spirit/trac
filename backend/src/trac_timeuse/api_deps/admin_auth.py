@@ -40,8 +40,13 @@ from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from sqlmodel import Session, select
 
+from ..admin_auth_events import record_failed_login
 from ..database import get_session
-from ..models import Study
+from ..models import (
+    ADMIN_AUTH_ACCOUNT_KNOWN,
+    ADMIN_AUTH_ACCOUNT_UNKNOWN,
+    Study,
+)
 from ..settings import settings
 
 logger = logging.getLogger(__name__)
@@ -147,20 +152,33 @@ def ensure_study_scope(
     ensure_can_access_study(identity, study)
 
 
-def resolve_admin_identity(credentials: HTTPBasicCredentials) -> AdminIdentity:
+def resolve_admin_identity(
+    credentials: HTTPBasicCredentials,
+    session: Optional[Session] = None,
+) -> AdminIdentity:
     """Resolve HTTP Basic credentials into an :class:`AdminIdentity`.
 
     Super admins are checked first, so a username configured in both lists is
     treated as super admin (``validate_auth_configuration`` rejects that
     overlap at startup).
 
+    A failed attempt is counted for the dashboard, split into attempts that
+    named a configured account and attempts that did not. Counting is
+    best-effort and only happens when a session is supplied.
+
+    @param credentials: Basic Auth username and password from the request.
+    @param session: Request session used for the failure counter, if any.
+    @return: The authenticated identity.
     Raises:
         HTTPException: 401 when the credentials are not valid.
     """
+    username_is_configured = False
+
     for expected_username, expected_password in settings.admin_credentials:
         correct_username = secrets.compare_digest(
             credentials.username, expected_username
         )
+        username_is_configured = username_is_configured or correct_username
         correct_password = secrets.compare_digest(
             credentials.password, expected_password
         )
@@ -177,6 +195,7 @@ def resolve_admin_identity(credentials: HTTPBasicCredentials) -> AdminIdentity:
         correct_username = secrets.compare_digest(
             credentials.username, expected_username
         )
+        username_is_configured = username_is_configured or correct_username
         correct_password = secrets.compare_digest(
             credentials.password, expected_password
         )
@@ -198,6 +217,7 @@ def resolve_admin_identity(credentials: HTTPBasicCredentials) -> AdminIdentity:
         correct_username = secrets.compare_digest(
             credentials.username, expected_username
         )
+        username_is_configured = username_is_configured or correct_username
         correct_password = secrets.compare_digest(
             credentials.password, expected_password
         )
@@ -211,6 +231,12 @@ def resolve_admin_identity(credentials: HTTPBasicCredentials) -> AdminIdentity:
 
     logger.info(
         "Failed admin authentication attempt for user '%s'", credentials.username
+    )
+    record_failed_login(
+        session,
+        ADMIN_AUTH_ACCOUNT_KNOWN
+        if username_is_configured
+        else ADMIN_AUTH_ACCOUNT_UNKNOWN,
     )
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -275,7 +301,7 @@ def require_admin_identity(
     This is the single entry point for admin authorization: every admin route
     depends on it, directly or through :func:`verify_admin`.
     """
-    identity = resolve_admin_identity(credentials)
+    identity = resolve_admin_identity(credentials, session=session)
 
     # Backup accounts are deliberately not admins: they may only call the
     # extraction endpoints. Denying them here - at the one gate every admin
@@ -341,6 +367,7 @@ def verify_admin(identity: AdminIdentity = Depends(require_admin_identity)) -> s
 
 def require_extraction_identity(
     credentials: HTTPBasicCredentials = Depends(security),
+    session: Session = Depends(get_session),
 ) -> AdminIdentity:
     """Authenticate the caller for the read-only data-extraction endpoints.
 
@@ -352,9 +379,10 @@ def require_extraction_identity(
     backup accounts.
 
     @param credentials HTTP Basic credentials from the request.
+    @param session Database session used for the failed-login counter.
     @returns The authenticated identity (super admin or backup account).
     """
-    identity = resolve_admin_identity(credentials)
+    identity = resolve_admin_identity(credentials, session=session)
     if identity.role not in (ROLE_SUPER_ADMIN, ROLE_BACKUP):
         logger.warning(
             "Admin '%s' (role=%s) denied access to an extraction endpoint.",

@@ -25,6 +25,13 @@ REPORT_MODE_SELF = "self"
 REPORT_MODE_PROXY = "proxy"
 REPORT_MODES = (REPORT_MODE_SELF, REPORT_MODE_PROXY)
 
+# The two shapes of a failed admin login the dashboard reports. Attempts that
+# name a configured account are the interesting signal; unknown names are mostly
+# internet scanning. No username is stored with either kind.
+ADMIN_AUTH_ACCOUNT_KNOWN = "known_account"
+ADMIN_AUTH_ACCOUNT_UNKNOWN = "unknown_account"
+ADMIN_AUTH_ACCOUNT_KINDS = (ADMIN_AUTH_ACCOUNT_KNOWN, ADMIN_AUTH_ACCOUNT_UNKNOWN)
+
 
 class Study(SQLModel, table=True):
     __tablename__ = "studies"
@@ -854,3 +861,34 @@ class StudyMessage(SQLModel, table=True):
         default_factory=utc_now,
         sa_column=Column(DateTime(timezone=True), nullable=False),
     )
+
+
+class AdminAuthFailureBucket(SQLModel, table=True):
+    """Failed admin login attempts, aggregated per minute and account kind.
+
+    Two rows per minute at most. The dashboard only needs four totals (known or
+    unknown account, over 24 hours or 7 days), and the audit *file* is not
+    reachable for an administrator without shell access.
+
+    Deliberately no username and no address: the app cannot see the real client
+    address behind a reverse proxy, and keying a row on an attacker-supplied
+    username would let a bot create unbounded data with random names.
+    """
+
+    __tablename__ = "admin_auth_failure_buckets"
+    __table_args__ = (
+        UniqueConstraint("window_start", "kind", name="uq_admin_auth_failure_bucket"),
+        Index("ix_admin_auth_failure_buckets_window_start", "window_start"),
+        CheckConstraint(
+            "kind IN ('known_account', 'unknown_account')",
+            name="ck_admin_auth_failure_kind",
+        ),
+        CheckConstraint("attempts >= 0", name="ck_admin_auth_failure_attempts"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    window_start: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False)
+    )
+    kind: str = Field(sa_column=Column(String(32), nullable=False))
+    attempts: int = Field(default=0, sa_column=Column(Integer, nullable=False))
