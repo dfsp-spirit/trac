@@ -486,9 +486,11 @@ code {
     font-variant-numeric: tabular-nums;
 }
 
-/* Study-day and funnel rows name a day label and carry "1234 (61.7%)". */
+/* Study-day and funnel rows name a day label and carry "1234 (61.7%)".
+   Keep the same horizontal inset as the section header, so the bars and their
+   heading do not touch the panel border. */
 .day-bars--compact {
-    padding: 0;
+    padding: 1rem 1.5rem;
 }
 
 .day-bar-label--wide {
@@ -886,6 +888,13 @@ textarea {
     background: var(--surface-100);
     padding: 1.25rem 1.5rem;
     border-bottom: 1px solid var(--border);
+}
+
+/* A sub-heading that sits directly in a section body ("API errors",
+   "Client errors") needs the header's inset; otherwise it touches the panel. */
+.study-section > h3 {
+    padding: 0 1.5rem;
+    margin: 0.9rem 0 0.35rem;
 }
 
 .study-header h2 {
