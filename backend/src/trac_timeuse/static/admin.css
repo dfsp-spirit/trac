@@ -486,6 +486,22 @@ code {
     font-variant-numeric: tabular-nums;
 }
 
+/* Study-day and funnel rows name a day label and carry "1234 (61.7%)". */
+.day-bars--compact {
+    padding: 0;
+}
+
+.day-bar-label--wide {
+    width: 9.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.day-bar-count--wide {
+    width: 6.5rem;
+}
+
 .mt-0 {
     margin-top: 0;
 }

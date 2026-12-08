@@ -133,6 +133,21 @@
         }
       }
     },
+    "/admin/study/{name_short}/statistics": {
+      "get": {
+        "operation_id": "Admin_Study_Statistics_Page_admin_study__name_short__statistics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "text/html"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
     "/admin/study/{name_short}/texts": {
       "get": {
         "operation_id": "Admin_Study_Texts_Page_admin_study__name_short__texts_get",

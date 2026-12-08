@@ -1,0 +1,542 @@
+# study_stats.py -- aggregation for the admin participation statistics.
+"""Turn participant and activity rows into the series and distributions an
+admin reads on the study statistics page and the study-detail progress chart.
+
+Kept separate from :mod:`api` and free of SQL so the arithmetic is testable
+without a database, mirroring :mod:`ux_signals`. The caller loads aggregate
+rows (never one row per activity), and everything here works on plain dicts.
+"""
+
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+
+
+def _as_date(value: Any) -> Optional[date]:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    return None
+
+
+def _quantile(values: Sequence[float], fraction: float) -> float:
+    """Linear-interpolated quantile of an already sorted, non-empty sequence."""
+    if len(values) == 1:
+        return float(values[0])
+    position = (len(values) - 1) * fraction
+    lower = int(position)
+    upper = min(lower + 1, len(values) - 1)
+    weight = position - lower
+    return float(values[lower]) + (float(values[upper]) - float(values[lower])) * weight
+
+
+def summarize(values: Iterable[float]) -> Dict[str, Any]:
+    """Count, total, mean and the quantiles a box plot needs.
+
+    Empty input is a normal case (a study day nobody filled): every field is
+    ``None`` rather than zero, so the view can tell "no data" from "zero
+    entries" and the canvas can skip the box.
+    """
+    numbers = sorted(float(value) for value in values)
+    count = len(numbers)
+    if count == 0:
+        return {
+            "n": 0,
+            "total": 0,
+            "mean": None,
+            "min": None,
+            "p10": None,
+            "p25": None,
+            "median": None,
+            "p75": None,
+            "p90": None,
+            "max": None,
+        }
+
+    total = sum(numbers)
+    return {
+        "n": count,
+        "total": round(total, 1),
+        "mean": round(total / count, 1),
+        "min": round(numbers[0], 1),
+        "p10": round(_quantile(numbers, 0.10), 1),
+        "p25": round(_quantile(numbers, 0.25), 1),
+        "median": round(_quantile(numbers, 0.50), 1),
+        "p75": round(_quantile(numbers, 0.75), 1),
+        "p90": round(_quantile(numbers, 0.90), 1),
+        "max": round(numbers[-1], 1),
+    }
+
+
+def participant_started_at(
+    participant: Mapping[str, Any],
+    activity_bounds: Mapping[str, Tuple[Optional[datetime], Optional[datetime]]],
+) -> Optional[datetime]:
+    """The earliest sign that this participant actually began the study.
+
+    Signals available without a schema change: the first activity they saved,
+    the moment they finished the instructions page, the consent decision, and -
+    for a participant who skipped straight away - the skip timestamp. The
+    earliest one is used because each can be missing depending on the study
+    setup. Submission falls back for the same reason: a finished study must
+    never draw a completion line above the started line.
+
+    ``StudyParticipant.created_at`` is deliberately not used: for a roster
+    study it is the import date, which would count every invited person as
+    having started on the day the roster was uploaded.
+    """
+    bounds = activity_bounds.get(str(participant.get("participant_id")))
+    candidates = [
+        bounds[0] if bounds else None,
+        participant.get("instructions_completed_at"),
+        participant.get("consent_decided_at"),
+        participant.get("skipped_at"),
+        participant.get("study_submitted_at"),
+    ]
+    moments = [moment for moment in candidates if moment is not None]
+    return min(moments) if moments else None
+
+
+def _cumulative_over_days(
+    days: Sequence[date],
+    start_date: date,
+    end_date: date,
+    moments: Iterable[Optional[datetime]],
+) -> Tuple[List[int], List[int]]:
+    """Daily and cumulative event counts for one date axis.
+
+    Events before the window are folded into its first day so nobody silently
+    disappears; events after the window (a late write) are ignored.
+    """
+    if not days:
+        return [], []
+
+    index_by_day = {day: index for index, day in enumerate(days)}
+    daily = [0] * len(days)
+    for moment in moments:
+        moment_day = _as_date(moment)
+        if moment_day is None or moment_day > end_date:
+            continue
+        index = 0 if moment_day < start_date else index_by_day.get(moment_day)
+        if index is not None:
+            daily[index] += 1
+
+    cumulative: List[int] = []
+    running = 0
+    for count in daily:
+        running += count
+        cumulative.append(running)
+    return daily, cumulative
+
+
+def build_study_progress(
+    participants: Iterable[Mapping[str, Any]],
+    activity_bounds: Mapping[str, Tuple[Optional[datetime], Optional[datetime]]],
+    day_participants: Mapping[int, int],
+    day_labels: Iterable[Mapping[str, Any]],
+    *,
+    participant_count: int,
+    study_start: datetime,
+    study_end: datetime,
+    today: datetime,
+    all_completed_at: Optional[Mapping[str, datetime]] = None,
+    has_external_tasks: bool = False,
+) -> Dict[str, Any]:
+    """Cumulative started / submitted / skipped series plus per-day coverage.
+
+    ``day_participants`` maps a day label's ``display_order`` to the number of
+    distinct participants who saved at least one activity on that day.
+    """
+    participant_rows = list(participants)
+    participant_ids = {
+        str(row.get("participant_id"))
+        for row in participant_rows
+        if row.get("participant_id")
+    }
+
+    start_date = _as_date(study_start)
+    study_end_date = _as_date(study_end)
+    today_date = _as_date(today)
+    if start_date is None or today_date is None:
+        end_date = None
+    else:
+        end_date = min(study_end_date or today_date, today_date)
+
+    labels: List[Dict[str, Any]] = []
+    for label in day_labels:
+        index = label.get("index", label.get("display_order"))
+        if index is None:
+            continue
+        numeric_index = int(index)
+        labels.append(
+            {
+                "day_index": numeric_index,
+                "name": label.get("name") or "",
+                "label": label.get("display_name")
+                or label.get("label")
+                or label.get("name")
+                or f"Day {numeric_index}",
+            }
+        )
+    labels.sort(key=lambda entry: entry["day_index"])
+
+    if start_date is None or end_date is None or end_date < start_date:
+        day_stats = [
+            {
+                **label,
+                "participants": int(day_participants.get(label["day_index"], 0)),
+                "pct": None,
+            }
+            for label in labels
+        ]
+        return {
+            "has_data": False,
+            "dates": [],
+            "started": [],
+            "submitted": [],
+            "skipped": [],
+            "all_completed": [],
+            "started_daily": [],
+            "submitted_daily": [],
+            "skipped_daily": [],
+            "has_external_tasks": bool(has_external_tasks),
+            "has_skipped": False,
+            "total_started": 0,
+            "total_submitted": 0,
+            "total_skipped": 0,
+            "day_stats": day_stats,
+        }
+
+    day_count = (end_date - start_date).days + 1
+    days = [start_date + timedelta(days=offset) for offset in range(day_count)]
+
+    started_moments: List[Optional[datetime]] = []
+    submitted_moments: List[Optional[datetime]] = []
+    skipped_moments: List[Optional[datetime]] = []
+    all_completed_moments: List[Optional[datetime]] = []
+    completed_by_pid = all_completed_at or {}
+
+    for row in participant_rows:
+        pid = str(row.get("participant_id"))
+        started_moments.append(participant_started_at(row, activity_bounds))
+
+        skipped_at = row.get("skipped_at")
+        submitted_at = row.get("study_submitted_at")
+        if skipped_at is not None:
+            skipped_moments.append(skipped_at)
+        elif submitted_at is not None:
+            submitted_moments.append(submitted_at)
+            confirmed_at = completed_by_pid.get(pid)
+            if confirmed_at is not None:
+                all_completed_moments.append(
+                    max(submitted_at, confirmed_at)  # type: ignore[type-var]
+                )
+
+    started_daily, started = _cumulative_over_days(
+        days, start_date, end_date, started_moments
+    )
+    submitted_daily, submitted = _cumulative_over_days(
+        days, start_date, end_date, submitted_moments
+    )
+    skipped_daily, skipped = _cumulative_over_days(
+        days, start_date, end_date, skipped_moments
+    )
+    _, all_completed = _cumulative_over_days(
+        days, start_date, end_date, all_completed_moments
+    )
+
+    day_stats: List[Dict[str, Any]] = []
+    for label in labels:
+        count = int(day_participants.get(label["day_index"], 0))
+        day_stats.append(
+            {
+                **label,
+                "participants": count,
+                "pct": (
+                    round(count / participant_count * 100.0, 1)
+                    if participant_count
+                    else None
+                ),
+            }
+        )
+
+    total_started = int(started[-1]) if started else 0
+    total_submitted = int(submitted[-1]) if submitted else 0
+    total_skipped = int(skipped[-1]) if skipped else 0
+
+    return {
+        "has_data": bool(
+            total_started
+            or total_submitted
+            or total_skipped
+            or any(entry["participants"] for entry in day_stats)
+        ),
+        "dates": [day.isoformat() for day in days],
+        "started": started,
+        "submitted": submitted,
+        "skipped": skipped,
+        "all_completed": all_completed,
+        "started_daily": started_daily,
+        "submitted_daily": submitted_daily,
+        "skipped_daily": skipped_daily,
+        "has_external_tasks": bool(has_external_tasks),
+        "has_skipped": bool(total_skipped),
+        "total_started": total_started,
+        "total_submitted": total_submitted,
+        "total_skipped": total_skipped,
+        "day_stats": day_stats,
+    }
+
+
+def _day_distribution(
+    groups: Sequence[Mapping[str, Any]],
+    day_codes: Mapping[int, int],
+    label: Mapping[str, Any],
+) -> Dict[str, Any]:
+    values = [float(group.get("entries") or 0) for group in groups]
+    summary = summarize(values)
+    minutes = sum(float(group.get("minutes") or 0) for group in groups)
+    entry_count = int(round(summary["total"]))
+    return {
+        "day_index": label["day_index"],
+        "name": label["name"],
+        "label": label["label"],
+        "participants": summary["n"],
+        "entries": entry_count,
+        "minutes_total": int(round(minutes)),
+        "distinct_codes": int(day_codes.get(label["day_index"], 0)),
+        "mean": summary["mean"],
+        "median": summary["median"],
+        "min": summary["min"],
+        "p10": summary["p10"],
+        "p25": summary["p25"],
+        "p75": summary["p75"],
+        "p90": summary["p90"],
+        "max": summary["max"],
+        # Individual values are only useful as a strip overlay while they stay
+        # readable; above that the box plot is the distribution.
+        "values": sorted(int(value) for value in values)
+        if len(values) <= 150
+        else None,
+    }
+
+
+def build_participation_report(
+    participants: Iterable[Mapping[str, Any]],
+    activity_groups: Iterable[Mapping[str, Any]],
+    day_codes: Mapping[int, int],
+    code_rows: Iterable[Mapping[str, Any]],
+    start_minute_rows: Iterable[Tuple[int, int]],
+    *,
+    day_labels: Iterable[Mapping[str, Any]],
+    configured_codes: int,
+    distinct_used_codes: int,
+    study_start: datetime,
+    study_end: datetime,
+    today: datetime,
+) -> Dict[str, Any]:
+    """The aggregate report behind the study statistics page.
+
+    ``activity_groups`` has one entry per (day label, participant): the number
+    of saved activities, the number of distinct activity codes and the saved
+    minutes. That is at most participants x study days rows, which is what keeps
+    this affordable for a study of 20,000 participants.
+    """
+    participant_rows = list(participants)
+    group_rows = list(activity_groups)
+
+    labels: List[Dict[str, Any]] = []
+    for label in day_labels:
+        index = label.get("index", label.get("display_order"))
+        if index is None:
+            continue
+        numeric_index = int(index)
+        labels.append(
+            {
+                "day_index": numeric_index,
+                "name": label.get("name") or "",
+                "label": label.get("display_name")
+                or label.get("label")
+                or label.get("name")
+                or f"Day {numeric_index}",
+            }
+        )
+    labels.sort(key=lambda entry: entry["day_index"])
+
+    groups_by_day: Dict[int, List[Mapping[str, Any]]] = {}
+    bounds_by_pid: Dict[str, Tuple[Optional[datetime], Optional[datetime]]] = {}
+    participants_with_data = set()
+    total_entries = 0
+    total_minutes = 0.0
+    for group in group_rows:
+        day_index = int(group["day_index"])
+        groups_by_day.setdefault(day_index, []).append(group)
+        participants_with_data.add(str(group["participant_id"]))
+        total_entries += int(group.get("entries") or 0)
+        total_minutes += float(group.get("minutes") or 0)
+
+        pid = str(group["participant_id"])
+        first_at = group.get("first_at")
+        last_at = group.get("last_at")
+        current = bounds_by_pid.get(pid)
+        if current is None:
+            bounds_by_pid[pid] = (first_at, last_at)
+        else:
+            current_first, current_last = current
+            if first_at is not None:
+                current_first = (
+                    first_at if current_first is None else min(current_first, first_at)
+                )
+            if last_at is not None:
+                current_last = (
+                    last_at if current_last is None else max(current_last, last_at)
+                )
+            bounds_by_pid[pid] = (current_first, current_last)
+
+    days = [
+        _day_distribution(groups_by_day.get(label["day_index"], []), day_codes, label)
+        for label in labels
+    ]
+    max_entries = max((entry["entries"] for entry in days), default=0)
+    for day in days:
+        day["entries_pct"] = (
+            round(day["entries"] / max_entries * 100.0, 1) if max_entries else 0
+        )
+
+    day_participants = {entry["day_index"]: entry["participants"] for entry in days}
+    progress = build_study_progress(
+        participant_rows,
+        bounds_by_pid,
+        day_participants,
+        labels,
+        participant_count=len(participant_rows),
+        study_start=study_start,
+        study_end=study_end,
+        today=today,
+    )
+
+    started_count = 0
+    first_activity_count = 0
+    submitted_count = 0
+    skipped_count = 0
+    consented_count = 0
+    instructions_count = 0
+    skip_reason_counts: Dict[str, int] = {}
+    for row in participant_rows:
+        pid = str(row.get("participant_id"))
+        if participant_started_at(row, bounds_by_pid) is not None:
+            started_count += 1
+        if pid in bounds_by_pid:
+            first_activity_count += 1
+        skipped_at = row.get("skipped_at")
+        if skipped_at is not None:
+            skipped_count += 1
+            reason = row.get("skip_reason_code")
+            if reason:
+                skip_reason_counts[str(reason)] = (
+                    skip_reason_counts.get(str(reason), 0) + 1
+                )
+        elif row.get("study_submitted_at") is not None:
+            submitted_count += 1
+        if row.get("consent_given") is True:
+            consented_count += 1
+        if row.get("instructions_completed"):
+            instructions_count += 1
+
+    rows_total = len(participant_rows)
+
+    def funnel_entry(label: str, count: int) -> Dict[str, Any]:
+        return {
+            "label": label,
+            "count": count,
+            "pct": round(count / rows_total * 100.0, 1) if rows_total else None,
+        }
+
+    # Consent and instructions are subsets of "Started" (both are start
+    # signals), so this order stays monotonic where the study collects them.
+    funnel = [funnel_entry("Participant rows", rows_total)]
+    if consented_count:
+        funnel.append(funnel_entry("Consented", consented_count))
+    if instructions_count:
+        funnel.append(funnel_entry("Completed instructions", instructions_count))
+    funnel.extend(
+        [
+            funnel_entry("Started the study", started_count),
+            funnel_entry("Logged a diary activity", first_activity_count),
+            funnel_entry("Submitted the diary", submitted_count),
+            funnel_entry("Skipped the diary", skipped_count),
+        ]
+    )
+
+    top_activities = [
+        {
+            "code": int(row.get("code") or 0),
+            "name": row.get("name") or "",
+            "entries": int(row.get("entries") or 0),
+            "participants": int(row.get("participants") or 0),
+            "share": (
+                round(int(row.get("entries") or 0) / total_entries * 100.0, 1)
+                if total_entries
+                else None
+            ),
+        }
+        for row in code_rows
+    ]
+
+    hour_counts = [0] * 24
+    for minute, count in start_minute_rows:
+        hour = (int(minute) % (24 * 60)) // 60
+        hour_counts[hour] += int(count)
+    hour_total = sum(hour_counts)
+    hours = [
+        {
+            "hour": hour,
+            "label": f"{hour:02d}:00",
+            "count": count,
+            "pct": round(count / hour_total * 100.0, 1) if hour_total else None,
+        }
+        for hour, count in enumerate(hour_counts)
+    ]
+
+    skip_reasons = [
+        {
+            "code": code,
+            "count": count,
+            "pct": round(count / skipped_count * 100.0, 1) if skipped_count else None,
+        }
+        for code, count in sorted(
+            skip_reason_counts.items(), key=lambda item: (-item[1], item[0])
+        )
+    ]
+
+    kpis = {
+        "participant_rows": rows_total,
+        "started": started_count,
+        "first_activity": first_activity_count,
+        "submitted": submitted_count,
+        "skipped": skipped_count,
+        "consented": consented_count,
+        "instructions_completed": instructions_count,
+        "total_entries": total_entries,
+        "total_minutes": int(round(total_minutes)),
+        "participants_with_data": len(participants_with_data),
+        "distinct_used_codes": int(distinct_used_codes),
+        "configured_codes": int(configured_codes),
+        "days_with_data": sum(1 for entry in days if entry["participants"]),
+    }
+
+    return {
+        "has_data": bool(participant_rows or group_rows),
+        "has_activity_data": bool(group_rows),
+        "kpis": kpis,
+        "funnel": funnel,
+        "days": days,
+        "top_activities": top_activities,
+        "hours": hours,
+        "skip_reasons": skip_reasons,
+        "progress": progress,
+    }

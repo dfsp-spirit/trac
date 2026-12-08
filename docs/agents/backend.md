@@ -67,6 +67,7 @@
 - `tests/integration/test_admin_scientist_scope.py` contains an exhaustive endpoint matrix that fails when a study-scoped route is added without protection.
 - See README.md, section "Study ownership and scientist accounts", for the user-facing behaviour and the explicit non-goals of this isolation.
 
+- **Study Statistics:** `/admin/study/{name_short}/statistics` is the lifetime participation view for one study (study navigation → *Statistics*, and a link on the detail Progress tab). `_build_study_statistics()` runs two grouped queries — participant rows, and activities grouped by `(day_label, participant)` — plus small aggregates for day code counts, top activities, start-minute counts and the configured catalogue size, then hands the rows to `study_stats.build_participation_report()`. The pure module owns the quantiles, funnel, cumulative series and hour bucketing, so the arithmetic is unit-tested without a database. The page is aggregate-only and must never render a participant id; activity names in the top table can contain a custom entry's own words and are therefore research data, not anonymised signal data. The study-detail chart uses the same module's `build_study_progress()`; it now counts completion from `study_submitted_at` (skips separately) and starts from the earliest of first saved activity, instructions completion and consent decision.
 ## Participant identity (alias vs supplied)
 
 A participant row has `participant_id` (the app key: URLs, API paths, logs,

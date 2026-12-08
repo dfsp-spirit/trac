@@ -1,0 +1,311 @@
+{% extends "admin_base.html" %}
+{% from "partials/admin_nav.html" import admin_nav with context %}
+
+{% block title %}Statistics · {{ study.name }} · TRAC Admin{% endblock %}
+{% block nav %}{{ admin_nav('statistics', study) }}{% endblock %}
+
+{% block content %}
+        <div class="header">
+            <h1>Statistics <span class="badge badge-study">{{ study.name_short }}</span></h1>
+            <p>Participation and activity volume for {{ study.name }}, aggregated over the whole study.</p>
+            <div class="header-info">
+                <div><strong>Admin:</strong> {{ current_admin }}</div>
+                <div><strong>Data collection:</strong> {{ study.data_collection_start.strftime('%Y-%m-%d') }} to {{ study.data_collection_end.strftime('%Y-%m-%d') }}</div>
+                <div><strong>Last Updated:</strong> {{ current_time.strftime('%Y-%m-%d %H:%M:%S UTC') }}</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <p class="muted">
+                These are <strong>aggregates only</strong>: no participant id or free-text entry
+                is rendered. The activity distribution groups saved rows per participant and study
+                day, so the page cost grows with participants &times; study days, not with the
+                number of activity rows. Activity names in the top table come from the study
+                catalogue; a custom entry can contain the participant's own words, so treat that
+                table as research data rather than as anonymised signal data.
+            </p>
+            <p class="muted">
+                "Started" means the earliest of the first saved activity, the completed
+                instructions page or the consent decision. A roster participant who never touched
+                the app is therefore not counted as started, even though their row exists.
+            </p>
+        </div>
+
+        {% if not report.has_data %}
+            <div class="empty-state">
+                <p>No participant or activity data for this study yet.</p>
+            </div>
+        {% else %}
+            {% set kpis = report.kpis %}
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-value">{{ kpis.participant_rows }}</div>
+                    <div class="stat-label">Participant rows</div>
+                    <div class="stat-note muted">roster entries plus materialised open-study rows</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">{{ kpis.started }}</div>
+                    <div class="stat-label">Started the study</div>
+                    <div class="stat-note muted">first activity, instructions or consent</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">{{ kpis.submitted }}</div>
+                    <div class="stat-label">Submitted the diary</div>
+                    <div class="stat-note muted">{{ kpis.skipped }} skipped</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">{{ kpis.total_entries }}</div>
+                    <div class="stat-label">Activity entries</div>
+                    <div class="stat-note muted">saved rows across all timelines</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">{{ kpis.participants_with_data }}</div>
+                    <div class="stat-label">Participants with data</div>
+                    <div class="stat-note muted">at least one saved activity</div>
+                </div>
+                <div class="stat-card"
+                     title="Distinct activity codes used in saved rows, out of the codes in the study catalogue.">
+                    <div class="stat-value">
+                        {{ kpis.distinct_used_codes }}{% if kpis.configured_codes %}<span class="muted"> / {{ kpis.configured_codes }}</span>{% endif %}
+                    </div>
+                    <div class="stat-label">Activity codes used</div>
+                    <div class="stat-note muted">
+                        {% if kpis.configured_codes %}of the configured catalogue{% else %}catalogue count unavailable{% endif %}
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">{{ kpis.days_with_data }}</div>
+                    <div class="stat-label">Study days with data</div>
+                    <div class="stat-note muted">day labels that at least one participant filled</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">{{ kpis.total_minutes }}</div>
+                    <div class="stat-label">Saved minutes</div>
+                    <div class="stat-note muted">sum of entry durations, before overlap handling</div>
+                </div>
+            </div>
+
+            <div class="study-section">
+                <div class="study-header">
+                    <h2>Participation funnel</h2>
+                    <p class="muted">
+                        How far participant rows get. A skipped diary closes the study like a
+                        submission, so it is shown on its own line instead of inflating
+                        "Submitted".
+                    </p>
+                </div>
+                <div class="day-bars day-bars--compact">
+                    {% for entry in report.funnel %}
+                    <div class="day-bar-row">
+                        <span class="muted day-bar-label day-bar-label--wide">{{ entry.label }}</span>
+                        <span class="day-bar-track">
+                            <span class="day-bar-fill" data-fill-pct="{{ entry.pct if entry.pct is not none else 0 }}"></span>
+                        </span>
+                        <span class="muted day-bar-count day-bar-count--wide">
+                            {{ entry.count }}{% if entry.pct is not none %} ({{ entry.pct }}%){% endif %}
+                        </span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="study-section">
+                <div class="study-header">
+                    <h2>Started and submitted over time</h2>
+                    <p class="muted">
+                        Cumulative participants over the data collection window. Dates are UTC
+                        calendar days; the window is clamped to today. The gap between the lines
+                        is not an exact count of people who are mid-study at that moment.
+                    </p>
+                </div>
+                <div class="chart-wrap">
+                    <canvas id="statisticsTimeline" width="750" height="400" class="chart-canvas"
+                            data-legend-id="statistics-timeline-legend"></canvas>
+                    <div class="chart-legend" id="statistics-timeline-legend"></div>
+                </div>
+            </div>
+
+            <div class="study-section">
+                <div class="study-header">
+                    <h2>Activity entries per participant and study day</h2>
+                    <p class="muted">
+                        Distribution of saved activity entries per participant for each day label.
+                        The box is the middle 50% (p25&ndash;p75), the dark line is the median, the
+                        diamond is the mean, and the whiskers run from p10 to p90. Up to 150
+                        participants per day are also drawn as individual dots behind the box.
+                    </p>
+                </div>
+                <div class="chart-wrap">
+                    <canvas id="activityDistributionChart" width="750" height="400" class="chart-canvas"></canvas>
+                </div>
+
+                {% if report.days %}
+                <div class="day-bars day-bars--compact mt-md">
+                    <h3 class="mb-sm">Total entries per study day</h3>
+                    <div class="day-bar-row">
+                        <span class="muted day-bar-label day-bar-label--wide">Study day</span>
+                        <span class="muted day-bar-track"></span>
+                        <span class="muted day-bar-count day-bar-count--wide">Entries (participants)</span>
+                    </div>
+                    {% for day in report.days %}
+                    <div class="day-bar-row">
+                        <span class="muted day-bar-label day-bar-label--wide">{{ day.label }}</span>
+                        <span class="day-bar-track">
+                            <span class="day-bar-fill" data-fill-pct="{{ day.entries_pct }}"></span>
+                        </span>
+                        <span class="muted day-bar-count day-bar-count--wide">
+                            {{ day.entries }} ({{ day.participants }})
+                        </span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                {% if report.days %}
+                <div class="table-container mt-md">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Study day</th>
+                            <th class="num">Participants</th>
+                            <th class="num">Entries</th>
+                            <th class="num">Mean</th>
+                            <th class="num">Median</th>
+                            <th class="num">p90</th>
+                            <th class="num">Distinct codes</th>
+                            <th class="num">Saved minutes</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {% for day in report.days %}
+                            <tr>
+                                <td>{{ day.label }}</td>
+                                <td class="num">{{ day.participants }}</td>
+                                <td class="num">{{ day.entries }}</td>
+                                <td class="num">{{ day.mean if day.mean is not none else '–' }}</td>
+                                <td class="num">{{ day.median if day.median is not none else '–' }}</td>
+                                <td class="num">{{ day.p90 if day.p90 is not none else '–' }}</td>
+                                <td class="num">{{ day.distinct_codes }}</td>
+                                <td class="num">{{ day.minutes_total }}</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <p class="muted text-sm mt-sm">
+                    "Entries" counts saved activity rows. A study with several timelines can save
+                    more than one row for the same time slot, so this is a volume measure, not a
+                    count of distinct time intervals.
+                </p>
+                {% endif %}
+            </div>
+
+            <div class="study-section">
+                <div class="study-header">
+                    <h2>Most logged activities</h2>
+                    <p class="muted">
+                        {% if report.top_activities %}
+                            Top {{ report.top_activities|length }} activity code/name combinations by
+                            saved rows. The share is of all activity entries, not of participants.
+                        {% else %}
+                            No activity entries have been saved yet.
+                        {% endif %}
+                    </p>
+                </div>
+                {% if report.top_activities %}
+                <div class="table-container">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Activity</th>
+                            <th class="num">Code</th>
+                            <th class="num">Entries</th>
+                            <th class="num">Participants</th>
+                            <th class="num">Share</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {% for entry in report.top_activities %}
+                            <tr>
+                                <td>{{ entry.name }}</td>
+                                <td class="num">{{ entry.code }}</td>
+                                <td class="num">{{ entry.entries }}</td>
+                                <td class="num">{{ entry.participants }}</td>
+                                <td class="num">{% if entry.share is not none %}{{ entry.share }}%{% else %}–{% endif %}</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                    <div class="empty-state">No activities logged yet.</div>
+                {% endif %}
+            </div>
+
+            <div class="study-section">
+                <div class="study-header">
+                    <h2>Activity start times</h2>
+                    <p class="muted">
+                        When the activities themselves start, bucketed by hour of day. The
+                        timeline may run past midnight (04:00&ndash;04:00), so times after
+                        midnight wrap into the early-morning hours.
+                    </p>
+                </div>
+                <div class="day-bars day-bars--compact">
+                    {% for hour in report.hours %}
+                    <div class="day-bar-row">
+                        <span class="muted day-bar-label">{{ hour.label }}</span>
+                        <span class="day-bar-track">
+                            <span class="day-bar-fill" data-fill-pct="{{ hour.pct if hour.pct is not none else 0 }}"></span>
+                        </span>
+                        <span class="muted day-bar-count">{{ hour.count }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            {% if report.skip_reasons %}
+            <div class="study-section">
+                <div class="study-header">
+                    <h2>Skip reasons</h2>
+                    <p class="muted">Machine codes stored when a participant ended the diary early.</p>
+                </div>
+                <div class="table-container">
+                    <table>
+                        <thead><tr><th>Reason code</th><th class="num">Participants</th><th class="num">Share of skips</th></tr></thead>
+                        <tbody>
+                        {% for entry in report.skip_reasons %}
+                            <tr>
+                                <td><code>{{ entry.code }}</code></td>
+                                <td class="num">{{ entry.count }}</td>
+                                <td class="num">{{ entry.pct }}%</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% endif %}
+
+            <div class="actions mt-md">
+                <a class="page-btn" href="{{ request.scope.root_path }}/admin/study/{{ study.name_short|urlencode }}">Back to study details</a>
+                <a class="page-btn" href="{{ participant_management_url }}">Open participant management</a>
+            </div>
+
+            <script id="statistics-data" type="application/json">{{ report | tojson }}</script>
+        {% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ request.state.csp_nonce }}">
+    document.addEventListener('DOMContentLoaded', () => {
+        const dataScript = document.getElementById('statistics-data');
+        if (!dataScript) {
+            return;
+        }
+        const data = JSON.parse(dataScript.textContent);
+        window.drawCompletionChart('statisticsTimeline', data.progress);
+        window.drawDistributionChart('activityDistributionChart', data.days);
+    });
+</script>
+{% endblock %}

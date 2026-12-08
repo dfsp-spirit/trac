@@ -74,7 +74,7 @@ from .admin_auth_events import (
     failed_login_summary,
     purge_expired_admin_auth_failures,
 )
-from . import browser_insights, ux_signals
+from . import browser_insights, study_stats, ux_signals
 from .ux_events import (
     LoadRateLimiter,
     MAX_BODY_BYTES as UX_EVENTS_MAX_BODY_BYTES,
@@ -152,7 +152,7 @@ from .api_deps.available_activities import (
     get_study_activities_config_model,
 )
 from fastapi.responses import HTMLResponse
-from sqlalchemy import false, func, text, update, exc as sa_exc
+from sqlalchemy import distinct, false, func, text, update, exc as sa_exc
 from sqlalchemy import and_ as sa_and_, or_ as sa_or_
 from io import StringIO, BytesIO
 from pydantic import BaseModel, Field, field_validator, model_validator, ConfigDict
@@ -2004,6 +2004,202 @@ def _build_completion_progress(
     }
 
 
+def _build_study_statistics(session: Session, study: Study) -> Dict[str, Any]:
+    """Aggregate participation statistics for the study statistics page.
+
+    The activity queries group by day label and participant, never by activity
+    row, so the result is bounded by participants x study days. That is what
+    keeps a 20,000-participant study affordable on a page load and lets the
+    numbers come from SQL instead of loading millions of ORM objects.
+    """
+    now_utc = _coerce_utc_aware(utc_now())
+    study_start = _to_utc_naive(study.data_collection_start).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    study_end = _to_utc_naive(study.data_collection_end).replace(
+        hour=23, minute=59, second=59, microsecond=0
+    )
+    today = _to_utc_naive(now_utc).replace(hour=23, minute=59, second=59, microsecond=0)
+
+    def _naive(value):
+        return _to_utc_naive(value) if value is not None else None
+
+    participant_rows = session.exec(
+        select(
+            StudyParticipant.participant_id,
+            StudyParticipant.consent_given,
+            StudyParticipant.consent_decided_at,
+            StudyParticipant.instructions_completed,
+            StudyParticipant.instructions_completed_at,
+            StudyParticipant.study_submitted_at,
+            StudyParticipant.skipped_at,
+            StudyParticipant.skip_reason_code,
+            StudyParticipant.created_at,
+        ).where(StudyParticipant.study_id == study.id)
+    ).all()
+    participants = [
+        {
+            "participant_id": pid,
+            "consent_given": consent_given,
+            "consent_decided_at": _naive(consent_at),
+            "instructions_completed": bool(instructions_completed),
+            "instructions_completed_at": _naive(instructions_at),
+            "study_submitted_at": _naive(submitted_at),
+            "skipped_at": _naive(skipped_at),
+            "skip_reason_code": skip_reason_code,
+            "created_at": _naive(created_at),
+        }
+        for (
+            pid,
+            consent_given,
+            consent_at,
+            instructions_completed,
+            instructions_at,
+            submitted_at,
+            skipped_at,
+            skip_reason_code,
+            created_at,
+        ) in participant_rows
+    ]
+
+    activity_rows = session.exec(
+        select(
+            DayLabel.display_order,
+            DayLabel.name,
+            DayLabel.display_name,
+            Activity.participant_id,
+            func.count(Activity.id),
+            func.count(distinct(Activity.activity_code)),
+            func.sum(Activity.end_minutes - Activity.start_minutes),
+            func.min(Activity.created_at),
+            func.max(Activity.created_at),
+        )
+        .join(DayLabel, DayLabel.id == Activity.day_label_id)
+        .where(Activity.study_id == study.id, DayLabel.study_id == study.id)
+        .group_by(
+            DayLabel.display_order,
+            DayLabel.name,
+            DayLabel.display_name,
+            Activity.participant_id,
+        )
+    ).all()
+    activity_groups = [
+        {
+            "day_index": int(display_order),
+            "day_name": name,
+            "day_display_name": display_name,
+            "participant_id": pid,
+            "entries": int(entries or 0),
+            "distinct_codes": int(distinct_codes or 0),
+            "minutes": int(minutes or 0),
+            "first_at": _naive(first_at),
+            "last_at": _naive(last_at),
+        }
+        for (
+            display_order,
+            name,
+            display_name,
+            pid,
+            entries,
+            distinct_codes,
+            minutes,
+            first_at,
+            last_at,
+        ) in activity_rows
+    ]
+
+    day_code_rows = session.exec(
+        select(
+            DayLabel.display_order,
+            func.count(distinct(Activity.activity_code)),
+        )
+        .join(DayLabel, DayLabel.id == Activity.day_label_id)
+        .where(Activity.study_id == study.id, DayLabel.study_id == study.id)
+        .group_by(DayLabel.display_order)
+    ).all()
+    day_codes = {
+        int(display_order): int(distinct_codes or 0)
+        for display_order, distinct_codes in day_code_rows
+    }
+
+    code_rows = session.exec(
+        select(
+            Activity.activity_code,
+            Activity.activity_name,
+            func.count(Activity.id),
+            func.count(distinct(Activity.participant_id)),
+        )
+        .where(Activity.study_id == study.id)
+        .group_by(Activity.activity_code, Activity.activity_name)
+        .order_by(func.count(Activity.id).desc())
+        .limit(20)
+    ).all()
+    top_code_rows = [
+        {
+            "code": int(code),
+            "name": name,
+            "entries": int(entries or 0),
+            "participants": int(participant_total or 0),
+        }
+        for code, name, entries, participant_total in code_rows
+    ]
+
+    distinct_used_codes = (
+        session.exec(
+            select(func.count(distinct(Activity.activity_code))).where(
+                Activity.study_id == study.id
+            )
+        ).first()
+        or 0
+    )
+
+    start_minute_rows = session.exec(
+        select(Activity.start_minutes, func.count(Activity.id))
+        .where(Activity.study_id == study.id)
+        .group_by(Activity.start_minutes)
+    ).all()
+    minute_rows = [
+        (int(start_minutes), int(entry_count or 0))
+        for start_minutes, entry_count in start_minute_rows
+    ]
+
+    day_labels = session.exec(
+        select(DayLabel)
+        .where(DayLabel.study_id == study.id)
+        .order_by(DayLabel.display_order)
+    ).all()
+
+    configured_codes = (
+        session.exec(
+            select(func.count(StudyAvailableActivity.id)).where(
+                StudyAvailableActivity.study_id == study.id
+            )
+        ).first()
+        or 0
+    )
+
+    return study_stats.build_participation_report(
+        participants,
+        activity_groups,
+        day_codes,
+        top_code_rows,
+        minute_rows,
+        day_labels=[
+            {
+                "index": day_label.display_order,
+                "name": day_label.name,
+                "display_name": day_label.display_name,
+            }
+            for day_label in day_labels
+        ],
+        configured_codes=configured_codes,
+        distinct_used_codes=distinct_used_codes,
+        study_start=study_start,
+        study_end=study_end,
+        today=today,
+    )
+
+
 def _build_studies_data(
     session: Session,
     studies: Sequence[Study],
@@ -2968,9 +3164,12 @@ async def admin_study_detail(
         else None
     )
 
-    # --- Cumulative completion progress data ---
-    # Build per-day cumulative counts of participants who completed time-use diary
-    # and (for studies with external tasks) who completed everything.
+    # --- Cumulative participation progress data ---
+    # Two cumulative lines share one date axis: participants who started (first
+    # saved activity, instructions completed or consent decided - whichever is
+    # earliest) and participants who finished (submitted, or skipped). For ET
+    # studies a third line marks submitted participants whose external tasks are
+    # all confirmed.
     study_start = _to_utc_naive(study.data_collection_start).replace(
         hour=0, minute=0, second=0, microsecond=0
     )
@@ -2978,35 +3177,93 @@ async def admin_study_detail(
         hour=23, minute=59, second=59, microsecond=0
     )
     today = _to_utc_naive(now_utc).replace(hour=23, minute=59, second=59, microsecond=0)
-    chart_end = min(study_end, today)
 
-    # Find last activity date for each participant (proxy for time-use diary completion)
-    last_activity_per_participant: dict[str, date] = {}
+    def _naive(value):
+        return _to_utc_naive(value) if value is not None else None
+
+    activity_bounds: dict[str, tuple] = {}
     try:
         rows = session.exec(
             select(
                 Activity.participant_id,
+                func.min(Activity.created_at),
                 func.max(Activity.created_at),
             )
             .where(Activity.study_id == study.id)
             .group_by(Activity.participant_id)
         ).all()
-        for pid, last_created in rows:
-            if last_created is not None:
-                last_activity_per_participant[pid] = _to_utc_naive(last_created).date()
+        for pid, first_created, last_created in rows:
+            if first_created is None and last_created is None:
+                continue
+            activity_bounds[str(pid)] = (
+                _naive(first_created),
+                _naive(last_created),
+            )
     except TypeError as exc:
         logger.warning(
-            "Skipping completion chart data for study '%s': %s",
+            "Skipping progress chart data for study '%s': %s",
             study.name_short,
             exc,
         )
 
-    # For ET studies, find the date each participant completed ALL external tasks
-    last_all_completed_per_participant: dict[str, date] = {}
+    participants_for_chart: list[dict] = []
+    try:
+        rows = session.exec(
+            select(
+                StudyParticipant.participant_id,
+                StudyParticipant.created_at,
+                StudyParticipant.consent_decided_at,
+                StudyParticipant.instructions_completed_at,
+                StudyParticipant.study_submitted_at,
+                StudyParticipant.skipped_at,
+            ).where(StudyParticipant.study_id == study.id)
+        ).all()
+        participants_for_chart = [
+            {
+                "participant_id": pid,
+                "created_at": _naive(created_at),
+                "consent_decided_at": _naive(consent_at),
+                "instructions_completed_at": _naive(instructions_at),
+                "study_submitted_at": _naive(submitted_at),
+                "skipped_at": _naive(skipped_at),
+            }
+            for pid, created_at, consent_at, instructions_at, submitted_at, skipped_at in rows
+        ]
+    except TypeError as exc:
+        logger.warning(
+            "Skipping participant progress rows for study '%s': %s",
+            study.name_short,
+            exc,
+        )
+
+    day_participants: dict[int, int] = {}
+    try:
+        rows = session.exec(
+            select(
+                DayLabel.display_order,
+                func.count(distinct(Activity.participant_id)),
+            )
+            .join(Activity, Activity.day_label_id == DayLabel.id)
+            .where(Activity.study_id == study.id, DayLabel.study_id == study.id)
+            .group_by(DayLabel.display_order)
+        ).all()
+        day_participants = {
+            int(display_order): int(participant_total)
+            for display_order, participant_total in rows
+        }
+    except TypeError as exc:
+        logger.warning(
+            "Skipping per-day participant data for study '%s': %s",
+            study.name_short,
+            exc,
+        )
+
+    # For ET studies, find the moment each participant completed ALL external
+    # tasks. The chart only counts them once the diary is submitted as well.
+    last_all_completed_per_participant: dict[str, datetime] = {}
     study_has_external_tasks = len(external_task_rows) > 0
     if study_has_external_tasks:
         try:
-            # Get participant IDs who have confirmed all their assigned external tasks
             et_task_ids = [et.id for et in external_task_rows]
             if et_task_ids:
                 rows = session.exec(
@@ -3020,10 +3277,10 @@ async def admin_study_detail(
                     )
                     .group_by(StudyExternalTaskAssignment.participant_id)
                 ).all()
-                confirmed_dates: dict[str, date] = {}
+                confirmed_dates: dict[str, datetime] = {}
                 for pid, confirmed_at in rows:
                     if confirmed_at is not None:
-                        confirmed_dates[pid] = _to_utc_naive(confirmed_at).date()
+                        confirmed_dates[str(pid)] = _naive(confirmed_at)
 
                 # Participants without a single unconfirmed task are done.
                 # One query instead of a count per participant.
@@ -3039,42 +3296,35 @@ async def admin_study_detail(
                         .distinct()
                     ).all()
                 )
-                for pid, confirmed_date in confirmed_dates.items():
+                for pid, confirmed_at in confirmed_dates.items():
                     if pid not in participants_with_open_tasks:
-                        last_all_completed_per_participant[pid] = confirmed_date
+                        last_all_completed_per_participant[pid] = confirmed_at
         except TypeError as exc:
             logger.warning(
-                "Skipping ET completion chart data for study '%s': %s",
+                "Skipping ET progress chart data for study '%s': %s",
                 study.name_short,
                 exc,
             )
 
-    # Build day-by-day cumulative series
-    completion_dates: list[str] = []
-    timeuse_cumulative: list[int] = []
-    all_completed_cumulative: list[int] = []
-    num_days = (chart_end - study_start).days + 1
-    tu_count = 0
-    all_count = 0
-    for offset in range(max(0, num_days)):
-        day = study_start + timedelta(days=offset)
-        day_str = day.strftime("%Y-%m-%d")
-        completion_dates.append(day_str)
-        tu_count += sum(
-            1 for d in last_activity_per_participant.values() if d == day.date()
-        )
-        timeuse_cumulative.append(tu_count)
-        all_count += sum(
-            1 for d in last_all_completed_per_participant.values() if d == day.date()
-        )
-        all_completed_cumulative.append(all_count)
-
-    completion_progress = {
-        "dates": completion_dates,
-        "timeuse_cumulative": timeuse_cumulative,
-        "all_completed_cumulative": all_completed_cumulative,
-        "has_external_tasks": study_has_external_tasks,
-    }
+    completion_progress = study_stats.build_study_progress(
+        participants_for_chart,
+        activity_bounds,
+        day_participants,
+        [
+            {
+                "index": day_label.display_order,
+                "name": day_label.name,
+                "display_name": day_label.display_name,
+            }
+            for day_label in day_labels
+        ],
+        participant_count=participant_count,
+        study_start=study_start,
+        study_end=study_end,
+        today=today,
+        all_completed_at=last_all_completed_per_participant,
+        has_external_tasks=study_has_external_tasks,
+    )
 
     supported_languages = _get_study_blob_languages(session, study.id) or [
         study.default_language
@@ -3137,6 +3387,52 @@ async def admin_study_detail(
     template = templates.get_template("admin_study_detail.html")
     html_content = template.render(context_dict)
     return HTMLResponse(content=html_content)
+
+
+@app.get(
+    "/admin/study/{name_short}/statistics",
+    name="Admin Study Statistics Page",
+    response_class=HTMLResponse,
+)
+async def admin_study_statistics(
+    request: Request,
+    name_short: str,
+    current_admin: str = Depends(verify_admin),
+    session: Session = Depends(get_session),
+):
+    """Participation statistics for one study.
+
+    Counts participants, starts, submissions and the activity distribution per
+    study day. Everything is an aggregate; no participant id reaches the page.
+    """
+    study = session.exec(select(Study).where(Study.name_short == name_short)).first()
+    if study is None:
+        raise HTTPException(status_code=404, detail="Study not found")
+
+    logger.info(
+        "Admin '%s' accessed study statistics page for '%s'.",
+        current_admin,
+        study.name_short,
+    )
+    audit_admin_action(
+        current_admin, f"opened study statistics page for '{study.name_short}'"
+    )
+
+    report = _build_study_statistics(session, study)
+
+    context_dict = {
+        "request": request,
+        "current_admin": current_admin,
+        "current_time": utc_now(),
+        "study": study,
+        "report": report,
+        "participant_management_url": (
+            f"{request.scope.get('root_path', '')}/admin/participant-management"
+            f"?study_name_short={quote(study.name_short, safe='')}"
+        ),
+    }
+    template = templates.get_template("admin_study_statistics.html")
+    return HTMLResponse(content=template.render(context_dict))
 
 
 @app.post(

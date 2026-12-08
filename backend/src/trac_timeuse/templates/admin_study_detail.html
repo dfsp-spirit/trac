@@ -291,20 +291,48 @@
                     <div class="chart-wrap">
                         <h3 class="mb-sm">Cumulative participant completion</h3>
                         <p class="section-note">
-                            Shows how many participants have completed the study up to each day.
-                            Helps estimate how many will participate over the remaining collection period.
+                            When participants started the study (first saved activity, instructions
+                            completed or consent decided) and when they finished (submitted or
+                            skipped). Both lines are cumulative; the gap is not an exact count of
+                            people who are mid-study at that moment.
                         </p>
                         <div class="relative">
-                            <canvas id="completionChart-{{ study.name_short }}" width="750" height="400" class="chart-canvas"></canvas>
-                            <script id="chart-data-{{ study.name_short }}" type="application/json">{{ {"dates": completion_progress.dates, "tuSeries": completion_progress.timeuse_cumulative, "allSeries": completion_progress.all_completed_cumulative, "hasTasks": completion_progress.has_external_tasks} | tojson }}</script>
+                            <canvas id="completionChart-{{ study.name_short }}" width="750" height="400" class="chart-canvas"
+                                    data-legend-id="progress-legend-{{ study.name_short }}"></canvas>
+                            <script id="chart-data-{{ study.name_short }}" type="application/json">{{ completion_progress | tojson }}</script>
                         </div>
-                        <div class="chart-legend">
-                            <span><span class="legend-swatch legend-swatch--primary"></span> Completed time-use diary</span>
-                            {% if completion_progress.has_external_tasks %}
-                            <span><span class="legend-swatch legend-swatch--secondary"></span> Completed everything (incl. external tasks)</span>
-                            {% endif %}
+                        <div class="chart-legend" id="progress-legend-{{ study.name_short }}"></div>
+                    </div>
+
+                    {% if completion_progress.day_stats %}
+                    <div class="chart-wrap mt-md">
+                        <h3 class="mb-sm">Participants with data per study day</h3>
+                        <p class="section-note">
+                            How many different participants saved at least one activity on each
+                            study day, as a share of all participant rows. This is coverage, not
+                            completion: a day can have data without meeting the study's minimum.
+                        </p>
+                        <div class="day-bars day-bars--compact">
+                            {% for day in completion_progress.day_stats %}
+                            <div class="day-bar-row">
+                                <span class="muted day-bar-label day-bar-label--wide">{{ day.label }}</span>
+                                <span class="day-bar-track">
+                                    <span class="day-bar-fill" data-fill-pct="{{ day.pct if day.pct is not none else 0 }}"></span>
+                                </span>
+                                <span class="muted day-bar-count day-bar-count--wide">
+                                    {{ day.participants }}{% if day.pct is not none %} ({{ day.pct }}%){% endif %}
+                                </span>
+                            </div>
+                            {% endfor %}
                         </div>
                     </div>
+                    {% endif %}
+
+                    <p class="mt-md">
+                        <a class="page-btn" href="{{ request.scope.root_path }}/admin/study/{{ study.name_short|urlencode }}/statistics">
+                            Detailed participation statistics
+                        </a>
+                    </p>
                 </div>
 
                 <!-- Activities -->
@@ -1512,13 +1540,7 @@
             const dataScript = document.getElementById('chart-data-' + studyName);
             if (dataScript) {
                 const data = JSON.parse(dataScript.textContent);
-                drawCompletionChart(
-                    'completionChart-' + studyName,
-                    data.dates,
-                    data.tuSeries,
-                    data.allSeries,
-                    data.hasTasks
-                );
+                drawCompletionChart('completionChart-' + studyName, data);
             }
         });
 
@@ -1611,13 +1633,7 @@
             const chartDataScript = document.getElementById('chart-data-' + chartStudyName);
             if (chartDataScript) {
                 const chartData = JSON.parse(chartDataScript.textContent);
-                drawCompletionChart(
-                    'completionChart-' + chartStudyName,
-                    chartData.dates,
-                    chartData.tuSeries,
-                    chartData.allSeries,
-                    chartData.hasTasks
-                );
+                drawCompletionChart('completionChart-' + chartStudyName, chartData);
             }
         });
 

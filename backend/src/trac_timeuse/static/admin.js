@@ -134,48 +134,89 @@
         }
     };
 
-    window.drawCompletionChart = function drawCompletionChart(canvasId, dates, tuSeries, allSeries, hasTasks) {
-        const canvas = document.getElementById(canvasId);
-        if (!canvas || !dates || dates.length < 2) return;
+    /**
+     * Pick a readable y-axis: a round step and the ticks from 0 to the top.
+     *
+     * The naive ``max / ticks`` loop produced duplicate labels for small
+     * participant counts (0, 0, 1, 1, 2), which reads like a broken chart.
+     */
+    function niceAxis(maxValue, targetTicks = 5) {
+        if (!Number.isFinite(maxValue) || maxValue <= 0) {
+            return { max: 1, ticks: [0, 1] };
+        }
+        const rough = maxValue / targetTicks;
+        const magnitude = Math.pow(10, Math.floor(Math.log10(rough)));
+        const normalized = rough / magnitude;
+        let step = 10;
+        if (normalized <= 1) step = 1;
+        else if (normalized <= 2) step = 2;
+        else if (normalized <= 5) step = 5;
+        step *= magnitude;
+        const max = Math.ceil(maxValue / step) * step;
+        const ticks = [];
+        for (let value = 0; value <= max + step / 1000; value += step) {
+            ticks.push(Math.round(value));
+        }
+        return { max, ticks };
+    }
 
-        // Use explicit canvas attributes as fallback when the tab is hidden (display:none -> zero rect)
+    /** Shared multi-line canvas chart: dates/labels, series, grid and legend. */
+    window.drawAdminLineChart = function drawAdminLineChart(canvasId, labels, series, options = {}) {
+        const canvas = document.getElementById(canvasId);
+        if (!canvas || !Array.isArray(labels) || labels.length < 2) return;
+
+        const drawable = (Array.isArray(series) ? series : []).filter(
+            (item) => item && Array.isArray(item.data) && item.data.length === labels.length
+        );
+        const allValues = [];
+        for (const item of drawable) allValues.push(...item.data);
+
         const cssWidth = canvas.getBoundingClientRect().width || canvas.width;
         const cssHeight = canvas.getBoundingClientRect().height || canvas.height;
-
         const ctx = canvas.getContext('2d');
         const dpr = window.devicePixelRatio || 1;
         canvas.width = cssWidth * dpr;
         canvas.height = cssHeight * dpr;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.scale(dpr, dpr);
         const w = cssWidth;
         const h = cssHeight;
-        const pad = { top: 30, right: 30, bottom: 55, left: 55 };
+        const pad = { top: 30, right: 24, bottom: 55, left: 55 };
         const plotW = w - pad.left - pad.right;
         const plotH = h - pad.top - pad.bottom;
 
-        const maxVal = Math.max(...tuSeries, ...(allSeries || []), 1);
-        const xCount = dates.length;
+        const axis = niceAxis(Math.max(...allValues, 1));
+        const dayOffsets = labels.map((label) => {
+            const parsed = new Date(label);
+            return Number.isNaN(parsed.getTime()) ? null : parsed;
+        });
+        const firstDate = dayOffsets.find((value) => value !== null);
+        const lastDate = [...dayOffsets].reverse().find((value) => value !== null);
+        const totalDays =
+            firstDate && lastDate ? (lastDate - firstDate) / (1000 * 60 * 60 * 24) : 0;
 
-        const totalDays = (new Date(dates[dates.length - 1]) - new Date(dates[0])) / (1000 * 60 * 60 * 24);
-        const xStep = totalDays > 0 ? plotW / totalDays : plotW;
-        const yScale = plotH / Math.max(maxVal, 1);
-
-        function xPos(i) {
-            const dayOffset = (new Date(dates[i]) - new Date(dates[0])) / (1000 * 60 * 60 * 24);
-            return pad.left + dayOffset * xStep;
+        function xPos(index) {
+            if (firstDate && totalDays > 0 && dayOffsets[index]) {
+                return (
+                    pad.left +
+                    ((dayOffsets[index] - firstDate) / (1000 * 60 * 60 * 24)) *
+                        (plotW / totalDays)
+                );
+            }
+            return labels.length > 1
+                ? pad.left + (index / (labels.length - 1)) * plotW
+                : pad.left;
         }
-        function yPos(v) { return pad.top + plotH - v * yScale; }
+        function yPos(value) {
+            return pad.top + plotH - (value / axis.max) * plotH;
+        }
 
-        // Clear
         ctx.clearRect(0, 0, w, h);
 
-        // Grid lines
         ctx.strokeStyle = 'rgba(28,28,28,0.08)';
         ctx.lineWidth = 1;
-        const yTicks = 5;
-        for (let i = 0; i <= yTicks; i++) {
-            const v = Math.round((maxVal / yTicks) * i);
-            const y = yPos(v);
+        for (const tick of axis.ticks) {
+            const y = yPos(tick);
             ctx.beginPath();
             ctx.moveTo(pad.left, y);
             ctx.lineTo(w - pad.right, y);
@@ -183,80 +224,280 @@
             ctx.fillStyle = 'var(--muted, #6b7280)';
             ctx.font = '11px sans-serif';
             ctx.textAlign = 'right';
-            ctx.fillText(String(v), pad.left - 8, y + 4);
+            ctx.fillText(String(tick), pad.left - 8, y + 4);
         }
 
-        // Y-axis label
         ctx.save();
         ctx.translate(14, pad.top + plotH / 2);
         ctx.rotate(-Math.PI / 2);
         ctx.fillStyle = 'var(--muted, #6b7280)';
         ctx.font = '12px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('Participants', 0, 0);
+        ctx.fillText(options.yLabel || 'Participants', 0, 0);
         ctx.restore();
 
-        // X-axis labels (show ~8 labels)
-        const xLabelCount = Math.min(8, xCount);
-        const xStepLabels = Math.max(1, Math.floor(xCount / xLabelCount));
-        for (let i = 0; i < xCount; i += xStepLabels) {
-            const x = xPos(i);
+        const labelCount = Math.min(8, labels.length);
+        const labelStep = Math.max(1, Math.floor(labels.length / labelCount));
+        for (let i = 0; i < labels.length; i += labelStep) {
+            const raw = String(labels[i]);
+            const parts = raw.split('-');
+            const text = parts.length === 3 ? `${parts[1]}/${parts[2]}` : raw;
             ctx.fillStyle = 'var(--muted, #6b7280)';
             ctx.font = '10px sans-serif';
             ctx.textAlign = 'center';
-            const parts = dates[i].split('-');
-            ctx.fillText(parts[1] + '/' + parts[2], x, pad.top + plotH + 16);
+            ctx.fillText(text, xPos(i), pad.top + plotH + 16);
         }
-        ctx.fillText('Date', pad.left + plotW / 2, h - 5);
+        ctx.fillText(options.xLabel || 'Date', pad.left + plotW / 2, h - 5);
 
-        // Draw time-use line
-        function drawSeries(data, color) {
-            if (!data || data.length < 2) return;
-            ctx.strokeStyle = color;
-            ctx.lineWidth = 2.5;
+        for (const item of drawable) {
+            const colour = item.color || '#4f46e5';
+            ctx.strokeStyle = colour;
+            ctx.lineWidth = item.width || 2;
             ctx.lineJoin = 'round';
+            if (item.dash) ctx.setLineDash(item.dash);
             ctx.beginPath();
-            for (let i = 0; i < data.length; i++) {
+            for (let i = 0; i < item.data.length; i++) {
                 const x = xPos(i);
-                const y = yPos(data[i]);
+                const y = yPos(item.data[i]);
                 if (i === 0) ctx.moveTo(x, y);
                 else ctx.lineTo(x, y);
             }
             ctx.stroke();
-
-            // Fill under the line
-            ctx.lineTo(xPos(data.length - 1), yPos(0));
-            ctx.lineTo(xPos(0), yPos(0));
-            ctx.closePath();
-            ctx.fillStyle = color + '18';
-            ctx.fill();
-        }
-
-        drawSeries(tuSeries, '#4f46e5');
-        if (hasTasks && allSeries && allSeries.length > 0) {
-            drawSeries(allSeries, '#059669');
-        }
-
-        // Current date vertical line
-        const todayStr = new Date().toISOString().slice(0, 10);
-        const todayIdx = dates.findIndex(d => d >= todayStr);
-        if (todayIdx >= 0 && todayIdx < dates.length) {
-            const x = xPos(todayIdx);
-            ctx.strokeStyle = 'rgba(220,38,38,0.5)';
-            ctx.setLineDash([4, 3]);
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.moveTo(x, pad.top);
-            ctx.lineTo(x, pad.top + plotH);
-            ctx.stroke();
             ctx.setLineDash([]);
-            ctx.fillStyle = 'rgba(220,38,38,0.7)';
+
+            if (item.fill) {
+                ctx.lineTo(xPos(item.data.length - 1), yPos(0));
+                ctx.lineTo(xPos(0), yPos(0));
+                ctx.closePath();
+                ctx.fillStyle = colour + '18';
+                ctx.fill();
+            }
+        }
+
+        const legendId = options.legendId || canvas.dataset.legendId;
+        const legend = legendId ? document.getElementById(legendId) : null;
+        if (legend) {
+            legend.replaceChildren();
+            for (const item of drawable) {
+                const entry = document.createElement('span');
+                const swatch = document.createElement('span');
+                swatch.className = 'legend-swatch';
+                swatch.style.backgroundColor = item.color || '#4f46e5';
+                entry.append(swatch, document.createTextNode(item.label || ''));
+                legend.append(entry);
+            }
+        }
+
+        if (firstDate && labels.length) {
+            const todayStr = new Date().toISOString().slice(0, 10);
+            const todayIdx = labels.findIndex((label) => String(label) >= todayStr);
+            if (todayIdx >= 0 && todayIdx < labels.length) {
+                const x = xPos(todayIdx);
+                ctx.strokeStyle = 'rgba(220,38,38,0.5)';
+                ctx.setLineDash([4, 3]);
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(x, pad.top);
+                ctx.lineTo(x, pad.top + plotH);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.fillStyle = 'rgba(220,38,38,0.7)';
+                ctx.font = '10px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('Today', x, pad.top - 8);
+            }
+        }
+
+        canvas.dataset.drawn = 'true';
+    };
+
+    /**
+     * Cumulative started / submitted / skipped participants for one study.
+     *
+     * The data object is the server's ``completion_progress``; the legend is
+     * built from the series that actually exist, so a study without external
+     * tasks or skips does not explain lines it does not draw.
+     */
+    window.drawCompletionChart = function drawCompletionChart(canvasId, data) {
+        if (!data) return;
+        const series = [
+            {
+                label: 'Started the study',
+                data: data.started || [],
+                color: '#0ea5e9',
+                width: 2.2,
+            },
+            {
+                label: 'Completed time-use diary',
+                data: data.submitted || [],
+                color: '#4f46e5',
+                width: 2.6,
+            },
+        ];
+        if (data.has_external_tasks && Array.isArray(data.all_completed)) {
+            series.push({
+                label: 'Completed everything (incl. external tasks)',
+                data: data.all_completed,
+                color: '#059669',
+                width: 2.2,
+                dash: [6, 3],
+            });
+        }
+        if (data.has_skipped && Array.isArray(data.skipped)) {
+            series.push({
+                label: 'Skipped diary',
+                data: data.skipped,
+                color: '#d97706',
+                width: 2,
+                dash: [4, 3],
+            });
+        }
+        window.drawAdminLineChart(canvasId, data.dates || [], series, {
+            yLabel: 'Participants',
+            xLabel: 'Date',
+        });
+    };
+
+    /**
+     * Box plot of activity entries per participant for each study day.
+     *
+     * Whiskers are p10-p90, the box is the IQR, the line is the median and the
+     * diamond is the mean. When at most 150 participants contributed to a day
+     * the server sends the individual values, and they are drawn as a faint
+     * strip behind the box so small studies still show the spread.
+     */
+    window.drawDistributionChart = function drawDistributionChart(canvasId, days) {
+        const canvas = document.getElementById(canvasId);
+        if (!canvas || !Array.isArray(days)) return;
+
+        const entries = days.filter((day) => day && Number(day.participants) > 0);
+        const cssWidth = canvas.getBoundingClientRect().width || canvas.width;
+        const cssHeight = canvas.getBoundingClientRect().height || canvas.height;
+        const ctx = canvas.getContext('2d');
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = cssWidth * dpr;
+        canvas.height = cssHeight * dpr;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.scale(dpr, dpr);
+        const w = cssWidth;
+        const h = cssHeight;
+        const pad = { top: 26, right: 20, bottom: 62, left: 55 };
+        const plotW = w - pad.left - pad.right;
+        const plotH = h - pad.top - pad.bottom;
+
+        ctx.clearRect(0, 0, w, h);
+        if (!entries.length) {
+            ctx.fillStyle = 'var(--muted, #6b7280)';
+            ctx.font = '13px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('No activity data yet.', w / 2, h / 2);
+            return;
+        }
+
+        let maxValue = 1;
+        for (const day of entries) {
+            maxValue = Math.max(maxValue, Number(day.max) || 0, Number(day.mean) || 0);
+        }
+        const axis = niceAxis(maxValue);
+        const slotW = plotW / entries.length;
+        const boxW = Math.min(52, slotW * 0.52);
+
+        function yPos(value) {
+            return pad.top + plotH - (Number(value) / axis.max) * plotH;
+        }
+
+        ctx.strokeStyle = 'rgba(28,28,28,0.08)';
+        ctx.lineWidth = 1;
+        for (const tick of axis.ticks) {
+            const y = yPos(tick);
+            ctx.beginPath();
+            ctx.moveTo(pad.left, y);
+            ctx.lineTo(w - pad.right, y);
+            ctx.stroke();
+            ctx.fillStyle = 'var(--muted, #6b7280)';
+            ctx.font = '11px sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText(String(tick), pad.left - 8, y + 4);
+        }
+
+        ctx.save();
+        ctx.translate(14, pad.top + plotH / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillStyle = 'var(--muted, #6b7280)';
+        ctx.font = '12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Activity entries per participant', 0, 0);
+        ctx.restore();
+
+        entries.forEach((day, index) => {
+            const center = pad.left + slotW * (index + 0.5);
+
+            if (Array.isArray(day.values)) {
+                ctx.fillStyle = 'rgba(79,70,229,0.22)';
+                day.values.forEach((value, valueIndex) => {
+                    const pseudo = ((valueIndex * 2654435761) % 1000) / 1000;
+                    const x = center + (pseudo - 0.5) * boxW * 0.9;
+                    const y = yPos(value);
+                    ctx.beginPath();
+                    ctx.arc(x, y, 1.8, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            }
+
+            ctx.strokeStyle = '#4f46e5';
+            ctx.lineWidth = 1.4;
+            const top = yPos(day.p90);
+            const bottom = yPos(day.p10);
+            ctx.beginPath();
+            ctx.moveTo(center, top);
+            ctx.lineTo(center, bottom);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(center - boxW * 0.22, top);
+            ctx.lineTo(center + boxW * 0.22, top);
+            ctx.moveTo(center - boxW * 0.22, bottom);
+            ctx.lineTo(center + boxW * 0.22, bottom);
+            ctx.stroke();
+
+            const boxTop = yPos(day.p75);
+            const boxBottom = yPos(day.p25);
+            ctx.fillStyle = 'rgba(79,70,229,0.12)';
+            ctx.fillRect(center - boxW / 2, boxTop, boxW, Math.max(1, boxBottom - boxTop));
+            ctx.strokeRect(center - boxW / 2, boxTop, boxW, Math.max(1, boxBottom - boxTop));
+
+            ctx.strokeStyle = '#3730a3';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(center - boxW / 2, yPos(day.median));
+            ctx.lineTo(center + boxW / 2, yPos(day.median));
+            ctx.stroke();
+
+            const meanY = yPos(day.mean);
+            ctx.fillStyle = '#dc2626';
+            ctx.beginPath();
+            ctx.moveTo(center, meanY - 4);
+            ctx.lineTo(center + 4, meanY);
+            ctx.lineTo(center, meanY + 4);
+            ctx.lineTo(center - 4, meanY);
+            ctx.closePath();
+            ctx.fill();
+
+            const label = String(day.label || day.name || '');
+            ctx.fillStyle = 'var(--muted, #6b7280)';
             ctx.font = '10px sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillText('Today', x, pad.top - 8);
-        }
+            if (entries.length > 8 || label.length > 9) {
+                ctx.save();
+                ctx.translate(center, pad.top + plotH + 18);
+                ctx.rotate(-Math.PI / 7);
+                ctx.fillText(label, 0, 0);
+                ctx.restore();
+            } else {
+                ctx.fillText(label, center, pad.top + plotH + 18);
+            }
+            ctx.fillText(`n=${day.participants}`, center, pad.top + plotH + 34);
+        });
 
-        // Mark as drawn so e2e tests can reliably detect completion
         canvas.dataset.drawn = 'true';
     };
 

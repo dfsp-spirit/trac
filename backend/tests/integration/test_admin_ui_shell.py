@@ -32,6 +32,7 @@ ADMIN_PAGES = [
     "/admin",
     "/admin/studies",
     "/admin/study/default",
+    "/admin/study/default/statistics",
     "/admin/study/default/texts",
     "/admin/participant-management",
     # One participant page renders the same shell as the rest; the fixture
@@ -96,7 +97,13 @@ async def test_the_open_study_stays_one_click_away():
             row = response.text.split('aria-label="Selected study"', 1)[1].split(
                 "</nav>", 1
             )[0]
-            for label in ("Study Details", "Texts", "Participants", "Study Insights"):
+            for label in (
+                "Study Details",
+                "Statistics",
+                "Texts",
+                "Participants",
+                "Study Insights",
+            ):
                 assert f">{label}</a>" in row.replace("\n", ""), (page_path, label)
             assert "study_name_short=default" in row, page_path
 
