@@ -9,6 +9,13 @@ export const config = {
   // today - with no web-server alias.
   localesUrl: new URL('../locales/', import.meta.url).href,
 
+  // The help dialog's screenshots (src/assets/help/) resolve the same way, and
+  // for the same reason. This module is the only file that measures its own
+  // path: the optional minified build (tools/build-minified.mjs) joins every
+  // other module into one file, so anything resolving relative to *itself*
+  // would point somewhere else there. tools/check-architecture.mjs enforces it.
+  assetsUrl: new URL('../assets/', import.meta.url).href,
+
   supportedLanguages: ['de', 'en', 'sv'],
   defaultLanguage: 'de',
 
