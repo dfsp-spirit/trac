@@ -1,6 +1,7 @@
 import csv
 import json
 import os
+import re
 import uuid
 from io import StringIO
 from pathlib import Path
@@ -19,6 +20,17 @@ ADMIN_AUTH = (settings.admin_username, settings.admin_password)
 def _downloaded_text(response) -> str:
     """Admin downloads are BOM-prefixed for Excel; decode past the mark."""
     return response.content.decode("utf-8-sig")
+
+
+def _has_table_header(body: str, text: str) -> bool:
+    """True for a ``<th>`` carrying ``text``, with or without attributes.
+
+    Column-selection headers carry ``data-col-fixed``, so a literal
+    ``<th>Action</th>`` comparison would miss them.
+    """
+    return (
+        re.search(rf"<th\b[^>]*>\s*{re.escape(text)}\s*</th>", body) is not None
+    )
 
 
 @pytest.mark.asyncio
@@ -890,10 +902,10 @@ async def test_participant_table_shows_progress_state_and_join_links():
             body = html.unescape(page.text)
 
             for header in ("Days Complete", "Diary", "Join", "Action"):
-                assert f"<th>{header}</th>" in body, header
+                assert _has_table_header(body, header), header
             # The long tail lives on /admin/participant now.
             for moved in ("Name", "Consent Decided At", "Last Activity"):
-                assert f"<th>{moved}</th>" not in body, moved
+                assert not _has_table_header(body, moved), moved
 
             assert participant_id in body
             assert "In progress" in body
