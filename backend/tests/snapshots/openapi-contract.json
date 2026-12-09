@@ -857,6 +857,24 @@
         }
       }
     },
+    "/api/admin/studies/{study_name_short}/import-twins-roster": {
+      "post": {
+        "operation_id": "Import_a_short_format_proxy_roster__one_parent_and_two_twins_per_row__api_admin_studies__study_name_short__import_twins_roster_post",
+        "request_body": {
+          "media_type": "multipart/form-data"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
     "/api/admin/studies/{study_name_short}/message": {
       "get": {
         "operation_id": "Get_a_study_message_api_admin_studies__study_name_short__message_get",
@@ -1604,6 +1622,14 @@
       "required": [
         "study_name_short",
         "supplied_participant_id"
+      ]
+    },
+    "Body_Import_a_short_format_proxy_roster__one_parent_and_two_twins_per_row__api_admin_studies__study_name_short__import_twins_roster_post": {
+      "properties": {
+        "file": "string"
+      },
+      "required": [
+        "file"
       ]
     },
     "Body_Import_external_task_tokens_for_participants_api_admin_studies__study_name_short__import_external_tokens_post": {

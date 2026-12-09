@@ -420,12 +420,15 @@ closed and gets its participants from the KI's long-format roster upload, which
 is the only writer of the parent/child link.
 
 **Participant management.** The one-by-one "Add participants" box is hidden for
-proxy studies. The roster upload card shows the required long-format columns
-(`parent_id`, `subject_id`, `subject_name`,
-`latest_possible_submission_at`, all plain text), reports extra columns as ignored,
-and `assign-participants` refuses the study. The deadline cell accepts an ISO 8601
-instant (no offset means UTC) or a bare `YYYY-MM-DD` date, which is read as
-`23:59:59` UTC of that day. Only parent rows get a join link:
+proxy studies. Two roster uploads write the same families: the long format
+(`parent_id`, `subject_id`, `subject_name`, `latest_possible_submission_at`, one
+row per child) and the twins short format (`parent_uid`, `twin1_uid`,
+`twin1_firstname`, `twin2_uid`, `twin2_firstname`,
+`latest_possible_submission_date`, one row per family with both twins, via
+`import-twins-roster`). All columns are plain text, extra columns are reported as
+ignored, and `assign-participants` refuses the study. The deadline cell accepts
+an ISO 8601 instant (no offset means UTC) or a bare `YYYY-MM-DD` date, which is
+read as `23:59:59` UTC of that day. Only parent rows get a join link:
 a child id is not a credential (`roles_for` / `proxy_participant_id`), so the
 table shows "via parent" for children. Child names are decrypted with
 `display_names.participant_display_name`, the same reader as the exports.

@@ -24,6 +24,7 @@ from trac_timeuse.proxy_roster import (  # noqa: E402
     ProxyRosterError,
     apply_proxy_roster,
     parse_proxy_roster,
+    parse_twins_roster,
 )
 from trac_timeuse.tabular_files import (  # noqa: E402
     DelimitedUploadError,
@@ -98,6 +99,43 @@ def _row(parent: str, subject: str, name: str = "", deadline: str = "") -> dict:
         "subject_id": subject,
         "subject_name": name,
         "latest_possible_submission_at": deadline,
+    }
+
+
+TWINS_HEADERS = [
+    "parent_uid",
+    "twin1_uid",
+    "twin1_firstname",
+    "twin2_uid",
+    "twin2_firstname",
+    "latest_possible_submission_date",
+]
+
+
+def _twins_roster(*rows: dict) -> ParsedDelimitedFile:
+    return ParsedDelimitedFile(
+        headers=TWINS_HEADERS,
+        rows=[(index + 2, row) for index, row in enumerate(rows)],
+        delimiter="\t",
+    )
+
+
+def _twins_row(
+    parent: str,
+    first: str,
+    first_name: str = "",
+    second: str = "",
+    second_name: str = "",
+    deadline: str = "",
+) -> dict:
+    """A twins row as the institute sends it: one family, plain text."""
+    return {
+        "parent_uid": parent,
+        "twin1_uid": first,
+        "twin1_firstname": first_name,
+        "twin2_uid": second,
+        "twin2_firstname": second_name,
+        "latest_possible_submission_date": deadline,
     }
 
 
@@ -283,6 +321,81 @@ def test_a_file_in_the_old_sealed_format_is_refused_by_name(session):
         parse_proxy_roster(parsed, study)
 
 
+# ── twins short format ─────────────────────────────────────────────────────
+def test_a_twins_row_is_one_family_with_two_children_in_file_order(session):
+    study = _study(session)
+    families, warnings = parse_twins_roster(
+        _twins_roster(
+            _twins_row("p1", "t1a", "Ada", "t1b", "Bo", "2027-11-03"),
+            _twins_row("p2", "t2a", "Cleo", "t2b", "Dee", "2027-11-07T12:00:00Z"),
+        ),
+        study,
+    )
+
+    assert warnings == []
+    assert [family.supplied_parent_id for family in families] == ["p1", "p2"]
+    assert [
+        child.supplied_participant_id for child in families[0].children
+    ] == ["t1a", "t1b"]
+    assert [child.display_name for child in families[0].children] == ["Ada", "Bo"]
+    # A bare date is the end of that day, exactly as in the long format.
+    assert families[0].deadline_at == datetime(2027, 11, 3, 23, 59, 59, tzinfo=UTC)
+    assert families[1].deadline_at == datetime(2027, 11, 7, 12, 0, tzinfo=UTC)
+
+
+@pytest.mark.parametrize(
+    "rows, expected",
+    [
+        (
+            [_twins_row("p1", "t1a", "Ada", "", "", "2027-11-03")],
+            "both twin ids are required",
+        ),
+        (
+            [
+                _twins_row("p1", "t1a", "Ada", "t1b", "Bo", "2027-11-03"),
+                _twins_row("p1", "t1c", "Cleo", "t1d", "Dee", "2027-11-03"),
+            ],
+            "appears more than once",
+        ),
+        (
+            [_twins_row("p1", "t1a", "Ada", "t1a", "Ada", "2027-11-03")],
+            "listed twice in one row",
+        ),
+        (
+            [_twins_row("t1a", "t1a", "Ada", "t1b", "Bo", "2027-11-03")],
+            "its own parent",
+        ),
+        (
+            [
+                _twins_row("p1", "t1a", "Ada", "t1b", "Bo", "2027-11-03"),
+                _twins_row("p2", "t1a", "Ada", "t2b", "Dee", "2027-11-03"),
+            ],
+            "appears more than once",
+        ),
+        (
+            [
+                _twins_row("p1", "t1a", "Ada", "t1b", "Bo", "2027-11-03"),
+                _twins_row("p2", "p1", "Pat", "t2b", "Dee", "2027-11-03"),
+            ],
+            "parent in one row and a child",
+        ),
+        (
+            [_twins_row("p1", "t1a", "Ada", "t1b", "Bo", "not-a-date")],
+            "not an ISO 8601",
+        ),
+        (
+            [_twins_row("p1", "t1a", "x" * 80, "t1b", "Bo", "2027-11-03")],
+            "longer than 50 characters",
+        ),
+    ],
+)
+def test_a_bad_twins_file_is_refused_as_a_whole(session, rows, expected):
+    study = _study(session)
+
+    with pytest.raises(ProxyRosterError, match=expected):
+        parse_twins_roster(_twins_roster(*rows), study)
+
+
 # ── applying ───────────────────────────────────────────────────────────────
 def _by_id(session, study) -> dict:
     rows = session.exec(
@@ -322,6 +435,36 @@ def test_applying_creates_parents_children_and_links(session):
     assert rows["c1"].subject_name_encrypted is not None
     # The deadline lives on the parent row only, never on a child.
     assert rows["c1"].proxy_deadline_at_encrypted is None
+
+
+def test_applying_a_twins_roster_links_both_twins_to_their_parent(session):
+    study = _study(session)
+    families, _ = parse_twins_roster(
+        _twins_roster(
+            _twins_row("p1", "t1a", "Ada", "t1b", "Bo", "2027-11-03"),
+            _twins_row("p2", "t2a", "Cleo", "t2b", "Dee", "2027-11-07"),
+        ),
+        study,
+    )
+
+    summary = apply_proxy_roster(session, study, families)
+    session.commit()
+
+    assert summary["families"] == 2
+    assert summary["parents_created"] == 2
+    assert summary["children_created"] == 4
+    rows = _by_supplied(session, study)
+    assert rows["t1a"].proxy_participant_id == "p1"
+    assert rows["t1b"].proxy_participant_id == "p1"
+    assert rows["t2a"].proxy_participant_id == "p2"
+    assert rows["t2b"].proxy_participant_id == "p2"
+    first = rows["t1a"]
+    # Both twin names are sealed like a long-format name: plaintext never lands.
+    assert first.display_name is None
+    assert first.subject_name_encrypted not in (None, "Ada")
+    assert ef.decrypt_text(first.subject_name_encrypted, aad=first.participant_id) == "Ada"
+    second = rows["t1b"]
+    assert ef.decrypt_text(second.subject_name_encrypted, aad=second.participant_id) == "Bo"
 
 
 def test_re_uploading_updates_the_name(session):

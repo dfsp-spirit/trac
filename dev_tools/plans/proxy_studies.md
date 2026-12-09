@@ -218,6 +218,8 @@ New columns — **long format, one row per child** (confirmed by KI, 2026-11-27;
 
 Consequences of the long format: the unit of a row is a child, not a family, so the import groups rows by `parent_id`; the parent row is created once per group; the row order of the file becomes the questionnaire order through insertion order (§3.2), with no extra column; and the deadline is a family-level value that the file repeats.
 
+**Twins short format (added 2026-12-09).** The institute we work with recruits twins only and exports one row per family: `parent_uid, twin1_uid, twin1_firstname, twin2_uid, twin2_firstname, latest_possible_submission_date`. It is parsed by `proxy_roster.parse_twins_roster` into the same families and written by the same `apply_proxy_roster`, so ids, sealing and the unlink rule do not fork. Both twin ids are required; a family with one child or with more than two stays in the long format. The deadline accepts the same spellings as above, and a parent may appear in only one row.
+
 Validation rules (all whole-file errors, like the existing roster):
 
 - ids are the supplied ids: under `alias` policy they are validated loosely and stored as `supplied_participant_id` (decision 37), under `as_supplied` the shared participant-id rule applies in full;

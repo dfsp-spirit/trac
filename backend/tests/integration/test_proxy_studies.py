@@ -162,6 +162,58 @@ def _roster(parent: str, children: list[tuple[str, str]], deadline: str) -> byte
     return ("\n".join(lines) + "\n").encode("utf-8")
 
 
+def _twins_roster(
+    parent: str, twins: list[tuple[str, str]], deadline: str
+) -> bytes:
+    """A twins short-format row: one parent and both twins, tab-separated."""
+    lines = [
+        "parent_uid\ttwin1_uid\ttwin1_firstname\ttwin2_uid\ttwin2_firstname"
+        "\tlatest_possible_submission_date"
+    ]
+    (first_id, first_name), (second_id, second_name) = twins
+    lines.append(
+        "\t".join([parent, first_id, first_name, second_id, second_name, deadline])
+    )
+    return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+async def _upload_twins_roster(
+    client: httpx.AsyncClient, study: str, content: bytes
+) -> httpx.Response:
+    return await client.post(
+        f"{BASE_URL}/api/admin/studies/{study}/import-twins-roster",
+        auth=ADMIN_AUTH,
+        files={"file": ("twins.tsv", content, "text/tab-separated-values")},
+    )
+
+
+def _self_study_config(name_short: str) -> dict:
+    """A self-report study, for the twins endpoint's proxy-only refusal."""
+    return {
+        "studies": [
+            {
+                "name": f"Self {name_short}",
+                "name_short": name_short,
+                "participant_id_policy": "as_supplied",
+                "allow_unlisted_participants": False,
+                "default_language": "en",
+                "supported_languages": ["en"],
+                "day_labels": [
+                    {
+                        "name": "day1",
+                        "display_order": 0,
+                        "display_names": {"en": "Day 1"},
+                    }
+                ],
+                "study_participant_ids": [],
+                "activities_json_data": {"en": _activities_payload()},
+                "data_collection_start": "2024-01-01T00:00:00Z",
+                "data_collection_end": "2030-12-31T23:59:59Z",
+            }
+        ]
+    }
+
+
 async def _upload_roster(
     client: httpx.AsyncClient, study: str, content: bytes
 ) -> httpx.Response:
@@ -292,6 +344,54 @@ async def test_roster_import_creates_families_and_refuses_child_credentials():
             f"{BASE_URL}/api/studies/{study}/participants/c1/diary"
         )
         assert refused_diary.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_a_twins_roster_imports_one_family_with_two_children():
+    async with httpx.AsyncClient() as client:
+        study = await _create_proxy_study(client)
+        upload = await _upload_twins_roster(
+            client,
+            study,
+            _twins_roster("p1", [("c1", "Ada"), ("c2", "Bo")], "2030-01-01"),
+        )
+        assert upload.status_code == 200, upload.text
+        body = upload.json()
+        assert body["layout"] == "twins"
+        assert body["summary"]["families"] == 1
+        assert body["summary"]["children_created"] == 2
+
+        payload = (await _study_config_payload(client, study, "p1")).json()
+        assert payload["participant_display_name"] == "Ada"
+        assert payload["proxy"]["active"]["participant_id"] == "c1"
+        assert payload["proxy"]["total"] == 2
+
+
+@pytest.mark.asyncio
+async def test_a_twins_roster_is_only_for_proxy_studies():
+    name_short = f"it_self_{uuid.uuid4().hex[:8]}"
+    async with httpx.AsyncClient() as client:
+        created = await client.post(
+            f"{BASE_URL}/api/admin/studies/create-from-files",
+            auth=ADMIN_AUTH,
+            data={"mode": "full_study_embedded"},
+            files={
+                "studies_config_file": (
+                    "studies_config.json",
+                    json.dumps(_self_study_config(name_short)).encode("utf-8"),
+                    "application/json",
+                )
+            },
+        )
+        assert created.status_code == 200, created.text
+
+        refused = await _upload_twins_roster(
+            client,
+            name_short,
+            _twins_roster("p1", [("c1", "Ada"), ("c2", "Bo")], "2030-01-01"),
+        )
+        assert refused.status_code == 400, refused.text
+        assert "only for proxy studies" in refused.json()["detail"]
 
 
 @pytest.mark.asyncio
@@ -480,12 +580,16 @@ async def test_participant_management_marks_parents_and_uses_the_roster_help():
         assert page.status_code == 200, page.text
         body = page.text
 
-        # No one-by-one box; the roster is the only route in.
+        # No one-by-one box; the roster is the only route in, in both layouts.
         assert "Add participants to study" not in body
-        assert "Upload proxy roster" in body
+        assert "Upload long format proxy roster" in body
+        assert "Upload twins (short format proxy roster)" in body
         assert "parent_id" in body
         assert "subject_name" in body
         assert "latest_possible_submission_at" in body
+        assert "twin1_firstname" in body
+        assert "twin2_firstname" in body
+        assert "latest_possible_submission_date" in body
 
         # The page states that this is a proxy study, between the study picker
         # and the tabs; the dropdown label alone is easy to miss.

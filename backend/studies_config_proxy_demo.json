@@ -6,7 +6,7 @@
       "name_short": "proxy_twins_demo",
       "participant_id_policy": "as_supplied",
       "description": {
-        "en": "Demo proxy study: a parent fills in one 7-day diary per child. Seed the roster with backend/testdata/proxy/roster_valid.csv."
+        "en": "Demo proxy study: a parent fills in one 7-day diary per child. Seed the roster with backend/testdata/proxy/roster_valid.csv (long format) or proxy_study_short_format_upload_twins_valid.tsv (twins short format)."
       },
       "report_mode": "proxy",
       "allow_unlisted_participants": false,

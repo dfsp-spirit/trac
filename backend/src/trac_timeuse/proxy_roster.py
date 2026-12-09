@@ -2,10 +2,16 @@
 
 A proxy study has no way to add participants one by one - every participant is
 either a parent or a child, and the link between them can only come from this
-file (``dev_tools/plans/proxy_studies.md`` §6). The file is long-format, one row
-per child:
+file (``dev_tools/plans/proxy_studies.md`` §6). The primary file is long-format,
+one row per child:
 
     parent_id, subject_id, subject_name, latest_possible_submission_at
+
+The twins short format (:func:`parse_twins_roster`) carries the same data with
+both twins of one family on one row, for the institute that always recruits
+twins: ``parent_uid, twin1_uid, twin1_firstname, twin2_uid, twin2_firstname,
+latest_possible_submission_date``. Both layouts produce the same families and
+are written by :func:`apply_proxy_roster`.
 
 The names and the deadline arrive **in plain text** (decision 26,
 2026-11-30); this module validates them with the app's own rules and seals them
@@ -43,6 +49,25 @@ PARENT_COLUMN = "parent_id"
 SUBJECT_COLUMN = "subject_id"
 NAME_COLUMN = "subject_name"
 DEADLINE_COLUMN = "latest_possible_submission_at"
+
+#: The twins short format, one row per parent and the two twins, is the
+#: institute's own layout: a file they export drops in unchanged.
+TWINS_PARENT_COLUMN = "parent_uid"
+TWINS_FIRST_ID_COLUMN = "twin1_uid"
+TWINS_FIRST_NAME_COLUMN = "twin1_firstname"
+TWINS_SECOND_ID_COLUMN = "twin2_uid"
+TWINS_SECOND_NAME_COLUMN = "twin2_firstname"
+TWINS_DEADLINE_COLUMN = "latest_possible_submission_date"
+
+#: Every column of the twins format, in file order; the import report names them.
+TWINS_COLUMNS: Tuple[str, ...] = (
+    TWINS_PARENT_COLUMN,
+    TWINS_FIRST_ID_COLUMN,
+    TWINS_FIRST_NAME_COLUMN,
+    TWINS_SECOND_ID_COLUMN,
+    TWINS_SECOND_NAME_COLUMN,
+    TWINS_DEADLINE_COLUMN,
+)
 
 #: How many offending lines an error message spells out before summarising.
 MAX_REPORTED_ERRORS = 5
@@ -172,6 +197,130 @@ def parse_proxy_roster(
             )
         )
     return result, warnings
+
+
+def parse_twins_roster(
+    parsed: ParsedDelimitedFile, study: Study
+) -> Tuple[List[RosterFamily], List[str]]:
+    """Validate a twins short-format roster: one row per parent and two twins.
+
+    Same contract as :func:`parse_proxy_roster` - whole file or nothing - for the
+    institute's own layout, which puts both twins of a family on one row:
+    ``parent_uid``, ``twin1_uid``, ``twin1_firstname``, ``twin2_uid``,
+    ``twin2_firstname`` and ``latest_possible_submission_date``. Row order is
+    questionnaire order, twin 1 before twin 2.
+
+    A family with more (or fewer) than two children cannot be expressed here and
+    is refused by name rather than silently dropped; the long format covers it.
+
+    @param parsed The uploaded table, already decoded and split into rows.
+    @param study The proxy study the roster belongs to (for the window check).
+    @returns ``(families, warnings)``, like :func:`parse_proxy_roster`.
+    @raises ProxyRosterError When any line is unusable.
+    """
+    parent_header = find_header(parsed.headers, TWINS_PARENT_COLUMN)
+    first_id_header = find_header(parsed.headers, TWINS_FIRST_ID_COLUMN)
+    first_name_header = find_header(parsed.headers, TWINS_FIRST_NAME_COLUMN)
+    second_id_header = find_header(parsed.headers, TWINS_SECOND_ID_COLUMN)
+    second_name_header = find_header(parsed.headers, TWINS_SECOND_NAME_COLUMN)
+    deadline_header = find_header(parsed.headers, TWINS_DEADLINE_COLUMN)
+
+    errors: List[str] = []
+    warnings: List[str] = []
+    families: List[RosterFamily] = []
+    seen_parents: set[str] = set()
+    seen_children: set[str] = set()
+
+    for line_number, row in parsed.rows:
+        first_cell = (row.get(first_id_header) or "").strip()
+        second_cell = (row.get(second_id_header) or "").strip()
+        if not first_cell or not second_cell:
+            errors.append(
+                f"Line {line_number}: both twin ids are required. The short "
+                "format cannot express a family with one child; upload that "
+                "family in the long format."
+            )
+            continue
+
+        parent_id = _read_id(row, parent_header, line_number, errors, study=study)
+        first_id = _read_id(row, first_id_header, line_number, errors, study=study)
+        second_id = _read_id(row, second_id_header, line_number, errors, study=study)
+        if parent_id is None or first_id is None or second_id is None:
+            continue
+
+        if parent_id in (first_id, second_id):
+            errors.append(
+                f"Line {line_number}: '{parent_id}' cannot be its own parent."
+            )
+            continue
+        if first_id == second_id:
+            errors.append(
+                f"Line {line_number}: twin '{first_id}' is listed twice in one row."
+            )
+            continue
+        if parent_id in seen_parents:
+            errors.append(
+                f"Line {line_number}: parent '{parent_id}' appears more than once. "
+                "The short format has one row per family; use the long format "
+                "for a family with more than two children."
+            )
+            continue
+        duplicate = next(
+            (
+                child_id
+                for child_id in (first_id, second_id)
+                if child_id in seen_children
+            ),
+            None,
+        )
+        if duplicate is not None:
+            errors.append(
+                f"Line {line_number}: child '{duplicate}' appears more than once."
+            )
+            continue
+        seen_parents.add(parent_id)
+        seen_children.update((first_id, second_id))
+
+        first_name = _read_name(
+            row.get(first_name_header, ""), line_number, errors
+        )
+        second_name = _read_name(
+            row.get(second_name_header, ""), line_number, errors
+        )
+        deadline = _read_deadline(row.get(deadline_header, ""), line_number, errors)
+        if deadline is False:
+            continue
+
+        families.append(
+            RosterFamily(
+                supplied_parent_id=parent_id,
+                deadline_at=deadline,
+                children=[
+                    RosterChild(
+                        supplied_participant_id=first_id, display_name=first_name
+                    ),
+                    RosterChild(
+                        supplied_participant_id=second_id, display_name=second_name
+                    ),
+                ],
+            )
+        )
+
+    both = sorted(seen_parents & seen_children)
+    if both:
+        errors.append(
+            "These ids are a parent in one row and a child in another: "
+            + ", ".join(f"'{value}'" for value in both)
+        )
+
+    if errors:
+        raise ProxyRosterError(_summarize(errors))
+
+    for family in families:
+        _check_deadline_window(
+            study, family.supplied_parent_id, family.deadline_at, warnings
+        )
+    return families, warnings
 
 
 def apply_proxy_roster(

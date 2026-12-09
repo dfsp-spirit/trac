@@ -210,9 +210,11 @@ from .proxy_roster import (
     NAME_COLUMN,
     PARENT_COLUMN,
     SUBJECT_COLUMN,
+    TWINS_COLUMNS,
     ProxyRosterError,
     apply_proxy_roster,
     parse_proxy_roster,
+    parse_twins_roster,
 )
 from .api_deps.participant_context import (
     CredentialDenied,
@@ -9713,26 +9715,34 @@ async def _import_proxy_roster(
     dry_run: bool,
     current_admin: str,
     session: Session,
+    layout: str = "long",
 ):
     """The proxy branch of the roster import: parent/child rows plus links.
 
     Same contract as the self-report path - whole file or nothing, ``dry_run``
-    writes nothing - but the columns are the KI's long format and the ids are
-    grouped into families (``proxy_roster.py``).
+    writes nothing - but the columns are one of the KI's two roster layouts and
+    the ids are grouped into families (``proxy_roster.py``).
+
+    @param layout ``long`` (one row per child) or ``twins`` (one row per family
+        with both twins).
     """
+    is_twins = layout == "twins"
+    parser = parse_twins_roster if is_twins else parse_proxy_roster
+    used_names = (
+        TWINS_COLUMNS
+        if is_twins
+        else (PARENT_COLUMN, SUBJECT_COLUMN, NAME_COLUMN, DEADLINE_COLUMN)
+    )
     try:
         parsed = parse_delimited_upload(await file.read())
-        families, warnings = parse_proxy_roster(parsed, study)
+        families, warnings = parser(parsed, study)
     except (DelimitedUploadError, ProxyRosterError) as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
     # Extra columns are ignored for every roster type; report them so a
     # spreadsheet error is visible instead of silently carrying a stray column.
     used_headers = [
-        find_header(parsed.headers, PARENT_COLUMN),
-        find_header(parsed.headers, SUBJECT_COLUMN),
-        find_header(parsed.headers, NAME_COLUMN),
-        find_header(parsed.headers, DEADLINE_COLUMN),
+        find_header(parsed.headers, name) for name in used_names
     ]
     used_lower = {header.strip().lower() for header in used_headers}
     ignored_columns = [
@@ -9748,7 +9758,7 @@ async def _import_proxy_roster(
             current_admin,
             (
                 f"imported proxy roster for study '{study.name_short}' from file "
-                f"'{file.filename}' (format={parsed.format}, "
+                f"'{file.filename}' (format={parsed.format}, layout={layout}, "
                 f"families={summary['families']}, "
                 f"children_created={summary['children_created']}, "
                 f"children_updated={summary['children_updated']}, "
@@ -9760,6 +9770,7 @@ async def _import_proxy_roster(
         "study_name_short": study.name_short,
         "dry_run": dry_run,
         "format": parsed.format,
+        "layout": layout,
         "report_mode": study.report_mode,
         "summary": {**summary, "rows_in_file": len(parsed.rows)},
         "columns": {
@@ -9931,6 +9942,62 @@ async def import_participants_from_file(
         },
         "errors": [],
     }
+
+
+@app.post(
+    "/api/admin/studies/{study_name_short}/import-twins-roster",
+    name="Import a short-format proxy roster (one parent and two twins per row)",
+)
+async def import_twins_roster_from_file(
+    study_name_short: str,
+    file: UploadFile = File(...),
+    dry_run: bool = Query(False, description="Validate only, no database writes"),
+    current_admin: str = Depends(verify_admin),
+    session: Session = Depends(get_session),
+):
+    """Add a proxy study's families from a twins short-format CSV or TSV file.
+
+    One row is one family: the parent, both twins and the family's deadline.
+    The columns are the institute's own export - ``parent_uid``, ``twin1_uid``,
+    ``twin1_firstname``, ``twin2_uid``, ``twin2_firstname`` and
+    ``latest_possible_submission_date``. The deadline accepts the same two
+    spellings as the long format: an ISO 8601 instant, or a bare
+    ``YYYY-MM-DD`` date read as the last second of that day in UTC.
+
+    The write is the same whole-file-or-nothing import as the long format, so
+    both layouts share ids, sealing and the unlink-not-delete rule; only the
+    shape of the uploaded file differs.
+
+    @param study_name_short Study short name.
+    @param file Uploaded CSV or TSV file.
+    @param dry_run Validate and count without writing.
+    @param current_admin Authenticated admin username from Basic Auth dependency.
+    @param session Database session dependency.
+    @returns Counts of what was (or would be) created, plus the ignored columns.
+    """
+    study = session.exec(
+        select(Study).where(Study.name_short == study_name_short)
+    ).first()
+    if not study:
+        raise HTTPException(
+            status_code=404, detail=f"Study '{study_name_short}' not found"
+        )
+    if not is_proxy_study(study):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "The twins short format is only for proxy studies. Use the "
+                "regular participant upload for a self-report study."
+            ),
+        )
+    return await _import_proxy_roster(
+        study=study,
+        file=file,
+        dry_run=dry_run,
+        current_admin=current_admin,
+        session=session,
+        layout="twins",
+    )
 
 
 @app.delete("/api/admin/studies/{study_name_short}/participants/{participant_id}")

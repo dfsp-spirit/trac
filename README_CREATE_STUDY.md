@@ -1169,19 +1169,35 @@ Rules the config parser enforces:
 
 ### The roster
 
-The KI supplies one CSV/TSV file, one row per child, in **plain text**:
+The KI supplies the roster as a CSV/TSV file in **plain text**, in one of two
+layouts. Both are uploaded under *Admin → Study → Participants* and both write
+the same families, so they can be mixed across uploads and a corrected file can
+be re-uploaded at any time.
+
+**Long format** (*Upload long format proxy roster*, one parent-child per row):
 
 ```
 parent_id,subject_id,subject_name,latest_possible_submission_at
 ```
 
-Upload it under *Admin → Study → Participants → Upload roster*. The import is
-whole-file or nothing, supports a dry run, and can be repeated: re-uploading
-updates names and the deadline and unlinks children that left the file without
-deleting their data. The deadline must be an ISO 8601 instant (`2027-06-01T12:00:00+02:00`,
-or `...Z`); a value without an offset is read as UTC. A bare date
-(`2027-06-01`) is also accepted and means the last second of that day in UTC
-(`2027-06-01T23:59:59Z`), because a KI states a cut-off as the child's last day.
+**Twins short format** (*Upload twins (short format proxy roster)*, one parent
+and two twins per row) - the layout of the institute that always recruits twins:
+
+```
+parent_uid	twin1_uid	twin1_firstname	twin2_uid	twin2_firstname	latest_possible_submission_date
+```
+
+`twin1` is the first questionnaire and `twin2` the second. A family with one
+child, or with more than two, cannot be expressed in the short format and has to
+use the long format. Extra columns are ignored and reported in both layouts.
+
+The import is whole-file or nothing, supports a dry run, and can be repeated:
+re-uploading updates names and the deadline and unlinks children that left the
+file without deleting their data. The deadline must be an ISO 8601 instant
+(`2027-06-01T12:00:00+02:00`, or `...Z`); a value without an offset is read as
+UTC. A bare date (`2027-06-01`) is also accepted in both layouts and means the
+last second of that day in UTC (`2027-06-01T23:59:59Z`), because a KI states a
+cut-off as the child's last day.
 
 The child's name and the deadline are **encrypted by the server before they are
 stored**, so neither is readable in the database, in a dump or in a backup. There

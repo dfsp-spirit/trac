@@ -271,7 +271,7 @@
         {% endif %}
 
         <div class="card">
-            <h2>{% if selected_study_is_proxy %}Upload proxy roster{% else %}Upload participants{% endif %} for study {{ selected_study.name_short }}</h2>
+            <h2>{% if selected_study_is_proxy %}Upload long format proxy roster for study {{ selected_study.name_short }}: one parent-child per row{% else %}Upload participants for study {{ selected_study.name_short }}{% endif %}</h2>
             {% if selected_study.participant_id_policy == 'alias' %}
             <div class="hint mb-xs">Supplied IDs are stored and exported, but invitation links and server logs use a random alias instead.</div>
             {% else %}
@@ -308,6 +308,37 @@
                 <div id="uploadParticipantsStatus" class="status"></div>
             </div>
         </div>
+
+        {% if selected_study_is_proxy %}
+        <div class="card">
+            <h2>Upload twins (short format proxy roster) for study {{ selected_study.name_short }}: one parent and two twins per row</h2>
+            {% if selected_study.participant_id_policy == 'alias' %}
+            <div class="hint mb-xs">Supplied IDs are stored and exported, but invitation links and server logs use a random alias instead.</div>
+            {% else %}
+            <div class="hint mb-xs">Supplied IDs become the invitation-link IDs and may appear in browser history and server logs.</div>
+            {% endif %}
+            <div class="hint mb-xs">
+                Upload the institute's twins roster as a CSV or TSV file. The first line must be a header with the
+                required columns <code>parent_uid</code>, <code>twin1_uid</code>, <code>twin1_firstname</code>,
+                <code>twin2_uid</code>, <code>twin2_firstname</code> and <code>latest_possible_submission_date</code>.
+                One row per family: the parent and both twins, twin 1 being the first questionnaire.
+                A family with one child, or with more than two, has to use the long format above.
+                The name and deadline arrive in plain text and are sealed by the server. The deadline may be given
+                as an ISO 8601 instant (<code>2027-06-01T12:00:00+02:00</code> or <code>2027-06-01T12:00:00Z</code>;
+                a value without an offset is read as UTC) or as a bare date (<code>2027-06-01</code>), which is read
+                as the last second of that day in UTC (<code>2027-06-01T23:59:59Z</code>).
+                Extra columns are ignored and reported. Re-uploading a corrected file updates names and links;
+                children missing from the file are unlinked, not deleted. {{ participant_id_rule_text }}
+            </div>
+            <input type="file" id="twinsRosterFile" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" />
+            <div class="hint" id="twinsRosterFileHint">No file selected.</div>
+            <div class="actions">
+                <button id="validateTwinsRosterBtn" class="btn-secondary" type="button" disabled>Validate twins roster</button>
+                <button id="uploadTwinsRosterBtn" class="btn-primary" type="button" disabled>Import twins roster</button>
+                <div id="uploadTwinsRosterStatus" class="status"></div>
+            </div>
+        </div>
+        {% endif %}
 
                 </div>
                 <div id="pm-tokens" class="tab-panel">
@@ -1073,13 +1104,15 @@
             });
         })();
 
-        // --- Upload participants from a CSV/TSV file ---
-        (function() {
-            const fileInput = document.getElementById('participantsFile');
-            const hint = document.getElementById('participantsFileHint');
-            const validateBtn = document.getElementById('validateParticipantsFileBtn');
-            const uploadBtn = document.getElementById('uploadParticipantsBtn');
-            const statusEl = document.getElementById('uploadParticipantsStatus');
+        // --- Upload participants / proxy rosters from a CSV/TSV file ---
+        function wireRosterUpload({
+            fileInputId, hintId, validateBtnId, uploadBtnId, statusId, endpoint,
+        }) {
+            const fileInput = document.getElementById(fileInputId);
+            const hint = document.getElementById(hintId);
+            const validateBtn = document.getElementById(validateBtnId);
+            const uploadBtn = document.getElementById(uploadBtnId);
+            const statusEl = document.getElementById(statusId);
             if (!fileInput || !validateBtn || !uploadBtn) return;
 
             function describeResult(body, dryRun) {
@@ -1130,7 +1163,7 @@
                     const form = new FormData();
                     form.append('file', file);
                     const url = `${apiBase}/api/admin/studies/${encodeURIComponent(studyName)}`
-                        + `/import-participants?dry_run=${dryRun ? 'true' : 'false'}`;
+                        + `/${endpoint}?dry_run=${dryRun ? 'true' : 'false'}`;
                     const resp = await fetch(url, { method: 'POST', credentials: 'same-origin', body: form });
                     const body = await resp.json().catch(() => ({}));
                     if (!resp.ok) {
@@ -1158,7 +1191,25 @@
 
             validateBtn.addEventListener('click', () => send(true));
             uploadBtn.addEventListener('click', () => send(false));
-        })();
+        }
+
+        wireRosterUpload({
+            fileInputId: 'participantsFile',
+            hintId: 'participantsFileHint',
+            validateBtnId: 'validateParticipantsFileBtn',
+            uploadBtnId: 'uploadParticipantsBtn',
+            statusId: 'uploadParticipantsStatus',
+            endpoint: 'import-participants',
+        });
+
+        wireRosterUpload({
+            fileInputId: 'twinsRosterFile',
+            hintId: 'twinsRosterFileHint',
+            validateBtnId: 'validateTwinsRosterBtn',
+            uploadBtnId: 'uploadTwinsRosterBtn',
+            statusId: 'uploadTwinsRosterStatus',
+            endpoint: 'import-twins-roster',
+        });
 
         // --- Generate missing assigned tokens (closed studies) ---
         (function() {
