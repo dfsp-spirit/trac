@@ -214,7 +214,7 @@ New columns — **long format, one row per child** (confirmed by KI, 2026-11-27;
 | `parent_id` | string | Must also be a valid participant id. Repeated on every row of the same family. |
 | `subject_id` | string | The child's participant id. Exactly one per row; N rows per parent. |
 | `subject_name` | string | The child's first name, **in plain text in the file**. Validated with `display_names.validate_display_name` and then sealed for storage, so there is one name rule and no plaintext name reaches the database. |
-| `latest_possible_submission_at` | string | An ISO 8601 instant with explicit UTC offset, **in plain text in the file**, then sealed for storage (§7.1). Repeated per family row — all rows of one parent must carry the **same** value, and it is stored **once**, on the parent row. |
+| `latest_possible_submission_at` | string | An ISO 8601 instant with explicit UTC offset, **in plain text in the file**, then sealed for storage (§7.1). A bare `YYYY-MM-DD` date is also accepted and read as the last second of that day in UTC (**added 2026-12-09**). Repeated per family row — all rows of one parent must carry the **same** value, and it is stored **once**, on the parent row. |
 
 Consequences of the long format: the unit of a row is a child, not a family, so the import groups rows by `parent_id`; the parent row is created once per group; the row order of the file becomes the questionnaire order through insertion order (§3.2), with no extra column; and the deadline is a family-level value that the file repeats.
 
@@ -223,7 +223,7 @@ Validation rules (all whole-file errors, like the existing roster):
 - ids are the supplied ids: under `alias` policy they are validated loosely and stored as `supplied_participant_id` (decision 37), under `as_supplied` the shared participant-id rule applies in full;
 - a child id must appear exactly once in the file, and no id may be both a parent and a child (in any row), nor its own parent;
 - every row of one `parent_id` must carry the **same** deadline; a differing value is an error rather than a last-wins;
-- the deadline must parse as ISO 8601 **with offset** (`Z` or `±HH:MM`); a value without an offset is read as UTC (app-wide convention, same rule as `data_collection_start/end` in [studies_config.py](../../backend/src/trac_timeuse/parsers/studies_config.py));
+- the deadline must parse as ISO 8601 **with offset** (`Z` or `±HH:MM`); a value without an offset is read as UTC (app-wide convention, same rule as `data_collection_start/end` in [studies_config.py](../../backend/src/trac_timeuse/parsers/studies_config.py)); a bare `YYYY-MM-DD` date is accepted since 2026-12-09 and read as `23:59:59` UTC of that day;
 - deadline must be **≤ the study's `data_collection_end`** and (recommended) **≥ `data_collection_start`**;
 - a deadline already in the past is a warning, not a silent success.
 

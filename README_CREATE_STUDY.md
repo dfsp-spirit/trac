@@ -1178,9 +1178,10 @@ parent_id,subject_id,subject_name,latest_possible_submission_at
 Upload it under *Admin → Study → Participants → Upload roster*. The import is
 whole-file or nothing, supports a dry run, and can be repeated: re-uploading
 updates names and the deadline and unlinks children that left the file without
-deleting their data. The deadline must be an ISO 8601 instant with an explicit
-offset (`2027-06-01T12:00:00+02:00`, or `...Z`); a value without one is read as
-UTC.
+deleting their data. The deadline must be an ISO 8601 instant (`2027-06-01T12:00:00+02:00`,
+or `...Z`); a value without an offset is read as UTC. A bare date
+(`2027-06-01`) is also accepted and means the last second of that day in UTC
+(`2027-06-01T23:59:59Z`), because a KI states a cut-off as the child's last day.
 
 The child's name and the deadline are **encrypted by the server before they are
 stored**, so neither is readable in the database, in a dump or in a backup. There

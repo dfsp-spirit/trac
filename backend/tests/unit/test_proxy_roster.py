@@ -185,6 +185,31 @@ def test_a_deadline_without_an_offset_is_utc(session):
     assert families[0].deadline_at == datetime(2027, 6, 1, 12, 0, tzinfo=UTC)
 
 
+def test_a_bare_date_deadline_is_the_last_second_of_that_day_utc(session):
+    """A KI states a cut-off as a day; the family can use all of it, not midnight."""
+    study = _study(session)
+    families, warnings = parse_proxy_roster(
+        _roster(_row("p", "c", deadline="2027-06-01")), study
+    )
+
+    assert warnings == []
+    assert families[0].deadline_at == datetime(2027, 6, 1, 23, 59, 59, tzinfo=UTC)
+
+
+def test_a_date_and_that_days_last_second_are_the_same_deadline(session):
+    """The two accepted spellings must not be reported as a family conflict."""
+    study = _study(session)
+    families, _ = parse_proxy_roster(
+        _roster(
+            _row("p", "c1", deadline="2027-06-01"),
+            _row("p", "c2", deadline="2027-06-01T23:59:59Z"),
+        ),
+        study,
+    )
+
+    assert families[0].deadline_at == datetime(2027, 6, 1, 23, 59, 59, tzinfo=UTC)
+
+
 def test_a_deadline_in_the_past_is_a_warning_not_an_error(session):
     study = _study(session)
     families, warnings = parse_proxy_roster(
@@ -212,6 +237,10 @@ def test_a_deadline_in_the_past_is_a_warning_not_an_error(session):
         ),
         (
             [_row("p", "c", deadline="not-a-date")],
+            "not an ISO 8601",
+        ),
+        (
+            [_row("p", "c", deadline="2027-02-30")],
             "not an ISO 8601",
         ),
         (

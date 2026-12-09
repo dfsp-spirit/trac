@@ -21,8 +21,9 @@ research data is an explicit admin action and not a side effect of fixing a typo
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Dict, List, Optional, Tuple
 
 from sqlmodel import Session, select
@@ -45,6 +46,9 @@ DEADLINE_COLUMN = "latest_possible_submission_at"
 
 #: How many offending lines an error message spells out before summarising.
 MAX_REPORTED_ERRORS = 5
+
+#: A deadline cell that names only a day; see :func:`_read_deadline`.
+DATE_ONLY_DEADLINE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 class ProxyRosterError(ValueError):
@@ -319,16 +323,31 @@ def _read_name(raw: str, line_number: int, errors: List[str]) -> Optional[str]:
 
 
 def _read_deadline(raw: str, line_number: int, errors: List[str]):
-    """Return the instant, None when empty, or False when the cell is unusable."""
+    """Return the instant, None when empty, or False when the cell is unusable.
+
+    Two shapes are accepted: a full ISO 8601 instant, and a bare ``YYYY-MM-DD``
+    date. The date is how a KI usually states a cut-off ("the child is 18 on
+    that day"), so it means the end of that day, not its midnight: the last
+    second of the date in UTC.
+    """
     cell = (raw or "").strip()
     if not cell:
         return None
+    if DATE_ONLY_DEADLINE.fullmatch(cell):
+        try:
+            day = date.fromisoformat(cell)
+        except ValueError:
+            pass
+        else:
+            return datetime(
+                day.year, day.month, day.day, 23, 59, 59, tzinfo=timezone.utc
+            )
     try:
         parsed = datetime.fromisoformat(cell)
     except ValueError:
         errors.append(
             f"Line {line_number}: the deadline is not an ISO 8601 instant "
-            "('2026-10-27T14:30:00+02:00')."
+            "('2026-10-27T14:30:00+02:00') or a date ('2026-10-27')."
         )
         return False
     if parsed.tzinfo is None:

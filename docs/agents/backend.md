@@ -423,7 +423,9 @@ is the only writer of the parent/child link.
 proxy studies. The roster upload card shows the required long-format columns
 (`parent_id`, `subject_id`, `subject_name`,
 `latest_possible_submission_at`, all plain text), reports extra columns as ignored,
-and `assign-participants` refuses the study. Only parent rows get a join link:
+and `assign-participants` refuses the study. The deadline cell accepts an ISO 8601
+instant (no offset means UTC) or a bare `YYYY-MM-DD` date, which is read as
+`23:59:59` UTC of that day. Only parent rows get a join link:
 a child id is not a credential (`roles_for` / `proxy_participant_id`), so the
 table shows "via parent" for children. Child names are decrypted with
 `display_names.participant_display_name`, the same reader as the exports.
