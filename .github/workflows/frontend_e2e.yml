@@ -147,6 +147,9 @@ jobs:
       - name: Run backend and Playwright tests
         env:
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:3000/report/
+          # Runs tests/e2e/dist.spec.js, which proves this leg really serves the
+          # built tree; every other leg skips it.
+          PLAYWRIGHT_DIST: ${{ matrix.variant == 'dist' && '1' || '0' }}
         run: |
           set -euxo pipefail
 
