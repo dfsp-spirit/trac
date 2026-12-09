@@ -1,0 +1,81 @@
+name: Release Frontend Bundle
+
+# Builds the optional minified frontend (issue #183) from the released tag and
+# attaches it to the release, next to the wheel and the API docs. Attached
+# automatically rather than by hand so a release cannot ship a bundle built from
+# a working tree instead of the tag - `actions/checkout` here resolves to
+# refs/tags/<tag>, and the job fails rather than publishing a stale `dist/`.
+#
+# The source tree stays the default delivery path; this asset exists for hosts
+# that cannot serve ~115 module requests (see README.md, *Delivery settings*).
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-attach-frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout the released tag
+        uses: actions/checkout@v7
+        with:
+          # Explicit rather than implied: a `release` event checks out the tag
+          # already, but the asset's whole value is that it matches the tag.
+          ref: ${{ github.event.release.tag_name }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      # Same gate as the pull-request job; a release asset should not come from a
+      # tree that fails its own checks, even when the tag was cut from a branch
+      # whose CI already passed.
+      - name: Run frontend checks
+        working-directory: frontend
+        run: npm test
+
+      - name: Build the minified frontend
+        working-directory: frontend
+        run: npm run build:min
+
+      # The build is a pure function of `src/`, so this also proves the asset is
+      # reproducible: a second build into a temporary directory must match.
+      - name: Verify the build is reproducible
+        working-directory: frontend
+        run: npm run build:min:check
+
+      - name: Check the bundle carries the config file as a plain copy
+        working-directory: frontend
+        run: |
+          set -eu
+          test -f dist/js/config.js
+          test -f dist/locales/en.json
+          grep -q '^export const config' dist/js/config.js
+          grep -q 'trac-dist build' dist/index.html
+
+      - name: Archive the built app
+        run: |
+          set -eu
+          TAG="${{ github.event.release.tag_name }}"
+          tar -czf "trac-frontend-$TAG.tar.gz" -C frontend/dist .
+          tar -tzf "trac-frontend-$TAG.tar.gz" | grep -qx './index.html'
+          ls -l "trac-frontend-$TAG.tar.gz"
+
+      - name: Upload the bundle as a release asset
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.event.release.tag_name }}
+          files: trac-frontend-${{ github.event.release.tag_name }}.tar.gz
+          overwrite_files: true

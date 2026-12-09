@@ -199,6 +199,11 @@ the transfer size drop (about 6 requests and 265 KB instead of 115 and 545 KB).
 you edit per deployment. `frontend/src/` stays the file of record, and
 `npm run build:min:check` reports a `dist/` that no longer matches it.
 
+A release attaches the same tree automatically as `trac-frontend-<tag>.tar.gz`, so
+you do not need Node.js on the server to use it: `tar -xzf trac-frontend-<tag>.tar.gz
+-C /var/www/trac/report/` replaces the first two commands above. Build it yourself
+only if your release predates the asset.
+
 ## 5. nginx
 
 ```bash
