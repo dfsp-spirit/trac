@@ -62,7 +62,7 @@
 - The owner UI is the "Study Owners" block in the danger zone of the study detail page (inside the locked `edit-section-body`; `toggleEditSection()` re-renders it so the self-lock survives unlocking). JS entry points: `addStudyOwner`, `removeStudyOwner`, `makeStudyUnowned`. Super admins cannot be owners (they already have full access), so only the configured scientists are offered.
 - The admin overview ends with an **Admin Users** section (`admin_directory.py`, super admins only): every account from the three env lists plus what each scientist manages (owned ∪ granted). It also reports *stale owners* - study owner entries naming an account that is no longer a configured scientist - because only a super admin can clean those up. The view model is built **only** when `identity.is_super_admin` and the template block is wrapped in {% raw %}`{% if admin_directory %}`{% endraw %}, so a scientist's page has no markup and no data at all; passwords never leave `settings`.
 - **Overview vs Studies:** `/admin` is the dashboard (statistics, server message, cumulative completion chart, "needs attention", recent activities, exports); `/admin/studies` is the full study list with client-side search and status filter. Both build their rows through `_build_studies_data()`, so counts and status cannot drift between the two pages. The completion chart comes from `_build_completion_progress()` over one joined `StudyParticipant` → `Study` query (one cumulative line per study plus the total) and is scoped to the caller's studies, so scientists see their own without a second query. The **Needs attention** block is not super-admin-only: its items come from the same scoped study list (`_build_study_attention()`), so a scientist sees paused/ending/timeout/guessable-id issues of the studies she manages and never a foreign study's.
-- The overview **ends** with a **Legal links** section for both roles: the deployment's `TUD_IMPRINT_URL` / `TUD_PRIVACY_URL` (or "not configured"). They are deliberately not per study - a study can only hide them (`hide_server_wide_links`) or add its own `footer_links`, so there is no study tab for them.
+- The overview **ends** with a **Legal links** section for both roles: the deployment's imprint/privacy links (or "not configured"). Super admins edit them inline and the change takes effect without a restart; scientists see the current values read-only. They are deliberately not per study - a study can only hide them (`hide_server_wide_links`) or add its own `footer_links`, so there is no study tab for them. The values live in the single-row `server_settings` table.
 - "Needs attention" also carries one deployment item: `_encryption_attention_detail()` returns a warning when a **proxy** study the caller can see exists and `TUD_FIELD_ENCRYPTION_KEYS` is missing or unusable. A deployment with no proxy study is not warned, because the key is optional then; the item links to `/admin/tools`, where the encryption check can be run.
 - The same block carries one **super-admin-only** security item, `_auth_failure_attention()`: failed admin logins from the last 24 hours and last 7 days, each split into attempts that named a configured account and unknown names. It reads `admin_auth_failure_buckets` (per-minute totals, no username or address) through `admin_auth_events.failed_login_summary()`; `resolve_admin_identity()` records the failures and `purge_expired_admin_auth_failures()` drops buckets past retention. The row appears when either kind reaches `TUD_ADMIN_AUTH_FAILURE_KNOWN_THRESHOLD` / `TUD_ADMIN_AUTH_FAILURE_UNKNOWN_THRESHOLD` in either window, and scientists never see it. It exists because the audit file is unreachable for admins without shell access; blocking is left to the deployment's edge.
 - `tests/integration/test_admin_scientist_scope.py` contains an exhaustive endpoint matrix that fails when a study-scoped route is added without protection.
@@ -145,14 +145,17 @@ JavaScript file:
 
 | Field | Source | Shown |
 | --- | --- | --- |
-| `imprint_url` | `TUD_IMPRINT_URL` (deployment) | menu, desktop footer |
-| `privacy_url` | `TUD_PRIVACY_URL` (deployment) | menu, desktop footer |
+| `imprint_url` | `server_settings.imprint_url` (fallback: `TUD_IMPRINT_URL`) | menu, desktop footer |
+| `privacy_url` | `server_settings.privacy_url` (fallback: `TUD_PRIVACY_URL`) | menu, desktop footer |
 | `footer_links` | `studies.footer_links` (per study) | menu only |
 | `hide_server_wide_links` | `studies.hide_server_wide_links` (per study) | hides the two deployment links |
 
-- Both env values are optional; empty or whitespace-only means "not configured"
-  and the field is `null` (see `settings.imprint_url`). A study with no links at
-  all produces no footer and no menu section.
+- Both links are optional; empty or whitespace-only means "not configured"
+  and the field is `null`. Until a super admin saves the editor on the admin
+  overview, `TUD_IMPRINT_URL` / `TUD_PRIVACY_URL` are the defaults; once the
+  `server_settings` row exists it is authoritative, including an empty field
+  (see `server_settings.py`). A study with no links at all produces no footer
+  and no menu section.
 - `hide_server_wide_links` hides the deployment pair for that study only; the
   study's own `footer_links` are unaffected.
 - Do not add a second source for these URLs: `study-config` is the only place the

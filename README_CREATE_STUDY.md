@@ -549,7 +549,7 @@ inactivity. There is no countdown or stress indicator.
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `footer_links` | `[object]` | No | Array of study-specific footer links. Each link has `title` (localized map) and `target_url` (string). A target on this server opens in the same tab; anything external opens in a new tab. There is no per-link "new tab" flag. |
-| `hide_server_wide_links` | boolean | No | If `true`, hides the server-wide legal links (imprint/privacy) from the footer for this study. Displaying these is legally required in some countries, so check legislation before removing these. (Server-wide links are configured on the backend with `TUD_IMPRINT_URL` and `TUD_PRIVACY_URL`.) Default: `false`. |
+| `hide_server_wide_links` | boolean | No | If `true`, hides the server-wide legal links (imprint/privacy) from the footer for this study. Displaying these is legally required in some countries, so check legislation before removing these. (Server-wide links are set by a super admin on the admin overview; `TUD_IMPRINT_URL` and `TUD_PRIVACY_URL` are the initial defaults.) Default: `false`. |
 
 #### Browser Identification
 
