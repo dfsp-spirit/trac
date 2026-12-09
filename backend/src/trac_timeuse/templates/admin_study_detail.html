@@ -338,9 +338,9 @@
                 <!-- Activities -->
                 <div id="activities-{{ study.name_short }}" class="tab-panel">
                     {% if activities_preview %}
-                    <div class="table-container">
+                    <div class="table-container" data-col-menu="study-activities">
                         <table>
-                            <thead><tr><th class="num">ID</th><th>Participant</th><th>Day</th><th>Timeline</th><th>Activity</th><th>Time</th><th class="num">Duration</th><th>Created</th></tr></thead>
+                            <thead><tr><th class="num" data-col-fixed>ID</th><th>Participant</th><th>Day</th><th>Timeline</th><th>Activity</th><th>Time</th><th class="num">Duration</th><th>Created</th></tr></thead>
                             <tbody>
                                 {% for activity in activities_preview %}
                                 <tr>

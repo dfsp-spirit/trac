@@ -175,11 +175,11 @@
                 <p>These are the most recent {{ recent_activities|length }} out of total {{ total_activities_all }} activities recorded {% if is_super_admin %}across all studies{% else %}across the studies you have access to{% endif %}. See the Activities tab of each study to see only results specific to that study.</p>
             </div>
             <div class="tab-content">
-                <div class="table-container">
+                <div class="table-container" data-col-menu="recent-activities">
                     <table>
                         <thead>
                             <tr>
-                                <th class="num">DB ID</th>
+                                <th class="num" data-col-fixed>DB ID</th>
                                 <th>Study</th>
                                 <th>Participant</th>
                                 <th>Day</th>

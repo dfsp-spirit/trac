@@ -267,6 +267,32 @@ tbody tr:hover {
     background: var(--surface-100);
 }
 
+/* A long value (a task token, a supplied id, an activity name) breaks instead
+   of widening the table past the viewport. Headers stay unbroken: a wrapped
+   header reads worse than a column the user hides (see .col-menu below). */
+td {
+    overflow-wrap: break-word;
+}
+
+/* Keep the row identifier in view while a wide table scrolls sideways. The
+   cell needs its own background, or the scrolling columns show through it. */
+.table-sticky-first th:first-child,
+.table-sticky-first td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--surface);
+    box-shadow: 1px 0 0 var(--border);
+}
+
+.table-sticky-first th:first-child {
+    background: var(--surface-100);
+}
+
+.table-sticky-first tbody tr:hover td:first-child {
+    background: var(--surface-100);
+}
+
 /* Counts line up under each other; add the class to the header and its cells. */
 th.num,
 td.num {
@@ -301,6 +327,104 @@ code {
     font-family: var(--font-mono);
     font-weight: 500;
     font-variant-numeric: tabular-nums;
+}
+
+/* ── Collapsible table columns ──────────────────────────────────────────── */
+
+/* Some tables grow one column per study property (a token column per external
+   task, a column per day label), so their width cannot be known when the
+   template is written. admin.js turns every [data-col-menu] container into a
+   table with a "Columns" toolbar that hides the columns a user does not need;
+   the selection is remembered per table in localStorage. Headers marked
+   data-col-fixed (the row identifier, the action cell) never appear there. */
+.col-menu {
+    margin-top: 1rem;
+}
+
+.col-menu > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.35rem 0.7rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    list-style: none;
+}
+
+.col-menu > summary::-webkit-details-marker {
+    display: none;
+}
+
+.col-menu > summary::after {
+    content: '\25be';
+    font-size: 0.7rem;
+}
+
+.col-menu[open] > summary::after {
+    content: '\25b4';
+}
+
+.col-menu-panel {
+    margin-top: 0.4rem;
+    padding: 0.75rem 0.9rem;
+    max-width: 22rem;
+    max-height: 18rem;
+    overflow-y: auto;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1);
+}
+
+.col-menu-hint {
+    margin: 0 0 0.5rem;
+    color: var(--muted);
+    font-size: 0.75rem;
+}
+
+.col-menu-list {
+    display: grid;
+    gap: 0.2rem;
+    margin: 0;
+    padding: 0;
+    border: none;
+    min-width: 0;
+}
+
+.col-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 400;
+    cursor: pointer;
+}
+
+/* The shared input rule makes every field full width; a checkbox is not one. */
+.col-menu-item input {
+    flex: 0 0 auto;
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--text);
+}
+
+.col-menu-actions {
+    margin-top: 0.6rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--border);
+}
+
+/* Set on the th and td of a column hidden through the column menu. */
+.is-col-hidden {
+    display: none;
 }
 
 /* Read-only JSON / config previews (study detail cfg activities). */
@@ -1699,20 +1823,6 @@ textarea {
     /* Secondary columns stay on the corresponding detail page. */
     .col-md-hide {
         display: none;
-    }
-
-    /* Keep the row identifier in view while a wide table scrolls. */
-    .table-sticky-first th:first-child,
-    .table-sticky-first td:first-child {
-        position: sticky;
-        left: 0;
-        z-index: 1;
-        background: var(--surface);
-        box-shadow: 1px 0 0 var(--border);
-    }
-
-    .table-sticky-first th:first-child {
-        background: var(--surface-100);
     }
 
     .modal-dialog,

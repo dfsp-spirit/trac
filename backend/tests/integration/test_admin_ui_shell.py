@@ -238,6 +238,37 @@ async def test_participant_page_is_grouped_into_tabs():
 
 
 @pytest.mark.asyncio
+async def test_wide_tables_offer_a_column_menu():
+    """A table whose width comes from study content must be able to shed columns.
+
+    The roster grows a column per external task and the studies table carries
+    eleven, so neither can be sized in the template. ``data-col-menu`` lets
+    ``admin.js`` build the "Columns" toolbar from the header texts - which is
+    also why it works for the dynamic token columns - and ``data-col-fixed``
+    keeps the identifying and action columns out of it.
+    """
+    async with httpx.AsyncClient(timeout=60.0) as client:
+        roster = await client.get(
+            f"{BASE_URL}/admin/participant-management",
+            params={"study_name_short": "adult_pilot_de2"},
+            auth=ADMIN_AUTH,
+        )
+        studies = await client.get(f"{BASE_URL}/admin/studies", auth=ADMIN_AUTH)
+
+    for response, menu_key in (
+        (roster, "participant-roster"),
+        (studies, "studies"),
+    ):
+        assert response.status_code == 200, response.text
+        assert f'data-col-menu="{menu_key}"' in response.text, menu_key
+        assert "data-col-fixed" in response.text, menu_key
+
+    # The roster hides the token columns it may have, never the id or the actions.
+    assert "<th data-col-fixed>Participant ID</th>" in roster.text
+    assert "<th data-col-fixed>Action</th>" in roster.text
+
+
+@pytest.mark.asyncio
 async def test_study_detail_page_separates_configuration_from_status():
     """Configuration and collected data are read for different reasons.
 

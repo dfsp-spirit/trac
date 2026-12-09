@@ -129,11 +129,11 @@
             </div>
             {% endif %}
             {% if current_participants %}
-            <div class="table-container">
+            <div class="table-container" data-col-menu="participant-roster">
             <table class="table-sticky-first">
                 <thead>
                     <tr>
-                        <th>Participant ID</th>
+                        <th data-col-fixed>Participant ID</th>
                         <th>Supplied ID</th>
                         <th class="col-md-hide">Joined</th>
                         {% if selected_study_requires_consent %}
@@ -146,7 +146,7 @@
                         {% for key in selected_study_external_task_keys %}
                         <th>Token {{ key }}</th>
                         {% endfor %}
-                        <th>Action</th>
+                        <th data-col-fixed>Action</th>
                     </tr>
                 </thead>
                 <tbody>

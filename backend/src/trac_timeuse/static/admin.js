@@ -89,6 +89,196 @@
         });
     });
 
+    /* ── Collapsible table columns ──────────────────────────────────────────
+     *
+     * Tables whose width depends on study content (one column per external
+     * task, one per day label) cannot be sized when the template is written.
+     * A ``.table-container`` carrying ``data-col-menu="<stable key>"`` gets a
+     * "Columns" toolbar whose checkboxes hide the columns a user does not
+     * need, and the choice is remembered per table.
+     *
+     * A column is identified by its header text rather than by its index, so
+     * inserting a column into the template does not shift a saved selection;
+     * a column that disappeared is simply ignored. A ``<th>`` marked
+     * ``data-col-fixed`` stays out of the menu - the row identifier and the
+     * action cell must remain reachable.
+     *
+     * This runs at parse time (admin.js is the last script of the body, so the
+     * tables are complete), which applies a saved selection before the first
+     * paint instead of reflowing the table afterwards.
+     */
+    const HIDDEN_COLUMNS_KEY = 'trac.adminHiddenColumns.v1';
+
+    function readHiddenColumns() {
+        try {
+            const parsed = JSON.parse(
+                window.localStorage.getItem(HIDDEN_COLUMNS_KEY) || '{}'
+            );
+            const usable = parsed && typeof parsed === 'object' && !Array.isArray(parsed);
+            return usable ? parsed : {};
+        } catch (error) {
+            return {};
+        }
+    }
+
+    function writeHiddenColumns(key, tokens) {
+        try {
+            const all = readHiddenColumns();
+            if (tokens.length) {
+                all[key] = tokens;
+            } else {
+                delete all[key];
+            }
+            window.localStorage.setItem(HIDDEN_COLUMNS_KEY, JSON.stringify(all));
+        } catch (error) {
+            // Private mode or a full quota: the choice lasts for this page view.
+        }
+    }
+
+    /** One descriptor per header cell: column index, label and menu token. */
+    function columnDescriptors(table) {
+        const headerRow = table.tHead && table.tHead.rows[0];
+        if (!headerRow) {
+            return [];
+        }
+        const seen = new Map();
+        return Array.from(headerRow.cells).map((th, index) => {
+            const label = (th.dataset.colLabel || th.textContent || '')
+                .replace(/\s+/g, ' ')
+                .trim();
+            const count = (seen.get(label) || 0) + 1;
+            seen.set(label, count);
+            return {
+                index,
+                th,
+                label,
+                // Two headers may read the same ("Participants" in two blocks);
+                // the suffix keeps their saved states apart.
+                token: count > 1 ? `${label}#${count}` : label,
+                fixed: th.hasAttribute('data-col-fixed'),
+            };
+        });
+    }
+
+    function setHiddenColumns(table, descriptors, hiddenTokens) {
+        const hidden = new Set(hiddenTokens);
+        const hiddenIndexes = new Set(
+            descriptors
+                .filter((column) => !column.fixed && hidden.has(column.token))
+                .map((column) => column.index)
+        );
+        for (const row of Array.from(table.rows)) {
+            Array.from(row.cells).forEach((cell, index) => {
+                cell.classList.toggle('is-col-hidden', hiddenIndexes.has(index));
+            });
+        }
+    }
+
+    function enhanceTableColumns(container) {
+        const key = (container.dataset.colMenu || '').trim();
+        const table = container.querySelector('table');
+        if (!key || !table || !table.tHead) {
+            return;
+        }
+
+        const descriptors = columnDescriptors(table);
+        const configurable = descriptors.filter((column) => !column.fixed && column.label);
+        if (configurable.length < 2) {
+            // Two columns (a key/value table) have nothing worth hiding.
+            return;
+        }
+
+        const known = new Set(configurable.map((column) => column.token));
+        const saved = readHiddenColumns()[key];
+        let hiddenTokens = (Array.isArray(saved) ? saved : []).filter((token) =>
+            known.has(token)
+        );
+
+        const summaryLabel = document.createElement('span');
+        summaryLabel.textContent = 'Columns';
+
+        const summary = document.createElement('summary');
+        summary.append(summaryLabel);
+
+        const panel = document.createElement('div');
+        panel.className = 'col-menu-panel';
+
+        const hint = document.createElement('p');
+        hint.className = 'col-menu-hint';
+        hint.textContent =
+            'Untick a column to hide it. The choice is remembered in this browser.';
+
+        const list = document.createElement('fieldset');
+        list.className = 'col-menu-list';
+
+        const inputs = [];
+        for (const column of configurable) {
+            const item = document.createElement('label');
+            item.className = 'col-menu-item';
+
+            const input = document.createElement('input');
+            input.type = 'checkbox';
+            input.checked = !hiddenTokens.includes(column.token);
+            input.addEventListener('change', () => {
+                if (input.checked) {
+                    hiddenTokens = hiddenTokens.filter((token) => token !== column.token);
+                } else if (!hiddenTokens.includes(column.token)) {
+                    hiddenTokens = hiddenTokens.concat(column.token);
+                }
+                refresh();
+            });
+
+            const text = document.createElement('span');
+            text.textContent = column.label;
+
+            item.append(input, text);
+            list.append(item);
+            inputs.push({ input, token: column.token });
+        }
+
+        const showAll = document.createElement('button');
+        showAll.type = 'button';
+        showAll.className = 'btn-secondary btn-sm';
+        showAll.textContent = 'Show all columns';
+        showAll.addEventListener('click', () => {
+            hiddenTokens = [];
+            refresh();
+        });
+
+        const actions = document.createElement('div');
+        actions.className = 'col-menu-actions';
+        actions.append(showAll);
+
+        panel.append(hint, list, actions);
+
+        const details = document.createElement('details');
+        details.className = 'col-menu';
+        details.append(summary, panel);
+
+        function renderSummary() {
+            summaryLabel.textContent = hiddenTokens.length
+                ? `Columns · ${hiddenTokens.length} hidden`
+                : 'Columns';
+        }
+
+        function refresh() {
+            setHiddenColumns(table, descriptors, hiddenTokens);
+            for (const entry of inputs) {
+                entry.input.checked = !hiddenTokens.includes(entry.token);
+            }
+            renderSummary();
+            writeHiddenColumns(key, hiddenTokens);
+        }
+
+        if (container.parentNode) {
+            container.parentNode.insertBefore(details, container);
+        }
+        setHiddenColumns(table, descriptors, hiddenTokens);
+        renderSummary();
+    }
+
+    document.querySelectorAll('.table-container[data-col-menu]').forEach(enhanceTableColumns);
+
     /**
      * fetch() against the API with credentials and uniform error handling.
      *
