@@ -2767,6 +2767,13 @@ def _render_admin_study_config_error(
     )
 
 
+# How many token assignments the study detail page shows per external task.
+# The tab is a configuration overview; the full token list belongs to
+# Participant Management, and a study with hundreds of participants would
+# otherwise render (and load) one row per participant per task.
+EXTERNAL_TASK_ASSIGNMENT_PREVIEW_LIMIT = 10
+
+
 @app.get(
     "/admin/study/{name_short}",
     name="Admin Study Detail Page",
@@ -3029,15 +3036,33 @@ async def admin_study_detail(
     external_tasks = []
     external_task_assignment_count = 0
     for external_task in external_task_rows:
+        # A study with hundreds of participants has one assignment row per
+        # participant and task, and the same tokens are listed on Participant
+        # Management. This tab is a configuration overview, so it renders a
+        # preview and reads the exact totals as two aggregates - the full rows
+        # never reach this process.
+        assignment_filter = (
+            StudyExternalTaskAssignment.external_task_id == external_task.id
+        )
+        assignment_count = session.exec(
+            select(func.count()).where(assignment_filter)
+        ).one()
+        confirmed_count = session.exec(
+            select(func.count()).where(
+                assignment_filter,
+                StudyExternalTaskAssignment.is_confirmed,
+            )
+        ).one()
         assignment_rows = session.exec(
             select(StudyExternalTaskAssignment)
-            .where(StudyExternalTaskAssignment.external_task_id == external_task.id)
+            .where(assignment_filter)
             .order_by(
                 StudyExternalTaskAssignment.assignment_order,
                 StudyExternalTaskAssignment.participant_id,
             )
+            .limit(EXTERNAL_TASK_ASSIGNMENT_PREVIEW_LIMIT)
         ).all()
-        external_task_assignment_count += len(assignment_rows)
+        external_task_assignment_count += assignment_count
 
         # Determine if this task uses an open pool (for open studies)
         task_config = external_task.config or {}
@@ -3045,8 +3070,8 @@ async def admin_study_detail(
         has_open_pool = bool(outbound_tokens and outbound_tokens[0].get("open_pool"))
 
         pool_total = len(external_task.tokens or [])
-        pool_claimed = len(assignment_rows)
-        pool_confirmed = sum(1 for a in assignment_rows if a.is_confirmed)
+        pool_claimed = assignment_count
+        pool_confirmed = confirmed_count
 
         external_tasks.append(
             {
@@ -3068,7 +3093,8 @@ async def admin_study_detail(
                     if outbound_tokens and isinstance(outbound_tokens[0], dict)
                     else "token"
                 ),
-                "assignment_count": len(assignment_rows),
+                "assignment_count": assignment_count,
+                "confirmed_count": confirmed_count,
                 "has_open_pool": has_open_pool,
                 "has_by_participant": not has_open_pool,
                 "pool_total": pool_total,
@@ -3085,6 +3111,8 @@ async def admin_study_detail(
                     }
                     for assignment in assignment_rows
                 ],
+                # The preview above is a sample, the count is the truth.
+                "assignments_truncated": assignment_count > len(assignment_rows),
             }
         )
 
@@ -3100,9 +3128,7 @@ async def admin_study_detail(
             "token_group_name": task["token_group_name"],
             "has_open_pool": task["has_open_pool"],
             "assignment_count": task["assignment_count"],
-            "confirmed_count": sum(
-                1 for assignment in task["assignments"] if assignment["is_confirmed"]
-            ),
+            "confirmed_count": task["confirmed_count"],
             "pool_total": task["pool_total"],
         }
         for task in external_tasks

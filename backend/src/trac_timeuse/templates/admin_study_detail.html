@@ -194,6 +194,14 @@
                                     </tbody>
                                 </table>
                             </div>
+                            {% if external_task.assignments_truncated %}
+                            <p class="hint">
+                                Showing the first {{ external_task.assignments|length }} of
+                                {{ external_task.assignment_count }} assigned tokens. The complete
+                                list, and everything you can do with it, is in
+                                <a href="{{ request.scope.root_path }}/admin/participant-management?study_name_short={{ study.name_short|urlencode }}#pm-tokens">Participant Management &rsaquo; Tokens</a>.
+                            </p>
+                            {% endif %}
                             {% endif %}
                         </div>
                         {% endfor %}

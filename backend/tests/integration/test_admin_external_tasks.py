@@ -12,6 +12,7 @@ management only links to it. These tests cover the three admin operations
 
 import json
 import os
+import re
 import uuid
 from pathlib import Path
 
@@ -175,6 +176,64 @@ def test_closed_study_external_task_definition_crud(external_task_studies):
         )
         assert f'id="et-card-{study}-payment"' not in page_after_delete.text
         assert client.delete(task_url, auth=ADMIN_AUTH).status_code == 404
+
+
+def test_study_page_shows_only_a_token_preview(external_task_studies):
+    """The task tab is a configuration overview, not the token list.
+
+    A study with hundreds of participants has one assignment per participant,
+    and the same tokens are listed on Participant Management. Rendering all of
+    them made the tab enormous, so the study page shows the first ten, keeps the
+    exact count, and points at the complete list.
+    """
+    study = external_task_studies["closed"]
+    tasks_url = f"{BASE_URL}/api/admin/studies/{study}/external-tasks"
+
+    # Twelve participants, so the preview has to cut two rows away.
+    csv_rows = "".join(f"prev_p{n:02d},tok-{n:02d}\n" for n in range(12))
+
+    with httpx.Client(timeout=60.0) as client:
+        created = client.post(
+            tasks_url,
+            json={
+                "task_key": "preview",
+                "name": "Preview survey",
+                "outbound_url": "https://example.org/p?token={token}",
+                "task_level": 1,
+                "confirmation_type": "none",
+            },
+            auth=ADMIN_AUTH,
+        )
+        assert created.status_code == 201, created.text
+
+        imported = client.post(
+            f"{BASE_URL}/api/admin/studies/{study}/import-external-tokens",
+            files={
+                "file": (
+                    "tokens.csv",
+                    f"pid,preview\n{csv_rows}".encode(),
+                    "text/csv",
+                )
+            },
+            auth=ADMIN_AUTH,
+        )
+        assert imported.status_code == 200, imported.text
+
+        page = client.get(f"{BASE_URL}/admin/study/{study}", auth=ADMIN_AUTH)
+
+    assert page.status_code == 200, page.text
+
+    # The first ten assignments are shown, the last two are not.
+    for index in range(10):
+        assert f"tok-{index:02d}" in page.text, index
+    for index in (10, 11):
+        assert f"tok-{index:02d}" not in page.text, index
+
+    # The count is the truth, not the preview length, and the page says so.
+    assert "Assigned tokens:</strong> 12" in page.text
+    flat = re.sub(r"\s+", " ", page.text)
+    assert "Showing the first 10 of 12 assigned tokens." in flat
+    assert "#pm-tokens" in page.text
 
 
 def test_open_study_task_uses_pool_and_is_linked_from_tokens_tab(
