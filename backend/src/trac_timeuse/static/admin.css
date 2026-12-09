@@ -2103,6 +2103,23 @@ textarea {
     margin-left: 0.5rem;
 }
 
+.legal-links-form {
+    display: grid;
+    gap: 0.9rem;
+    max-width: 60ch;
+    margin: 0;
+}
+
+.legal-links-field {
+    display: grid;
+    gap: 0.3rem;
+}
+
+.legal-links-field span {
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
 .attention-study {
     color: var(--text);
     font-weight: 600;

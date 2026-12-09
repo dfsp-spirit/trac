@@ -156,23 +156,34 @@ async def test_overview_has_the_server_wide_completion_section():
 
 @pytest.mark.asyncio
 async def test_overview_shows_the_server_wide_legal_links():
-    """The legal pages are deployment-wide, so every role sees them on the overview."""
-    accounts = [ADMIN_AUTH]
-    if settings.scientists:
-        first = settings.scientists[0]
-        accounts.append((first["name"], first["password"]))
-
+    """The legal pages are deployment-wide; only super admins get the editor."""
     async with httpx.AsyncClient(timeout=60.0) as client:
-        for auth in accounts:
-            response = await client.get(f"{BASE_URL}/admin", auth=auth)
-            assert response.status_code == 200, response.text
-            body = response.text
-            assert "Legal links" in body
-            assert "TUD_IMPRINT_URL" in body
-            assert "TUD_PRIVACY_URL" in body
-            # The CI settings configure both; they are rendered as real links.
-            assert "aesthetics.mpg.de/en/imprint.html" in body
-            assert "aesthetics.mpg.de/en/data-protection-information.html" in body
+        admin = await client.get(f"{BASE_URL}/admin", auth=ADMIN_AUTH)
+        assert admin.status_code == 200, admin.text
+        admin_body = admin.text
+
+        assert "Legal links" in admin_body
+        assert "data-legal-links-form" in admin_body
+        assert "TUD_IMPRINT_URL" in admin_body
+        assert "TUD_PRIVACY_URL" in admin_body
+        assert "/static/admin_legal_links.js" in admin_body
+        # The CI settings configure both; they are pre-filled in the editor.
+        assert "aesthetics.mpg.de/en/imprint.html" in admin_body
+        assert "aesthetics.mpg.de/en/data-protection-information.html" in admin_body
+
+        if settings.scientists:
+            first = settings.scientists[0]
+            scientist = await client.get(
+                f"{BASE_URL}/admin", auth=(first["name"], first["password"])
+            )
+            assert scientist.status_code == 200, scientist.text
+            scientist_body = scientist.text
+
+            assert "Legal links" in scientist_body
+            # Scientists see the current values but cannot edit them.
+            assert "data-legal-links-form" not in scientist_body
+            assert "aesthetics.mpg.de/en/imprint.html" in scientist_body
+            assert "aesthetics.mpg.de/en/data-protection-information.html" in scientist_body
 
 
 @pytest.mark.asyncio

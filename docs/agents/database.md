@@ -176,3 +176,13 @@
   `tests/migrations/test_forward_only.py`; the pre-Alembic adoption test drops
   them to simulate an old database before stamping.
 
+## Server-wide settings (migration 0035)
+- `server_settings` is the other singleton row (`id = 1`, no autoincrement) and
+  holds values a super admin may change at runtime, currently `imprint_url` and
+  `privacy_url`. Never insert a second row.
+- `server_settings.effective_legal_links` owns the resolution rule: while no row
+  exists the environment (`TUD_IMPRINT_URL` / `TUD_PRIVACY_URL`) supplies the
+  defaults; once a row exists it is authoritative, and a `NULL` column means
+  "not configured" (the environment does not come back).
+- The table is **additive** and belongs in `TABLES_ADDED_AFTER_0003`.
+

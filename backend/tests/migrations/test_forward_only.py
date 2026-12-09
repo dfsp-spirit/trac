@@ -89,6 +89,7 @@ TABLES_ADDED_AFTER_0003 = (
     "study_messages",
     "participant_sessions",
     "admin_auth_failure_buckets",
+    "server_settings",
 )
 
 # Constraints and indexes that 0013 adds. They exist in the create_all() schema

@@ -340,18 +340,47 @@
         {% endif %}
 
         <!-- Server-wide legal pages. A study can only hide them, not override
-             them, so they belong to the deployment, not to a study page. -->
+             them, so they belong to the deployment, not to a study page.
+             Super admins edit them here; the rest see the current values. -->
         <div class="study-section">
             <div class="study-header">
                 <h2>Legal links</h2>
                 <p>
                     One pair for this whole deployment: every study's footer links to these pages
                     unless the study hides them (a study can also add footer links of its own).
-                    Set them with <code>TUD_IMPRINT_URL</code> and <code>TUD_PRIVACY_URL</code> in
-                    the server environment; changing them needs a restart.
+                    {% if is_super_admin %}
+                    Changes take effect immediately; no server restart is needed.
+                    {% endif %}
                 </p>
             </div>
             <div class="tab-content">
+                {% if is_super_admin %}
+                <form class="legal-links-form" data-legal-links-form>
+                    <p class="hint">
+                        Leave a field empty to hide that link. Until the first save the
+                        values come from <code>TUD_IMPRINT_URL</code> and
+                        <code>TUD_PRIVACY_URL</code>; after that, this form is the source.
+                    </p>
+                    <label class="legal-links-field">
+                        <span>Imprint URL</span>
+                        <input type="url" data-legal-link="imprint_url"
+                               value="{{ legal_links.imprint_url or '' }}"
+                               placeholder="https://example.org/imprint"
+                               autocomplete="url" spellcheck="false">
+                    </label>
+                    <label class="legal-links-field">
+                        <span>Data protection URL</span>
+                        <input type="url" data-legal-link="privacy_url"
+                               value="{{ legal_links.privacy_url or '' }}"
+                               placeholder="https://example.org/privacy"
+                               autocomplete="url" spellcheck="false">
+                    </label>
+                    <div class="message-actions">
+                        <button type="button" class="btn-primary" id="legalLinksSaveBtn">Save links</button>
+                        <span class="status" id="legalLinksStatus" role="status" aria-live="polite"></span>
+                    </div>
+                </form>
+                {% else %}
                 <ul class="legal-links">
                     <li>
                         <strong>Imprint</strong>
@@ -370,6 +399,7 @@
                         {% endif %}
                     </li>
                 </ul>
+                {% endif %}
             </div>
         </div>
 
@@ -377,6 +407,7 @@
 
 {% block scripts %}
     <script src="{{ request.scope.root_path }}/static/admin_messages.js"></script>
+    <script src="{{ request.scope.root_path }}/static/admin_legal_links.js"></script>
     <script nonce="{{ request.state.csp_nonce }}">
         {% if completion_progress and completion_progress.has_data %}
         document.addEventListener('DOMContentLoaded', () => {

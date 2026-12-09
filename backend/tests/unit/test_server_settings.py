@@ -1,0 +1,90 @@
+"""The DB-backed deployment settings and their environment fallback.
+
+The links used to come only from the environment. They now have a single-row
+table so a super admin can change them without a restart; the environment stays
+the default until the first save. These tests pin the rule that makes both
+behaviours coexist: no row means "use the environment", a row means "the admin
+decided, including the decision to have no link".
+"""
+
+import pytest
+
+from trac_timeuse.models import ServerSettings
+from trac_timeuse.server_settings import (
+    LEGAL_LINK_MAX_LENGTH,
+    ServerSettingsValidationError,
+    normalize_legal_link,
+    resolve_legal_links,
+)
+
+
+@pytest.mark.parametrize("value", [None, "", "   ", "\n"])
+def test_blank_means_not_configured(value):
+    assert normalize_legal_link(value, "imprint_url") is None
+
+
+def test_surrounding_whitespace_is_trimmed():
+    assert (
+        normalize_legal_link("  https://example.org/imprint  ", "imprint_url")
+        == "https://example.org/imprint"
+    )
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "javascript:alert(1)",
+        "data:text/html,<script>alert(1)</script>",
+        "ftp://example.org/imprint",
+        "example.org/imprint",
+        "//example.org/imprint",
+        "https://",
+    ],
+)
+def test_non_http_or_relative_urls_are_rejected(value):
+    with pytest.raises(ServerSettingsValidationError):
+        normalize_legal_link(value, "imprint_url")
+
+
+def test_overlong_url_is_rejected():
+    value = "https://example.org/" + "a" * LEGAL_LINK_MAX_LENGTH
+    with pytest.raises(ServerSettingsValidationError):
+        normalize_legal_link(value, "imprint_url")
+
+
+def test_absent_row_falls_back_to_the_environment():
+    assert resolve_legal_links(
+        None,
+        env_imprint="https://env.example/imprint",
+        env_privacy="https://env.example/privacy",
+    ) == ("https://env.example/imprint", "https://env.example/privacy")
+
+
+def test_absent_row_without_environment_means_no_links():
+    assert resolve_legal_links(
+        None, env_imprint=None, env_privacy=None
+    ) == (None, None)
+
+
+def test_saved_row_overrides_the_environment():
+    row = ServerSettings(
+        imprint_url="https://db.example/imprint",
+        privacy_url="https://db.example/privacy",
+    )
+
+    assert resolve_legal_links(
+        row,
+        env_imprint="https://env.example/imprint",
+        env_privacy="https://env.example/privacy",
+    ) == ("https://db.example/imprint", "https://db.example/privacy")
+
+
+def test_saved_empty_field_clears_the_environment_default():
+    """An admin who removes a link must not get the env value back."""
+    row = ServerSettings(imprint_url=None, privacy_url="https://db.example/privacy")
+
+    assert resolve_legal_links(
+        row,
+        env_imprint="https://env.example/imprint",
+        env_privacy="https://env.example/privacy",
+    ) == (None, "https://db.example/privacy")

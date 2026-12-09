@@ -130,7 +130,7 @@ Set at least:
 - `TUD_FRONTEND_URL=https://<host>/report/` — used for redirects, invitation
   links and external-task returns, so it must be the URL a participant can open.
 - `TUD_API_ADMIN_USERNAME` / `TUD_API_ADMIN_PASSWORD` — strong, unique.
-- `TUD_IMPRINT_URL` / `TUD_PRIVACY_URL` — the deployment's legal pages.
+- `TUD_IMPRINT_URL` / `TUD_PRIVACY_URL` — initial defaults for the deployment's legal pages. Super admins can change the links in the admin overview without a restart.
 
 Optional, and only if the deployment uses them: `TUD_API_SCIENTISTS`,
 `TUD_API_BACKUP_USERS`, `TUD_FIELD_ENCRYPTION_KEYS` (required for proxy studies,

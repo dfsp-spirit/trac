@@ -133,6 +133,11 @@ from .api_deps.participant_session import (
 from .api_diary import router as diary_router
 from .api_messages import router as messages_router
 from .api_session import router as session_router
+from .server_settings import (
+    ServerSettingsValidationError,
+    effective_legal_links,
+    save_legal_links,
+)
 from .messages import (
     get_server_message,
     get_study_message,
@@ -2638,6 +2643,10 @@ async def admin_overview(
         server_message_row = get_server_message(session)
         server_message_langs = list_server_message_languages(session)
 
+    # DB-backed values that a super admin may change without a restart; the
+    # environment variables are only the initial defaults.
+    imprint_url, privacy_url = effective_legal_links(session)
+
     # Render template manually to avoid Starlette TemplateResponse caching issues with wheel-installed packages.
     # When templates are installed from a wheel, Starlette's TemplateResponse cache fails with "unhashable type: dict".
     context_dict = {
@@ -2656,8 +2665,8 @@ async def admin_overview(
         "auth_failure_attention": auth_failure_attention,
         # Server-wide legal pages; a study can only hide them, not override them.
         "legal_links": {
-            "imprint_url": settings.imprint_url,
-            "privacy_url": settings.privacy_url,
+            "imprint_url": imprint_url,
+            "privacy_url": privacy_url,
         },
         "admin_directory": admin_directory,
         "is_super_admin": identity.is_super_admin,
@@ -2669,6 +2678,80 @@ async def admin_overview(
     template = templates.get_template("admin_overview.html")
     html_content = template.render(context_dict)
     return HTMLResponse(content=html_content)
+
+
+class LegalLinksState(BaseModel):
+    """The deployment's effective legal pages, after DB/env resolution."""
+
+    imprint_url: Optional[str] = None
+    privacy_url: Optional[str] = None
+
+
+class LegalLinksUpdate(BaseModel):
+    """An update of the deployment's legal pages.
+
+    ``None`` or an empty string clears a link; validation happens in
+    ``server_settings.normalize_legal_link`` so the rules live in one place.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    imprint_url: Optional[str] = None
+    privacy_url: Optional[str] = None
+
+
+@app.get(
+    "/api/admin/settings/legal-links",
+    response_model=LegalLinksState,
+    name="Get legal links",
+)
+def get_legal_links(
+    identity: AdminIdentity = Depends(require_super_admin),
+    session: Session = Depends(get_session),
+):
+    """Return the links participants currently see, including env defaults."""
+    imprint_url, privacy_url = effective_legal_links(session)
+    return LegalLinksState(imprint_url=imprint_url, privacy_url=privacy_url)
+
+
+@app.put(
+    "/api/admin/settings/legal-links",
+    response_model=LegalLinksState,
+    name="Update legal links",
+)
+def update_legal_links(
+    payload: LegalLinksUpdate,
+    identity: AdminIdentity = Depends(require_super_admin),
+    session: Session = Depends(get_session),
+):
+    """Replace the deployment-wide imprint and data-protection links.
+
+    Last write wins: there is exactly one row and the form shows the current
+    values, so a revision conflict would only add a dialog.
+    """
+    try:
+        row = save_legal_links(
+            session,
+            imprint_url=payload.imprint_url,
+            privacy_url=payload.privacy_url,
+            updated_by=identity.username,
+        )
+    except ServerSettingsValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    session.commit()
+    session.refresh(row)
+    logger.info(
+        "Admin '%s' updated the legal links (imprint=%s, privacy=%s).",
+        identity.username,
+        row.imprint_url,
+        row.privacy_url,
+    )
+    audit_admin_action(identity.username, "updated the server-wide legal links")
+    return LegalLinksState(
+        imprint_url=row.imprint_url,
+        privacy_url=row.privacy_url,
+    )
 
 
 #: Values accepted by the Studies page's status filter. Unknown values fall
@@ -12852,7 +12935,7 @@ class StudyConfigResponse(BaseModel):
     # Study-specific footer links
     footer_links: Optional[List[Dict[str, Any]]] = None
     hide_server_wide_links: bool = False
-    # The deployment's legal pages (see `settings.imprint_url`). Sent with the
+    # The deployment's legal pages (see `server_settings.py`). Sent with the
     # study config so the client does not have to read a served JS file for them.
     imprint_url: Optional[str] = None
     privacy_url: Optional[str] = None
@@ -13226,6 +13309,8 @@ def get_study_config(
         localized_description, text_values
     )
 
+    imprint_url, privacy_url = effective_legal_links(session)
+
     return StudyConfigResponse(
         study_name=study.name,
         study_name_short=study.name_short,
@@ -13270,8 +13355,8 @@ def get_study_config(
         inactivity_page_custom_text=study.inactivity_page_custom_text,
         footer_links=study.footer_links,
         hide_server_wide_links=study.hide_server_wide_links,
-        imprint_url=settings.imprint_url,
-        privacy_url=settings.privacy_url,
+        imprint_url=imprint_url,
+        privacy_url=privacy_url,
         save_browser_identification=study.save_browser_identification,
         save_ux_events=study.save_ux_events,
     )

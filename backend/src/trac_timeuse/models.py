@@ -866,6 +866,33 @@ class StudyMessage(SQLModel, table=True):
     )
 
 
+class ServerSettings(SQLModel, table=True):
+    """Mutable deployment-wide settings, one row with a fixed primary key.
+
+    These are server-wide facts that a super admin may change at runtime
+    (currently the imprint and data-protection links). They live in the
+    database instead of the environment so a change does not need a restart;
+    the environment variables remain the defaults until the first save.
+
+    A ``NULL`` column means "not configured" once the row exists. The resolver
+    in ``server_settings.py`` decides when to fall back to the environment.
+    """
+
+    __tablename__ = "server_settings"
+
+    id: int = Field(
+        default=1,
+        sa_column=Column(Integer, primary_key=True, autoincrement=False),
+    )
+    imprint_url: Optional[str] = Field(default=None, sa_type=String(2048))
+    privacy_url: Optional[str] = Field(default=None, sa_type=String(2048))
+    updated_at: datetime = Field(
+        default_factory=utc_now,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+    updated_by: Optional[str] = Field(default=None, sa_type=String(255))
+
+
 class AdminAuthFailureBucket(SQLModel, table=True):
     """Failed admin login attempts, aggregated per minute and account kind.
 

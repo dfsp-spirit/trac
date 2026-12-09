@@ -66,13 +66,17 @@ class TUDBackendSettings:
 
     @property
     def imprint_url(self) -> Optional[str]:
-        """Server-wide imprint ("Impressum") link shown to participants.
+        """Default server-wide imprint ("Impressum") link shown to participants.
 
         These two are deployment facts, not study configuration: every study on
         this server points at the same institution pages. The client renders them
         in the footer (desktop) and the menu, unless the study sets
         `hide_server_wide_links`. Empty means "not configured" and nothing is
         rendered, rather than a dead link.
+
+        This environment value is only the default. Super admins can store an
+        override in the ``server_settings`` table (see ``server_settings.py``);
+        once they do, the database value is authoritative.
         """
         return (os.getenv("TUD_IMPRINT_URL") or "").strip() or None
 

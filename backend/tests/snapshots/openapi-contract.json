@@ -343,6 +343,33 @@
         }
       }
     },
+    "/api/admin/settings/legal-links": {
+      "get": {
+        "operation_id": "Get_legal_links_api_admin_settings_legal_links_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          }
+        }
+      },
+      "put": {
+        "operation_id": "Update_legal_links_api_admin_settings_legal_links_put",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
     "/api/admin/studies": {
       "get": {
         "operation_id": "admin_extract_studies_api_admin_studies_get",
@@ -1897,6 +1924,18 @@
         "name_short",
         "supported_languages"
       ]
+    },
+    "LegalLinksState": {
+      "properties": {
+        "imprint_url": "null | string",
+        "privacy_url": "null | string"
+      }
+    },
+    "LegalLinksUpdate": {
+      "properties": {
+        "imprint_url": "null | string",
+        "privacy_url": "null | string"
+      }
     },
     "MessageContent": {
       "properties": {
