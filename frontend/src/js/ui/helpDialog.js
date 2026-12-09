@@ -15,12 +15,14 @@
  * screenshot below it, and each ships per language because the interface in it
  * is translated too.
  */
+import { config } from '../config.js';
 import { el, icon } from './dom.js';
 
 /** Layouts and languages the screenshots exist in. */
 const LANGUAGES = new Set(['de', 'en', 'sv']);
 
-const IMAGE_BASE = new URL('../../assets/help/', import.meta.url).href;
+/** Where the screenshots live, from the one module that knows where the app sits. */
+const IMAGE_BASE = `${config.assetsUrl.replace(/\/$/, '')}/`;
 
 /** @typedef {(key: string, params?: Record<string, string | number>) => string} Translator */
 

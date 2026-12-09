@@ -153,6 +153,18 @@ export function checkTree(root) {
       ) {
         add('no-device-storage', file, lineNumber, 'saving goes to the server; no device-only store (D-plan)');
       }
+      if (/import\.meta\.url/.test(line) && relativePath !== 'src/js/config.js') {
+        // A module that measures its own path only works while every module is
+        // a file. The optional minified build (tools/build-minified.mjs) joins
+        // them into one, so the base URL belongs in config.js, which the build
+        // keeps as a separate, unminified file next to the bundle.
+        add(
+          'no-module-url',
+          file,
+          lineNumber,
+          'derive URL bases from config.js (config.localesUrl / config.assetsUrl), not from this module\'s own path'
+        );
+      }
       if (layer !== 'data' && /\bfetch\s*\(|XMLHttpRequest|EventSource/.test(line)) {
         add('no-network-outside-data', file, lineNumber, `only js/data may talk to the network (this is ${layer ?? 'unknown'})`);
       }

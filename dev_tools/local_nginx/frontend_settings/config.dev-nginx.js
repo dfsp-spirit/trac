@@ -9,6 +9,9 @@ export const config = {
   // today - with no web-server alias.
   localesUrl: new URL('../locales/', import.meta.url).href,
 
+  // Help screenshots (src/assets/help/), resolved like localesUrl.
+  assetsUrl: new URL('../assets/', import.meta.url).href,
+
   supportedLanguages: ['de', 'en', 'sv'],
   defaultLanguage: 'de',
 

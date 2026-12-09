@@ -37,12 +37,13 @@ http {
         server_name localhost;
 
         location = /favicon.ico {
-            # The file lives inside src/ (which /report/ is an alias of).
-            alias FRONTENDREPOPATH/src/favicon/favicon.ico;
+            # The file lives inside the served tree (FRONTENDREPOPATH, which is
+            # frontend/src by default and frontend/dist with --dist).
+            alias FRONTENDREPOPATH/favicon/favicon.ico;
         }
 
         location /report/ {
-            alias FRONTENDREPOPATH/src/;
+            alias FRONTENDREPOPATH/;
 
             # Try to serve the requested file, if not found serve index.html
             try_files $uri $uri/ /index.html;

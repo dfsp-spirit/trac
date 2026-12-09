@@ -67,6 +67,16 @@ jobs:
             browser: chromium
           - project: mobile-safari
             browser: webkit
+          # The optional minified build (issue #183). Two legs, not a second copy
+          # of the matrix: the source tree stays the tested delivery path, and
+          # these prove that the built one loads, routes and reaches the API.
+          # Desktop Chromium plus the phone width the request count exists for.
+          - project: chromium
+            browser: chromium
+            variant: dist
+          - project: mobile-chrome
+            browser: chromium
+            variant: dist
           - project: admin-chromium
             browser: chromium
 
@@ -119,9 +129,17 @@ jobs:
       - name: Configure nginx and frontend settings
         run: |
           sudo systemctl stop nginx || true
-          export FRONTEND_PATH="$GITHUB_WORKSPACE/frontend/src/"
+          if [ "${{ matrix.variant }}" = "dist" ]; then
+            ( cd frontend && npm run build:min )
+            FRONTEND_TREE="$GITHUB_WORKSPACE/frontend/dist"
+          else
+            FRONTEND_TREE="$GITHUB_WORKSPACE/frontend/src"
+          fi
+          export FRONTEND_PATH="$FRONTEND_TREE/"
           envsubst '$FRONTEND_PATH' < dev_tools/ci/webserver_config/ci.nginx.conf > /tmp/nginx.conf
-          cp dev_tools/ci/frontend_settings/config.ci.js frontend/src/js/config.js
+          # The per-deployment file, into whichever tree is served (the built
+          # tree carries a plain copy of it, also overwritten here).
+          cp dev_tools/ci/frontend_settings/config.ci.js "$FRONTEND_TREE/js/config.js"
           # Fail here, with nginx's own message, rather than on the first request.
           sudo nginx -t -c /tmp/nginx.conf -p /tmp/
           sudo nginx -c /tmp/nginx.conf -p /tmp/
@@ -162,7 +180,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: frontend-playwright-report-${{ matrix.project }}
+          name: frontend-playwright-report-${{ matrix.project }}-${{ matrix.variant || 'source' }}
           path: |
             frontend/playwright-report/
             frontend/test-results/
@@ -172,7 +190,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: frontend-backend-log-${{ matrix.project }}
+          name: frontend-backend-log-${{ matrix.project }}-${{ matrix.variant || 'source' }}
           path: /tmp/backend.log
           if-no-files-found: ignore
 

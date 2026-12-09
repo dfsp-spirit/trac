@@ -4,6 +4,20 @@ TRAC MPIAE Changes
 Current WIP
 ------------
 
+* NEW: an **optional minified build** of the participant frontend (`npm run build:min`
+  in `frontend/`) for hosts that cannot serve the module-per-file app: a first visit
+  drops from roughly 115 requests and 545 KB of text to about six requests and 265 KB.
+  It writes `frontend/dist/`, which mirrors `src/` - one JS bundle and one stylesheet
+  per page, `locales/`, `assets/` and `favicon/` copied - plus a plain, unminified
+  `js/config.js` that stays the per-deployment file an operator edits on the server.
+  `src/` remains the delivery path and the file of record; the build is out of band
+  and never part of a deployment unless you use it. The only source change it needed:
+  the help screenshots now resolve through a new `config.assetsUrl` instead of
+  `ui/helpDialog.js` measuring its own path, because the build joins every module into
+  one file - a new `no-module-url` rule in `tools/check-architecture.mjs` keeps that
+  invariant. `npm run build:min:check` reports a `dist/` that no longer matches the
+  source, `./run_dev_nginx_both.bash --dist` serves the built tree at the usual
+  `/report/`, and two e2e matrix legs (desktop and phone Chromium) run against it.
 * NEW: super admins can now edit the deployment's **imprint** and **data-protection** links on the admin overview, and the change takes effect without a server restart. The values live in the single-row `server_settings` table (migration 0035); `TUD_IMPRINT_URL` / `TUD_PRIVACY_URL` remain the initial defaults until the first save, after which the stored row is authoritative (an empty field hides the link). The participant payload is unchanged: `study-config` still sends `imprint_url` / `privacy_url`, so no frontend change was needed. Scientists see the current links read-only.
 * NEW: the admin overview's **Needs attention** block now warns super admins about failed administrator logins: the last 24 hours and last 7 days, each split into attempts that named an existing account and attempts with an unknown account name. It is a server-scoped row, hidden from scientists, and exists because the admin audit log is a file that an administrator without shell access cannot reach. Only per-minute totals are stored (no username, no address); the thresholds are `TUD_ADMIN_AUTH_FAILURE_KNOWN_THRESHOLD` and `TUD_ADMIN_AUTH_FAILURE_UNKNOWN_THRESHOLD`, and the row points the operator at the web server's rate limits.
 * CHG: the tasks page at the end of a study no longer offers a primary button that reads like a submit. The only action is a secondary **Aktualisieren**/**Refresh**, the copy says the tasks happen on external sites and that the participant is returned automatically, the title counts the tasks still owed instead of claiming there is one, and a callback task that was opened but not confirmed shows **Bestätigung ausstehend** with its link still available to resume. The launch redirect now records `launched_at` on the assignment (migration 0034), so this state survives a reload and is shared across devices; it remains a hint, never a confirmation.

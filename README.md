@@ -316,10 +316,10 @@ empty file; the subsections below explain the settings it contains.
 #### Serving the participant frontend
 
 The app is a directory of static files: **copy it, do not build it.** There is no
-bundler, no transpiler and no generated `dist/` — the files you copy are the files
-the browser runs, which is also why a problem can be read straight out of the
-served source. (A prebuilt, minified variant exists for hosts that cannot serve
-it this way; see *Delivery settings* below.)
+bundler, no transpiler and no generated `dist/` in the delivery path — the files
+you copy are the files the browser runs, which is also why a problem can be read
+straight out of the served source. (An optional minified build exists for hosts
+that cannot serve it this way, see *Delivery settings* below.)
 
 It does not care which path it lives at (the development and CI setups use
 `/report/`): script, style and locale URLs resolve relative to the files
@@ -431,12 +431,31 @@ rather than a serving problem.
 
 If your environment cannot support module-per-file delivery at all — an edge that
 rate-limits static assets and cannot be changed, a mandatory proxy that breaks ES
-modules, or a network where those requests are expensive — ask the maintainers
-for the prebuilt bundle instead of working around it. It is the same source,
-minified and joined into one file per entry point, which cuts a first visit from
-about 115 requests to about four; it is produced on request rather than shipped
-in the repository so that the readable source stays the file of record and the
-built copy cannot drift from it.
+modules, or a network where those requests are expensive — build the optional
+minified variant instead of working around it:
+
+```sh
+cd frontend
+npm ci                 # once: the build is a frontend dev dependency
+npm run build:min      # writes frontend/dist/
+sudo cp -r dist/. /var/www/trac/report/
+```
+
+It is the same source, minified and joined into one file per entry point: a first
+visit drops from roughly 115 requests to about six, and from about 545 KB of text
+to about 265 KB (around 78 KB gzipped). Two things stay exactly as described
+above. `frontend/dist/js/config.js` is a plain, **unminified** copy of the file,
+so `apiBaseUrl` is still set on the copy you deploy. And `frontend/src/` remains
+the file of record: `dist/` is not shipped in the repository, so there is nothing
+that can drift from the source. Should you keep a built `dist/` around for a
+repeated deployment, `npm run build:min:check` fails when it no longer matches
+the working tree.
+
+The build deliberately refuses to guess: a page that grows a stylesheet or a
+second script it does not know about stops it instead of shipping a page that
+loads half of itself. `frontend/tools/build-minified.mjs` is the whole toolchain,
+and the modules still work untouched — the build is a delivery option, not a
+delivery requirement.
 
 
 ### 6. Admin Interface

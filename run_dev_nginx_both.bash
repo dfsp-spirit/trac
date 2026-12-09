@@ -14,16 +14,24 @@ CURRENT_DIR=$(pwd)
 # --test-db: serve a throwaway test database instead of the development one, so
 # running the test suites does not leave studies and participants in the dev
 # data. The test database is created, migrated and seeded on every start.
+#
+# --dist: serve the optional minified build (`npm run build:min`, written to
+# frontend/dist) instead of the source tree. Nothing else changes - same port,
+# same /report/ path - so this is how the variant in issue #183 is exercised
+# locally and in CI. Rebuild on every start so it cannot be stale.
 USE_TEST_DB=false
-case "${1:-}" in
-    --test-db) USE_TEST_DB=true ;;
-    "") ;;
-    *)
-        echo "Unknown option '$1'."
-        echo "Usage: $0 [--test-db]"
-        exit 1
-        ;;
-esac
+USE_DIST=false
+for arg in "$@"; do
+    case "$arg" in
+        --test-db) USE_TEST_DB=true ;;
+        --dist) USE_DIST=true ;;
+        *)
+            echo "Unknown option '$arg'."
+            echo "Usage: $0 [--test-db] [--dist]"
+            exit 1
+            ;;
+    esac
+done
 
 # ── Pre-flight: clean up leftover processes from previous runs ──
 # Kill old nginx started by this script (user-level, no root needed)
@@ -65,9 +73,19 @@ cd "$NGINX_CONF_DIR" || { echo -e "ERROR: Failed to change directory to '$NGINX_
 GIT_FRONTEND_REPO_PATH=$CURRENT_DIR/frontend
 GIT_BACKEND_REPO_PATH=$CURRENT_DIR/backend
 
+# What nginx serves at /report/. Source by default; --dist builds the minified
+# copy first, so the served tree always matches the working tree.
+FRONTEND_SERVE_PATH="$GIT_FRONTEND_REPO_PATH/src"
+if [ "$USE_DIST" = true ]; then
+    echo "  Building the minified frontend into frontend/dist ..."
+    (cd "$GIT_FRONTEND_REPO_PATH" && npm run build:min --silent) \
+        || { echo -e "ERROR: Failed to build the minified frontend. Run 'npm ci' in frontend/ and try again."; exit 1; }
+    FRONTEND_SERVE_PATH="$GIT_FRONTEND_REPO_PATH/dist"
+fi
+
 # Create the nginx configuration file from the template, replacing 'USERHOME' with the actual home directory
 NGINX_CONF_FILE="./dev.nginx.conf"
-./replace_home.sh dev.nginx.conf.template "$NGINX_CONF_FILE" "$GIT_FRONTEND_REPO_PATH" "$GIT_BACKEND_REPO_PATH" || { echo -e "ERROR: Failed to create nginx configuration file from template"; exit 1; }
+./replace_home.sh dev.nginx.conf.template "$NGINX_CONF_FILE" "$FRONTEND_SERVE_PATH" "$GIT_BACKEND_REPO_PATH" || { echo -e "ERROR: Failed to create nginx configuration file from template"; exit 1; }
 
 sed -i '1i# THIS FILE IS AUTO-GENERATED FROM THE TEMPLATE ON EACH START. DO NOT EDIT!' "$NGINX_CONF_FILE"
 
@@ -79,9 +97,10 @@ fi
 FULL_NGINX_CONF_PATH="$(pwd)/$NGINX_CONF_FILE" # nginx requires an absolute path to the configuration file, or changing its config dir.
 mkdir -p "$HOME/nginx-client-body-temp" || { echo -e "ERROR: Failed to create nginx client body temp directory"; exit 1; }
 
-# Copy the frontend config. It is a tracked file, so it is restored from git
-# when this script exits.
-cp "$CURRENT_DIR/dev_tools/local_nginx/frontend_settings/config.dev-nginx.js" "$CURRENT_DIR/frontend/src/js/config.js" || { echo -e "ERROR: Failed to copy the frontend config file"; exit 1; }
+# Copy the frontend config into the served tree. In the default (source) mode
+# that is a tracked file, so it is restored from git when this script exits; a
+# --dist build is disposable and simply carries the same file.
+cp "$CURRENT_DIR/dev_tools/local_nginx/frontend_settings/config.dev-nginx.js" "$FRONTEND_SERVE_PATH/js/config.js" || { echo -e "ERROR: Failed to copy the frontend config file"; exit 1; }
 
 # Copy backend config .env file
 cp "$CURRENT_DIR/dev_tools/local_nginx/backend_settings/.env.dev-nginx" "$CURRENT_DIR/backend/.env" || { echo -e "ERROR: Failed to copy backend config file"; exit 1; }
@@ -160,6 +179,11 @@ nginx -c "$FULL_NGINX_CONF_PATH"
 
 if [ $? -eq 0 ]; then
     echo -e "Started nginx successfully"
+    if [ "$USE_DIST" = true ]; then
+        echo -e "  serving:       the minified build (frontend/dist) - see the trac-dist build stamp in index.html"
+    else
+        echo -e "  serving:       the source tree (frontend/src)"
+    fi
     echo -e "  frontend:      http://localhost:3000/report/"
     echo -e "  pilot study:   http://localhost:3000/report/?study=pilot_mpiae_01_open&pid=test01"
     echo -e "  timeout study: http://localhost:3000/report/?study=newui_17_timeout&pid=test02"

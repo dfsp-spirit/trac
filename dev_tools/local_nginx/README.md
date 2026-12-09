@@ -34,6 +34,10 @@ If you get HTTP 500 errors when importing large study configurations, check the 
 # same, but against the throwaway test database the E2E suites use.
 # Use this before ./test_e2e.sh so a test run leaves nothing in the development data.
 ./run_dev_nginx_both.bash --test-db
+
+# same stack, but serving the optional minified build instead of frontend/src.
+# The script rebuilds frontend/dist on every start, then serves it at /report/.
+./run_dev_nginx_both.bash --dist
 ```
 
 With `--test-db`, the backend is pointed at `<development database>_test` instead of the development
@@ -52,14 +56,15 @@ The participant frontend lives in `frontend/` and is served at `/report/`:
 
 | Path | Serves |
 | --- | --- |
-| `http://localhost:3000/report/` | the frontend (`frontend/src`) |
+| `http://localhost:3000/report/` | the frontend (`frontend/src`, or `frontend/dist` with `--dist`) |
 | `http://localhost:3000/tud_backend/` | the API, proxied |
 
 Each environment has one nginx config and one settings file:
 
-- `frontend_settings/config.dev-nginx.js` → `frontend/src/js/config.js`
+- `frontend_settings/config.dev-nginx.js` → `<served tree>/js/config.js`
 
-It is a plain static file copied into the served tree (no build step). The
-frontend's `apiBaseUrl` is `/tud_backend/api` and its `localesUrl` is relative
-to `config.js`, so it does not care which host or path prefix it is mounted
-under.
+It is a plain static file copied into the served tree (no build step of its own).
+The optional minified build copies it too and then gets the same file copied over
+it, so `apiBaseUrl` is `/tud_backend/api` in both variants. Its `localesUrl` and
+`assetsUrl` are relative to `config.js`, so it does not care which host or path
+prefix it is mounted under.

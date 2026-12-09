@@ -10,7 +10,7 @@
 #
 # Intended to use with dev.nginx.-conf.template to create a customized nginx.conf for local development, like this:
 #
-#   ./replace_home.sh dev.nginx.conf.template dev.nginx.conf FRONTEND_REPO_PATH BACKEND_REPO_PATH [CUSTOM_HOME_PATH]
+#   ./replace_home.sh dev.nginx.conf.template dev.nginx.conf FRONTEND_SERVE_PATH BACKEND_REPO_PATH [CUSTOM_HOME_PATH]
 #
 #
 
@@ -18,8 +18,8 @@
 # Check if correct number of arguments were provided
 if [ $# -lt 4 ] || [ $# -gt 5 ]; then
     echo "Error: Please provide input and output file paths, frontend and backend repository paths, and optionally a replacement path"
-    echo "Usage: ./replace_home.sh /path/to/input/nginx.conf /path/to/output/nginx.conf frontend_repo_path backend_repo_path [custom_home_path]"
-    echo "  - frontend_repo_path must be the path to the frontend checkout, to replace FRONTENDREPOPATH in the template"
+    echo "Usage: ./replace_home.sh /path/to/input/nginx.conf /path/to/output/nginx.conf frontend_serve_path backend_repo_path [custom_home_path]"
+    echo "  - frontend_serve_path is the directory served at /report/ - frontend/src, or frontend/dist for the optional minified build - to replace FRONTENDREPOPATH in the template"
     echo "  - backend_repo_path must be the path to a checkout of the o-timeusediary backend git repository, to replace BACKEND_REPO_PATH placeholder in the template"
     echo "  - If custom_home_path is provided, USERHOME will be replaced with that path"
     echo "  - If no custom_home_path is provided, USERHOME will be replaced with \$HOME ($HOME)"

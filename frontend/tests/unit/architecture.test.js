@@ -147,6 +147,18 @@ test('network access outside the data layer is reported', () => {
   );
 });
 
+test('a module may not derive URLs from its own path, except config.js', () => {
+  // The optional minified build joins every module into one file, so a module
+  // that measures its own location silently points somewhere else there.
+  withTree(
+    {
+      'src/js/ui/a.js': "const base = new URL('../../assets/help/', import.meta.url).href;\n",
+      'src/js/config.js': "export const config = { localesUrl: new URL('../locales/', import.meta.url).href };\n",
+    },
+    (violations) => assert.deepEqual(rules(violations), ['no-module-url'])
+  );
+});
+
 test('a file in src/js with no layer is reported', () => {
   withTree({ 'src/js/rogue.js': 'export const x = 1;\n' }, (violations) =>
     assert.deepEqual(rules(violations), ['file-placement'])

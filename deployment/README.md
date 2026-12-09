@@ -177,6 +177,28 @@ sees it (`/tud_backend/api`, no trailing slash). Keep your production copy
 outside the installation directory, because the development scripts overwrite
 that file.
 
+### Optional: the minified build
+
+Source delivery needs no toolchain and is what the numbers in this runbook
+assume. A host that cannot serve ~115 module requests — an edge rate limit you
+cannot change, a proxy that breaks ES modules, an expensive mobile network — can
+deploy the built variant instead:
+
+```bash
+cd frontend && npm ci && npm run build:min
+sudo cp -r dist/. /var/www/trac/report/
+sudo install -m 644 <your-production-config.js> /var/www/trac/report/js/config.js
+```
+
+`frontend/dist/` has the same layout as `frontend/src/` (one JS file, one
+stylesheet and one `config.js` per page instead of a hundred modules and eighteen
+stylesheets), so the rest of the runbook — paths, nginx config, the rate-limit
+arithmetic written for ~115 requests — is unchanged; only the request count and
+the transfer size drop (about 6 requests and 265 KB instead of 115 and 545 KB).
+`js/config.js` in the built tree is a plain, unminified copy: it is still the file
+you edit per deployment. `frontend/src/` stays the file of record, and
+`npm run build:min:check` reports a `dist/` that no longer matches it.
+
 ## 5. nginx
 
 ```bash
