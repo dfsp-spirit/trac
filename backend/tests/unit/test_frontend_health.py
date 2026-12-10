@@ -15,13 +15,15 @@ from urllib.parse import urlparse
 os.environ.setdefault("TUD_DATABASE_URL", "sqlite:///:memory:")
 os.environ.setdefault("TUD_ALLOWED_ORIGINS", '["http://localhost:3000"]')
 
-from trac_timeuse import frontend_health
+from trac_timeuse import __version__, frontend_health
 from trac_timeuse.frontend_health import Fetched, FetchError
 
 BASE = "https://fe.example.org/report"
 
-INDEX_OK = """<!doctype html>
-<html><head><meta name="trac-version" content="0.36.0"></head>
+#: Built from the package version, not a literal: a release bump must not turn
+#: a healthy fixture into a version-mismatch warning.
+INDEX_OK = f"""<!doctype html>
+<html><head><meta name="trac-version" content="{__version__}"></head>
 <body><script type="module" src="js/main.js"></script></body></html>
 """
 
@@ -88,10 +90,11 @@ def test_a_config_missing_a_required_key_is_broken_and_names_it():
 
 
 def test_a_frontend_from_another_release_is_only_a_warning():
-    index = INDEX_OK.replace("0.36.0", "0.35.0")
+    other = "0.0.0-other"
+    index = INDEX_OK.replace(f'content="{__version__}"', f'content="{other}"')
     result = _run(_fetcher({"/report/index.html": Fetched(200, index, "text/html")}))
     assert result.status == "warning"
-    assert "0.35.0" in result.warnings[0].detail
+    assert other in result.warnings[0].detail
 
 
 def test_a_missing_entry_script_is_broken():
