@@ -406,6 +406,7 @@ reason is worse than no gate at all.
 * record changes in `CHANGES` file
 * bump version of backend in `backend/src/trac_timeuse/__init__.py`
 * bump version of frontend in `frontend/src/js/domain/appInfo.js`
+* nump version in `frontend/index.html`, line `<meta name="trac-version" content="0.37.0">`
 * if the HTTP API changed, regenerate its contract snapshot and commit it with the
   version bump (from `backend/` dir: `TUD_UPDATE_OPENAPI_CONTRACT=1 uv run pytest tests/unit/test_openapi_contract.py`);
   `tests/unit/test_version_consistency.py` fails until the snapshot reports the
