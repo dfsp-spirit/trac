@@ -4,6 +4,9 @@ TRAC MPIAE Changes
 Current WIP
 ------------
 
+
+v0.35.0 -- Minified frontend build, improved external tasks page, other fixes
+-------------------------------------------------------------------------------
 * NEW: an **optional minified build** of the participant frontend (`npm run build:min`
   in `frontend/`) for hosts that cannot serve the module-per-file app: a first visit
   drops from roughly 115 requests and 545 KB of text to about six requests and 265 KB.
