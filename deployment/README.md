@@ -179,6 +179,11 @@ sees it (`/tud_backend/api`, no trailing slash). Keep your production copy
 outside the installation directory, because the development scripts overwrite
 that file.
 
+Your production copy replaces the tracked file wholesale, so it also has to carry
+every key a newer release added - for example `localesUrl` and `assetsUrl` (help
+screenshots). An upgrade does not merge it: after one, compare it with
+`frontend/src/js/config.js` and copy in the keys that are missing.
+
 ### Optional: the minified build
 
 Source delivery needs no toolchain and is what the numbers in this runbook

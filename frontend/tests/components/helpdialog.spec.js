@@ -66,6 +66,11 @@ test('the picture follows the layout: desktop above 1200px, phone below it', asy
   await expect
     .poll(() => image.evaluate((node) => node.currentSrc))
     .toContain('diary-desktop-de.webp');
+  // The path has to resolve, not just look right: the screenshot files live
+  // under assets/help/, and a wrong base leaves an empty figure on every device.
+  await expect
+    .poll(() => image.evaluate((node) => node.complete && node.naturalWidth > 0))
+    .toBe(true);
 
   await page.setViewportSize({ width: 390, height: 800 });
   // `<picture>` re-evaluates its media query on resize; give the browser the
@@ -99,4 +104,34 @@ test('the footer button closes it too', async ({ page }) => {
   await open(page);
   await page.locator('#help-dialog .t-modal__foot .t-btn').click();
   await expect(page.locator('#help-dialog')).not.toHaveAttribute('open', '');
+});
+
+test('a deployment config without assetsUrl drops the picture, not the page', async ({ page }) => {
+  // A production config.js written before the key existed must not throw while
+  // this module is evaluated: that blanked the whole app, help or not.
+  await page.route('**/src/js/config.js', (route) =>
+    route.fulfill({
+      contentType: 'application/javascript',
+      body: `export const config = {
+        apiBaseUrl: '/api',
+        localesUrl: new URL('../locales/', import.meta.url).href,
+        supportedLanguages: ['de', 'en', 'sv'],
+        defaultLanguage: 'de',
+        multiTimelinePolicy: 'ignore',
+        studyName: null,
+        participantId: null,
+      };`,
+    })
+  );
+
+  await open(page);
+  const dialog = page.locator('#help-dialog');
+  await expect(dialog).toHaveAttribute('open', '');
+  await expect(dialog.locator('.t-help__steps > li')).toHaveCount(4);
+  await expect(dialog.locator('.t-help__figure')).toBeHidden();
+
+  const shot = dialog.locator('.t-help__figure img');
+  await expect(shot).toHaveAttribute('alt', /.+/);
+  // No empty `src`: that would make the browser request the page itself.
+  expect(await shot.getAttribute('src')).toBeNull();
 });

@@ -4,6 +4,8 @@ TRAC MPIAE Changes
 Current WIP
 ------------
 
+* FIX: a participant `config.js` written before `assetsUrl` existed no longer blanks the whole app. `ui/helpDialog.js` dereferenced the missing key while the module was evaluated, and since `main.js` imports it, every page stayed on the bare HTML shell (the diary columns with no days and no stage). The help dialog now drops its screenshot instead, with a console warning. Also fixes the screenshot URL, which was built from `assetsUrl` without the `help/` segment and therefore always answered 404; the component test now asserts that the picture actually loads.
+
 
 v0.36.0 -- User feedback directly on diary page
 -------------------------------------------------

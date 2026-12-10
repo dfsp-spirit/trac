@@ -13,7 +13,8 @@
 ## Configuration & Integration
 - The single settings file is `frontend/src/js/config.js`, copied per
   environment from `dev_tools/*/frontend_settings/config.*.js`. It carries
-  `apiBaseUrl`, the relative `localesUrl`, the supported languages and
+  `apiBaseUrl`, the relative `localesUrl` and `assetsUrl` (help screenshots),
+  the supported languages and
   `multiTimelinePolicy` (`ignore` | `merge` | `error`, default `ignore`) - a
   safety net for an imported legacy config that still defines two timelines.
   Every shipped study is single-timeline: the app reads

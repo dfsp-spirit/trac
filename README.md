@@ -275,6 +275,9 @@ export const config = {
   // rather than the site root lets the app be mounted under any path.
   localesUrl: new URL('../locales/', import.meta.url).href,
 
+  // Help screenshots (src/assets/help/), resolved like localesUrl.
+  assetsUrl: new URL('../assets/', import.meta.url).href,
+
   supportedLanguages: ['de', 'en', 'sv'],
   defaultLanguage: 'de',
 
