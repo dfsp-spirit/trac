@@ -49,6 +49,13 @@
                     Off
                 {% endif %}
             </div>
+            <div><strong>Participant feedback:</strong>
+                {% if study.allow_diary_feedback %}
+                    <a href="{{ request.scope.root_path }}/admin/study/{{ study.name_short|urlencode }}/feedback">Collecting (view)</a>
+                {% else %}
+                    Off
+                {% endif %}
+            </div>
             <div><strong>Data Collection:</strong> {{ study.data_collection_start.strftime('%Y-%m-%d') }} to {{ study.data_collection_end.strftime('%Y-%m-%d') }}</div>
             <div><strong>Created:</strong> {{ study.created_at.strftime('%Y-%m-%d') }}</div>
             <div><strong>Last Activity:</strong> {{ last_activity_time.strftime('%Y-%m-%d %H:%M:%S') if last_activity_time else 'N/A' }}</div>
@@ -536,6 +543,18 @@
                         </div>
 
                         <div class="window-control-field">
+                            <label class="settings-check" for="runtime-allow-feedback-{{ study.id }}">
+                                <input type="checkbox" id="runtime-allow-feedback-{{ study.id }}"{% if study.allow_diary_feedback %} checked{% endif %} disabled>
+                                <strong>Allow participant feedback</strong>
+                            </label>
+                            <p class="hint">
+                                Adds a feedback entry to the participant menu and the diary top bar.
+                                Submissions are stored without a participant id.
+                            </p>
+                            <p class="edit-section-warning">Mention the feedback channel in the consent text when consent is required.</p>
+                        </div>
+
+                        <div class="window-control-field">
                             <label class="settings-check" for="runtime-save-ux-{{ study.id }}">
                                 <input type="checkbox" id="runtime-save-ux-{{ study.id }}"{% if study.save_ux_events %} checked{% endif %} disabled>
                                 <strong>Collect usability signals</strong>
@@ -706,7 +725,7 @@
             <p class="danger-modal-warning">This deletes ALL recorded participant data for this study and cannot be undone.</p>
             <p class="danger-modal-hint">Removed: diary activities, external-task assignments, and participant associations for this study.</p>
             <p class="danger-modal-hint">Kept: the study itself and its configuration (days, available activities, timelines, external tasks). Participants can rejoin afterwards.</p>
-            <p class="danger-modal-hint">Anonymous usability signals are not linked to participants and are <strong>not</strong> removed here. Use <i>Delete optional data</i> for those and for browser/device snapshots.</p>
+            <p class="danger-modal-hint">Anonymous usability signals and unlinked participant feedback are not linked to participants and are <strong>not</strong> removed here. Use <i>Delete optional data</i> for usability signals and browser/device snapshots; feedback is removed when the study is deleted.</p>
             <p class="danger-modal-hint" id="deleteParticipantDataModalTarget"></p>
             <p class="danger-modal-hint">To confirm, type the study <strong>name_short</strong> exactly (case-sensitive):</p>
             <input id="deleteParticipantDataConfirmInput" class="danger-modal-input" type="text" autocomplete="off" spellcheck="false" placeholder="Type name_short to confirm">
@@ -1688,16 +1707,18 @@
             const timeout = runtimeSettingsElement(studyId, 'inactivity-timeout');
             const requireConsent = runtimeSettingsElement(studyId, 'require-consent');
             const allowSkip = runtimeSettingsElement(studyId, 'allow-skip');
+            const allowFeedback = runtimeSettingsElement(studyId, 'allow-feedback');
             const allowTemplateCopy = runtimeSettingsElement(studyId, 'allow-template-copy');
             const saveUx = runtimeSettingsElement(studyId, 'save-ux');
             const saveClientInfo = runtimeSettingsElement(studyId, 'save-client-info');
             const hideLinks = runtimeSettingsElement(studyId, 'hide-links');
-            if (!recent || !step || !minDuration || !timeout || !requireConsent || !allowSkip || !saveUx || !saveClientInfo || !hideLinks) {
+            if (!recent || !step || !minDuration || !timeout || !requireConsent || !allowSkip || !allowFeedback || !saveUx || !saveClientInfo || !hideLinks) {
                 return null;
             }
             return {
                 require_consent: requireConsent.checked,
                 allow_skip_timeuse: allowSkip.checked,
+                allow_diary_feedback: allowFeedback.checked,
                 allow_template_copy: allowTemplateCopy
                     ? allowTemplateCopy.checked
                     : INITIAL_RUNTIME_SETTINGS.allow_template_copy,

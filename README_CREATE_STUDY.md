@@ -491,6 +491,7 @@ Rules worth knowing:
 |---|---|---|---|
 | `require_consent` | boolean | No | If `true`, the participant must accept the consent text before proceeding. Default: `false`. |
 | `allow_skip_timeuse` | boolean | No | If `true`, the participant can skip the time-use reporting via a button and still reach the end page. If `false`, the skip button is not displayed and they must fill out the diary to reach the end page. Default: `true`. |
+| `allow_diary_feedback` | boolean | No | Opt-in, default `false`. When `true`, the diary page offers a **Send feedback** entry (menu, plus a top-bar button on desktop). Messages are stored without a participant id; the admin **Feedback** page of the study lists them and exports them as CSV. A submission never creates a participant row and never closes the diary. On an empty diary, a small toast offers help after a few minutes and links to the same form. Feedback rows are removed when the study is deleted. Mention the channel in the consent text when consent is required. |
 | `is_paused` | boolean | No | If `true`, the study is paused and participants cannot submit new data. Default: `false`. |
 
 #### Diary Display
@@ -643,6 +644,7 @@ Admins and study owners can change these participant-facing settings without re-
 
 - `require_consent`
 - `allow_skip_timeuse`
+- `allow_diary_feedback`
 - `num_recent_activities_shown`
 - `time_step_minutes`
 - `min_duration_minutes`

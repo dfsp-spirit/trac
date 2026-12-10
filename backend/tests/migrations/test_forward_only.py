@@ -48,6 +48,7 @@ COLUMNS_ADDED_AFTER_0003 = (
     ("studies", "owner_usernames"),
     ("studies", "save_browser_identification"),
     ("studies", "save_ux_events"),
+    ("studies", "allow_diary_feedback"),
     ("studies", "is_listed_publicly"),
     ("studies", "day_start_minutes"),
     ("studies", "day_groups"),
@@ -85,6 +86,7 @@ COLUMNS_ADDED_AFTER_0003 = (
 # in the migration would fail on an object that is already there.
 TABLES_ADDED_AFTER_0003 = (
     "ux_events",
+    "study_feedback",
     "server_message",
     "study_messages",
     "participant_sessions",

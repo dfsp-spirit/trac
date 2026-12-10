@@ -364,6 +364,32 @@ longer protocol - can close it from the menu:
   from a filled one; `participant_diary_completed_at` (coverage-based) stays empty
   for a skipper.
 
+## Participant feedback (`allow_diary_feedback`, issue #186)
+
+Opt-in per study (**off by default**). When enabled, the diary page offers a
+**Send feedback** entry (menu on every surface, a top-bar button on desktop).
+
+- **Endpoint:** `POST /api/studies/{s}/participants/{pid}/feedback`, body
+  `{client_uuid, message?, category?, source, stage?, viewport_class?, language?,
+  app_version?}`. 403 when the study did not opt in
+  (`feedback_not_allowed`); 400 for an empty submission, an unknown category or
+  a non-UUID `client_uuid`; 429 after five submissions per credential per worker.
+  It deliberately does **not** check the collection window: a problem at the
+  deadline is still worth reporting.
+- **Storage:** `study_feedback` (migration 0036). Rows are unlinked: no
+  participant id, IP, user agent or cookie. The route validates the credential
+  and buckets the diary context (`0`, `1to5`, `6to20`, `gt20` entries), then drops
+  the id. `client_uuid` is unique per study, so a retry after a lost response is
+  idempotent. Feedback never creates a participant row and never closes the
+  diary; do not call `ensure_study_participant_row` here.
+- **Rules:** the closed category/source/stage vocabulary lives in
+  `feedback.py`; the text is trimmed and control characters are dropped, but line
+  breaks survive. Do not log the message text.
+- **Admin:** `/admin/study/{name_short}/feedback` (owner-scoped) lists the latest
+  200 rows and links a CSV export. The message is participant-authored free text
+  and must stay escaped in the template. Deleting the study deletes its feedback
+  rows explicitly in `study_cleanup.py`; there is no age-based purge yet.
+
 ## Banner messages (issue #153)
 
 Two messages exist, each with exactly one row and each switched on/off manually

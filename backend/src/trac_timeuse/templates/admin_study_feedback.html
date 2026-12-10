@@ -1,0 +1,77 @@
+{% extends "admin_base.html" %}
+{% from "partials/admin_nav.html" import admin_nav with context %}
+
+{% block title %}Feedback · {{ study.name }} · TRAC Admin{% endblock %}
+{% block nav %}{{ admin_nav('feedback', study) }}{% endblock %}
+
+{% block content %}
+        <div class="header">
+            <h1>Participant feedback <span class="badge badge-study">{{ study.name_short }}</span></h1>
+            <p>Optional messages participants sent from the diary page.</p>
+            <div class="header-info">
+                <div><strong>Admin:</strong> {{ current_admin }}</div>
+                <div><strong>Last Updated:</strong> {{ current_time.strftime('%Y-%m-%d %H:%M:%S UTC') }}</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <p class="muted">
+                These messages are <strong>participant-authored free text</strong> and may contain
+                personal details. They are stored without a participant id and are not part of the
+                diary; the context columns are coarse buckets. Treat the page and the export as
+                personal data, not as anonymous aggregate data.
+            </p>
+            <p>
+                {% if study.allow_diary_feedback %}
+                    Collection is <strong>on</strong> for this study.
+                {% else %}
+                    Collection is <strong>off</strong> for this study. Existing messages are kept.
+                {% endif %}
+                {% if total %}
+                    {{ total }} message{{ '' if total == 1 else 's' }} stored; showing the latest
+                    {{ shown }}{% if total > page_limit %} of at most {{ page_limit }} on this page{% endif %}.
+                {% else %}
+                    No messages yet.
+                {% endif %}
+            </p>
+            {% if total %}
+                <a class="btn-secondary"
+                   href="{{ request.scope.root_path }}/admin/study/{{ study.name_short|urlencode }}/feedback/export.csv">Export CSV</a>
+            {% endif %}
+        </div>
+
+        {% if rows %}
+            <div class="table-container">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Received (UTC)</th>
+                        <th>Source</th>
+                        <th>Category</th>
+                        <th>Context</th>
+                        <th>Message</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for row in rows %}
+                        <tr>
+                            <td>{{ row.received_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                            <td>{{ row.source }}</td>
+                            <td>{{ row.category_label }}</td>
+                            <td>{{ row.context }}</td>
+                            <td class="feedback-message">{{ row.message if row.message else '—' }}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% elif not study.allow_diary_feedback %}
+            <div class="empty-state">
+                Enable <code>allow_diary_feedback</code> for this study to offer the entry.
+            </div>
+        {% else %}
+            <div class="empty-state">
+                Collection is on, but no participant has sent feedback yet.
+            </div>
+        {% endif %}
+{% endblock %}

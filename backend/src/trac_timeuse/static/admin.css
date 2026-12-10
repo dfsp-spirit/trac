@@ -2259,3 +2259,11 @@ textarea {
 .review-label {
     width: 12rem;
 }
+
+/* Participant feedback (issue #186): the message preserves the participant's
+   line breaks and stays inside the table cell. It is plain text, never HTML. */
+.feedback-message {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-width: 52ch;
+}

@@ -125,3 +125,43 @@ test('time grid changes ask for confirmation and persist', async ({ page }) => {
     originalMin
   );
 });
+
+test('participant feedback can be switched on and off at runtime', async ({
+  page,
+}) => {
+  await page.goto(`${ADMIN_BASE_URL}/admin/study/newui_06_diary`, {
+    waitUntil: 'domcontentloaded',
+  });
+
+  const feedback = page.locator('[id^="runtime-allow-feedback-"]');
+  const save = page.locator('[id^="runtime-settings-save-"]');
+  await expect(feedback).toBeDisabled();
+
+  await page.locator('#edit-section-toggle-btn').click();
+  await expect(feedback).toBeEnabled();
+
+  const original = await feedback.isChecked();
+  const changed = !original;
+  if (changed) await feedback.check();
+  else await feedback.uncheck();
+
+  await Promise.all([
+    page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
+    save.click(),
+  ]);
+  await expect(page.locator('[id^="runtime-allow-feedback-"]')).toBeChecked({
+    checked: changed,
+  });
+
+  await page.locator('#edit-section-toggle-btn').click();
+  const restore = page.locator('[id^="runtime-allow-feedback-"]');
+  if (original) await restore.check();
+  else await restore.uncheck();
+  await Promise.all([
+    page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
+    page.locator('[id^="runtime-settings-save-"]').click(),
+  ]);
+  await expect(page.locator('[id^="runtime-allow-feedback-"]')).toBeChecked({
+    checked: original,
+  });
+});

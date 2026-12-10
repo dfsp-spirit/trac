@@ -278,6 +278,29 @@
       "note": "Du kan stänga sidan och komma tillbaka senare. Det du har sparat finns kvar.",
       "close": "Uppfattat"
     },
+    "feedback": {
+      "menuEntry": "Ge feedback om appen",
+      "open": "Ge feedback om appen",
+      "title": "Feedback om appen",
+      "intro": "Vad fungerade bra och vad var svårt? Din feedback hjälper oss att förbättra appen.",
+      "privacy": "Feedbacken sparas utan ditt deltagar-id och är inte en del av dagboken. Skriv inga namn eller andra personuppgifter.",
+      "categoryLabel": "Ämne (valfritt)",
+      "categoryNone": "Allmän feedback",
+      "categoryTechnicalProblem": "Tekniskt problem med appen",
+      "categoryDidNotUnderstand": "Jag förstod inte vad jag skulle fylla i",
+      "categoryMissingActivity": "En aktivitet saknas",
+      "categoryTooDifficult": "För svårt eller för tidskrävande",
+      "categoryOther": "Något annat",
+      "messageLabel": "Ditt meddelande",
+      "messageHint": "Upp till 2000 tecken. Skriv inga namn eller andra personuppgifter.",
+      "send": "Skicka feedback",
+      "sending": "Skickar…",
+      "cancel": "Avbryt",
+      "thanks": "Tack, din feedback har skickats.",
+      "failed": "Feedbacken kunde inte skickas. Försök igen.",
+      "prompt": "Fastnar du? Berätta vad som inte fungerar.",
+      "promptAction": "Ge feedback"
+    },
     "timeline": {
       "continuesNextDay": "fortsätter efter midnatt",
       "gap": "Inget tillagt · {{start}} – {{end}}",
@@ -501,6 +524,14 @@
       "generic": {
         "title": "Inte sparat",
         "text": "Något gick fel. Försök igen."
+      },
+      "feedbackNotAllowed": {
+        "title": "Feedback är inte tillgänglig",
+        "text": "Den här studien samlar inte in feedback om appen."
+      },
+      "feedbackEmpty": {
+        "title": "Inget angivet",
+        "text": "Skriv ett meddelande eller välj ett ämne."
       },
       "overlap": {
         "title": "Den tiden är full",

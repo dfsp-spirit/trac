@@ -75,6 +75,7 @@ from .admin_auth_events import (
     purge_expired_admin_auth_failures,
 )
 from . import browser_insights, study_stats, ux_signals
+from .feedback import FEEDBACK_CATEGORY_LABELS
 from .ux_events import (
     LoadRateLimiter,
     MAX_BODY_BYTES as UX_EVENTS_MAX_BODY_BYTES,
@@ -95,6 +96,7 @@ from .models import (
     StudyActivityConfigBlob,
     StudyExternalTask,
     StudyExternalTaskAssignment,
+    StudyFeedback,
     UxEvent,
     REPORT_MODE_PROXY,
     REPORT_MODE_SELF,
@@ -3923,6 +3925,7 @@ class AuxiliaryDataPurgeRequest(BaseModel):
 STUDY_RUNTIME_SETTING_FIELDS = (
     "require_consent",
     "allow_skip_timeuse",
+    "allow_diary_feedback",
     "allow_template_copy",
     "save_ux_events",
     "save_browser_identification",
@@ -3946,6 +3949,7 @@ class UpdateStudyRuntimeSettingsRequest(BaseModel):
 
     require_consent: Optional[bool] = None
     allow_skip_timeuse: Optional[bool] = None
+    allow_diary_feedback: Optional[bool] = None
     allow_template_copy: Optional[bool] = None
     save_ux_events: Optional[bool] = None
     save_browser_identification: Optional[bool] = None
@@ -4071,6 +4075,7 @@ class ImportStudiesConfigStudy(BaseModel):
     activities_json_files: Optional[Dict[str, str]] = None
     require_consent: bool = False
     allow_skip_timeuse: bool = True
+    allow_diary_feedback: bool = False
     allow_template_copy: bool = True
     is_paused: bool = False
     require_diary_before_external_tasks: bool = False
@@ -5497,6 +5502,7 @@ def _create_study_from_import_payload(
         is_listed_publicly=study_payload.is_listed_publicly,
         require_consent=study_payload.require_consent,
         allow_skip_timeuse=study_payload.allow_skip_timeuse,
+        allow_diary_feedback=study_payload.allow_diary_feedback,
         allow_template_copy=study_payload.allow_template_copy,
         is_paused=study_payload.is_paused,
         require_diary_before_external_tasks=study_payload.require_diary_before_external_tasks,
@@ -6778,6 +6784,7 @@ async def export_runtime_studies_config(
                 "is_listed_publicly": study.is_listed_publicly,
                 "require_consent": study.require_consent,
                 "allow_skip_timeuse": study.allow_skip_timeuse,
+                "allow_diary_feedback": study.allow_diary_feedback,
                 "allow_template_copy": study.allow_template_copy,
                 "is_paused": study.is_paused,
                 "require_diary_before_external_tasks": study.require_diary_before_external_tasks,
@@ -11923,6 +11930,7 @@ async def admin_extract_studies(
                 "require_consent": current_study.require_consent,
                 "is_paused": current_study.is_paused,
                 "allow_skip_timeuse": current_study.allow_skip_timeuse,
+                "allow_diary_feedback": current_study.allow_diary_feedback,
                 "allow_template_copy": current_study.allow_template_copy,
                 "require_diary_before_external_tasks": (
                     current_study.require_diary_before_external_tasks
@@ -12961,6 +12969,7 @@ class StudyConfigResponse(BaseModel):
     allow_unlisted_participants: bool
     require_consent: bool = False
     allow_skip_timeuse: bool = True
+    allow_diary_feedback: bool = False
     allow_template_copy: bool = True
     require_diary_before_external_tasks: bool = False
     data_collection_start: datetime
@@ -13387,6 +13396,7 @@ def get_study_config(
         allow_unlisted_participants=study.allow_unlisted_participants,
         require_consent=require_consent,
         allow_skip_timeuse=study.allow_skip_timeuse,
+        allow_diary_feedback=study.allow_diary_feedback,
         allow_template_copy=study.allow_template_copy,
         require_diary_before_external_tasks=study.require_diary_before_external_tasks,
         data_collection_start=study.data_collection_start,
@@ -14325,6 +14335,170 @@ def _load_client_info_rows(
             }
         )
     return rows
+
+
+#: The admin page shows the latest messages; the CSV export carries the rest.
+FEEDBACK_ADMIN_PAGE_LIMIT = 200
+FEEDBACK_ADMIN_EXPORT_LIMIT = 50_000
+FEEDBACK_ENTRY_LABELS = {
+    "0": "0 entries",
+    "1to5": "1–5 entries",
+    "6to20": "6–20 entries",
+    "gt20": "more than 20 entries",
+}
+
+
+def _feedback_rows_for_admin(
+    session: Session, study: Study, limit: Optional[int] = None
+) -> List[StudyFeedback]:
+    statement = (
+        select(StudyFeedback)
+        .where(StudyFeedback.study_id == study.id)
+        .order_by(StudyFeedback.received_at.desc())
+    )
+    if limit is not None:
+        statement = statement.limit(limit)
+    return list(session.exec(statement).all())
+
+
+def _feedback_context_text(row: StudyFeedback) -> str:
+    parts = []
+    if row.entries_bucket:
+        parts.append(
+            FEEDBACK_ENTRY_LABELS.get(
+                row.entries_bucket, f"{row.entries_bucket} entries"
+            )
+        )
+    if row.viewport_class:
+        parts.append(row.viewport_class)
+    if row.language:
+        parts.append(row.language)
+    if row.app_version:
+        parts.append(row.app_version)
+    return " · ".join(parts) or "—"
+
+
+@app.get(
+    "/admin/study/{name_short}/feedback",
+    name="Admin Study Feedback Page",
+    response_class=HTMLResponse,
+)
+async def admin_study_feedback(
+    request: Request,
+    name_short: str,
+    identity: AdminIdentity = Depends(require_admin_identity),
+    current_admin: str = Depends(verify_admin),
+    session: Session = Depends(get_session),
+):
+    """Participant feedback for one study.
+
+    The messages are participant-authored free text, so the page is restricted to
+    the study's owners and renders the text escaped. The rows are unlinked: there
+    is no participant id to show, only the coarse context stored at submission.
+    """
+    study = _get_study_or_404(session, name_short)
+    if not identity.can_access_study(study):
+        raise HTTPException(status_code=404, detail="Study not found")
+
+    total = session.exec(
+        select(func.count())
+        .select_from(StudyFeedback)
+        .where(StudyFeedback.study_id == study.id)
+    ).one()
+    rows = [
+        {
+            "received_at": row.received_at,
+            "source": row.source,
+            "category_label": FEEDBACK_CATEGORY_LABELS.get(
+                row.category or "", row.category or "—"
+            ),
+            "context": _feedback_context_text(row),
+            "message": row.message or "",
+        }
+        for row in _feedback_rows_for_admin(
+            session, study, FEEDBACK_ADMIN_PAGE_LIMIT
+        )
+    ]
+
+    logger.info(
+        "Admin '%s' accessed participant feedback for study '%s'.",
+        current_admin,
+        study.name_short,
+    )
+    audit_admin_action(
+        current_admin,
+        f"opened participant feedback page for '{study.name_short}'",
+    )
+
+    context_dict = {
+        "request": request,
+        "current_admin": current_admin,
+        "current_time": utc_now(),
+        "study": study,
+        "rows": rows,
+        "total": int(total or 0),
+        "shown": len(rows),
+        "page_limit": FEEDBACK_ADMIN_PAGE_LIMIT,
+    }
+    template = templates.get_template("admin_study_feedback.html")
+    return HTMLResponse(content=template.render(context_dict))
+
+
+@app.get(
+    "/admin/study/{name_short}/feedback/export.csv",
+    name="Admin Study Feedback CSV",
+)
+async def admin_study_feedback_export(
+    name_short: str,
+    identity: AdminIdentity = Depends(require_admin_identity),
+    current_admin: str = Depends(verify_admin),
+    session: Session = Depends(get_session),
+):
+    """Export the stored feedback messages as CSV, newest first."""
+    study = _get_study_or_404(session, name_short)
+    if not identity.can_access_study(study):
+        raise HTTPException(status_code=404, detail="Study not found")
+
+    rows = _feedback_rows_for_admin(session, study, FEEDBACK_ADMIN_EXPORT_LIMIT)
+    buffer = io.StringIO()
+    fieldnames = [
+        "received_at",
+        "source",
+        "category",
+        "stage",
+        "viewport_class",
+        "entries_bucket",
+        "language",
+        "app_version",
+        "message",
+    ]
+    writer = csv.DictWriter(buffer, fieldnames=fieldnames)
+    writer.writeheader()
+    for row in rows:
+        writer.writerow(
+            {
+                "received_at": row.received_at.isoformat(),
+                "source": row.source,
+                "category": row.category or "",
+                "stage": row.stage,
+                "viewport_class": row.viewport_class or "",
+                "entries_bucket": row.entries_bucket or "",
+                "language": row.language or "",
+                "app_version": row.app_version or "",
+                "message": row.message or "",
+            }
+        )
+
+    audit_admin_action(
+        current_admin,
+        f"exported participant feedback for study '{study.name_short}'",
+    )
+    filename = f"study_feedback_{study.name_short}.csv"
+    return StreamingResponse(
+        iter([buffer.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @app.get(

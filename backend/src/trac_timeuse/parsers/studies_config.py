@@ -677,6 +677,8 @@ class CfgFileStudy(BaseModel):
     # Opt-in (see the model): a study that wants the participant to be able to
     # abandon the diary has to say so.
     allow_skip_timeuse: bool = False
+    # Opt-in (issue #186): offer the participant feedback entry on the diary page.
+    allow_diary_feedback: bool = False
     # Proxy studies: offer the previous child's diary as a starting point.
     allow_template_copy: bool = True
     is_paused: bool = False

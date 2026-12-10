@@ -20,6 +20,7 @@ from trac_timeuse.models import (
     StudyAvailableTimeline,
     StudyExternalTask,
     StudyExternalTaskAssignment,
+    StudyFeedback,
     StudyMessage,
     StudyParticipant,
     Timeline,
@@ -40,6 +41,7 @@ STUDY_TABLES = (
     StudyAvailableCategory,
     StudyAvailableTimeline,
     StudyExternalTask,
+    StudyFeedback,
     StudyMessage,
     StudyParticipant,
     Timeline,
@@ -150,6 +152,15 @@ def _populate_study(session: Session, study: Study) -> dict[str, int]:
             load_id=f"load-{study.name_short}",
             name="validation.refused",
             occurred_at=datetime(2024, 1, 1, 12, 0, tzinfo=UTC),
+        )
+    )
+    session.add(
+        StudyFeedback(
+            study_id=study.id,
+            client_uuid=f"feedback-{study.name_short}",
+            message="The form was hard to find.",
+            source="menu",
+            stage="diary",
         )
     )
     session.add(

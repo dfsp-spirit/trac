@@ -25,6 +25,7 @@ from .models import (
     StudyAvailableTimeline,
     StudyExternalTask,
     StudyExternalTaskAssignment,
+    StudyFeedback,
     StudyMessage,
     StudyParticipant,
     Timeline,
@@ -75,9 +76,11 @@ def delete_study_data(session: Session, study_name_short: str) -> bool:
 
     session.exec(delete(Activity).where(Activity.study_id == study.id))
     delete_study_sessions(session, study.id)
-    # Unlinked usability signals: no participant cleanup applies, so the study
-    # delete is the only place that can remove them.
+    # Unlinked usability signals and participant feedback: no participant
+    # cleanup applies, so the study delete is the only place that can remove
+    # them.
     session.exec(delete(UxEvent).where(UxEvent.study_id == study.id))
+    session.exec(delete(StudyFeedback).where(StudyFeedback.study_id == study.id))
     session.exec(delete(StudyParticipant).where(StudyParticipant.study_id == study.id))
     session.exec(
         delete(StudyActivityConfigBlob).where(

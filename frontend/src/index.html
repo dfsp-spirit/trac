@@ -48,6 +48,12 @@
                 aria-label="How to use the diary" data-i18n-aria-label="diary.help.open">
           <svg class="t-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z"/><path d="M9.7 9.3a2.4 2.4 0 1 1 3.3 2.2c-.6.3-1 .8-1 1.5v.3"/><path d="M12 16.7h.01"/></svg>
         </button>
+        <!-- Optional participant feedback (issue #186): desktop-only here, the
+             menu is the one entry every surface has (help.css/topbar.css). -->
+        <button class="t-icon-btn t-topbar__feedback" type="button" id="feedback-open"
+                aria-label="Send feedback about the app" data-i18n-aria-label="diary.feedback.open">
+          <svg class="t-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>
+        </button>
         <div class="t-topbar__title">
           <p class="t-topbar__name" id="app-title" data-i18n="diary.shell.appName">Time diary</p>
           <!-- Whose diary this is, from the study's participant roster. Empty
@@ -196,6 +202,12 @@
         <li id="menu-help-item" hidden>
           <button class="t-drawer__item" type="button" id="menu-help"
                   data-i18n="diary.help.menuEntry">How to use the diary</button>
+        </li>
+        <!-- Optional participant feedback (issue #186). It never closes the
+             diary, unlike skipping, so it is offered whenever the diary is. -->
+        <li id="menu-feedback-item" hidden>
+          <button class="t-drawer__item" type="button" id="menu-feedback"
+                  data-i18n="diary.feedback.menuEntry">Send feedback about the app</button>
         </li>
         <li><button class="t-drawer__item" type="button" id="menu-shortcuts" aria-keyshortcuts="?"
                     data-i18n="diary.shell.keyboardShortcuts">Keyboard shortcuts</button></li>

@@ -267,6 +267,10 @@ export function createApi(
         method: 'POST',
         body: JSON.stringify(body ?? {}),
       }),
+
+    /** @param {Record<string, string>} body */
+    submitFeedback: (body) =>
+      request(`${diaryRoot}/feedback`, { method: 'POST', body: JSON.stringify(body) }),
   };
 }
 

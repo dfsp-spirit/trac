@@ -15,6 +15,7 @@ import { canShowInstructions } from '../domain/instructions.js';
 import { offersLanguageChoice, studyLanguageOptions } from '../domain/language.js';
 import { canSkipDiary } from '../domain/skip.js';
 import { createDrawer } from './drawer.js';
+import { createFeedbackEntry } from './feedbackEntry.js';
 import { createHelpDialog } from './helpDialog.js';
 import { restrictLanguageOptions } from './i18n-dom.js';
 import { createInstructionsDialog } from './instructionsDialog.js';
@@ -53,10 +54,12 @@ import { createSkipDialog } from './skipDialog.js';
  *   tCount: (key: string, count: number) => string,
  *   api: any,
  *   getLanguage: () => string,
+ *   getDiary: () => any,
  *   onLanguageChange: (language: string) => void,
  *   onSkip: (body: { reason_code?: string, reason_note?: string }) => Promise<void> | void,
  *   onCopy: () => void,
  *   onReview: () => void,
+ *   toastRegion: HTMLElement,
  * }} deps
  */
 export function createShellChrome({
@@ -65,10 +68,12 @@ export function createShellChrome({
   tCount,
   api,
   getLanguage,
+  getDiary,
   onLanguageChange,
   onSkip,
   onCopy,
   onReview,
+  toastRegion,
 }) {
   // The drawer is a modal dialog, not a popover (ui/drawer.js): the popover
   // attribute is unknown below iOS 17 / Firefox 125, and where it is unknown the
@@ -137,6 +142,21 @@ export function createShellChrome({
   };
   shell.menuHelp?.addEventListener('click', onHelpClick);
   shell.helpOpen?.addEventListener('click', onHelpClick);
+
+  // Optional participant feedback (issue #186): opt-in per study, and the only
+  // entry that stays available while the diary is empty.
+  const feedback = api
+    ? createFeedbackEntry({
+        root: shell.root,
+        shell,
+        t,
+        getLanguage,
+        getDiary,
+        submit: (body) => api.submitFeedback(body),
+        toastRegion,
+        closeMenu,
+      })
+    : null;
 
   // Copying a day is a diary action: the entry is only there while the diary is
   // the current stage (apply() sets that).
@@ -209,6 +229,7 @@ export function createShellChrome({
       session = studySession;
       renderForWhom();
       renderSessionNote();
+      feedback?.apply(studySession);
       sessionLifecycle.sync(studySession);
       const languages = studyLanguageOptions(
         studySession?.supported_languages ?? [],
@@ -266,6 +287,7 @@ export function createShellChrome({
       skipDialog.destroy();
       instructionsDialog.destroy();
       helpDialog.destroy();
+      feedback?.destroy();
       legal.destroy();
     },
   };

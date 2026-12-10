@@ -107,6 +107,8 @@ export function mount({ root, params }) {
     onSkip: (body) => actions?.skip(body).then(() => stageMachine.refresh()),
     onCopy: () => copy?.open(),
     onReview: () => review.open(),
+    getDiary: () => store.get().diary,
+    toastRegion,
   });
 
   const actions = api

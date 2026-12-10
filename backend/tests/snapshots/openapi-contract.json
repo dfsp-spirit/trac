@@ -118,6 +118,36 @@
         }
       }
     },
+    "/admin/study/{name_short}/feedback": {
+      "get": {
+        "operation_id": "Admin_Study_Feedback_Page_admin_study__name_short__feedback_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "text/html"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/admin/study/{name_short}/feedback/export.csv": {
+      "get": {
+        "operation_id": "Admin_Study_Feedback_CSV_admin_study__name_short__feedback_export_csv_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
     "/admin/study/{name_short}/message": {
       "get": {
         "operation_id": "Admin_Study_Message_Page_admin_study__name_short__message_get",
@@ -1443,6 +1473,24 @@
         }
       }
     },
+    "/api/studies/{study_name_short}/participants/{participant_id}/feedback": {
+      "post": {
+        "operation_id": "submit_feedback_api_studies__study_name_short__participants__participant_id__feedback_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
     "/api/studies/{study_name_short}/participants/{participant_id}/instructions/complete": {
       "post": {
         "operation_id": "complete_participant_instructions_api_studies__study_name_short__participants__participant_id__instructions_complete_post",
@@ -1872,6 +1920,21 @@
         "tokens"
       ]
     },
+    "FeedbackRequest": {
+      "properties": {
+        "app_version": "null | string",
+        "category": "null | string",
+        "client_uuid": "string",
+        "language": "null | string",
+        "message": "null | string",
+        "source": "string",
+        "stage": "null | string",
+        "viewport_class": "null | string"
+      },
+      "required": [
+        "client_uuid"
+      ]
+    },
     "GeneratePoolTokensRequest": {
       "properties": {
         "count": "integer"
@@ -1900,6 +1963,7 @@
       "properties": {
         "activities_json_data": "null | object",
         "activities_json_files": "null | object",
+        "allow_diary_feedback": "boolean",
         "allow_skip_timeuse": "boolean",
         "allow_template_copy": "boolean",
         "allow_unlisted_participants": "boolean",
@@ -2142,6 +2206,7 @@
       "properties": {
         "activities_json_url": "string",
         "all_external_tasks_confirmed": "boolean",
+        "allow_diary_feedback": "boolean",
         "allow_skip_timeuse": "boolean",
         "allow_template_copy": "boolean",
         "allow_unlisted_participants": "boolean",
@@ -2294,6 +2359,7 @@
     },
     "UpdateStudyRuntimeSettingsRequest": {
       "properties": {
+        "allow_diary_feedback": "boolean | null",
         "allow_skip_timeuse": "boolean | null",
         "allow_template_copy": "boolean | null",
         "hide_server_wide_links": "boolean | null",
