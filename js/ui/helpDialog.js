@@ -21,17 +21,29 @@ import { el, icon } from './dom.js';
 /** Layouts and languages the screenshots exist in. */
 const LANGUAGES = new Set(['de', 'en', 'sv']);
 
-/** Where the screenshots live, from the one module that knows where the app sits. */
-const IMAGE_BASE = `${config.assetsUrl.replace(/\/$/, '')}/`;
+/**
+ * Where the screenshots live, from the one module that knows where the app sits.
+ *
+ * A deployment `config.js` written before this key existed leaves it undefined.
+ * Dereferencing that here would throw while the module is evaluated, and because
+ * `main.js` imports this file, one missing deployment key would blank the whole
+ * app. The help text is still worth showing without its picture, so the figure is
+ * dropped instead.
+ */
+const IMAGE_BASE =
+  typeof config.assetsUrl === 'string' && config.assetsUrl
+    ? `${config.assetsUrl.replace(/\/$/, '')}/help/`
+    : null;
 
 /** @typedef {(key: string, params?: Record<string, string | number>) => string} Translator */
 
 /**
  * @param {string} language
  * @param {'desktop' | 'mobile'} layout
- * @returns {string}
+ * @returns {string | null}
  */
 function imageUrl(language, layout) {
+  if (!IMAGE_BASE) return null;
   const lang = LANGUAGES.has(language) ? language : 'en';
   return `${IMAGE_BASE}diary-${layout}-${lang}.webp`;
 }
@@ -58,6 +70,12 @@ const STEPS = [
  * }} deps
  */
 export function createHelpDialog({ root, t, getLanguage }) {
+  if (IMAGE_BASE === null) {
+    console.warn(
+      '[help] config.assetsUrl is missing from the deployment config.js; the help dialog is shown without screenshots.'
+    );
+  }
+
   const dialog = el('dialog', 't-modal t-modal--centred t-help');
   dialog.id = 'help-dialog';
 
@@ -146,9 +164,14 @@ export function createHelpDialog({ root, t, getLanguage }) {
     closeButton.setAttribute('aria-label', t('diary.shell.close'));
     lead.textContent = t('diary.help.lead');
     layoutDesktop.textContent = t('diary.help.layoutDesktop');
-    desktopSource.srcset = imageUrl(language, 'desktop');
-    shot.src = imageUrl(language, 'mobile');
+    const desktopUrl = imageUrl(language, 'desktop');
+    const mobileUrl = imageUrl(language, 'mobile');
+    if (desktopUrl) desktopSource.srcset = desktopUrl;
+    else desktopSource.removeAttribute('srcset');
+    if (mobileUrl) shot.src = mobileUrl;
+    else shot.removeAttribute('src');
     shot.alt = t('diary.help.imageAlt');
+    figure.hidden = mobileUrl === null;
     for (const [index, { heading, text, textMobile, extra }] of stepNodes.entries()) {
       const step = STEPS[index];
       heading.textContent = t(step.title);
