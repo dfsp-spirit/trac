@@ -282,14 +282,14 @@
       "menuEntry": "Ge feedback om appen",
       "open": "Ge feedback om appen",
       "title": "Feedback om appen",
-      "intro": "Vad fungerade bra och vad var svårt? Din feedback hjälper oss att förbättra appen.",
-      "privacy": "Feedbacken sparas utan ditt deltagar-id och är inte en del av dagboken. Skriv inga namn eller andra personuppgifter.",
+      "intro": "Vad fungerade bra och vad var svårt? Din feedback hjälper oss att förbättra appen. Varje svar här är värdefullt för oss och läses av människor.",
+      "privacy": "Feedbacken sparas utan ditt deltagar-id och är inte en del av dagboken. Om studien samlar in enhetsuppgifter läggs en kort sammanfattning av din webbläsare och enhet till, så att tekniska problem kan åtgärdas. Skriv inga namn eller andra personuppgifter.",
       "categoryLabel": "Ämne (valfritt)",
       "categoryNone": "Allmän feedback",
       "categoryTechnicalProblem": "Tekniskt problem med appen",
       "categoryDidNotUnderstand": "Jag förstod inte vad jag skulle fylla i",
       "categoryMissingActivity": "En aktivitet saknas",
-      "categoryTooDifficult": "För svårt eller för tidskrävande",
+      "categoryTooDifficult": "För mycket ansträngning",
       "categoryOther": "Något annat",
       "messageLabel": "Ditt meddelande",
       "messageHint": "Upp till 2000 tecken. Skriv inga namn eller andra personuppgifter.",
@@ -299,7 +299,14 @@
       "thanks": "Tack, din feedback har skickats.",
       "failed": "Feedbacken kunde inte skickas. Försök igen.",
       "prompt": "Fastnar du? Berätta vad som inte fungerar.",
-      "promptAction": "Ge feedback"
+      "promptAction": "Ge feedback",
+      "hintDefault": "Vad hände, och vad försökte du göra?",
+      "hintTechnicalProblem": "Vad försökte du göra, och vad fungerade inte som förväntat? Berätta också vilken enhet du använde, till exempel en Android-telefon eller en Mac-dator.",
+      "hintDidNotUnderstand": "Vilken del var oklar? Till exempel vilken aktivitet du skulle välja eller vilka tider du skulle fylla i.",
+      "hintMissingActivity": "Vilken aktivitet letade du efter, och vid vilken tid på dagen brukar du göra den?",
+      "hintTooDifficult": "Fanns det för många dagar att fylla i, eller för många minuter per dag? Hjälpte det att kopiera aktiviteter eller dagar?",
+      "hintOther": "Vad vill du berätta för oss om appen?",
+      "needMore": "Ange minst {{min}} tecken så att vi förstår vad som hände."
     },
     "timeline": {
       "continuesNextDay": "fortsätter efter midnatt",
@@ -529,9 +536,9 @@
         "title": "Feedback är inte tillgänglig",
         "text": "Den här studien samlar inte in feedback om appen."
       },
-      "feedbackEmpty": {
-        "title": "Inget angivet",
-        "text": "Skriv ett meddelande eller välj ett ämne."
+      "feedbackTooShort": {
+        "title": "Lite mer detalj, tack",
+        "text": "Ange minst {{min}} tecken så att vi förstår vad som hände."
       },
       "overlap": {
         "title": "Den tiden är full",

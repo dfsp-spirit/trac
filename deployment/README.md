@@ -136,7 +136,9 @@ Optional, and only if the deployment uses them: `TUD_API_SCIENTISTS`,
 `TUD_API_BACKUP_USERS`, `TUD_FIELD_ENCRYPTION_KEYS` (required for proxy studies,
 and unrecoverable if lost), `TUD_EXTERNAL_TASK_HMAC_SECRETS`,
 `TUD_UX_EVENT_RETENTION_DAYS` (default 90; used by `tud data purge` and the
-retention timer).
+retention timer), `TUD_FEEDBACK_RATE_LIMIT` (default 5 participant feedback
+messages per credential, per worker, per hour - a runaway-client ceiling, not a
+participant quota).
 
 Install the unit and start it:
 

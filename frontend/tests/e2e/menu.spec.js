@@ -9,7 +9,7 @@
  * wiring is the same three lines.
  */
 import { test, expect } from '@playwright/test';
-import { openDiary } from './helpers.js';
+import { isPhone, openDiary } from './helpers.js';
 
 test.describe('drawer menu', () => {
   test('a single-language study has no language entry', async ({ page }) => {
@@ -73,5 +73,31 @@ test.describe('drawer menu', () => {
     // only open an empty modal must not be there (issue #179).
     await expect(page.locator('#menu-instructions-item')).toBeHidden();
     await expect(page.locator('#menu-instructions')).toBeHidden();
+  });
+});
+
+// The three icon buttons in the top-left corner have no visible text, so a
+// desktop pointer gets the accessible name as a small label on hover. It is
+// generated from `aria-label`, so a language switch cannot desynchronise it.
+test.describe('icon button labels', () => {
+  /** @param {import('@playwright/test').Page} page @param {string} selector */
+  async function labelOf(page, selector) {
+    return page.evaluate((target) => {
+      const element = document.querySelector(target);
+      return element ? getComputedStyle(element, '::after').content : '';
+    }, selector);
+  }
+
+  test('hovering the menu and help buttons names them', async ({ page }, testInfo) => {
+    test.skip(isPhone(testInfo), 'touch screens have no hover');
+    await openDiary(page, 'diary_02');
+
+    await page.locator('#menu-open').hover();
+    await expect.poll(() => labelOf(page, '#menu-open')).toContain('Menü');
+
+    await page.locator('#help-open').hover();
+    await expect.poll(() => labelOf(page, '#help-open')).toContain(
+      'So funktioniert das Tagebuch'
+    );
   });
 });

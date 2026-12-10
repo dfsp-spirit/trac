@@ -432,6 +432,17 @@ class TUDBackendSettings:
         return int(os.getenv("TUD_UX_EVENT_RETENTION_DAYS", "90"))
 
     @property
+    def feedback_rate_limit(self) -> int:
+        """Feedback submissions accepted per credential, per worker, per hour.
+
+        A ceiling against a runaway client, not a quota for real participants:
+        five reports in one hour is already far more than a person sends. The
+        test stacks raise it so the e2e matrix can repeat against the same
+        fixture participant without waiting for the window to turn.
+        """
+        return int(os.getenv("TUD_FEEDBACK_RATE_LIMIT", "5"))
+
+    @property
     def admin_audit_log_file(self) -> str:
         """Path to persistent admin action audit log file."""
         return os.getenv("TUD_ADMIN_AUDIT_LOG_FILE", "admin_actions.log")

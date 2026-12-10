@@ -2,7 +2,9 @@
 
 from trac_timeuse.feedback import (
     FEEDBACK_CATEGORY_CODES,
+    FEEDBACK_CATEGORY_LABELS,
     FEEDBACK_SOURCES,
+    MIN_FEEDBACK_MESSAGE_CHARS,
     clean_message,
     entries_bucket,
 )
@@ -35,3 +37,14 @@ def test_entries_are_bucketed_so_a_row_cannot_name_a_participant():
     assert entries_bucket(6) == "6to20"
     assert entries_bucket(20) == "6to20"
     assert entries_bucket(21) == "gt20"
+
+
+def test_the_shortest_useful_message_is_ten_characters():
+    assert clean_message("nine char") == "nine char"
+    assert len(clean_message("nine char")) < MIN_FEEDBACK_MESSAGE_CHARS
+    # The server compares the cleaned text, so padding cannot reach the minimum.
+    assert clean_message("         ok         ") == "ok"
+
+
+def test_the_effort_category_names_only_effort():
+    assert FEEDBACK_CATEGORY_LABELS["too_difficult"] == "Too much effort"

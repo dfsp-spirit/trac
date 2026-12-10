@@ -45,16 +45,26 @@ test.describe('participant feedback', () => {
     request,
   }, testInfo) => {
     await openDiary(page, PID, STUDY);
-    await page.locator('#menu-open').click();
-    await expect(page.locator('#menu-feedback-item')).toBeVisible();
 
     // The top-bar shortcut is desktop-only; the menu entry is every surface.
+    // Check it before the drawer opens, because the modal covers the bar.
     if (testInfo.project.name.startsWith('mobile-')) {
       await expect(page.locator('#feedback-open')).toBeHidden();
     } else {
       await expect(page.locator('#feedback-open')).toBeVisible();
+      // Its accessible name doubles as the hover label.
+      await page.locator('#feedback-open').hover();
+      await expect
+        .poll(() =>
+          page.evaluate(() =>
+            getComputedStyle(document.querySelector('#feedback-open'), '::after').content
+          )
+        )
+        .toContain('Feedback zur App geben');
     }
 
+    await page.locator('#menu-open').click();
+    await expect(page.locator('#menu-feedback-item')).toBeVisible();
     await page.locator('#menu-feedback').click();
     await expect(page.locator('#feedback-dialog[open]')).toBeVisible();
     await expect(page.locator('#feedback-dialog')).toContainText(

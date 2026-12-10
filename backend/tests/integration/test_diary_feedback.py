@@ -52,6 +52,7 @@ async def _import_study(
     study_name_short: str,
     *,
     allow_diary_feedback: bool = True,
+    save_browser_identification: bool = False,
 ) -> None:
     study = {
         "name": f"Feedback Test Study {study_name_short}",
@@ -68,6 +69,7 @@ async def _import_study(
         "data_collection_start": "2024-01-01T00:00:00Z",
         "data_collection_end": "2028-12-31T23:59:59Z",
         "allow_diary_feedback": allow_diary_feedback,
+        "save_browser_identification": save_browser_identification,
     }
     response = await client.post(
         f"{BASE_URL}/api/admin/studies/import-config",
@@ -180,6 +182,69 @@ async def test_feedback_is_stored_idempotently_and_shown_in_the_admin(
 
 
 @pytest.mark.asyncio
+async def test_the_device_summary_rides_along_only_when_the_study_collects_it(
+    created_studies_for_cleanup,
+):
+    collecting = f"it_feedback_{uuid.uuid4().hex[:8]}"
+    plain = f"it_feedback_{uuid.uuid4().hex[:8]}"
+    created_studies_for_cleanup.extend([collecting, plain])
+    android_pid = f"it_feedback_t_{uuid.uuid4().hex[:6]}"
+    plain_pid = f"it_feedback_u_{uuid.uuid4().hex[:6]}"
+    message = "The activity list did not open on my phone."
+    # The endpoint stores the request's own User-Agent header, so the header is
+    # what the app would have sent.
+    android_ua = (
+        "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36"
+    )
+
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        await _import_study(client, collecting, save_browser_identification=True)
+        await _import_study(client, plain)
+
+        # The snapshot the app sends on every load; the server stores it on the
+        # participant row and the feedback endpoint summarises it from there.
+        captured = await client.post(
+            f"{BASE_URL}/api/studies/{collecting}/participants/{android_pid}/client-info",
+            headers={"User-Agent": android_ua},
+            json={"client_info": {"language": "en"}},
+        )
+        assert captured.status_code == 200, captured.text
+
+        first = await _submit(
+            client, collecting, android_pid, message=message
+        )
+        assert first.status_code == 200, first.text
+
+        second = await _submit(client, plain, plain_pid, message=message)
+        assert second.status_code == 200, second.text
+
+        export = await client.get(
+            f"{BASE_URL}/admin/study/{collecting}/feedback/export.csv",
+            auth=ADMIN_AUTH,
+        )
+        assert export.status_code == 200, export.text
+        header = export.text.splitlines()[0]
+        assert "client_browser" in header
+        row = next(line for line in export.text.splitlines() if message in line)
+        assert "Chrome" in row
+        assert "Android" in row
+        assert "Phone" in row
+
+        # The study that does not collect device data gets no summary: the row
+        # stays exactly as unlinked as before.
+        plain_export = await client.get(
+            f"{BASE_URL}/admin/study/{plain}/feedback/export.csv",
+            auth=ADMIN_AUTH,
+        )
+        assert plain_export.status_code == 200, plain_export.text
+        plain_row = next(
+            line for line in plain_export.text.splitlines() if message in line
+        )
+        assert "Chrome" not in plain_row
+
+
+@pytest.mark.asyncio
 async def test_feedback_text_is_escaped_on_the_admin_page(
     created_studies_for_cleanup,
 ):
@@ -234,7 +299,7 @@ async def test_a_study_without_the_option_refuses_feedback(
 
 
 @pytest.mark.asyncio
-async def test_an_empty_or_unknown_submission_is_refused(
+async def test_a_too_short_or_unknown_submission_is_refused(
     created_studies_for_cleanup,
 ):
     study_name_short = f"it_feedback_{uuid.uuid4().hex[:8]}"
@@ -246,7 +311,14 @@ async def test_an_empty_or_unknown_submission_is_refused(
 
         empty = await _submit(client, study_name_short, participant_id)
         assert empty.status_code == 400, empty.text
-        assert empty.json()["detail"]["code"] == "feedback.empty"
+        assert empty.json()["detail"]["code"] == "feedback.too_short"
+        assert empty.json()["detail"]["min_chars"] == 10
+
+        short = await _submit(
+            client, study_name_short, participant_id, message="too short"
+        )
+        assert short.status_code == 400, short.text
+        assert short.json()["detail"]["code"] == "feedback.too_short"
 
         unknown = await _submit(
             client,

@@ -28,7 +28,7 @@ export const codes = {
   'deadline_passed': 'diary.error.deadline',
   study_unavailable: 'diary.error.unavailable',
   feedback_not_allowed: 'diary.error.feedbackNotAllowed',
-  'feedback.empty': 'diary.error.feedbackEmpty',
+  'feedback.too_short': 'diary.error.feedbackTooShort',
 };
 
 /**

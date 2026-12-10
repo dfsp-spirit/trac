@@ -103,6 +103,12 @@
   (retry-safe) plus coarse context (stage, viewport class, language, app
   version). The dialog says the text is stored without the participant id and
   asks for no personal details.
+- The message needs `MIN_FEEDBACK_MESSAGE_CHARS` (10) after trimming. The send
+  button stays pressable but is `t-btn--secondary` until then; pressing it shows
+  the inline `[role=alert]` complaint and marks the field invalid, and both are
+  withdrawn as soon as the text is long enough (the button becomes
+  `t-btn--primary`). `categoryHintKey()` picks the topic's question shown above
+  the text box; the server enforces the same minimum.
 - Failures use `describeError`; a success closes the dialog and shows the
   `diary.feedback.thanks` toast.
 - An **empty** diary shows an unobtrusive toast after three minutes of *visible*

@@ -14361,6 +14361,15 @@ def _feedback_rows_for_admin(
     return list(session.exec(statement).all())
 
 
+def _feedback_device_text(row: StudyFeedback) -> str:
+    """Browser, OS and device class as one short line, or a dash."""
+    browser = row.client_browser or ""
+    if browser and row.client_browser_version:
+        browser = f"{browser} {row.client_browser_version}"
+    parts = [value for value in (browser, row.client_os, row.client_device) if value]
+    return " · ".join(parts) or "—"
+
+
 def _feedback_context_text(row: StudyFeedback) -> str:
     parts = []
     if row.entries_bucket:
@@ -14413,6 +14422,7 @@ async def admin_study_feedback(
                 row.category or "", row.category or "—"
             ),
             "context": _feedback_context_text(row),
+            "device": _feedback_device_text(row),
             "message": row.message or "",
         }
         for row in _feedback_rows_for_admin(
@@ -14468,6 +14478,10 @@ async def admin_study_feedback_export(
         "stage",
         "viewport_class",
         "entries_bucket",
+        "client_browser",
+        "client_browser_version",
+        "client_os",
+        "client_device",
         "language",
         "app_version",
         "message",
@@ -14483,6 +14497,10 @@ async def admin_study_feedback_export(
                 "stage": row.stage,
                 "viewport_class": row.viewport_class or "",
                 "entries_bucket": row.entries_bucket or "",
+                "client_browser": row.client_browser or "",
+                "client_browser_version": row.client_browser_version or "",
+                "client_os": row.client_os or "",
+                "client_device": row.client_device or "",
                 "language": row.language or "",
                 "app_version": row.app_version or "",
                 "message": row.message or "",

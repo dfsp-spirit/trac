@@ -25,7 +25,7 @@ FEEDBACK_CATEGORY_LABELS = {
     "technical_problem": "Technical problem",
     "did_not_understand": "Did not understand what to do",
     "missing_activity": "An activity is missing",
-    "too_difficult": "Too difficult or too much effort",
+    "too_difficult": "Too much effort",
     "other": "Other",
 }
 
@@ -40,6 +40,9 @@ FEEDBACK_STAGES = ("diary", "review")
 VIEWPORT_CLASSES = ("phone", "tablet", "desktop")
 
 MAX_FEEDBACK_MESSAGE_CHARS = 2000
+
+#: The shortest message that can say anything useful; the client gates on it.
+MIN_FEEDBACK_MESSAGE_CHARS = 10
 
 
 def clean_message(value: Optional[str]) -> Optional[str]:

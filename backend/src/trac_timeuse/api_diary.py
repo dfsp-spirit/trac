@@ -51,17 +51,20 @@ from .parsers.activities_config import (
     get_activity_codes_set,
 )
 
+from . import browser_insights
 from .database import get_session
 from .feedback import (
     FEEDBACK_CATEGORY_CODES,
     FEEDBACK_SOURCES,
     FEEDBACK_STAGES,
     MAX_FEEDBACK_MESSAGE_CHARS,
+    MIN_FEEDBACK_MESSAGE_CHARS,
     VIEWPORT_CLASSES,
     clean_message,
     entries_bucket,
 )
 from .models import Activity, DayLabel, Study, StudyFeedback, Timeline
+from .settings import settings
 from .stages import stage_for_family, stage_for_participant
 from .ux_events import LoadRateLimiter
 from .utils import utc_now
@@ -938,9 +941,16 @@ class FeedbackRequest(BaseModel):
     app_version: Optional[str] = Field(default=None, max_length=32)
 
 
+def _known(value: Optional[str]) -> Optional[str]:
+    """A parsed device value, or None when the parser could not tell."""
+    if not value or value == browser_insights.UNKNOWN:
+        return None
+    return value
+
+
 # One limiter per worker process, keyed by a hash of the credential: a runaway
 # client must not fill the table, and the key itself is never stored.
-_feedback_rate_limiter = LoadRateLimiter(limit=5)
+_feedback_rate_limiter = LoadRateLimiter(limit=settings.feedback_rate_limit)
 
 
 @router.post("/feedback")
@@ -997,12 +1007,19 @@ def submit_feedback(
                 "allowed_categories": list(FEEDBACK_CATEGORY_CODES),
             },
         )
-    if message is None and category is None:
+    # The message is the point of the channel: a topic alone says almost
+    # nothing, and a one-word message cannot be acted on. The client applies the
+    # same minimum and explains it before the request is sent.
+    if message is None or len(message) < MIN_FEEDBACK_MESSAGE_CHARS:
         raise HTTPException(
             status_code=400,
             detail={
-                "code": "feedback.empty",
-                "message": "Write a message or choose a category.",
+                "code": "feedback.too_short",
+                "message": (
+                    "The feedback message must be at least "
+                    f"{MIN_FEEDBACK_MESSAGE_CHARS} characters long."
+                ),
+                "min_chars": MIN_FEEDBACK_MESSAGE_CHARS,
             },
         )
 
@@ -1050,6 +1067,18 @@ def submit_feedback(
             )
         ).one()
 
+    # "Which browser had the problem?" is the question a technical report has to
+    # answer, so when the study already collects browser identification, the
+    # stored snapshot is summarised onto the row: parsed browser, version, OS and
+    # device class - never the raw user agent, and still no participant id. The
+    # blob is the family's (the parent's) in a proxy study, as for consent.
+    device: Dict[str, str] = {}
+    owner = context.family_participant
+    if study.save_browser_identification and isinstance(owner.client_info, dict):
+        user_agent = owner.client_info.get("user_agent")
+        if isinstance(user_agent, str) and user_agent.strip():
+            device = browser_insights.parse_snapshot(user_agent)
+
     row = StudyFeedback(
         study_id=study.id,
         client_uuid=payload.client_uuid,
@@ -1059,6 +1088,11 @@ def submit_feedback(
         stage=stage,
         viewport_class=viewport,
         entries_bucket=entries_bucket(int(entries or 0)),
+        # "Unknown" is the parser's null: an unreadable UA is not a browser.
+        client_browser=_known(device.get("browser")),
+        client_browser_version=_known(device.get("version")),
+        client_os=_known(device.get("os")),
+        client_device=_known(device.get("device")),
         language=(payload.language or "").strip() or None,
         app_version=(payload.app_version or "").strip() or None,
     )

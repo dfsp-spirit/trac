@@ -847,6 +847,14 @@ class StudyFeedback(SQLModel, table=True):
     viewport_class: Optional[str] = Field(default=None, sa_type=String(8))
     # Buckets rather than exact counts: 0, 1to5, 6to20, gt20.
     entries_bucket: Optional[str] = Field(default=None, sa_type=String(16))
+    # Coarse device summary, derived on the server from the participant's stored
+    # browser snapshot *only* while the study collects that data. No raw user
+    # agent and no participant id: the point is "which browser had the problem",
+    # not who reported it.
+    client_browser: Optional[str] = Field(default=None, sa_type=String(32))
+    client_browser_version: Optional[str] = Field(default=None, sa_type=String(16))
+    client_os: Optional[str] = Field(default=None, sa_type=String(32))
+    client_device: Optional[str] = Field(default=None, sa_type=String(16))
     language: Optional[str] = Field(default=None, sa_type=String(8))
     app_version: Optional[str] = Field(default=None, sa_type=String(32))
     received_at: datetime = Field(

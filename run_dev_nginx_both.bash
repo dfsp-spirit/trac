@@ -145,6 +145,10 @@ if [ "$USE_TEST_DB" = true ]; then
         echo "# --test-db: the throwaway database the test suites run against."
         echo "TUD_DATABASE_NAME=$TEST_DATABASE_NAME"
         echo "TUD_DATABASE_URL=$TEST_DATABASE_URL"
+        # The e2e matrix posts participant feedback from the same fixture pid on
+        # every engine; the production ceiling (5 per worker per hour) would
+        # start refusing on a repeated local run. Test-only, deliberately loose.
+        echo "TUD_FEEDBACK_RATE_LIMIT=200"
     } >> "$CURRENT_DIR/backend/.env" || { echo -e "ERROR: Failed to write the test database into backend/.env"; exit 1; }
     echo -e "INFO Using the test database '$TEST_DATABASE_NAME' instead of the development database."
 fi

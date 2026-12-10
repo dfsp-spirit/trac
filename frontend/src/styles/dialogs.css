@@ -42,3 +42,14 @@
   color: var(--ink-muted);
   font-size: 0.875rem;
 }
+
+/* Feedback dialog: the topic's question and the too-short complaint. The
+   complaint is text plus the field's invalid ring, never colour alone. */
+.t-feedback__prompt {
+  color: var(--ink);
+}
+
+.t-feedback__error {
+  color: var(--danger);
+  font-weight: 600;
+}
