@@ -4,6 +4,9 @@ TRAC MPIAE Changes
 Current WIP
 ------------
 
+
+v0.37.0 -- Sanity check frontend settings, better error reports on issues, fail tolerance
+------------------------------------------------------------------------------------------
 * NEW: a **startup-failure panel** instead of a blank page. `js/boot-guard.js` is a classic script loaded before the app module (no imports, no globals), so it also sees a module that throws while being evaluated - the failure that left the bare HTML shell. It shows what went wrong, a Reload button and the deployment's `supportContact` (new, optional key in `js/config.js`), and removes itself as soon as the app signals that its first screen is rendered. The text is hard-coded English plus German because the locale files may be what failed.
 * NEW: **the deployment config has a named contract.** `frontend/src/config-manifest.json` lists the required keys (`apiBaseUrl`, `localesUrl`, `supportedLanguages`, `defaultLanguage`) and the optional ones; `domain/config.js` validates it before anything is wired, logs a warning and degrades for a missing optional key, and reports the exact key names for a fatal one. `index.html` now carries a `trac-version` marker, kept equal to the backend version by a unit test.
 * NEW: **the backend can see whether the participant app starts.** `frontend_health.py` fetches `TUD_FRONTEND_URL` (entry page, entry script, `js/config.js` against the manifest, one locale) with a short timeout and an in-process cache, and distinguishes `broken`/`warning` from `unchecked` (the server could not reach its own public URL). The dashboard's **Needs attention** block shows it to super admins, **Admin Tools → Participant app** always runs it and lists every file, and `tud doctor` runs the same check for deploy/CI (non-zero on failure).
