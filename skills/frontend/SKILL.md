@@ -15,7 +15,7 @@ Use this skill to implement or change user-facing behavior in the TRAC participa
 2. Keep implementation in plain ES modules and CSS. Do not add React/Vite/Webpack or a runtime build step.
 3. Respect the layer rules enforced by `frontend/tools/check-architecture.mjs`: only `js/data` may call `fetch`, and imports may only point downwards.
 4. If changing visible text, update all three locale files in `frontend/src/locales/`.
-5. Use `frontend/src/js/config.js` for deployment values (`apiBaseUrl`, locale URL, study defaults); never hard-code a host.
+5. Use `frontend/src/js/config.js` for deployment values (`apiBaseUrl`, locale and asset URLs, study defaults, `supportContact`); never hard-code a host. Required/optional keys live in `src/config-manifest.json`; a missing required key must go through the boot-guard panel, not throw.
 6. Validate with `./test_frontend.sh` (unit tests, architecture check, type check) and, for flows, `./test_e2e.sh` against the dev stack.
 
 ## Quality Checks

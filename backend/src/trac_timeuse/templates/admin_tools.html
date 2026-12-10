@@ -66,6 +66,28 @@
                 <code id="encryptionFailures" hidden></code>
             </div>
         </div>
+
+        <div class="card">
+            <h2>Participant app (frontend)</h2>
+            <p>
+                The participant app is served as static files, so the backend cannot see
+                whether it starts. This check fetches <code>{{ frontend_url }}</code> and
+                verifies the entry page, the entry script, <code>js/config.js</code> (every
+                required key) and one locale file.
+            </p>
+            <p class="muted">
+                {% if frontend_check %}
+                Last result: <strong>{{ frontend_check.status }}</strong>
+                at {{ frontend_check.checked_at.strftime('%Y-%m-%d %H:%M:%S UTC') }}.
+                {% if frontend_check.error %}{{ frontend_check.error }}{% endif %}
+                {% else %}
+                Not checked yet in this worker.
+                {% endif %}
+            </p>
+            <form class="actions" method="post" action="{{ request.scope.root_path }}/admin/tools/frontend-check">
+                <button type="submit" class="btn-primary">Check now</button>
+            </form>
+        </div>
 {% endblock %}
 
 {% block scripts %}

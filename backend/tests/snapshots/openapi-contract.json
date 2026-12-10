@@ -204,6 +204,17 @@
         }
       }
     },
+    "/admin/tools/frontend-check": {
+      "post": {
+        "operation_id": "Admin_Frontend_Check_Page_admin_tools_frontend_check_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "text/html"
+          }
+        }
+      }
+    },
     "/admin/ux-signals": {
       "get": {
         "operation_id": "Admin_UX_Signals_Page_admin_ux_signals_get",

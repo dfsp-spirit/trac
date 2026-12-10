@@ -129,6 +129,12 @@ Set at least:
 - `TUD_ROOTPATH=/tud_backend`
 - `TUD_FRONTEND_URL=https://<host>/report/` — used for redirects, invitation
   links and external-task returns, so it must be the URL a participant can open.
+  The backend also fetches it for the admin frontend check and `tud doctor`, so
+  it must be reachable from the server itself (if it is not, the check says
+  *could not check* rather than failing).
+- `TUD_SUPPORT_CONTACT` (optional) — address `tud frontend-config --write` puts
+  into a missing `supportContact`; the browser-facing value lives in the
+  deployed `js/config.js`.
 - `TUD_API_ADMIN_USERNAME` / `TUD_API_ADMIN_PASSWORD` — strong, unique.
 - `TUD_IMPRINT_URL` / `TUD_PRIVACY_URL` — initial defaults for the deployment's legal pages. Super admins can change the links in the admin overview without a restart.
 
@@ -180,9 +186,28 @@ outside the installation directory, because the development scripts overwrite
 that file.
 
 Your production copy replaces the tracked file wholesale, so it also has to carry
-every key a newer release added - for example `localesUrl` and `assetsUrl` (help
-screenshots). An upgrade does not merge it: after one, compare it with
-`frontend/src/js/config.js` and copy in the keys that are missing.
+every key a newer release added. The key lists live in
+`frontend/src/config-manifest.json`; after an upgrade, run
+
+```bash
+tud frontend-config --check --frontend-dir /var/www/trac/report
+tud frontend-config --write --frontend-dir /var/www/trac/report \
+    --support-contact help@example.org
+```
+
+`--check` names the missing keys and exits non-zero when a required one is
+absent. `--write` appends them with safe defaults and keeps every existing
+value; `apiBaseUrl` is never invented (pass `--api-base-url` or set
+`TUD_FRONTEND_API_BASE_URL`).
+
+A missing required key no longer blanks the page: the participant gets a red
+startup panel with a Reload button and the `supportContact` address, and the
+browser console names the key. A missing optional key degrades one feature (for
+example, no help screenshots) and logs a warning. Both are still worth fixing
+before participants see them.
+
+`TUD_SUPPORT_CONTACT` is only read by the CLI above; the address the browser
+shows lives in `supportContact` in `js/config.js`.
 
 ### Optional: the minified build
 
@@ -206,6 +231,11 @@ the transfer size drop (about 6 requests and 265 KB instead of 115 and 545 KB).
 you edit per deployment. `frontend/src/` stays the file of record, and
 `npm run build:min:check` reports a `dist/` that no longer matches it.
 
+The build keeps `js/boot-guard.js` as a separate, unminified classic script, so
+the startup-failure panel still works when the bundle does not. It also ships
+`config-manifest.json`, which the backend uses to validate a deployed
+`js/config.js`.
+
 A release attaches the same tree automatically as `trac-frontend-<tag>.tar.gz`, so
 you do not need Node.js on the server to use it: `tar -xzf trac-frontend-<tag>.tar.gz
 -C /var/www/trac/report/` replaces the first two commands above. Build it yourself
@@ -220,6 +250,24 @@ sudo ln -s /etc/nginx/sites-available/trac /etc/nginx/sites-enabled/trac
 sudo editor /etc/nginx/sites-available/trac     # replace every example.org
 sudo nginx -t && sudo systemctl reload nginx
 ```
+
+### Verify the install
+
+```bash
+tud doctor
+```
+
+It checks the database connection and fetches `TUD_FRONTEND_URL`, then verifies
+the entry page, the entry script, `js/config.js` (every required key from
+`config-manifest.json`), the served manifest and one locale file. Exits non-zero
+on a real problem, so it can gate a release step.
+
+The admin portal has the same check under **Admin Tools → Participant app**, and
+the dashboard's **Needs attention** block shows it for super admins (cached for
+five minutes). It needs the backend process to be able to reach
+`TUD_FRONTEND_URL`; behind NAT or split DNS that can fail even though the app is
+fine - the result then says *could not check* rather than *broken*, and is not
+treated as a fault.
 
 TLS certificates, after the DNS name resolves:
 

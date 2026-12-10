@@ -1,0 +1,73 @@
+{% extends "admin_base.html" %}
+{% from "partials/admin_nav.html" import admin_nav with context %}
+
+{% block title %}Frontend check · TRAC{% endblock %}
+{% block nav %}{{ admin_nav('tools') }}{% endblock %}
+
+{% block content %}
+        <div class="header">
+            <h1>Participant app check</h1>
+            <p>
+                What the backend can see of <code>{{ frontend_url }}</code>. The app is
+                served as static files: this fetches the files it cannot start without and
+                reports what it finds. A green result is not a browser test - it does not
+                execute JavaScript.
+            </p>
+            <div class="header-info">
+                <div><strong>Admin:</strong> {{ current_admin }}</div>
+                <div><strong>Checked:</strong> {{ current_time.strftime('%Y-%m-%d %H:%M:%S UTC') }}</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>
+                Result:
+                {% if result.status == 'ok' %}
+                <span class="text-ok">OK</span>
+                {% elif result.status == 'warning' %}
+                <span class="text-warn">Warning</span>
+                {% elif result.status == 'broken' %}
+                <span class="text-danger">Broken</span>
+                {% else %}
+                <span class="muted">Could not check</span>
+                {% endif %}
+            </h2>
+
+            {% if result.error %}
+            <p class="muted">{{ result.error }}</p>
+            {% endif %}
+
+            <table>
+                <thead>
+                    <tr><th>File</th><th>Result</th><th>Detail</th></tr>
+                </thead>
+                <tbody>
+                    {% for item in result.items %}
+                    <tr>
+                        <td><code>{{ item.name }}</code></td>
+                        <td>
+                            {% if item.ok %}<span class="text-ok">OK</span>{% elif item.warning %}<span class="text-warn">Warning</span>{% else %}<span class="text-danger">Failed</span>{% endif %}
+                        </td>
+                        <td class="muted">{{ item.detail }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            <p class="muted">
+                <strong>broken</strong> means a file is missing or <code>js/config.js</code>
+                lacks a key the app needs; participants will see the startup-failure panel
+                or a blank page. <strong>warning</strong> means the app can run but the
+                frontend and backend releases differ, or the served manifest is missing.
+                <strong>Could not check</strong> means this server could not reach the
+                frontend URL (a common result behind NAT), not that the app is fine.
+            </p>
+
+            <div class="actions">
+                <form method="post" action="{{ request.scope.root_path }}/admin/tools/frontend-check">
+                    <button type="submit" class="btn-primary">Run again</button>
+                </form>
+                <a class="btn-secondary" href="{{ request.scope.root_path }}/admin/tools">Back to Tools</a>
+            </div>
+        </div>
+{% endblock %}

@@ -8,9 +8,10 @@
  * that looks at the delivery shape instead of behaviour, and it is skipped
  * unless the dist legs set `PLAYWRIGHT_DIST=1`.
  *
- * The assertions come from `tools/build-minified.mjs`: one stylesheet and one
- * module script per page, the `trac-dist build <hash>` stamp, and a `config.js`
- * that is still the editable source file rather than part of the bundle.
+ * The assertions come from `tools/build-minified.mjs`: one stylesheet per page,
+ * one module bundle, the startup watchdog as a separate classic script on
+ * `index.html`, the `trac-dist build <hash>` stamp, and a `config.js` that is
+ * still the editable source file rather than part of the bundle.
  */
 import { test, expect } from '@playwright/test';
 
@@ -31,9 +32,14 @@ test.describe('the minified build', () => {
       await expect(stylesheets).toHaveCount(1);
       await expect(stylesheets).toHaveAttribute('href', /^styles\/[\w.-]+\.min\.css$/);
 
+      // `index.html` also keeps the startup watchdog as a classic script: it has
+      // to run when the bundle does not.
       const scripts = page.locator('script[src]');
-      await expect(scripts).toHaveCount(1);
-      await expect(scripts).toHaveAttribute('src', /^js\/[\w.-]+\.min\.js$/);
+      await expect(scripts).toHaveCount(document === 'index.html' ? 2 : 1);
+      if (document === 'index.html') {
+        await expect(scripts.first()).toHaveAttribute('src', 'js/boot-guard.js');
+      }
+      await expect(scripts.last()).toHaveAttribute('src', /^js\/[\w.-]+\.min\.js$/);
 
       // The stamp the build puts between the doctype and <html>, so it is a
       // child of the document rather than of the element.

@@ -48,6 +48,7 @@ function fixture(overrides = {}) {
       '  <link rel="stylesheet" href="styles/a.css">',
       '  <link rel="stylesheet" href="styles/b.css">',
       '</head><body>',
+      '<script src="js/boot-guard.js"></script>',
       '<script type="module" src="js/main.js"></script>',
       '</body></html>',
       '',
@@ -64,6 +65,8 @@ function fixture(overrides = {}) {
     'src/js/main.js': "import { config } from './config.js';\nexport const base = config.apiBaseUrl;\n",
     'src/js/timeout-main.js': "import { config } from '../js/config.js';\nexport const timeout = config.apiBaseUrl;\n",
     'src/js/config.js': "export const config = { apiBaseUrl: '/api' };\n",
+    'src/js/boot-guard.js': '(function bootGuard() {}());\n',
+    'src/config-manifest.json': '{"required": []}\n',
     'src/styles/a.css': '.t-a {\n  color: var(--ink);\n}\n',
     'src/styles/b.css': '.t-b {\n  color: var(--ink);\n}\n',
     'src/locales/en.json': '{}\n',
@@ -118,6 +121,9 @@ test('the real tree builds into a dist/ that serves the same app', async () => {
     assert.equal(index.match(/<link rel="stylesheet"/g)?.length, 1);
     assert.match(index, /<link rel="stylesheet" href="styles\/app\.min\.css">/);
     assert.match(index, /<script type="module" src="js\/app\.min\.js"><\/script>/);
+    // The watchdog stays a separate classic script: it has to run when the
+    // bundle does not.
+    assert.match(index, /<script src="js\/boot-guard\.js"><\/script>/);
     assert.doesNotMatch(index, /js\/main\.js/);
     assert.match(index, /<!-- trac-dist build [0-9a-f]{10} -->/);
   } finally {

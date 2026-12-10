@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>mount: boot guard</title>
+    <link rel="stylesheet" href="/src/styles/tokens.css" />
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/bootError.css" />
+  </head>
+  <body>
+    <div class="t-app"></div>
+    <!--
+      Loads the real watchdog, then behaves like a page whose module either
+      started, threw while being evaluated, or reported a config failure.
+      Query parameters:
+        mode  ready (default) | throw | fail | fail-then-ready
+    -->
+    <script src="/src/js/boot-guard.js"></script>
+    <script type="module">
+      const mode = new URLSearchParams(window.location.search).get('mode') || 'ready';
+      if (mode === 'ready') {
+        document.dispatchEvent(new CustomEvent('trac:ready'));
+      } else if (mode === 'throw') {
+        throw new Error('Fixture: the app exploded');
+      } else if (mode === 'fail') {
+        document.dispatchEvent(
+          new CustomEvent('trac:boot-failed', {
+            detail: { message: 'apiBaseUrl (missing or empty)', contact: 'support@example.org' },
+          })
+        );
+      } else if (mode === 'fail-then-ready') {
+        document.dispatchEvent(
+          new CustomEvent('trac:boot-failed', { detail: { message: 'slow start' } })
+        );
+        setTimeout(() => document.dispatchEvent(new CustomEvent('trac:ready')), 150);
+      }
+      window.__done = true;
+    </script>
+  </body>
+</html>

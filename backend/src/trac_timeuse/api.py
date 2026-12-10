@@ -76,6 +76,7 @@ from .admin_auth_events import (
 )
 from . import browser_insights, study_stats, ux_signals
 from .feedback import FEEDBACK_CATEGORY_LABELS
+from .frontend_health import get_frontend_check, peek_frontend_check
 from .ux_events import (
     LoadRateLimiter,
     MAX_BODY_BYTES as UX_EVENTS_MAX_BODY_BYTES,
@@ -2538,6 +2539,15 @@ async def admin_overview(
         purge_expired_admin_auth_failures(session, now_utc)
         auth_failure_attention = _auth_failure_attention(session, now_utc)
 
+    # The frontend is not checked by anything else: a stale js/config.js blanks
+    # every participant page while this dashboard stays green. Cached, short
+    # timeout, and only the two states an admin can act on are shown.
+    frontend_attention = None
+    if identity.is_super_admin:
+        frontend_check = await get_frontend_check(settings.frontend_url, timeout=1.5)
+        if frontend_check.status in {"broken", "warning"}:
+            frontend_attention = frontend_check
+
     # Get statistics, scoped to the studies the caller may access.
     # Participant counts are per study: a participant belongs to a study, and the
     # same id in two studies is two enrolments, not one person.
@@ -2667,6 +2677,7 @@ async def admin_overview(
         "attention_items": attention_items,
         "encryption_attention": encryption_attention,
         "auth_failure_attention": auth_failure_attention,
+        "frontend_attention": frontend_attention,
         # Server-wide legal pages; a study can only hide them, not override them.
         "legal_links": {
             "imprint_url": imprint_url,
@@ -9020,8 +9031,40 @@ async def admin_tools(
         "request": request,
         "current_admin": current_admin,
         "current_time": utc_now(),
+        "frontend_url": settings.frontend_url,
+        "frontend_check": peek_frontend_check(settings.frontend_url),
     }
     template = templates.get_template("admin_tools.html")
+    html_content = template.render(context_dict)
+    return HTMLResponse(content=html_content)
+
+
+@app.post(
+    "/admin/tools/frontend-check",
+    name="Admin Frontend Check Page",
+    response_class=HTMLResponse,
+)
+async def admin_frontend_check(
+    request: Request,
+    current_admin: str = Depends(verify_admin),
+):
+    """Fetch the served participant app and report whether it can start.
+
+    This is the explicit version of the cached check the overview shows: it
+    always runs, and it names every file it looked at.
+    """
+    logger.info("Admin '%s' ran the frontend check.", current_admin)
+    audit_admin_action(current_admin, "ran the participant frontend check")
+
+    result = await get_frontend_check(settings.frontend_url, force=True, timeout=5.0)
+    context_dict = {
+        "request": request,
+        "current_admin": current_admin,
+        "current_time": utc_now(),
+        "frontend_url": settings.frontend_url,
+        "result": result,
+    }
+    template = templates.get_template("admin_frontend_check.html")
     html_content = template.render(context_dict)
     return HTMLResponse(content=html_content)
 

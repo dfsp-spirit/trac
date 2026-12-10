@@ -22,4 +22,7 @@ export const config = {
 
   studyName: null,
   participantId: null,
+
+  // Address shown in the startup-failure panel (email or URL).
+  supportContact: null,
 };

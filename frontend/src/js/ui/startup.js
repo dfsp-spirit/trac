@@ -57,4 +57,8 @@ export async function startSession({
       await languageSwitch.adoptStudyLanguage(session, identity.language);
     },
   });
+
+  // The first screen is on the way, so the boot guard stops watching. Its own
+  // failure pages count too: they are the app explaining itself.
+  document.dispatchEvent(new CustomEvent('trac:ready'));
 }

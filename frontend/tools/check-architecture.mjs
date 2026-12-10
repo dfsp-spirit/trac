@@ -28,6 +28,9 @@ export const SIZE_CAPS = {
 /** Which layers each layer may import. Anything not listed is forbidden. */
 export const ALLOWED_IMPORTS = {
   config: [],
+  // The startup watchdog: a classic script with no imports on purpose, so it can
+  // report a module that fails while the app is being evaluated.
+  bootstrap: [],
   domain: [],
   data: ['domain', 'config'],
   state: ['domain', 'config'],
@@ -97,6 +100,7 @@ export function layerOf(relativePath) {
   if (relativePath === 'src/js/main.js') return 'main';
   if (relativePath === 'src/js/timeout-main.js') return 'main';
   if (relativePath === 'src/js/config.js') return 'config';
+  if (relativePath === 'src/js/boot-guard.js') return 'bootstrap';
   return 'unknown';
 }
 

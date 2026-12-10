@@ -1,0 +1,63 @@
+/* The startup-failure panel (js/boot-guard.js). Fixed to the top of the page so
+   it is readable even when the app never rendered: the participant app's own
+   shell may be the only other thing on screen. */
+.t-boot-error {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: 1000;
+  max-block-size: 100vh;
+  overflow: auto;
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+  background: var(--danger);
+  color: var(--inverse-ink);
+  font: inherit;
+  line-height: 1.5;
+}
+
+.t-boot-error__title {
+  margin: 0 0 var(--space-2);
+  font-size: 1.125rem;
+}
+
+.t-boot-error__text {
+  margin: 0 0 var(--space-2);
+  max-inline-size: 70ch;
+}
+
+.t-boot-error a {
+  color: inherit;
+}
+
+.t-boot-error__details {
+  margin-block-start: var(--space-2);
+}
+
+.t-boot-error__details pre {
+  margin: var(--space-2) 0 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.875rem;
+}
+
+.t-boot-error__actions {
+  margin: var(--space-3) 0 0;
+}
+
+.t-boot-error__reload {
+  min-block-size: var(--tap-min);
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--inverse-ink);
+  color: var(--danger);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.t-boot-error__reload:focus-visible {
+  outline: 2px solid var(--inverse-ink);
+  outline-offset: 2px;
+}

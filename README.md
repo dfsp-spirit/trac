@@ -288,11 +288,22 @@ export const config = {
   // Per participant from the query string; these are the fallbacks.
   studyName: null,
   participantId: null,
+
+  // Shown in the startup-failure panel if the app cannot boot (email or URL).
+  supportContact: null,
 };
 ```
 
 No build step is required. `frontend/src/` is a directory of static files: copy it
 as-is to any static file server.
+
+The keys the app cannot start without (`apiBaseUrl`, `localesUrl`,
+`supportedLanguages`, `defaultLanguage`) and the optional ones are declared in
+`frontend/src/config-manifest.json`. A deployed config is checked against it on
+startup; a missing required key shows a failure panel instead of a blank page,
+and missing optional keys are logged and degrade one feature. `tud
+frontend-config --check` compares a deployed file with the manifest, and `tud
+frontend-config --write` appends missing keys while keeping existing values.
 
 This file is not the only copy. `run_dev_nginx_both.bash`, `docker-compose.dev.yml`,
 the CI workflows and `dev_tools/local_minimal/README.md` each overwrite

@@ -1,11 +1,12 @@
 import argparse
 import asyncio
 import csv
+import os
 import re
 import sys
 from pathlib import Path
 
-from sqlalchemy import func
+from sqlalchemy import func, text
 from sqlmodel import Session, select
 
 from .database import (
@@ -18,6 +19,12 @@ from .database import (
 from .models import Activity, Study, StudyParticipant
 from .parsers.studies_config import load_studies_config
 from .proxy_families import is_proxy_study
+from .frontend_config import (
+    audit_config,
+    manifest_key_lists,
+    write_missing_keys,
+)
+from .frontend_health import get_frontend_check
 from .settings import settings
 from .study_cleanup import delete_study_data
 
@@ -221,6 +228,50 @@ def _build_parser() -> argparse.ArgumentParser:
         "--dry-run",
         action="store_true",
         help="Report how many rows would be affected, without deleting them.",
+    )
+
+    doctor_parser = subparsers.add_parser(
+        "doctor", help="Check the database and the served participant app"
+    )
+    doctor_parser.add_argument(
+        "--frontend-url",
+        default=None,
+        help="Participant app base URL (default: TUD_FRONTEND_URL)",
+    )
+    doctor_parser.add_argument("--timeout", type=float, default=5.0)
+    doctor_parser.add_argument("--skip-db", action="store_true")
+    doctor_parser.add_argument("--skip-frontend", action="store_true")
+
+    frontend_config_parser = subparsers.add_parser(
+        "frontend-config",
+        help="Check (or complete) a deployed participant js/config.js",
+    )
+    frontend_config_parser.add_argument(
+        "--frontend-dir",
+        default=os.getenv("TUD_FRONTEND_DIR", "/var/www/trac/report"),
+        help="Deployed app directory that holds js/config.js",
+    )
+    frontend_config_parser.set_defaults(write=False)
+    frontend_config_mode = frontend_config_parser.add_mutually_exclusive_group()
+    frontend_config_mode.add_argument(
+        "--check",
+        action="store_true",
+        help="Only report missing keys (the default)",
+    )
+    frontend_config_mode.add_argument(
+        "--write",
+        action="store_true",
+        help="Append keys that are missing; existing values are kept",
+    )
+    frontend_config_parser.add_argument(
+        "--api-base-url",
+        default=os.getenv("TUD_FRONTEND_API_BASE_URL"),
+        help="Value for a missing apiBaseUrl (default: TUD_FRONTEND_API_BASE_URL)",
+    )
+    frontend_config_parser.add_argument(
+        "--support-contact",
+        default=os.getenv("TUD_SUPPORT_CONTACT"),
+        help="Value for a missing supportContact (default: TUD_SUPPORT_CONTACT)",
     )
 
     return parser
@@ -448,6 +499,80 @@ def _run_studies_import(configs: list[str], ensure_schema: bool) -> int:
         return 1
 
     print("Studies import completed.")
+    return 0
+
+
+
+
+def _run_doctor(args) -> int:
+    """Check what an operator would otherwise only notice from a participant."""
+    failures = 0
+    print("TRAC doctor")
+
+    if not args.skip_db:
+        try:
+            with engine.connect() as connection:
+                connection.execute(text("SELECT 1"))
+            print("OK    database: connected")
+        except Exception as error:  # noqa: BLE001 - a check reports, never raises
+            print(f"FAIL  database: {error}")
+            failures += 1
+
+    if not args.skip_frontend:
+        url = (args.frontend_url or settings.frontend_url).rstrip("/")
+        print(f"      frontend: {url}")
+        result = asyncio.run(get_frontend_check(url, force=True, timeout=args.timeout))
+        for item in result.items:
+            label = "OK" if item.ok else ("WARN" if item.warning else "FAIL")
+            print(f"{label:<5} {item.name}: {item.detail}")
+        if result.status == "ok":
+            print("OK    frontend: the participant app can start")
+        else:
+            detail = f" ({result.error})" if result.error else ""
+            print(f"FAIL  frontend: {result.status}{detail}")
+            failures += 1
+
+    return 1 if failures else 0
+
+
+def _run_frontend_config(args) -> int:
+    """Report, and with ``--write`` repair, missing keys in a deployed config."""
+    directory = Path(args.frontend_dir)
+    path = directory / "js" / "config.js"
+    if not path.is_file():
+        print(f"Cannot find {path}.", file=sys.stderr)
+        return 1
+
+    if not args.write:
+        required, optional = manifest_key_lists(directory)
+        audit = audit_config(path, required, optional)
+        print(f"Config: {path}")
+        if audit.missing_required:
+            print("Missing required: " + ", ".join(audit.missing_required))
+        if audit.missing_optional:
+            print("Missing optional: " + ", ".join(audit.missing_optional))
+        if not audit.missing_required and not audit.missing_optional:
+            print("Complete.")
+        return 0 if audit.is_complete else 1
+
+    before, written, unresolved = write_missing_keys(
+        path,
+        api_base_url=args.api_base_url,
+        support_contact=args.support_contact,
+    )
+    print(f"Config: {path}")
+    if written:
+        print("Added: " + ", ".join(written))
+    if unresolved:
+        print(
+            "Still missing, needs a value: "
+            + ", ".join(unresolved)
+            + " (pass --api-base-url / --support-contact)",
+            file=sys.stderr,
+        )
+        return 1
+    if not written:
+        print("Nothing to add.")
     return 0
 
 
@@ -770,6 +895,12 @@ def _run_studies_delete_all(assume_yes_all: bool) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
+
+    if args.command == "doctor":
+        return _run_doctor(args)
+
+    if args.command == "frontend-config":
+        return _run_frontend_config(args)
 
     if args.command == "db" and args.db_command == "upgrade":
         return _run_db_upgrade(args.revision)

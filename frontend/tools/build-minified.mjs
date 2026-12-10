@@ -64,11 +64,12 @@ export const FRONTEND_DIR = fileURLToPath(new URL('..', import.meta.url));
  * @property {string} html
  * @property {string} entry
  * @property {string} name Bundle name without the extension, e.g. `app.min`.
+ * @property {string} [guard] Classic startup watchdog, copied unchanged.
  */
 
 /** @type {Page[]} */
 export const PAGES = [
-  { html: 'index.html', entry: 'js/main.js', name: 'app.min' },
+  { html: 'index.html', entry: 'js/main.js', name: 'app.min', guard: 'js/boot-guard.js' },
   { html: 'timeout.html', entry: 'js/timeout-main.js', name: 'timeout.min' },
 ];
 
@@ -96,6 +97,9 @@ const STYLESHEET_LINK = /([ \t]*)<link rel="stylesheet" href="([^"]+)">/g;
 
 /** `<script type="module" src="…"></script>`. */
 const MODULE_SCRIPT = /<script type="module" src="([^"]+)"><\/script>/;
+
+/** Any `<script src="…">`, module or classic. */
+const SCRIPT_SRC = /<script\b[^>]*\bsrc="([^"]+)"/g;
 
 /**
  * Every module resolves its import of `config.js` to the one copy that sits
@@ -144,7 +148,13 @@ export function readPage(root, page) {
     fail(`${page.html} runs ${scriptSrc}, this build expects ${page.entry} (update PAGES in tools/build-minified.mjs)`);
   }
 
-  for (const href of [...stylesheets, scriptSrc]) {
+  const scripts = [...html.matchAll(SCRIPT_SRC)].map((match) => match[1]);
+  const expected = page.guard ? [page.guard, scriptSrc] : [scriptSrc];
+  if (scripts.length !== expected.length || scripts.some((src, index) => src !== expected[index])) {
+    fail(`${page.html}: expected scripts ${expected.join(', ')}, found ${scripts.join(', ') || 'none'}`);
+  }
+
+  for (const href of [...stylesheets, ...expected]) {
     if (!existsSync(join(root, 'src', href))) fail(`${page.html} references ${href}, which does not exist`);
   }
 
@@ -181,9 +191,10 @@ export function rewriteHtml(html, page) {
   if (stylesheetsLeft.length !== 1 || stylesheetsLeft[0][2] !== stylesheet) {
     fail(`${page.html}: stylesheet rewrite left ${stylesheetsLeft.length} link(s)`);
   }
-  const scriptsLeft = [...replaced.matchAll(/<script\b[^>]*\bsrc="([^"]*)"/g)].map((match) => match[1]);
-  if (scriptsLeft.length !== 1 || scriptsLeft[0] !== bundle) {
-    fail(`${page.html}: expected one script tag pointing at ${bundle}, found ${scriptsLeft.join(', ') || 'none'}`);
+  const scriptsLeft = [...replaced.matchAll(SCRIPT_SRC)].map((match) => match[1]);
+  const expected = page.guard ? [page.guard, bundle] : [bundle];
+  if (scriptsLeft.length !== expected.length || scriptsLeft.some((src, index) => src !== expected[index])) {
+    fail(`${page.html}: expected scripts ${expected.join(', ')}, found ${scriptsLeft.join(', ') || 'none'}`);
   }
 
   return replaced;
@@ -265,12 +276,21 @@ export async function buildDist(options = {}) {
   // server after deployment.
   cpSync(configFile, join(outDir, 'js', 'config.js'));
 
+  // The startup watchdog must keep working when the bundle does not, so it stays
+  // a separate classic script instead of becoming part of the bundle.
+  for (const page of PAGES) {
+    if (page.guard && !existsSync(join(outDir, page.guard))) {
+      cpSync(join(root, 'src', page.guard), join(outDir, page.guard));
+    }
+  }
+
   let stampSource = '';
   for (const { page, stylesheets } of pages) {
     const { bundle, stylesheet } = targetsOf(page);
     writeFileSync(join(outDir, stylesheet), await buildStylesheet(root, stylesheets));
     stampSource += readFileSync(join(outDir, stylesheet), 'utf8');
     stampSource += readFileSync(join(outDir, bundle), 'utf8');
+    if (page.guard) stampSource += readFileSync(join(outDir, page.guard), 'utf8');
   }
   const stamp = createHash('sha256').update(stampSource).digest('hex').slice(0, 10);
 
@@ -285,6 +305,7 @@ export async function buildDist(options = {}) {
   for (const dir of COPY_DIRS) {
     cpSync(join(root, 'src', dir), join(outDir, dir), { recursive: true });
   }
+  cpSync(join(root, 'src', 'config-manifest.json'), join(outDir, 'config-manifest.json'));
 
   return listFiles(outDir);
 }

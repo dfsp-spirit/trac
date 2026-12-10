@@ -93,11 +93,11 @@
         </details>
         {% endif %}
 
-        {% if attention_items or encryption_attention or auth_failure_attention %}
+        {% if attention_items or encryption_attention or auth_failure_attention or frontend_attention %}
         <div class="study-section">
             <div class="study-header">
                 <h2>Needs attention</h2>
-                <p>Studies that are paused, close within a week, stayed open past their collection window, or combine an inactivity timeout with open participation{% if encryption_attention %}, and deployment settings that need a fix{% endif %}{% if auth_failure_attention %}, and failed administrator logins{% endif %}.</p>
+                <p>Studies that are paused, close within a week, stayed open past their collection window, or combine an inactivity timeout with open participation{% if encryption_attention %}, deployment settings that need a fix{% endif %}{% if frontend_attention %}, a participant app that may not start{% endif %}{% if auth_failure_attention %}, and failed administrator logins{% endif %}.</p>
             </div>
             <div class="tab-content">
                 <ul class="attention-list">
@@ -115,6 +115,14 @@
                         <span class="attention-badge">Server</span>
                         <span class="muted">{{ encryption_attention }}</span>
                         <a class="attention-study" href="{{ request.scope.root_path }}/admin/tools">Open Tools</a>
+                    </li>
+                    {% endif %}
+                    {% if frontend_attention %}
+                    <li class="attention-item attention-item--config">
+                        <strong>Participant app may not start</strong>
+                        <span class="attention-badge">Server</span>
+                        <span class="muted">{{ frontend_attention.summary }}</span>
+                        <a class="attention-study" href="{{ request.scope.root_path }}/admin/tools/frontend-check">Check now</a>
                     </li>
                     {% endif %}
                     {% if auth_failure_attention %}

@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
+  <!-- Matches the backend version; the server compares it to catch a frontend
+       left behind by a partial upgrade (tests/unit/config-contract.test.js keeps
+       this file and backend/src/trac_timeuse/__init__.py in sync). -->
+  <meta name="trac-version" content="0.36.0">
   <title>Time Diary</title>
   <!-- Favicons: the same icon set as the admin panel and the classic client. -->
   <link rel="shortcut icon" href="favicon/favicon.ico">
@@ -14,6 +18,7 @@
   <link rel="icon" type="image/png" sizes="512x512" href="favicon/android-chrome-512x512.png">
   <link rel="stylesheet" href="styles/tokens.css">
   <link rel="stylesheet" href="styles/base.css">
+  <link rel="stylesheet" href="styles/bootError.css">
   <link rel="stylesheet" href="styles/components.css">
   <link rel="stylesheet" href="styles/messageBanner.css">
   <link rel="stylesheet" href="styles/daystrip.css">
@@ -295,6 +300,9 @@
     </div>
   </noscript>
 </div>
+<!-- Classic script on purpose: it must run (and report) when a module throws
+     while the app is being evaluated. See js/boot-guard.js. -->
+<script src="js/boot-guard.js"></script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
