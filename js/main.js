@@ -13,10 +13,12 @@ import { loadMessages } from './data/messages.js';
 import { createSignalSender, createSignals } from './data/signals.js';
 import { reportClientInfo } from './data/clientInfo.js';
 import { createTranslator, loadLocaleWithFallback } from './data/i18n.js';
+import { assertConfig } from './domain/config.js';
 import { pickInitialLanguage } from './domain/language.js';
 import { parseIdentity } from './domain/router.js';
 import { createDiaryActions } from './state/diary.js';
 import { createInitialState, createStore } from './state/store.js';
+import { boot } from './ui/bootReport.js';
 import { createCopyDay } from './ui/copyDay.js';
 import { createDiaryScreen } from './ui/diaryScreen.js';
 import { createDiaryView } from './ui/diaryView.js';
@@ -38,6 +40,7 @@ import { watchTopbarHeight } from './ui/topbarHeight.js';
 
 /** @param {{ root: HTMLElement, params: URLSearchParams }} inputs */
 export function mount({ root, params }) {
+  assertConfig(config);
   // Identity only - never progress (D37).
   const identity = parseIdentity(params.toString());
   const language = pickInitialLanguage({
@@ -48,7 +51,6 @@ export function mount({ root, params }) {
   });
   const studyName = identity.study || config.studyName;
   const participantId = adoptParticipantId({ studyName, participantId: identity.participant || config.participantId });
-
   const store = createStore(createInitialState({ language }));
   // Opt-in usability signals, unlinked and silent until the study asks (domain/uxEvents.js).
   const signals = createSignals({
@@ -264,7 +266,6 @@ export function mount({ root, params }) {
 
   const unsubscribe = store.subscribe(screen.render);
   panels.create();
-
   void startSession({
     language,
     languageSwitch,
@@ -295,5 +296,4 @@ export function mount({ root, params }) {
     },
   };
 }
-const root = /** @type {HTMLElement | null} */ (document.querySelector('.t-app'));
-if (root) mount({ root, params: new URLSearchParams(window.location.search) });
+boot(mount);

@@ -14,11 +14,24 @@
 - The single settings file is `frontend/src/js/config.js`, copied per
   environment from `dev_tools/*/frontend_settings/config.*.js`. It carries
   `apiBaseUrl`, the relative `localesUrl` and `assetsUrl` (help screenshots),
-  the supported languages and
-  `multiTimelinePolicy` (`ignore` | `merge` | `error`, default `ignore`) - a
-  safety net for an imported legacy config that still defines two timelines.
+  the supported languages, `multiTimelinePolicy` (`ignore` | `merge` | `error`,
+  default `ignore`) - a safety net for an imported legacy config that still
+  defines two timelines - and `supportContact` (shown if the app cannot start).
   Every shipped study is single-timeline: the app reads
   `GET …/diary?timelines=resolved` and sends `timeline_key` with every create.
+- **The config contract is enforced, not assumed.** `domain/config.js` declares
+  the required and optional keys (mirrored in `src/config-manifest.json` for the
+  backend; a unit test keeps them equal). `main.js` validates once before wiring;
+  a missing required key renders the startup-failure panel instead of a blank
+  page, a missing optional key is a `console.warn` and a documented degradation.
+- **Startup failures are visible.** `js/boot-guard.js` is a classic script (no
+  imports, no `window` globals) loaded before the module. It listens for
+  `error`/`unhandledrejection`/`trac:boot-failed` and reveals the red panel, and
+  removes it when `ui/startup.js` dispatches `trac:ready` after the first screen.
+  This is what makes a module that throws during evaluation - the failure that
+  once left a bare HTML shell - explain itself. The text is hard-coded English
+  plus German: the locale files may be what failed. Keep the guard in the
+  minified build as a separate file (`tools/build-minified.mjs` copies it).
 - Backend API is typically mounted under `/api` (or deployment-specific
   prefixes).
 - Participant context is URL-driven (`study`, `pid`, optional `lang`), not

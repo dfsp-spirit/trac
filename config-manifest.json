@@ -1,0 +1,5 @@
+{
+  "config_version": 1,
+  "required": ["apiBaseUrl", "localesUrl", "supportedLanguages", "defaultLanguage"],
+  "optional": ["assetsUrl", "supportContact", "multiTimelinePolicy", "studyName", "participantId"]
+}
