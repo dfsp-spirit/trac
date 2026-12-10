@@ -278,6 +278,29 @@
       "note": "Sie können die Seite schließen und später zurückkehren. Was Sie gespeichert haben, bleibt erhalten.",
       "close": "Verstanden"
     },
+    "feedback": {
+      "menuEntry": "Feedback zur App geben",
+      "open": "Feedback zur App geben",
+      "title": "Feedback zur App",
+      "intro": "Was hat gut funktioniert, was war schwierig? Ihr Feedback hilft uns, die App zu verbessern.",
+      "privacy": "Das Feedback wird ohne Ihre Teilnehmer-ID gespeichert und ist nicht Teil Ihres Tagebuchs. Bitte nennen Sie keine Namen oder andere persönliche Angaben.",
+      "categoryLabel": "Thema (optional)",
+      "categoryNone": "Allgemeines Feedback",
+      "categoryTechnicalProblem": "Technisches Problem mit der App",
+      "categoryDidNotUnderstand": "Ich wusste nicht, was ich eintragen soll",
+      "categoryMissingActivity": "Eine Aktivität fehlt",
+      "categoryTooDifficult": "Zu schwierig oder zu aufwendig",
+      "categoryOther": "Etwas anderes",
+      "messageLabel": "Ihre Nachricht",
+      "messageHint": "Bis zu 2000 Zeichen. Bitte nennen Sie keine Namen oder andere persönliche Angaben.",
+      "send": "Feedback senden",
+      "sending": "Wird gesendet…",
+      "cancel": "Abbrechen",
+      "thanks": "Danke, Ihr Feedback wurde gesendet.",
+      "failed": "Das Feedback konnte nicht gesendet werden. Bitte versuchen Sie es erneut.",
+      "prompt": "Kommen Sie nicht weiter? Sagen Sie uns, was nicht funktioniert.",
+      "promptAction": "Feedback geben"
+    },
     "timeline": {
       "continuesNextDay": "läuft nach Mitternacht weiter",
       "gap": "Nichts eingetragen · {{start}} – {{end}}",
@@ -501,6 +524,14 @@
       "generic": {
         "title": "Nicht gespeichert",
         "text": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut."
+      },
+      "feedbackNotAllowed": {
+        "title": "Feedback nicht verfügbar",
+        "text": "Diese Studie sammelt kein Feedback über die App."
+      },
+      "feedbackEmpty": {
+        "title": "Noch nichts eingegeben",
+        "text": "Schreiben Sie eine Nachricht oder wählen Sie ein Thema."
       },
       "overlap": {
         "title": "Diese Zeit ist belegt",

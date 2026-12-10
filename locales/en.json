@@ -278,6 +278,29 @@
       "note": "You can close the page and come back later. Entries you saved are kept.",
       "close": "Got it"
     },
+    "feedback": {
+      "menuEntry": "Send feedback about the app",
+      "open": "Send feedback about the app",
+      "title": "Feedback about the app",
+      "intro": "What worked, and what was difficult? Your feedback helps us improve the app.",
+      "privacy": "Your feedback is stored without your participant ID and is not part of your diary. Please do not include names or other personal details.",
+      "categoryLabel": "Topic (optional)",
+      "categoryNone": "General feedback",
+      "categoryTechnicalProblem": "Technical problem with the app",
+      "categoryDidNotUnderstand": "I did not understand what to enter",
+      "categoryMissingActivity": "An activity is missing",
+      "categoryTooDifficult": "Too difficult or too much effort",
+      "categoryOther": "Something else",
+      "messageLabel": "Your message",
+      "messageHint": "Up to 2000 characters. Please do not include names or other personal details.",
+      "send": "Send feedback",
+      "sending": "Sending…",
+      "cancel": "Cancel",
+      "thanks": "Thank you, your feedback was sent.",
+      "failed": "Could not send the feedback. Please try again.",
+      "prompt": "Not finding what you need? Tell us what is not working.",
+      "promptAction": "Give feedback"
+    },
     "timeline": {
       "continuesNextDay": "continues after midnight",
       "gap": "Nothing added · {{start}} – {{end}}",
@@ -501,6 +524,14 @@
       "generic": {
         "title": "Not saved",
         "text": "Something went wrong. Please try again."
+      },
+      "feedbackNotAllowed": {
+        "title": "Feedback is not available",
+        "text": "This study does not collect feedback about the app."
+      },
+      "feedbackEmpty": {
+        "title": "Nothing entered",
+        "text": "Write a message or choose a topic."
       },
       "overlap": {
         "title": "This time is full",

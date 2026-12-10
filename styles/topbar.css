@@ -16,11 +16,13 @@
 /* The app-help button beside the menu: desktop only, and only once the diary
    exists (shellChrome toggles `is-available`; a class rather than `hidden`
    keeps this rule and the button's own display from fighting). */
-.t-topbar__help {
+.t-topbar__help,
+.t-topbar__feedback {
   display: none;
 }
 @media (min-width: 1200px) {
-  .t-topbar__help.is-available {
+  .t-topbar__help.is-available,
+  .t-topbar__feedback.is-available {
     display: inline-flex;
   }
 }

@@ -91,6 +91,27 @@
   "left mid-entry" signal - that case only exists on the client, which is why
   the panel reports the pair rather than only the completed saves.
 
+## Participant feedback (opt-in, issue #186)
+- `frontend/src/js/domain/feedback.js` owns the rules: `canGiveFeedback`
+  (study flag + `stage === 'diary'`), the closed category set and the payload
+  builder. `ui/feedbackEntry.js` wires the menu entry and the desktop top-bar
+  button; `ui/feedbackDialog.js` is the dialog.
+- The menu entry exists on every surface; the top-bar button is desktop-only
+  (`topbar.css`), the same pattern as help. Nothing depends on
+  `allow_skip_timeuse` or `save_ux_events`.
+- A submission carries no participant id, but a fresh `client_uuid` per attempt
+  (retry-safe) plus coarse context (stage, viewport class, language, app
+  version). The dialog says the text is stored without the participant id and
+  asks for no personal details.
+- Failures use `describeError`; a success closes the dialog and shows the
+  `diary.feedback.thanks` toast.
+- An **empty** diary shows an unobtrusive toast after three minutes of *visible*
+  time and at least one interaction: "Not finding what you need?" with a **Give
+  feedback** action that opens the same dialog with `source: "prompt"`. It is a
+  toast, not a modal, never stacks over an open dialog or while the activity form
+  has focus, and shows at most once per page load. `domain/feedback.js`
+  `shouldPromptForFeedback` owns the rule; `ui/feedbackEntry.js` owns the timer.
+
 ## Defaults for a new entry
 - Every way into the form resolves its start through `ui/entrySlot.js` +
   `domain/suggestSlot.js`, never through a stored constant: the day the
