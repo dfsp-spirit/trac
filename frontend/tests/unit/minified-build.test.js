@@ -62,7 +62,11 @@ function fixture(overrides = {}) {
       '</body></html>',
       '',
     ].join('\n'),
-    'src/js/main.js': "import { config } from './config.js';\nexport const base = config.apiBaseUrl;\n",
+    'src/js/main.js': "import { config } from './config.js';\nimport { check } from './domain/config.js';\nexport const base = config.apiBaseUrl + check();\n",
+    // An app module may be called config.js too; only the deployment file is
+    // external, this one must be bundled (regression: it was externalised and
+    // the bundle imported exports the deployment config does not have).
+    'src/js/domain/config.js': "export function check() { return 'BUNDLED_MODULE_SENTINEL'; }\n",
     'src/js/timeout-main.js': "import { config } from '../js/config.js';\nexport const timeout = config.apiBaseUrl;\n",
     'src/js/config.js': "export const config = { apiBaseUrl: '/api' };\n",
     'src/js/boot-guard.js': '(function bootGuard() {}());\n',
@@ -162,6 +166,24 @@ test('both import spellings of config.js land on the copy next to the bundle', a
       readFileSync(join(outDir, 'js', 'config.js'), 'utf8'),
       "export const config = { apiBaseUrl: '/api' };\n"
     );
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test('an app module called config.js is bundled, not externalised', async () => {
+  const outDir = mkdtempSync(join(tmpdir(), 'trac-dist-domain-config-'));
+  try {
+    await withTree(fixture(), async (root) => {
+      await buildDist({ root, outDir });
+    });
+    const bundle = readFileSync(join(outDir, 'js', 'app.min.js'), 'utf8');
+    assert.ok(
+      bundle.includes('BUNDLED_MODULE_SENTINEL'),
+      'domain/config.js must be part of the bundle'
+    );
+    const specifiers = [...bundle.matchAll(/\bfrom\s*["']([^"']+)["']/g)].map((match) => match[1]);
+    assert.deepEqual([...new Set(specifiers)], ['./config.js']);
   } finally {
     rmSync(outDir, { recursive: true, force: true });
   }

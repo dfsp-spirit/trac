@@ -48,7 +48,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** The frontend directory (the parent of this script's folder). */
@@ -109,15 +109,21 @@ const SCRIPT_SRC = /<script\b[^>]*\bsrc="([^"]+)"/g;
  *
  * @type {import('esbuild').Plugin}
  */
-const externalConfig = {
+const externalConfig = (root) => ({
   name: 'external-config',
   setup(pluginBuild) {
-    pluginBuild.onResolve({ filter: /(^|\/)config\.js$/ }, () => ({
-      path: './config.js',
-      external: true,
-    }));
+    const deploymentConfig = join(root, 'src', 'js', 'config.js');
+    pluginBuild.onResolve({ filter: /(^|\/)config\.js$/ }, (args) => {
+      // Only the deployment config is edited on the server and stays a separate
+      // file. Matching the bare file name would also externalise an app module
+      // that happens to be called config.js (domain/config.js), and the bundle
+      // would then import exports the deployment file does not have.
+      if (!args.importer) return null;
+      if (resolve(dirname(args.importer), args.path) !== deploymentConfig) return null;
+      return { path: './config.js', external: true };
+    });
   },
-};
+});
 
 /**
  * @param {string} message
@@ -269,7 +275,7 @@ export async function buildDist(options = {}) {
     charset: 'utf8',
     legalComments: 'none',
     logLevel: 'silent',
-    plugins: [externalConfig],
+    plugins: [externalConfig(root)],
   });
 
   // The one file that is never bundled and never minified: it is edited on the
