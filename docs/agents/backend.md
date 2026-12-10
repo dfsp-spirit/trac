@@ -377,7 +377,12 @@ Opt-in per study (**off by default**). When enabled, the diary page offers a
   It deliberately does **not** check the collection window: a problem at the
   deadline is still worth reporting.
 - **Storage:** `study_feedback` (migration 0036). Rows are unlinked: no
-  participant id, IP, user agent or cookie. The route validates the credential
+  participant id, IP, user agent or cookie. The message must be at least
+  `MIN_FEEDBACK_MESSAGE_CHARS` (10) after trimming - a topic alone says nothing.
+  When the study also collects browser identification, the endpoint adds the
+  parsed browser/version/OS/device class from the stored snapshot
+  (`browser_insights.parse_snapshot`, family row in a proxy study): that is what
+  makes a technical report actionable, while the raw user agent stays out. The route validates the credential
   and buckets the diary context (`0`, `1to5`, `6to20`, `gt20` entries), then drops
   the id. `client_uuid` is unique per study, so a retry after a lost response is
   idempotent. Feedback never creates a participant row and never closes the

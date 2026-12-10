@@ -9,7 +9,13 @@
  * The client generates one UUID per attempt, so a retry after a lost response
  * finds the stored row instead of duplicating the message.
  */
-import { FEEDBACK_CATEGORY_CODES, feedbackPayload } from '../domain/feedback.js';
+import {
+  FEEDBACK_CATEGORY_CODES,
+  MIN_FEEDBACK_MESSAGE_CHARS,
+  categoryHintKey,
+  feedbackPayload,
+  isFeedbackMessageLongEnough,
+} from '../domain/feedback.js';
 import { newUuid } from '../domain/uuid.js';
 import { button, el, icon } from './dom.js';
 import { describeError } from './messages.js';
@@ -56,17 +62,34 @@ export function createFeedbackDialog({ root, t, getContext, onSubmit }) {
   const messageField = el('div', 't-field');
   const messageLabel = el('label', 't-label');
   messageLabel.htmlFor = 'feedback-message';
+  // What details would help for the chosen topic: the reason is more useful to
+  // us than a rating, and a concrete question is easier to answer than "write
+  // something".
+  const messagePrompt = el('p', 't-hint t-feedback__prompt');
+  messagePrompt.id = 'feedback-prompt';
   const message = el('textarea', 't-input');
   message.id = 'feedback-message';
   message.rows = 6;
   message.maxLength = 2000;
+  message.setAttribute('aria-describedby', messagePrompt.id);
   const messageHint = el('p', 't-hint');
-  messageField.append(messageLabel, message, messageHint);
+  // The too-short complaint. Inline and hidden again as soon as the message is
+  // long enough, so it can never linger over text that satisfies it.
+  const messageError = el('p', 't-hint t-feedback__error');
+  messageError.setAttribute('role', 'alert');
+  messageError.hidden = true;
+  messageField.append(messageLabel, messagePrompt, message, messageHint, messageError);
 
   body.append(intro, privacy, categoryField, messageField);
 
   const foot = el('div', 't-modal__foot');
-  const send = button('primary', '', () => void submit());
+  // Styled by `syncState` instead of `button()`: until the message is long
+  // enough the control must not read as the call to action, but it stays
+  // pressable so pressing it can explain what is missing.
+  const send = el('button', 't-btn t-btn--block');
+  send.id = 'feedback-send';
+  send.type = 'button';
+  send.addEventListener('click', () => void submit());
   const cancel = button('secondary', '', () => close());
   foot.append(send, cancel);
 
@@ -75,12 +98,33 @@ export function createFeedbackDialog({ root, t, getContext, onSubmit }) {
   root.append(dialog);
 
   let busy = false;
+  /** Whether the participant has tried to send a too-short message. */
+  let complained = false;
   /** @type {'menu' | 'topbar' | 'prompt'} */
   let source = 'menu';
   let clientUuid = newUuid();
 
-  function syncSend() {
-    send.disabled = busy || (!message.value.trim() && !category.value);
+  /** @param {boolean} show */
+  function showComplaint(show) {
+    messageError.hidden = !show;
+    messageField.classList.toggle('t-field--invalid', show);
+    if (show) message.setAttribute('aria-invalid', 'true');
+    else message.removeAttribute('aria-invalid');
+  }
+
+  function syncState() {
+    const enough = isFeedbackMessageLongEnough(message.value);
+    // A message that satisfies the rule withdraws the complaint, so the button
+    // is the only thing that has to change while typing.
+    if (enough) complained = false;
+    showComplaint(complained);
+    send.classList.toggle('t-btn--primary', enough);
+    send.classList.toggle('t-btn--secondary', !enough);
+    send.disabled = busy;
+  }
+
+  function syncHint() {
+    messagePrompt.textContent = t(categoryHintKey(category.value));
   }
 
   function render() {
@@ -92,6 +136,9 @@ export function createFeedbackDialog({ root, t, getContext, onSubmit }) {
     categoryLabel.textContent = t('diary.feedback.categoryLabel');
     messageLabel.textContent = t('diary.feedback.messageLabel');
     messageHint.textContent = t('diary.feedback.messageHint');
+    messageError.textContent = t('diary.feedback.needMore', {
+      min: MIN_FEEDBACK_MESSAGE_CHARS,
+    });
     send.textContent = busy ? t('diary.feedback.sending') : t('diary.feedback.send');
     cancel.textContent = t('diary.feedback.cancel');
 
@@ -105,11 +152,18 @@ export function createFeedbackDialog({ root, t, getContext, onSubmit }) {
       category.append(option);
     }
     category.value = selectedCategory;
-    syncSend();
+    syncHint();
+    syncState();
   }
 
   async function submit() {
     if (busy) return;
+    if (!isFeedbackMessageLongEnough(message.value)) {
+      complained = true;
+      syncState();
+      message.focus();
+      return;
+    }
     const context = getContext();
     const bodyPayload = feedbackPayload({
       clientUuid,
@@ -121,8 +175,6 @@ export function createFeedbackDialog({ root, t, getContext, onSubmit }) {
       language: context.language,
       appVersion: context.appVersion,
     });
-    if (!bodyPayload.message && !bodyPayload.category) return;
-
     busy = true;
     render();
     try {
@@ -131,8 +183,8 @@ export function createFeedbackDialog({ root, t, getContext, onSubmit }) {
     } catch (error) {
       busy = false;
       render();
-      const code = /** @type {{ code?: string | null }} */ (error).code;
-      const described = describeError(t, code);
+      const failure = /** @type {{ code?: string | null, detail?: Record<string, unknown> }} */ (error);
+      const described = describeError(t, failure.code, failure.detail || {});
       showAlert(
         body,
         { title: described.title || t('diary.feedback.failed'), text: described.text },
@@ -148,8 +200,11 @@ export function createFeedbackDialog({ root, t, getContext, onSubmit }) {
 
   closeButton.addEventListener('click', () => close());
   dialog.addEventListener('cancel', () => close());
-  category.addEventListener('change', syncSend);
-  message.addEventListener('input', syncSend);
+  category.addEventListener('change', () => {
+    syncHint();
+    syncState();
+  });
+  message.addEventListener('input', syncState);
 
   return {
     /** @param {'menu' | 'topbar' | 'prompt'} [nextSource] */
@@ -158,6 +213,7 @@ export function createFeedbackDialog({ root, t, getContext, onSubmit }) {
       clientUuid = newUuid();
       message.value = '';
       category.value = '';
+      complained = false;
       body.querySelector('.t-notice')?.remove();
       busy = false;
       render();

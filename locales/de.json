@@ -282,14 +282,14 @@
       "menuEntry": "Feedback zur App geben",
       "open": "Feedback zur App geben",
       "title": "Feedback zur App",
-      "intro": "Was hat gut funktioniert, was war schwierig? Ihr Feedback hilft uns, die App zu verbessern.",
-      "privacy": "Das Feedback wird ohne Ihre Teilnehmer-ID gespeichert und ist nicht Teil Ihres Tagebuchs. Bitte nennen Sie keine Namen oder andere persönliche Angaben.",
+      "intro": "Was hat gut funktioniert, was war schwierig? Ihr Feedback hilft uns, die App zu verbessern. Jede Antwort hier ist uns viel wert und wird von Menschen gelesen.",
+      "privacy": "Das Feedback wird ohne Ihre Teilnehmer-ID gespeichert und ist nicht Teil Ihres Tagebuchs. Erfasst die Studie Gerätedaten, wird eine kurze Zusammenfassung Ihres Browsers und Geräts ergänzt, damit technische Probleme behoben werden können. Bitte nennen Sie keine Namen oder andere persönliche Angaben.",
       "categoryLabel": "Thema (optional)",
       "categoryNone": "Allgemeines Feedback",
       "categoryTechnicalProblem": "Technisches Problem mit der App",
       "categoryDidNotUnderstand": "Ich wusste nicht, was ich eintragen soll",
       "categoryMissingActivity": "Eine Aktivität fehlt",
-      "categoryTooDifficult": "Zu schwierig oder zu aufwendig",
+      "categoryTooDifficult": "Zu viel Aufwand",
       "categoryOther": "Etwas anderes",
       "messageLabel": "Ihre Nachricht",
       "messageHint": "Bis zu 2000 Zeichen. Bitte nennen Sie keine Namen oder andere persönliche Angaben.",
@@ -299,7 +299,14 @@
       "thanks": "Danke, Ihr Feedback wurde gesendet.",
       "failed": "Das Feedback konnte nicht gesendet werden. Bitte versuchen Sie es erneut.",
       "prompt": "Kommen Sie nicht weiter? Sagen Sie uns, was nicht funktioniert.",
-      "promptAction": "Feedback geben"
+      "promptAction": "Feedback geben",
+      "hintDefault": "Was ist passiert, und was wollten Sie tun?",
+      "hintTechnicalProblem": "Was wollten Sie tun, und was hat nicht wie erwartet funktioniert? Bitte nennen Sie uns auch das Gerät, mit dem Sie die Studie ausgefüllt haben, z. B. ein Android-Handy oder ein Mac-Desktop.",
+      "hintDidNotUnderstand": "Welcher Teil war unklar? Zum Beispiel, welche Aktivität gewählt werden soll oder welche Zeiten einzutragen sind.",
+      "hintMissingActivity": "Welche Aktivität haben Sie gesucht, und zu welcher Tageszeit machen Sie sie normalerweise?",
+      "hintTooDifficult": "Gab es zu viele Tage zum Ausfüllen oder zu viele Minuten pro Tag? Hat das Kopieren von Aktivitäten oder Tagen ausreichend geholfen?",
+      "hintOther": "Was möchten Sie uns zur App mitteilen?",
+      "needMore": "Bitte geben Sie mindestens {{min}} Zeichen ein, damit wir verstehen, was passiert ist."
     },
     "timeline": {
       "continuesNextDay": "läuft nach Mitternacht weiter",
@@ -529,9 +536,9 @@
         "title": "Feedback nicht verfügbar",
         "text": "Diese Studie sammelt kein Feedback über die App."
       },
-      "feedbackEmpty": {
-        "title": "Noch nichts eingegeben",
-        "text": "Schreiben Sie eine Nachricht oder wählen Sie ein Thema."
+      "feedbackTooShort": {
+        "title": "Etwas mehr Detail, bitte",
+        "text": "Bitte geben Sie mindestens {{min}} Zeichen ein, damit wir verstehen, was passiert ist."
       },
       "overlap": {
         "title": "Diese Zeit ist belegt",

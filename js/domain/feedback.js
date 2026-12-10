@@ -16,6 +16,40 @@ export const FEEDBACK_CATEGORY_CODES = [
   { id: 'other', key: 'diary.feedback.categoryOther' },
 ];
 
+/** The shortest message that can say anything useful; mirrors the server. */
+export const MIN_FEEDBACK_MESSAGE_CHARS = 10;
+
+/** One encouraging question per topic, shown above the text box. */
+/** @type {Record<string, string>} */
+const CATEGORY_HINTS = {
+  technical_problem: 'diary.feedback.hintTechnicalProblem',
+  did_not_understand: 'diary.feedback.hintDidNotUnderstand',
+  missing_activity: 'diary.feedback.hintMissingActivity',
+  too_difficult: 'diary.feedback.hintTooDifficult',
+  other: 'diary.feedback.hintOther',
+};
+
+/**
+ * The sentence that tells the participant what details would help for the topic
+ * they picked. A topic without its own sentence gets the general one.
+ *
+ * @param {string} category
+ * @returns {string}
+ */
+export function categoryHintKey(category) {
+  return CATEGORY_HINTS[category] || 'diary.feedback.hintDefault';
+}
+
+/**
+ * Whether the typed message is long enough to send.
+ *
+ * @param {string} text
+ * @returns {boolean}
+ */
+export function isFeedbackMessageLongEnough(text) {
+  return String(text).trim().length >= MIN_FEEDBACK_MESSAGE_CHARS;
+}
+
 /**
  * Whether the feedback entry is offered for this session.
  *

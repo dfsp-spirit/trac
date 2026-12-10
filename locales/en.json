@@ -282,14 +282,14 @@
       "menuEntry": "Send feedback about the app",
       "open": "Send feedback about the app",
       "title": "Feedback about the app",
-      "intro": "What worked, and what was difficult? Your feedback helps us improve the app.",
-      "privacy": "Your feedback is stored without your participant ID and is not part of your diary. Please do not include names or other personal details.",
+      "intro": "What worked, and what was difficult? Your feedback helps us improve the app. Each reply here is worth a lot to us and will be read by humans.",
+      "privacy": "Your feedback is stored without your participant ID and is not part of your diary. If this study collects device data, a short summary of your browser and device is added so technical problems can be fixed. Please do not include names or other personal details.",
       "categoryLabel": "Topic (optional)",
       "categoryNone": "General feedback",
       "categoryTechnicalProblem": "Technical problem with the app",
       "categoryDidNotUnderstand": "I did not understand what to enter",
       "categoryMissingActivity": "An activity is missing",
-      "categoryTooDifficult": "Too difficult or too much effort",
+      "categoryTooDifficult": "Too much effort",
       "categoryOther": "Something else",
       "messageLabel": "Your message",
       "messageHint": "Up to 2000 characters. Please do not include names or other personal details.",
@@ -299,7 +299,14 @@
       "thanks": "Thank you, your feedback was sent.",
       "failed": "Could not send the feedback. Please try again.",
       "prompt": "Not finding what you need? Tell us what is not working.",
-      "promptAction": "Give feedback"
+      "promptAction": "Give feedback",
+      "hintDefault": "What happened, and what were you trying to do?",
+      "hintTechnicalProblem": "What were you trying to do, and what did not work as expected? Please also tell us which device you were using, like an Android phone or a Mac desktop.",
+      "hintDidNotUnderstand": "Which part was unclear? For example, which activity to pick, or which times to enter.",
+      "hintMissingActivity": "Which activity were you looking for, and at what time of day do you usually do it?",
+      "hintTooDifficult": "Were there too many days to fill in, or too many minutes to cover per day? Did copying activities or days help enough?",
+      "hintOther": "What would you like us to know about the app?",
+      "needMore": "Please enter at least {{min}} characters so we can understand what happened."
     },
     "timeline": {
       "continuesNextDay": "continues after midnight",
@@ -529,9 +536,9 @@
         "title": "Feedback is not available",
         "text": "This study does not collect feedback about the app."
       },
-      "feedbackEmpty": {
-        "title": "Nothing entered",
-        "text": "Write a message or choose a topic."
+      "feedbackTooShort": {
+        "title": "A little more detail, please",
+        "text": "Please enter at least {{min}} characters so we can understand what happened."
       },
       "overlap": {
         "title": "This time is full",

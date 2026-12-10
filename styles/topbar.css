@@ -27,6 +27,35 @@
   }
 }
 
+/* Hover/focus labels for the icon buttons in the top-left corner (menu, help,
+   feedback). The text is the button's own accessible name, so a language switch
+   cannot desynchronise a second copy of it, and the label appears on keyboard
+   focus too. Gated on a fine pointer: touch screens have no hover, and a label
+   that sticks after a tap would just cover the bar. */
+@media (hover: hover) and (pointer: fine) {
+  .t-topbar__row > .t-icon-btn {
+    position: relative;
+  }
+  .t-topbar__row > .t-icon-btn:hover::after,
+  .t-topbar__row > .t-icon-btn:focus-visible::after {
+    content: attr(aria-label);
+    position: absolute;
+    inset-block-start: calc(100% + var(--space-1));
+    inset-inline-start: 50%;
+    translate: -50% 0;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+    background: var(--ink);
+    color: var(--bg);
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 1;
+  }
+}
+
 /* The bar spans the app; its content lines up with the shell's columns, so the
    header, the rail and the timeline start on the same edge. A flex item with
    margin-inline: auto would shrink-wrap instead (D40). */
