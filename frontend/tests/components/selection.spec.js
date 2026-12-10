@@ -31,7 +31,7 @@ test('entering the mode shows the tray and the block indicators', async ({ page 
   // Every bulk action is inert until something is selected.
   await expect(page.locator('#selection-move')).toHaveAttribute('aria-disabled', 'true');
   await expect(page.locator('#selection-change')).toHaveAttribute('aria-disabled', 'true');
-  // The primary style must not look active before there is anything to copy.
+  // An inert bulk action must not look enabled.
   expect(await copy.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe(
     'rgba(0, 0, 0, 0)'
   );
@@ -64,8 +64,13 @@ test('clicking blocks toggles the selection and paints chips, ring, count and du
   await expect(page.locator('#selection-delete')).toHaveText('1 löschen');
   const copy = page.locator('#selection-copy');
   await expect(copy).not.toHaveAttribute('aria-disabled');
-  expect(await copy.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe(
-    'rgb(17, 17, 17)'
+  // The bulk actions are peers: none of them is the app's black call to action.
+  const copyBg = await copy.evaluate((node) => getComputedStyle(node).backgroundColor);
+  expect(copyBg).not.toBe('rgb(17, 17, 17)');
+  expect(copyBg).toBe(
+    await page
+      .locator('#selection-move')
+      .evaluate((node) => getComputedStyle(node).backgroundColor)
   );
   await expect(page.locator('.t-timeline-day').first().locator('.t-timeline-day__selected')).toHaveText(
     '1/3'

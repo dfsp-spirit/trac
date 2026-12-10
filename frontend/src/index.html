@@ -116,7 +116,9 @@
               data-i18n="diary.selection.open">Select activities…</button>
 
       <!-- The selection tray, pinned to the bottom of the rail while the mode
-           is on. One chip per selected activity, then the two bulk actions. -->
+           is on. One chip per selected activity, then the bulk actions as
+           peers: none is --primary, because black means "the step you can take
+           next" elsewhere and copy is no more that step than move or change. -->
       <section class="t-selection" id="selection-tray" aria-labelledby="selection-title" tabindex="-1" hidden>
         <div class="t-selection__head">
           <h2 class="t-selection__title" id="selection-title" data-i18n="diary.selection.title">Selection</h2>
@@ -133,7 +135,7 @@
         <ul class="t-selection__chips" id="selection-chips" data-i18n-aria-label="diary.selection.chipsLabel"></ul>
         <p class="t-selection__error" id="selection-error" role="alert" hidden></p>
         <div class="t-selection__actions">
-          <button class="t-btn t-btn--primary t-btn--sm t-btn--block" type="button" id="selection-copy"
+          <button class="t-btn t-btn--secondary t-btn--sm t-btn--block" type="button" id="selection-copy"
                   data-i18n="diary.selection.copy">Copy to day…</button>
           <button class="t-btn t-btn--secondary t-btn--sm t-btn--block" type="button" id="selection-move"
                   data-i18n="diary.selection.move">Move to day…</button>

@@ -657,9 +657,14 @@
 - The tray is pinned to the bottom of the rail (`position: sticky`), not a block
   that scrolls away with the day list: a count, one chip per selected activity
   (chronological, with a remove control and a click that scrolls/flashes the
-  block), then "Auf Tag kopieren…" and a count-labelled destructive button.
-  Deleting uses one bulk request and the existing Undo toast; no confirmation
-  dialog.
+  block), then the bulk actions as **peers** - "Auf Tag kopieren…", "Auf Tag
+  verschieben…", "Aktivität ändern…", and a count-labelled **Löschen** last,
+  which is the only one with a colour (danger). None of them is `--primary`:
+  black means "you can proceed" everywhere else (the review foot, the CTA), and
+  copy is no more of a next step than move or change - the two are the same
+  dialog with the same effort, so emphasising copy only steered people to the
+  variant that leaves duplicates behind. Deleting uses one bulk request and the
+  existing Undo toast; no confirmation dialog.
 - Copying keeps the source time of day. A free parallel lane is filled with no
   replacement; a full lane replaces only a target row the copy **completely**
   covers. A partial overlap is skipped and named in the preview, because trimming
