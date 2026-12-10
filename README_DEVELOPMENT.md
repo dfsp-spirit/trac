@@ -418,6 +418,10 @@ reason is worse than no gate at all.
 * in the `backend/` dir, run `uv build` to create the wheel artefact
 * log into Github account, draft/publish a new release based on the tag, copy change notes from CHANGES in there and attach the wheel artefact
 * the minified frontend bundle (`trac-frontend-v0.x.y.tar.gz`) is attached automatically on release publish by GitHub Actions (`.github/workflows/release_frontend_bundle.yml`), so there is nothing to build or upload by hand: the job checks out the tag, reruns the frontend checks, builds `dist/` and refuses to publish if the result is not reproducible. Re-run it from the Actions tab if the upload fails
+
+
+Notes:
+
 * the frontend archive extracts straight into a deployment's `/report/` directory (`tar -xzf trac-frontend-v0.x.y.tar.gz -C /var/www/trac/report/`), for the hosts that cannot serve the ~115 module requests of the source tree (see README.md, *Delivery settings*). Its `js/config.js` is the tracked default, so a deployment still replaces it with its own file, exactly as with a source deployment
 * to reproduce the bundle locally - a host that needs it before the release is published, or a build that has to be debugged - run this from the tagged commit (the built pages carry a `trac-dist build <hash>` stamp):
 
