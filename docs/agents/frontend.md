@@ -42,8 +42,11 @@
 - The first stage for a participant who has not started is `welcome`
   (`views/welcome.js`, styled by `styles/welcome.css`). It uses the shared page
   frame as a centred title page: a welcome heading and thank-you line, the study
-  title and localized description between two thin rules, a short next-step
-  hint, and one primary **Start** action. The study description is body text,
+  title and localized description between two thin rules, a conditional
+  **What’s next** ordered list built from the study's consent, instructions and
+  external-task settings, and one primary **Start** action. A study with only
+  the diary keeps a single short sentence instead of a one-item list. The study
+  description is body text,
   not a heading, so the page keeps one `h1` and the study title is its `h2`.
   The global footer is unchanged: desktop shows it, phones use the menu.
 - Start calls `api.startStudy()` and re-asks the stage machine. The server owns

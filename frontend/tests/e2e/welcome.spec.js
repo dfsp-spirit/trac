@@ -32,7 +32,12 @@ test.describe('welcome page', () => {
     await expect(page.locator('.t-welcome__study-description')).toContainText(
       'Pilot study TimeUse for adults at MPIAE, open',
     );
-    await expect(page.locator('.t-welcome__next')).toContainText('Next');
+    await expect(page.locator('.t-welcome__next-title')).toHaveText('What’s next');
+    await expect(page.locator('.t-welcome__step')).toHaveText([
+      'Consent',
+      'Study instructions',
+      'Your diary',
+    ]);
     // The welcome page uses the shared page frame, so the diary shell stays
     // hidden and the app-owned footer is available on desktop.
     await expect(page.locator('.t-shell')).toBeHidden();

@@ -371,7 +371,12 @@
     "stage": {
       "welcomeTitle": "Willkommen",
       "welcomeLead": "Vielen Dank, dass Sie erwägen, an der Studie teilzunehmen:",
-      "welcomeNext": "Als Nächstes werden Sie durch die Studie geführt, bevor Sie mit Ihrem Tagebuch beginnen.",
+      "welcomeNextTitle": "Als Nächstes",
+      "welcomeStepConsent": "Einwilligung",
+      "welcomeStepInstructions": "Studienanleitung",
+      "welcomeStepDiary": "Ihr Tagebuch",
+      "welcomeStepTasks": "Zusätzliche Aufgaben",
+      "welcomeNextDiary": "Als Nächstes starten Sie Ihr Tagebuch.",
       "welcomeStart": "Starten",
       "consentTitle": "Bevor Sie beginnen",
       "consentLead": "Bitte lesen Sie dies und entscheiden Sie, ob Sie teilnehmen möchten.",
