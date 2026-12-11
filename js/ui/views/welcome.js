@@ -16,6 +16,49 @@ import { renderPage } from '../page.js';
 import { notice } from '../notice.js';
 
 /**
+ * The real steps this participant will meet, in order, using the same
+ * study-config fields the stage resolver uses. The diary is always present;
+ * everything else is included only when this study actually has it.
+ *
+ * @param {any} session
+ * @param {(key: string) => string} t
+ * @returns {string[]}
+ */
+export function welcomeSteps(session, t) {
+  const steps = [];
+  if (session.require_consent === true && session.consent_given !== true) {
+    steps.push(t('diary.stage.welcomeStepConsent'));
+  }
+  const instructions =
+    typeof session.study_text_instructions === 'string'
+      ? session.study_text_instructions.trim()
+      : '';
+  if (instructions && session.instructions_completed !== true) {
+    steps.push(t('diary.stage.welcomeStepInstructions'));
+  }
+  steps.push(t('diary.stage.welcomeStepDiary'));
+  const tasks = Array.isArray(session.external_tasks) ? session.external_tasks : [];
+  if (tasks.some((/** @type {any} */ task) => task && task.is_confirmed !== true)) {
+    steps.push(t('diary.stage.welcomeStepTasks'));
+  }
+  return steps;
+}
+
+/**
+ * @param {string[]} steps
+ * @param {(key: string) => string} t
+ * @returns {HTMLElement}
+ */
+function nextSteps(steps, t) {
+  const section = el('section', 't-welcome__next');
+  section.append(el('h2', 't-welcome__next-title', t('diary.stage.welcomeNextTitle')));
+  const list = el('ol', 't-welcome__steps');
+  for (const step of steps) list.append(el('li', 't-welcome__step', step));
+  section.append(list);
+  return section;
+}
+
+/**
  * @param {HTMLElement} host
  * @param {{
  *   session: any,
@@ -33,16 +76,17 @@ export function renderWelcome(host, { session, t, onStart }) {
   if (description) {
     study.append(el('p', 't-welcome__study-description', description));
   }
+  const steps = welcomeSteps(session, t);
+  const next =
+    steps.length > 1
+      ? nextSteps(steps, t)
+      : el('p', 't-welcome__next-single', t('diary.stage.welcomeNextDiary'));
 
   renderPage(host, {
     pageClass: 't-page--welcome',
     title: t('diary.stage.welcomeTitle'),
     lead: t('diary.stage.welcomeLead'),
-    body: [
-      study,
-      el('p', 't-welcome__next', t('diary.stage.welcomeNext')),
-      failureSlot,
-    ],
+    body: [study, next, failureSlot],
     actions: [start],
   });
 

@@ -371,7 +371,12 @@
     "stage": {
       "welcomeTitle": "Welcome",
       "welcomeLead": "Thank you for considering joining the study:",
-      "welcomeNext": "Next, you will be guided through the study before you start your diary.",
+      "welcomeNextTitle": "What’s next",
+      "welcomeStepConsent": "Consent",
+      "welcomeStepInstructions": "Study instructions",
+      "welcomeStepDiary": "Your diary",
+      "welcomeStepTasks": "Additional tasks",
+      "welcomeNextDiary": "Next, you will start your diary.",
       "welcomeStart": "Start",
       "consentTitle": "Before you start",
       "consentLead": "Please read this and decide whether you want to take part.",

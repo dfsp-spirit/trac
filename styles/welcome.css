@@ -39,6 +39,30 @@
   text-wrap: pretty;
 }
 .t-welcome__next {
+  justify-self: center;
+  inline-size: fit-content;
+  max-inline-size: min(100%, 38ch);
+  text-align: center;
+}
+.t-welcome__next-title {
+  margin: 0 0 var(--space-2);
+  font-size: 1rem;
+  line-height: 1.3;
+}
+.t-welcome__steps {
+  display: grid;
+  gap: var(--space-1);
+  inline-size: max-content;
+  max-inline-size: 100%;
+  margin: 0 auto;
+  padding-inline-start: var(--space-5);
+  line-height: 1.45;
+  text-align: left;
+}
+.t-welcome__step::marker {
+  color: var(--ink-muted);
+}
+.t-welcome__next-single {
   margin: 0;
   max-width: 38ch;
   color: var(--ink-muted);

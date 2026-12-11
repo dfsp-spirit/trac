@@ -371,7 +371,12 @@
     "stage": {
       "welcomeTitle": "Välkommen",
       "welcomeLead": "Tack för att du överväger att delta i studien:",
-      "welcomeNext": "Därefter guidas du genom studien innan du börjar med din dagbok.",
+      "welcomeNextTitle": "Därefter",
+      "welcomeStepConsent": "Samtycke",
+      "welcomeStepInstructions": "Studieinstruktioner",
+      "welcomeStepDiary": "Din dagbok",
+      "welcomeStepTasks": "Ytterligare uppgifter",
+      "welcomeNextDiary": "Därefter börjar du med din dagbok.",
       "welcomeStart": "Börja",
       "consentTitle": "Innan du börjar",
       "consentLead": "Läs det här och bestäm om du vill delta.",
