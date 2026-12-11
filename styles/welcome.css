@@ -1,0 +1,55 @@
+/* The welcome page: a centred title page with the study between two rules.
+   It builds on the shared page frame in page.css; this file only adds the
+   hierarchy and spacing that make it read as an introduction. Tokens only. */
+
+.t-page--welcome {
+  justify-items: center;
+  gap: var(--space-5);
+  padding-block: var(--space-7) var(--space-5);
+  text-align: center;
+}
+.t-page--welcome .t-page__title {
+  font-size: clamp(2rem, 6vw, 2.5rem);
+  line-height: 1.15;
+}
+.t-page--welcome .t-page__lead {
+  max-width: 38ch;
+  color: var(--ink);
+  text-wrap: pretty;
+}
+.t-welcome__study {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  inline-size: min(85%, 46ch);
+  margin-block: var(--space-3);
+  padding-block: var(--space-6);
+  border-block: 1px solid var(--line);
+}
+.t-welcome__study-title {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.t-welcome__study-description {
+  margin: 0;
+  color: var(--ink-muted);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.t-welcome__next {
+  margin: 0;
+  max-width: 38ch;
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.t-page--welcome .t-page__actions {
+  justify-items: center;
+  margin-top: var(--space-4);
+}
+.t-page--welcome .t-page__actions .t-btn {
+  min-inline-size: 12rem;
+}
