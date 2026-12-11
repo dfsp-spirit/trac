@@ -144,6 +144,32 @@ def test_form_by_source_shows_where_entries_start_and_how_they_end():
     assert sources["search"]["unclosed"] == 0
 
 
+def test_help_and_instructions_record_entry_point_and_distinct_loads():
+    rows = [
+        row("help.opened", "a", source="menu"),
+        row("help.opened", "a", source="topbar"),
+        row("help.opened", "b", source="topbar"),
+        row("instructions.opened", "b", source="menu"),
+    ]
+
+    kpis = us.kpis(rows)
+    assert kpis["help_opened"] == 3
+    assert kpis["instructions_opened"] == 1
+    assert kpis["help_loads"] == 2
+    assert kpis["help_load_share"] == 100.0
+
+    usage = {entry["name"]: entry for entry in us.help_usage(rows)}
+    assert usage["help.opened"]["count"] == 3
+    assert usage["help.opened"]["loads"] == 2
+    assert usage["help.opened"]["sources"] == [
+        {"value": "topbar", "count": 2, "share": 66.7},
+        {"value": "menu", "count": 1, "share": 33.3},
+    ]
+    assert usage["instructions.opened"]["sources"] == [
+        {"value": "menu", "count": 1, "share": 100.0}
+    ]
+
+
 def test_report_never_exposes_a_load_id():
     report = us.build_report(sample_rows(), start=date(2026, 11, 1), days=7)
     assert '"load_id"' not in json.dumps(report)

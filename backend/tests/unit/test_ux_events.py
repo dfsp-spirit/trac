@@ -86,6 +86,24 @@ def test_activity_codes_are_not_part_of_any_property():
         assert "parent_activity_code" not in props
 
 
+def test_help_and_instructions_accept_only_known_entry_points():
+    help_event = ux.clean_event(
+        {"name": "help.opened", "props": {"source": "topbar", "note": "free text"}},
+        now=NOW,
+    )
+    assert help_event["props"] == {"source": "topbar"}
+
+    instructions_event = ux.clean_event(
+        {"name": "instructions.opened", "props": {"source": "menu"}}, now=NOW
+    )
+    assert instructions_event["props"] == {"source": "menu"}
+
+    rejected = ux.clean_event(
+        {"name": "help.opened", "props": {"source": "somewhere else"}}, now=NOW
+    )
+    assert rejected["props"] is None
+
+
 def test_parallel_is_a_form_source_and_outcome():
     opened = ux.clean_event(
         {"name": "activity.form.opened", "props": {"source": "parallel"}}, now=NOW

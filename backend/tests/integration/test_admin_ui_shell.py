@@ -243,6 +243,12 @@ async def test_participant_page_is_grouped_into_tabs():
     assert "data-tab-group" in body
     for panel_id in ("pm-participants", "pm-tokens", "pm-danger"):
         assert f'id="{panel_id}"' in body, panel_id
+    # Dropout analysis: the roster can be narrowed by diary state and shows the
+    # last activity beside the join date.
+    assert 'name="diary_status"' in body
+    for status in ("completed", "skipped", "in_progress", "not_started"):
+        assert f'value="{status}"' in body, status
+    assert '<th class="col-md-hide">Last activity</th>' in body
     # Destructive actions live in the danger panel, not next to "Add participants".
     danger_start = body.index('id="pm-danger"')
     assert "Delete users (and their data and tokens)" in body[danger_start:]

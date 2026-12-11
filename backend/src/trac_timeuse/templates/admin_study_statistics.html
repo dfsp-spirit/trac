@@ -111,6 +111,128 @@
 
             <div class="study-section">
                 <div class="study-header">
+                    <h2>Completed, skipped and incomplete</h2>
+                    <p class="muted">
+                        Cohorts are exclusive. A skipped diary closes like a submission, so it
+                        never counts as completed. "Incomplete" means the participant started
+                        but has no close signal yet; on a running study these people may still
+                        return. "Not started" are roster rows that never touched the app.
+                    </p>
+                </div>
+                <div class="table-container" data-col-menu="statistics-cohorts">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th data-col-fixed>Cohort</th>
+                            <th class="num">Participants</th>
+                            <th class="num">Share of rows</th>
+                            <th class="num">With data</th>
+                            <th class="num">Never logged</th>
+                            <th class="num">Entries</th>
+                            <th class="num">Median days with data</th>
+                            <th class="num">Median entries</th>
+                            <th class="num">Median days since last activity</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {% for cohort in report.cohorts %}
+                            {% set status = {
+                                'completed': 'completed',
+                                'skipped': 'skipped',
+                                'incomplete': 'in_progress',
+                                'not_started': 'not_started'
+                            }.get(cohort.key) %}
+                            <tr>
+                                <td>
+                                    {% if status %}
+                                    <a href="{{ participant_management_url }}&amp;diary_status={{ status }}">{{ cohort.label }}</a>
+                                    {% else %}
+                                    {{ cohort.label }}
+                                    {% endif %}
+                                </td>
+                                <td class="num">{{ cohort.participants }}</td>
+                                <td class="num">{% if cohort.share is not none %}{{ cohort.share }}%{% else %}–{% endif %}</td>
+                                <td class="num">{{ cohort.with_data }}</td>
+                                <td class="num">{{ cohort.never_logged }}</td>
+                                <td class="num">{{ cohort.entries }}</td>
+                                <td class="num">{{ cohort.median_days_with_data if cohort.median_days_with_data is not none else '–' }}</td>
+                                <td class="num">{{ cohort.median_entries_per_participant if cohort.median_entries_per_participant is not none else '–' }}</td>
+                                <td class="num">{{ cohort.median_days_since_last_activity if cohort.median_days_since_last_activity is not none else '–' }}</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            {% if report.cohort_retention %}
+            <div class="study-section">
+                <div class="study-header">
+                    <h2>Participation by cohort and study day</h2>
+                    <p class="muted">
+                        Participants in each cohort with at least one saved activity on that
+                        study day. Percentages are of the cohort's participants, including
+                        those who never logged anything.
+                    </p>
+                </div>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Study day</th>
+                            {% for cell in report.cohort_retention[0].cells %}
+                            <th class="num">{{ cell.label }}</th>
+                            {% endfor %}
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {% for day in report.cohort_retention %}
+                            <tr>
+                                <td>{{ day.label }}</td>
+                                {% for cell in day.cells %}
+                                <td class="num">
+                                    {{ cell.participants }}{% if cell.pct is not none %} <span class="muted">({{ cell.pct }}%)</span>{% endif %}
+                                </td>
+                                {% endfor %}
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% endif %}
+
+            {% set incomplete = (report.cohorts | selectattr('key', 'equalto', 'incomplete') | list | first) %}
+            {% if incomplete and incomplete.with_data %}
+            <div class="study-section">
+                <div class="study-header">
+                    <h2>Where incomplete participants stopped</h2>
+                    <p class="muted">
+                        The last study day each incomplete participant saved an activity on.
+                        People who logged nothing count as "never logged" below, not as a stop
+                        day.
+                    </p>
+                </div>
+                <div class="day-bars day-bars--compact">
+                    {% for day in incomplete.last_day %}
+                    <div class="day-bar-row">
+                        <span class="muted day-bar-label day-bar-label--wide">{{ day.label }}</span>
+                        <span class="day-bar-track">
+                            <span class="day-bar-fill" data-fill-pct="{{ day.pct }}"></span>
+                        </span>
+                        <span class="muted day-bar-count day-bar-count--wide">{{ day.participants }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                <p class="muted text-sm mt-sm">
+                    Never logged an activity: {{ incomplete.never_logged }} of
+                    {{ incomplete.participants }} incomplete participants.
+                </p>
+            </div>
+            {% endif %}
+
+            <div class="study-section">
+                <div class="study-header">
                     <h2>Started and submitted over time</h2>
                     <p class="muted">
                         Cumulative participants over the data collection window. Dates are UTC

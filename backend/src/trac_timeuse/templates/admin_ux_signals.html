@@ -129,6 +129,17 @@
                                 <div class="stat-label">Forms left mid-way</div>
                                 <div class="stat-note muted">opened but never closed</div>
                             </div>
+                            <div class="stat-card"
+                                 title="Loads that opened the app help or the study instructions again. The rows carry no participant id, so this cannot be split by completed/dropped out.">
+                                <div class="stat-value">{{ kpis.help_opened + kpis.instructions_opened }}</div>
+                                <div class="stat-label">Help / instructions re-opened</div>
+                                <div class="stat-note muted">
+                                    {{ kpis.help_opened }} help &middot;
+                                    {{ kpis.instructions_opened }} instructions &middot;
+                                    {{ kpis.help_loads }} load{{ '' if kpis.help_loads == 1 else 's' }}
+                                    {% if kpis.help_load_share is not none %}({{ kpis.help_load_share }}%){% endif %}
+                                </div>
+                            </div>
                         </div>
 
                         {% if kpis.events == 0 %}
@@ -235,6 +246,47 @@
                                 </div>
                             {% else %}
                                 <div class="empty-state">No activity form was opened in this window.</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="study-section">
+                            <div class="study-header">
+                                <h2>Help and instructions</h2>
+                                <p class="muted">
+                                    Read-only reopens from the menu or the desktop top bar. Counts
+                                    are per instrumented load; the signal rows carry no participant
+                                    id, so this is a usability signal, not a dropout cohort.
+                                </p>
+                            </div>
+                            {% if report.help_usage and (report.help_usage[0].count or report.help_usage[1].count) %}
+                                <div class="table-container">
+                                    <table>
+                                        <thead>
+                                        <tr><th>Entry</th><th class="num">Opens</th><th class="num">Loads</th><th class="num">Share of loads</th><th>Opened from</th></tr>
+                                        </thead>
+                                        <tbody>
+                                        {% for usage in report.help_usage %}
+                                            <tr>
+                                                <td>{{ usage.label }}</td>
+                                                <td class="num">{{ usage.count }}</td>
+                                                <td class="num">{{ usage.loads }}</td>
+                                                <td class="num">{% if usage.load_share is not none %}{{ usage.load_share }}%{% else %}–{% endif %}</td>
+                                                <td>
+                                                    {% if usage.sources %}
+                                                        {% for source in usage.sources %}
+                                                            <code>{{ source.value }}</code> {{ source.count }}{% if not loop.last %} &middot; {% endif %}
+                                                        {% endfor %}
+                                                    {% else %}
+                                                        –
+                                                    {% endif %}
+                                                </td>
+                                            </tr>
+                                        {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            {% else %}
+                                <div class="empty-state">Nobody re-opened the help or the instructions in this window.</div>
                             {% endif %}
                         </div>
 

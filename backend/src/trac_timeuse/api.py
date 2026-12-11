@@ -160,7 +160,7 @@ from .api_deps.available_activities import (
     get_study_activities_config_model,
 )
 from fastapi.responses import HTMLResponse
-from sqlalchemy import distinct, false, func, text, update, exc as sa_exc
+from sqlalchemy import distinct, false, func, not_ as sa_not_, text, true, update, exc as sa_exc
 from sqlalchemy import and_ as sa_and_, or_ as sa_or_
 from io import StringIO, BytesIO
 from pydantic import BaseModel, Field, field_validator, model_validator, ConfigDict
@@ -7387,6 +7387,15 @@ async def admin_participant_management(
         None,
         description="Filter participants by a participant ID or display-name substring.",
     ),
+    diary_status: Optional[
+        Literal["completed", "skipped", "in_progress", "not_started"]
+    ] = Query(
+        None,
+        description=(
+            "Filter by diary state: completed, skipped, in_progress (started "
+            "but not closed) or not_started (roster row that never touched the app)."
+        ),
+    ),
     participant: Optional[str] = Query(
         None,
         description=(
@@ -7485,6 +7494,28 @@ async def admin_participant_management(
         selected_study_is_proxy = is_proxy_study(selected_study)
         selected_study_requires_consent = bool(selected_study.require_consent)
 
+        # Most recently active first: that is the row an admin debugging a
+        # study wants, and it still falls back to the join date for participants
+        # who have not logged anything yet.
+        last_activity_subquery = (
+            select(
+                Activity.participant_id.label("participant_id"),
+                func.max(Activity.created_at).label("last_activity_at"),
+            )
+            .where(Activity.study_id == selected_study.id)
+            .group_by(Activity.participant_id)
+            .subquery()
+        )
+        # The same start signals the statistics page uses: saved activity,
+        # consent decision, or completed instructions. created_at is the roster
+        # import date, not a start.
+        started_condition = sa_or_(
+            last_activity_subquery.c.last_activity_at.is_not(None),
+            StudyParticipant.instructions_completed_at.is_not(None),
+            StudyParticipant.instructions_completed == true(),
+            StudyParticipant.consent_decided_at.is_not(None),
+        )
+
         participant_filters = [StudyParticipant.study_id == selected_study.id]
         if participant:
             participant_filters.append(
@@ -7513,11 +7544,34 @@ async def admin_participant_management(
                 )
             )
 
+        if diary_status == "completed":
+            participant_filters.append(
+                StudyParticipant.study_submitted_at.is_not(None)
+            )
+            participant_filters.append(StudyParticipant.skipped_at.is_(None))
+        elif diary_status == "skipped":
+            participant_filters.append(StudyParticipant.skipped_at.is_not(None))
+        elif diary_status == "in_progress":
+            participant_filters.append(StudyParticipant.study_submitted_at.is_(None))
+            participant_filters.append(StudyParticipant.skipped_at.is_(None))
+            participant_filters.append(started_condition)
+        elif diary_status == "not_started":
+            participant_filters.append(StudyParticipant.study_submitted_at.is_(None))
+            participant_filters.append(StudyParticipant.skipped_at.is_(None))
+            participant_filters.append(sa_not_(started_condition))
+
+        count_statement = select(func.count(StudyParticipant.id))
+        if diary_status in ("in_progress", "not_started"):
+            # Only the start-state filters read the activity subquery.
+            count_statement = count_statement.select_from(
+                StudyParticipant
+            ).outerjoin(
+                last_activity_subquery,
+                last_activity_subquery.c.participant_id
+                == StudyParticipant.participant_id,
+            )
         total_participants = (
-            session.exec(
-                select(func.count(StudyParticipant.id)).where(*participant_filters)
-            ).first()
-            or 0
+            session.exec(count_statement.where(*participant_filters)).first() or 0
         )
         total_pages = max(1, -(-total_participants // per_page))
         # A stale bookmark or a shrinking result set must not show an empty table.
@@ -7526,7 +7580,7 @@ async def admin_participant_management(
         # The invitation-link export covers the whole study, so its button must
         # not disappear when the filter happens to match nothing.
         study_participant_total = total_participants
-        if participant_query:
+        if participant_query or diary_status:
             study_participant_total = (
                 session.exec(
                     select(func.count(StudyParticipant.id)).where(
@@ -7536,20 +7590,8 @@ async def admin_participant_management(
                 or 0
             )
 
-        # Most recently active first: that is the row an admin debugging a
-        # study wants, and it still falls back to the join date for participants
-        # who have not logged anything yet.
-        last_activity_subquery = (
-            select(
-                Activity.participant_id.label("participant_id"),
-                func.max(Activity.created_at).label("last_activity_at"),
-            )
-            .where(Activity.study_id == selected_study.id)
-            .group_by(Activity.participant_id)
-            .subquery()
-        )
         participant_page_rows = session.exec(
-            select(StudyParticipant)
+            select(StudyParticipant, last_activity_subquery.c.last_activity_at)
             .outerjoin(
                 last_activity_subquery,
                 last_activity_subquery.c.participant_id
@@ -7581,7 +7623,9 @@ async def admin_participant_management(
         external_task_ids = [t.id for t in external_tasks]
 
         assignments = []
-        page_participant_ids = [sp.participant_id for sp in participant_page_rows]
+        page_participant_ids = [
+            association.participant_id for association, _ in participant_page_rows
+        ]
         if external_task_ids and page_participant_ids:
             # Only the tokens for the visible page are needed to render it.
             assignments = session.exec(
@@ -7651,7 +7695,7 @@ async def admin_participant_management(
             day_labels=study_day_labels,
         )
 
-        for association in participant_page_rows:
+        for association, last_activity_at in participant_page_rows:
             participant_id = association.participant_id
             days_meeting = days_meeting_by_participant.get(participant_id, set())
             current_participants.append(
@@ -7672,6 +7716,13 @@ async def admin_participant_management(
                     "study_submitted_at": association.study_submitted_at,
                     "skipped_at": association.skipped_at,
                     "skip_reason_code": association.skip_reason_code,
+                    "last_activity_at": last_activity_at,
+                    "started": bool(
+                        last_activity_at is not None
+                        or association.instructions_completed
+                        or association.instructions_completed_at is not None
+                        or association.consent_decided_at is not None
+                    ),
                     "days_meeting_min_coverage": len(days_meeting),
                     "total_days": study_days_count,
                     "all_days_meet_min_coverage": (
@@ -7703,6 +7754,7 @@ async def admin_participant_management(
         "current_participants": current_participants,
         "current_time": utc_now(),
         "participant_query": participant_query,
+        "diary_status": diary_status or "all",
         "participant_filter": participant,
         "lookup_failed": bool(lookup_failed),
         "page": page_number,

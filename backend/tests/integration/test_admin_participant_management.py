@@ -1087,3 +1087,61 @@ async def test_deleting_participants_deletes_their_activity_rows():
             await client.delete(
                 f"{BASE_URL}/api/admin/studies/{study}", auth=ADMIN_AUTH
             )
+
+
+@pytest.mark.asyncio
+async def test_participant_roster_filters_by_diary_status():
+    """The dropout view needs the roster narrowed to a diary state.
+
+    A freshly assigned row is `not_started`; once the participant decides
+    consent, the same row moves to `in_progress`. The completed/skipped filters
+    must stay empty here, because a start signal is not a close signal.
+    """
+    study_name_short = "adult_pilot_de2"
+    prefix = f"it_status_{uuid.uuid4().hex[:8]}"
+    participant_started = f"{prefix}_started"
+    participant_new = f"{prefix}_new"
+
+    async with httpx.AsyncClient() as client:
+        assign = await client.post(
+            f"{BASE_URL}/api/admin/studies/{study_name_short}/assign-participants",
+            json={"participant_ids": [participant_started, participant_new]},
+            auth=ADMIN_AUTH,
+        )
+        assert assign.status_code == 200, assign.text
+
+        consent = await client.post(
+            f"{BASE_URL}/api/studies/{study_name_short}/participants/{participant_started}/consent",
+            json={"consent_given": True},
+        )
+        assert consent.status_code == 200, consent.text
+
+        async def visible_ids(status: str) -> list[str]:
+            response = await client.get(
+                f"{BASE_URL}/admin/participant-management",
+                params={
+                    "study_name_short": study_name_short,
+                    "q": prefix,
+                    "diary_status": status,
+                    "per_page": 50,
+                },
+                auth=ADMIN_AUTH,
+            )
+            assert response.status_code == 200, response.text
+            return [
+                participant_id
+                for participant_id in (participant_started, participant_new)
+                if participant_id in response.text
+            ]
+
+        try:
+            assert await visible_ids("not_started") == [participant_new]
+            assert await visible_ids("in_progress") == [participant_started]
+            assert await visible_ids("completed") == []
+            assert await visible_ids("skipped") == []
+        finally:
+            for participant_id in (participant_started, participant_new):
+                await client.delete(
+                    f"{BASE_URL}/api/admin/studies/{study_name_short}/participants/{participant_id}",
+                    auth=ADMIN_AUTH,
+                )

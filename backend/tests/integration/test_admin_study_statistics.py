@@ -143,6 +143,10 @@ async def test_statistics_page_aggregates_and_never_renders_a_participant_id(
     body = page.text
     assert "Participation funnel" in body
     assert "Started the study" in body
+    assert "Completed, skipped and incomplete" in body
+    assert "Participation by cohort and study day" in body
+    assert "Where incomplete participants stopped" in body
+    assert "diary_status=in_progress" in body
     assert "Activity entries per participant and study day" in body
     assert "Day 1" in body and "Day 2" in body
     assert "Most logged activities" in body

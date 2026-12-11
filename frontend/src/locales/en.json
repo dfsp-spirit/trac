@@ -478,6 +478,8 @@
       "delete": "Delete activity",
       "noMatches": "No activity matches “{{query}}”",
       "matchedTerm": "Matched “{{term}}”",
+      "firstHint": "Start here: choose an activity, then click the timeline to place it.",
+      "firstHintDismiss": "Dismiss hint",
       "met": "requirement met",
       "toGo": "{{minutes}} min to go",
       "emptyDay": "nothing added yet",

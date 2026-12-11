@@ -9,6 +9,7 @@
  */
 import { timelineKeysFor } from '../domain/timelines.js';
 import { createActivityPanel } from './activityPanel.js';
+import { createFirstActivityHint } from './firstActivityHint.js';
 import { createNudgeController } from './nudgeController.js';
 import { createToast } from './toast.js';
 
@@ -65,6 +66,8 @@ export function createPanelController({
 }) {
   /** @type {ReturnType<typeof createActivityPanel> | null} */
   let panel = null;
+  /** @type {ReturnType<typeof createFirstActivityHint> | null} */
+  let firstHint = null;
   let lockedRendered = false;
   /**
    * The range an open form is holding, drawn on the timeline beside it. Attached
@@ -103,6 +106,8 @@ export function createPanelController({
   }
 
   function create() {
+    firstHint?.destroy();
+    firstHint = null;
     if (isLocked()) {
       // A submitted diary keeps its timeline, not its editor.
       panel = null;
@@ -148,6 +153,11 @@ export function createPanelController({
       signals,
     });
     panel.showCatalogue();
+    firstHint = createFirstActivityHint({
+      host,
+      isWide,
+      getDiary,
+    });
   }
 
   /**
@@ -247,6 +257,7 @@ export function createPanelController({
       // half-filled form visible while something else updates.
       preview?.resync();
       panel?.refresh();
+      firstHint?.sync();
     },
 
     /** Close the mobile dialog after a stage change; the desktop host is hidden

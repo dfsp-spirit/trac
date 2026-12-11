@@ -419,6 +419,14 @@
   hidden when the day around the range is empty, so an empty form gains no
   clutter.
 
+## The desktop starter hint
+- At 1200px and above the floating "Add activity" button is hidden and the
+  activity panel is the only place to start. `ui/firstActivityHint.js` shows one
+  short line above the catalogue while the diary is empty, hides it after the
+  first saved activity, and remembers a dismissal through
+  `ui/dismissedMessages.js` (the one module that touches device storage). It is
+  desktop-only: on a phone the FAB already is the call to action.
+
 ## The compact day strip
 - **What it answers.** On a phone the activity panel is a modal over the
   timeline, so while choosing times the participant cannot see the day they are
@@ -808,7 +816,9 @@
   not change the stage, and it renders the study Markdown with
   `headingOffset: 2` because the dialog title is the `h2`. `domain/instructions.js`
   decides when the entry exists (diary stage plus non-empty text), so a study
-  without instructions text gets no entry.
+  without instructions text gets no entry. Opening it reports the unlinked
+  `instructions.opened` UX signal (`source: menu`), like the help dialog's
+  `help.opened`.
 
 ## App help
 - The app's own walk-through is **How to use the diary** (`ui/helpDialog.js`),
@@ -817,7 +827,8 @@
 - It is offered whenever the diary exists (`domain/help.js`: stage `diary`,
   which includes the read-only view after submission), from the drawer and - on
   desktop only - from a question-mark button beside the menu. Phones keep the
-  drawer entry; the topbar already holds menu, title and Review.
+  drawer entry; the topbar already holds menu, title and Review. Each open
+  reports `help.opened` (`source: menu|topbar`) as an unlinked UX signal.
 - Four short steps (add, change/remove, check the days, review and submit) and
   one annotated screenshot. Wording stays study-agnostic: it says studies
   *usually* set a minimum per day, never a number.

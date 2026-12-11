@@ -60,7 +60,7 @@
         {% if selected_study %}
         {% set study_qs = selected_study.name_short|urlencode %}
         {% macro page_href(target_page) -%}
-{{ request.scope.root_path }}/admin/participant-management?study_name_short={{ study_qs }}&amp;page={{ target_page }}&amp;per_page={{ per_page }}{% if participant_query %}&amp;q={{ participant_query|urlencode }}{% endif %}
+{{ request.scope.root_path }}/admin/participant-management?study_name_short={{ study_qs }}&amp;page={{ target_page }}&amp;per_page={{ per_page }}{% if participant_query %}&amp;q={{ participant_query|urlencode }}{% endif %}{% if diary_status and diary_status != 'all' %}&amp;diary_status={{ diary_status }}{% endif %}
 {%- endmacro %}
         <div class="pm-tabs" data-tab-group data-tab-persist>
             <div class="tabs">
@@ -90,6 +90,13 @@
                 <form class="filter-form" method="get" action="{{ request.scope.root_path }}/admin/participant-management">
                     <input type="hidden" name="study_name_short" value="{{ selected_study.name_short }}">
                     <input type="search" id="participantFilter" name="q" value="{{ participant_query }}" placeholder="Filter by participant ID or name" aria-label="Filter participants by participant ID or name">
+                    <select id="participantDiaryStatus" name="diary_status" aria-label="Filter by diary status" class="pm-page-size">
+                        <option value="all" {% if diary_status == 'all' %}selected{% endif %}>All diary statuses</option>
+                        <option value="completed" {% if diary_status == 'completed' %}selected{% endif %}>Completed</option>
+                        <option value="skipped" {% if diary_status == 'skipped' %}selected{% endif %}>Skipped</option>
+                        <option value="in_progress" {% if diary_status == 'in_progress' %}selected{% endif %}>In progress</option>
+                        <option value="not_started" {% if diary_status == 'not_started' %}selected{% endif %}>Not started</option>
+                    </select>
                     {% set page_sizes = [25, 50, 100, 200] %}
                     {% if per_page not in page_sizes %}{% set page_sizes = [per_page] + page_sizes %}{% endif %}
                     <select id="participantPageSize" name="per_page" aria-label="Rows per page" class="pm-page-size">
@@ -98,7 +105,7 @@
                         {% endfor %}
                     </select>
                     <button class="btn-secondary" type="submit">Filter</button>
-                    {% if participant_query %}
+                    {% if participant_query or (diary_status and diary_status != 'all') %}
                     <a class="btn-secondary" href="{{ request.scope.root_path }}/admin/participant-management?study_name_short={{ study_qs }}&amp;per_page={{ per_page }}">Clear</a>
                     {% endif %}
                 </form>
@@ -136,6 +143,7 @@
                         <th data-col-fixed>Participant ID</th>
                         <th>Supplied ID</th>
                         <th class="col-md-hide">Joined</th>
+                        <th class="col-md-hide">Last activity</th>
                         {% if selected_study_requires_consent %}
                         <th>Consent</th>
                         {% endif %}
@@ -155,6 +163,7 @@
                         <td><code>{{ participant.id }}</code></td>
                         <td><code>{{ participant.supplied_participant_id or '-' }}</code></td>
                         <td class="col-md-hide">{{ participant.created_at.strftime('%Y-%m-%d %H:%M') if participant.created_at else '-' }}</td>
+                        <td class="col-md-hide">{{ participant.last_activity_at.strftime('%Y-%m-%d %H:%M') if participant.last_activity_at else '-' }}</td>
                         {% if selected_study_requires_consent %}
                         <td>
                             {% if participant.consent_given is none %}
@@ -179,8 +188,10 @@
                             <span class="text-warn">Skipped</span>{% if participant.skip_reason_code %} <span class="badge badge-participant">{{ participant.skip_reason_code }}</span>{% endif %}
                             {% elif participant.study_submitted_at %}
                             <span class="text-ok">Submitted</span> <small>{{ participant.study_submitted_at.strftime('%Y-%m-%d %H:%M') }}</small>
-                            {% else %}
+                            {% elif participant.started %}
                             In progress
+                            {% else %}
+                            <span class="muted">Not started</span>
                             {% endif %}
                         </td>
                         <td class="nowrap">

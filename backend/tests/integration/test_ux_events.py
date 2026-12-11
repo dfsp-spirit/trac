@@ -156,11 +156,13 @@ async def test_signals_are_stored_and_show_up_as_aggregates(
                         "codes": ["overlap.limit_reached"],
                     },
                 },
+                {"name": "help.opened", "props": {"source": "topbar"}},
+                {"name": "instructions.opened", "props": {"source": "menu"}},
             ],
         )
         assert response.status_code == 200, response.text
         body = response.json()
-        assert body["accepted"] == 3, body
+        assert body["accepted"] == 5, body
         assert body["dropped"] == 0, body
 
         page = await client.get(
@@ -172,6 +174,10 @@ async def test_signals_are_stored_and_show_up_as_aggregates(
         # The server folds the term again, so the admin list groups spellings.
         assert "fruhstuck" in page.text
         assert "overlap.limit_reached" in page.text
+        # Reopens are grouped by entry point, still without a participant id.
+        assert "Help and instructions" in page.text
+        assert "<code>topbar</code>" in page.text
+        assert "<code>menu</code>" in page.text
         # And nothing that identifies a person is rendered anywhere.
         assert LOAD_ID not in page.text
 

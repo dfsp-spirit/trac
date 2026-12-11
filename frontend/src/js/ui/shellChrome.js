@@ -60,6 +60,7 @@ import { createSkipDialog } from './skipDialog.js';
  *   onCopy: () => void,
  *   onReview: () => void,
  *   toastRegion: HTMLElement,
+ *   signals?: { track: (name: string, props?: Record<string, any>) => void },
  * }} deps
  */
 export function createShellChrome({
@@ -74,6 +75,7 @@ export function createShellChrome({
   onCopy,
   onReview,
   toastRegion,
+  signals,
 }) {
   // The drawer is a modal dialog, not a popover (ui/drawer.js): the popover
   // attribute is unknown below iOS 17 / Firefox 125, and where it is unknown the
@@ -124,7 +126,7 @@ export function createShellChrome({
   });
   const onInstructionsClick = () => {
     closeMenu();
-    instructionsDialog.open();
+    if (instructionsDialog.open()) signals?.track('instructions.opened', { source: 'menu' });
   };
   shell.menuInstructions?.addEventListener('click', onInstructionsClick);
 
@@ -136,12 +138,12 @@ export function createShellChrome({
     t,
     getLanguage,
   });
-  const onHelpClick = () => {
-    closeMenu();
-    helpDialog.open();
-  };
-  shell.menuHelp?.addEventListener('click', onHelpClick);
-  shell.helpOpen?.addEventListener('click', onHelpClick);
+  /** @param {string} source */
+  const trackHelp = (source) => signals?.track('help.opened', { source });
+  const onMenuHelpClick = () => { closeMenu(); helpDialog.open(); trackHelp('menu'); };
+  const onTopbarHelpClick = () => { helpDialog.open(); trackHelp('topbar'); };
+  shell.menuHelp?.addEventListener('click', onMenuHelpClick);
+  shell.helpOpen?.addEventListener('click', onTopbarHelpClick);
 
   // Optional participant feedback (issue #186): opt-in per study, and the only
   // entry that stays available while the diary is empty.
@@ -280,8 +282,8 @@ export function createShellChrome({
       shell.menuCopy?.removeEventListener('click', onCopyClick);
       shell.menuReview?.removeEventListener('click', onReviewClick);
       shell.menuInstructions?.removeEventListener('click', onInstructionsClick);
-      shell.menuHelp?.removeEventListener('click', onHelpClick);
-      shell.helpOpen?.removeEventListener('click', onHelpClick);
+      shell.menuHelp?.removeEventListener('click', onMenuHelpClick);
+      shell.helpOpen?.removeEventListener('click', onTopbarHelpClick);
       sessionLifecycle.destroy();
       drawer?.destroy();
       skipDialog.destroy();

@@ -22,6 +22,8 @@ from .ux_events import (
     API_ERROR,
     CLIENT_ERROR,
     DIARY_BLOCKED,
+    HELP_OPENED,
+    INSTRUCTIONS_OPENED,
     SEARCH_NO_RESULT,
     SESSION_STARTED,
 )
@@ -66,9 +68,12 @@ def kpis(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
     no_result = [r for r in rows if r["name"] == SEARCH_NO_RESULT]
     api_errors = [r for r in rows if r["name"] == API_ERROR]
     client_errors = [r for r in rows if r["name"] == CLIENT_ERROR]
+    help_opened = [r for r in rows if r["name"] == HELP_OPENED]
+    instructions_opened = [r for r in rows if r["name"] == INSTRUCTIONS_OPENED]
 
     no_result_loads = _loads(no_result)
     blocked_loads = _loads(blocked)
+    help_loads = _loads(help_opened + instructions_opened)
 
     return {
         "loads": loads,
@@ -87,6 +92,10 @@ def kpis(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
         "loads_with_no_result": len(no_result_loads),
         "no_result_load_share": _share(len(no_result_loads), loads),
         "no_result_per_100_loads": _rate(len(no_result), loads),
+        "help_opened": len(help_opened),
+        "instructions_opened": len(instructions_opened),
+        "help_loads": len(help_loads),
+        "help_load_share": _share(len(help_loads), loads),
         "api_errors": len(api_errors),
         "api_errors_per_100_loads": _rate(len(api_errors), loads),
         "client_errors": len(client_errors),
@@ -310,6 +319,42 @@ def context_breakdown(rows: List[Dict[str, Any]]) -> Dict[str, List[Dict[str, An
     }
 
 
+def help_usage(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Which entry point opened help or the instructions again.
+
+    Both are read-only reopens, so the useful denominator is the instrumented
+    load, not a participant: the rows carry no participant id by design.
+    """
+    loads = len(_loads(rows))
+    result = []
+    for name, label in (
+        (HELP_OPENED, "App help"),
+        (INSTRUCTIONS_OPENED, "Study instructions"),
+    ):
+        events = [row for row in rows if row["name"] == name]
+        counts = Counter(str(_props(row).get("source") or "(unknown)") for row in events)
+        opened_loads = len(_loads(events))
+        total = len(events)
+        result.append(
+            {
+                "name": name,
+                "label": label,
+                "count": total,
+                "loads": opened_loads,
+                "load_share": _share(opened_loads, loads),
+                "sources": [
+                    {
+                        "value": source,
+                        "count": count,
+                        "share": _share(count, total),
+                    }
+                    for source, count in counts.most_common()
+                ],
+            }
+        )
+    return result
+
+
 def build_report(rows: List[Dict[str, Any]], start: date, days: int) -> Dict[str, Any]:
     """Everything the template renders for one study and one window."""
     return {
@@ -325,6 +370,7 @@ def build_report(rows: List[Dict[str, Any]], start: date, days: int) -> Dict[str
         "client_errors": client_errors(rows),
         "form_by_source": form_by_source(rows),
         "context": context_breakdown(rows),
+        "help_usage": help_usage(rows),
     }
 
 

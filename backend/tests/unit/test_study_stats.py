@@ -300,3 +300,138 @@ def test_participation_report_without_data_is_empty():
     assert report["kpis"]["participant_rows"] == 0
     assert report["days"][0]["participants"] == 0
     assert report["days"][0]["mean"] is None
+    assert [cohort["participants"] for cohort in report["cohorts"]] == [0, 0, 0, 0]
+
+
+def test_participation_report_groups_completed_skipped_incomplete_and_not_started():
+    participants = [
+        participant(
+            "a",
+            consent_given=True,
+            consent_decided_at=datetime(2026, 1, 2, 8),
+            instructions_completed=True,
+            instructions_completed_at=datetime(2026, 1, 2, 9),
+            study_submitted_at=datetime(2026, 1, 4, 12),
+        ),
+        participant(
+            "b",
+            study_submitted_at=datetime(2026, 1, 3, 12),
+            skipped_at=datetime(2026, 1, 3, 12),
+            skip_reason_code="no_time",
+        ),
+        participant("c", instructions_completed_at=datetime(2026, 1, 2, 9)),
+        # A roster row that never touched the app is not "incomplete".
+        participant("d", created_at=datetime(2025, 12, 1)),
+    ]
+    groups = [
+        {
+            "day_index": 0,
+            "day_name": "day_1",
+            "day_display_name": "Day 1",
+            "participant_id": "a",
+            "entries": 4,
+            "distinct_codes": 3,
+            "minutes": 100,
+            "first_at": datetime(2026, 1, 2, 9),
+            "last_at": datetime(2026, 1, 2, 20),
+        },
+        {
+            "day_index": 1,
+            "day_name": "day_2",
+            "day_display_name": "Day 2",
+            "participant_id": "a",
+            "entries": 5,
+            "distinct_codes": 3,
+            "minutes": 120,
+            "first_at": datetime(2026, 1, 3, 9),
+            "last_at": datetime(2026, 1, 4, 12),
+        },
+        {
+            "day_index": 0,
+            "day_name": "day_1",
+            "day_display_name": "Day 1",
+            "participant_id": "b",
+            "entries": 6,
+            "distinct_codes": 4,
+            "minutes": 140,
+            "first_at": datetime(2026, 1, 3, 9),
+            "last_at": datetime(2026, 1, 3, 20),
+        },
+        {
+            "day_index": 0,
+            "day_name": "day_1",
+            "day_display_name": "Day 1",
+            "participant_id": "c",
+            "entries": 2,
+            "distinct_codes": 2,
+            "minutes": 60,
+            "first_at": datetime(2026, 1, 2, 9),
+            "last_at": datetime(2026, 1, 3, 20),
+        },
+    ]
+
+    report = ss.build_participation_report(
+        participants,
+        groups,
+        {0: 4, 1: 3},
+        [],
+        [],
+        day_labels=labels(),
+        configured_codes=10,
+        distinct_used_codes=4,
+        study_start=STUDY_START,
+        study_end=STUDY_END,
+        today=TODAY,
+    )
+
+    completed, skipped, incomplete, not_started = report["cohorts"]
+    assert (completed["key"], skipped["key"], incomplete["key"], not_started["key"]) == (
+        "completed",
+        "skipped",
+        "incomplete",
+        "not_started",
+    )
+    assert completed["participants"] == 1
+    assert completed["with_data"] == 1
+    assert completed["entries"] == 9
+    assert completed["median_days_with_data"] == 2
+    assert completed["median_entries_per_participant"] == 9
+    assert completed["median_days_since_last_activity"] == 1
+    assert completed["last_day"][1]["participants"] == 1
+    assert completed["share"] == 25.0
+
+    assert skipped["participants"] == 1
+    assert skipped["entries"] == 6
+    assert skipped["median_days_since_last_activity"] == 2
+
+    assert incomplete["participants"] == 1
+    assert incomplete["entries"] == 2
+    assert incomplete["last_day"][0]["participants"] == 1
+    assert incomplete["last_day"][1]["participants"] == 0
+
+    assert not_started["participants"] == 1
+    assert not_started["with_data"] == 0
+    assert not_started["never_logged"] == 1
+    assert not_started["median_days_with_data"] is None
+
+    retention = report["cohort_retention"]
+    assert [(cell["key"], cell["participants"]) for cell in retention[0]["cells"]] == [
+        ("completed", 1),
+        ("skipped", 1),
+        ("incomplete", 1),
+    ]
+    assert [(cell["key"], cell["participants"]) for cell in retention[1]["cells"]] == [
+        ("completed", 1),
+        ("skipped", 0),
+        ("incomplete", 0),
+    ]
+
+
+def test_skip_wins_over_submission_when_classifying_a_cohort():
+    row = participant(
+        "a",
+        study_submitted_at=datetime(2026, 1, 3, 12),
+        skipped_at=datetime(2026, 1, 3, 12),
+    )
+
+    assert ss.participant_cohort(row, {}) == "skipped"

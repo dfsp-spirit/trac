@@ -157,6 +157,16 @@ test('an enumerated property refuses free text', () => {
   });
 });
 
+test('help and instruction reopens accept only the known entry points', () => {
+  assert.deepEqual(normaliseProps('help.opened', { source: 'topbar' }), {
+    source: 'topbar',
+  });
+  assert.deepEqual(normaliseProps('instructions.opened', { source: 'menu' }), {
+    source: 'menu',
+  });
+  assert.equal(normaliseProps('help.opened', { source: 'somewhere else' }), null);
+});
+
 test('the session.started event carries only the stage and the layout tier', () => {
   const sender = fakeSender();
   const signals = signalsWith(sender);

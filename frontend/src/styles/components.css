@@ -91,6 +91,12 @@
 .t-field--invalid .t-input,
 .t-field--invalid .t-select { border-color: var(--ink); box-shadow: inset 4px 0 0 var(--ink); }
 .t-hint { font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-muted); margin: 0; }
+/* Desktop starter hint: the phone has the FAB, the desktop column needs a
+   first nudge. It lives in the panel, so it never covers the timeline. */
+.t-first-hint { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0 var(--space-4) var(--space-3); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-100); color: var(--ink-muted); font-size: 0.875rem; line-height: 1.25rem; }
+.t-first-hint[hidden] { display: none; }
+.t-first-hint p { margin: 0; }
+.t-first-hint .t-icon-btn { flex: none; margin-inline-start: auto; }
 .t-select, .t-input { width: 100%; min-height: var(--tap-min); padding: 0 var(--space-4); border: 2px solid var(--line-strong); border-radius: var(--radius-md); background-color: var(--bg); color: var(--ink); font-size: 1rem; }
 .t-select { appearance: none; -webkit-appearance: none; padding-inline-end: 44px; font-family: var(--font-mono); font-weight: 500; background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%); background-position: calc(100% - 22px) 52%, calc(100% - 16px) 52%; background-size: 6px 6px; background-repeat: no-repeat; }
 .t-select--text { font-family: var(--font-sans); }

@@ -40,6 +40,8 @@ ACTIVITY_FORM_OPENED = "activity.form.opened"
 ACTIVITY_FORM_CLOSED = "activity.form.closed"
 DIARY_BLOCKED = "diary.blocked"
 SEARCH_NO_RESULT = "search.no_result"
+HELP_OPENED = "help.opened"
+INSTRUCTIONS_OPENED = "instructions.opened"
 API_ERROR = "api.error"
 CLIENT_ERROR = "client.error"
 
@@ -57,6 +59,8 @@ EVENT_PROPS: Dict[str, Tuple[str, ...]] = {
     ),
     DIARY_BLOCKED: ("stage", "codes"),
     SEARCH_NO_RESULT: ("query",),
+    HELP_OPENED: ("source",),
+    INSTRUCTIONS_OPENED: ("source",),
     API_ERROR: ("method", "route", "status", "code"),
     CLIENT_ERROR: ("kind", "name", "source", "line"),
 }
@@ -65,7 +69,16 @@ EVENT_PROPS: Dict[str, Tuple[str, ...]] = {
 ENUM_PROPS: Dict[str, Tuple[str, ...]] = {
     "stage": ("consent", "instructions", "diary", "review", "done", "task"),
     "viewport_class": ("phone", "tablet", "desktop"),
-    "source": ("search", "catalogue", "recent", "custom", "edit", "parallel"),
+    "source": (
+        "search",
+        "catalogue",
+        "recent",
+        "custom",
+        "edit",
+        "parallel",
+        "menu",
+        "topbar",
+    ),
     "outcome": ("saved", "cancelled", "deleted", "parallel"),
     "duration_bucket": ("lt10s", "10to30s", "30to60s", "1to3m", "gt3m"),
     "kind": ("js", "promise"),

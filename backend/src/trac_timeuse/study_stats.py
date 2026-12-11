@@ -9,6 +9,7 @@ rows (never one row per activity), and everything here works on plain dicts.
 
 from __future__ import annotations
 
+from collections import Counter
 from datetime import date, datetime, timedelta
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
@@ -325,6 +326,37 @@ def _day_distribution(
     }
 
 
+#: How a participant row is grouped on the statistics page. ``incomplete`` is
+#: deliberately not called "dropped out": while a study is running, someone with
+#: no close signal may still come back.
+COHORT_ORDER = ("completed", "skipped", "incomplete", "not_started")
+COHORT_LABELS = {
+    "completed": "Completed",
+    "skipped": "Skipped",
+    "incomplete": "Incomplete",
+    "not_started": "Not started",
+}
+
+
+def participant_cohort(
+    participant: Mapping[str, Any],
+    activity_bounds: Mapping[str, Tuple[Optional[datetime], Optional[datetime]]],
+) -> str:
+    """The cohort a participant row belongs to.
+
+    Skipping also sets ``study_submitted_at`` (it closes the diary), so it has
+    to be checked first. ``not_started`` is a roster row that never touched the
+    app; ``created_at`` is the import date and is deliberately not a start.
+    """
+    if participant.get("skipped_at") is not None:
+        return "skipped"
+    if participant.get("study_submitted_at") is not None:
+        return "completed"
+    if participant_started_at(participant, activity_bounds) is not None:
+        return "incomplete"
+    return "not_started"
+
+
 def build_participation_report(
     participants: Iterable[Mapping[str, Any]],
     activity_groups: Iterable[Mapping[str, Any]],
@@ -369,6 +401,7 @@ def build_participation_report(
 
     groups_by_day: Dict[int, List[Mapping[str, Any]]] = {}
     bounds_by_pid: Dict[str, Tuple[Optional[datetime], Optional[datetime]]] = {}
+    activity_by_pid: Dict[str, Dict[str, Any]] = {}
     participants_with_data = set()
     total_entries = 0
     total_minutes = 0.0
@@ -380,8 +413,28 @@ def build_participation_report(
         total_minutes += float(group.get("minutes") or 0)
 
         pid = str(group["participant_id"])
+        stats = activity_by_pid.setdefault(
+            pid,
+            {
+                "days": set(),
+                "entries": 0,
+                "minutes": 0.0,
+                "last_at": None,
+                "last_day_index": None,
+            },
+        )
+        stats["days"].add(day_index)
+        stats["entries"] += int(group.get("entries") or 0)
+        stats["minutes"] += float(group.get("minutes") or 0)
+        if stats["last_day_index"] is None or day_index > stats["last_day_index"]:
+            stats["last_day_index"] = day_index
+
         first_at = group.get("first_at")
         last_at = group.get("last_at")
+        if last_at is not None and (
+            stats["last_at"] is None or last_at > stats["last_at"]
+        ):
+            stats["last_at"] = last_at
         current = bounds_by_pid.get(pid)
         if current is None:
             bounds_by_pid[pid] = (first_at, last_at)
@@ -513,6 +566,110 @@ def build_participation_report(
         )
     ]
 
+    cohort_members: Dict[str, List[Mapping[str, Any]]] = {
+        key: [] for key in COHORT_ORDER
+    }
+    cohort_by_pid: Dict[str, str] = {}
+    for row in participant_rows:
+        key = participant_cohort(row, bounds_by_pid)
+        cohort_members[key].append(row)
+        cohort_by_pid[str(row.get("participant_id"))] = key
+
+    retention_counts: Dict[int, Dict[str, int]] = {
+        label["day_index"]: {key: 0 for key in COHORT_ORDER} for label in labels
+    }
+    for group in group_rows:
+        key = cohort_by_pid.get(str(group["participant_id"]))
+        day_index = int(group["day_index"])
+        if key and day_index in retention_counts:
+            retention_counts[day_index][key] += 1
+
+    today_date = _as_date(today)
+    cohorts = []
+    for key in COHORT_ORDER:
+        members = cohort_members[key]
+        activity = [
+            activity_by_pid[str(row.get("participant_id"))]
+            for row in members
+            if str(row.get("participant_id")) in activity_by_pid
+        ]
+        days_since_values = [
+            max(0, (today_date - stats["last_at"].date()).days)
+            for stats in activity
+            if today_date is not None and stats["last_at"] is not None
+        ]
+        last_day_counts: Counter = Counter(
+            stats["last_day_index"]
+            for stats in activity
+            if stats["last_day_index"] is not None
+        )
+        max_last_day = max(last_day_counts.values(), default=0)
+        last_day = [
+            {
+                "day_index": label["day_index"],
+                "label": label["label"],
+                "participants": last_day_counts.get(label["day_index"], 0),
+                "pct": (
+                    round(
+                        last_day_counts.get(label["day_index"], 0)
+                        / max_last_day
+                        * 100.0,
+                        1,
+                    )
+                    if max_last_day
+                    else 0
+                ),
+            }
+            for label in labels
+        ]
+        cohorts.append(
+            {
+                "key": key,
+                "label": COHORT_LABELS[key],
+                "participants": len(members),
+                "share": (
+                    round(len(members) / rows_total * 100.0, 1) if rows_total else None
+                ),
+                "with_data": len(activity),
+                "never_logged": len(members) - len(activity),
+                "entries": sum(stats["entries"] for stats in activity),
+                "minutes": int(round(sum(stats["minutes"] for stats in activity))),
+                "median_days_with_data": summarize(
+                    [len(stats["days"]) for stats in activity]
+                )["median"],
+                "median_entries_per_participant": summarize(
+                    [stats["entries"] for stats in activity]
+                )["median"],
+                "median_days_since_last_activity": summarize(days_since_values)[
+                    "median"
+                ],
+                "last_day": last_day,
+            }
+        )
+
+    cohort_retention = []
+    for label in labels:
+        counts = retention_counts[label["day_index"]]
+        cells = []
+        for key in ("completed", "skipped", "incomplete"):
+            size = len(cohort_members[key])
+            count = counts.get(key, 0)
+            cells.append(
+                {
+                    "key": key,
+                    "label": COHORT_LABELS[key],
+                    "participants": count,
+                    "pct": round(count / size * 100.0, 1) if size else None,
+                }
+            )
+        cohort_retention.append(
+            {
+                "day_index": label["day_index"],
+                "label": label["label"],
+                "cells": cells,
+            }
+        )
+
     kpis = {
         "participant_rows": rows_total,
         "started": started_count,
@@ -538,5 +695,7 @@ def build_participation_report(
         "top_activities": top_activities,
         "hours": hours,
         "skip_reasons": skip_reasons,
+        "cohorts": cohorts,
+        "cohort_retention": cohort_retention,
         "progress": progress,
     }
