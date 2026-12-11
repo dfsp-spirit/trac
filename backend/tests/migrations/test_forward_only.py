@@ -85,6 +85,9 @@ COLUMNS_ADDED_AFTER_0003 = (
     ("activities", "catalogue_version"),
     ("activities", "updated_at"),
     ("study_external_task_assignments", "launched_at"),
+    ("study_external_task_assignments", "confirmation_source"),
+    ("study_external_task_assignments", "confirmed_by"),
+    ("study_external_task_assignments", "confirmation_note"),
 )
 
 # Whole tables that later migrations add. A pre-Alembic database cannot have

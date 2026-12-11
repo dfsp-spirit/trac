@@ -1038,9 +1038,60 @@
         }
       }
     },
+    "/api/admin/studies/{study_name_short}/participants/{participant_id}/external-tasks/confirm-all": {
+      "post": {
+        "operation_id": "admin_confirm_all_external_tasks_api_admin_studies__study_name_short__participants__participant_id__external_tasks_confirm_all_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
     "/api/admin/studies/{study_name_short}/participants/{participant_id}/external-tasks/reseed": {
       "post": {
         "operation_id": "reseed_external_tasks_for_participant_api_admin_studies__study_name_short__participants__participant_id__external_tasks_reseed_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/participants/{participant_id}/external-tasks/{task_key}/confirm": {
+      "post": {
+        "operation_id": "admin_confirm_external_task_api_admin_studies__study_name_short__participants__participant_id__external_tasks__task_key__confirm_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/admin/studies/{study_name_short}/participants/{participant_id}/external-tasks/{task_key}/unconfirm": {
+      "post": {
+        "operation_id": "admin_unconfirm_external_task_api_admin_studies__study_name_short__participants__participant_id__external_tasks__task_key__unconfirm_post",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1676,6 +1727,11 @@
     }
   },
   "schemas": {
+    "AdminManualExternalTaskConfirmationPayload": {
+      "properties": {
+        "note": "null | string"
+      }
+    },
     "AdminMessagesResponse": {
       "properties": {
         "server": "MessageContent | null"

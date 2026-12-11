@@ -282,6 +282,18 @@ class StudyExternalTaskAssignment(SQLModel, table=True):
     confirmed_at: Optional[datetime] = Field(
         default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
     )
+    #: "callback" (provider) or "admin" (manual recovery); NULL on rows that
+    #: predate the provenance columns, which were all provider confirmations.
+    confirmation_source: Optional[str] = Field(
+        default=None, sa_type=String(32)
+    )
+    #: Admin username for a manual confirmation, kept as an audit trace even
+    #: when a late provider callback later upgrades the source.
+    confirmed_by: Optional[str] = Field(default=None, sa_type=String(255))
+    #: Optional reason the admin entered when completing the task manually.
+    confirmation_note: Optional[str] = Field(
+        default=None, sa_type=String(2048)
+    )
     launched_at: Optional[datetime] = Field(
         default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
     )

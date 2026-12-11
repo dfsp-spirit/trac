@@ -862,6 +862,21 @@ STUDY_SCOPED_ADMIN_ENDPOINTS = [
     ),
     (
         "POST",
+        "/api/admin/studies/{study}/participants/{participant_id}/external-tasks/{task_key}/confirm",
+        {},
+    ),
+    (
+        "POST",
+        "/api/admin/studies/{study}/participants/{participant_id}/external-tasks/confirm-all",
+        {},
+    ),
+    (
+        "POST",
+        "/api/admin/studies/{study}/participants/{participant_id}/external-tasks/{task_key}/unconfirm",
+        None,
+    ),
+    (
+        "POST",
         "/api/admin/studies/{study}/delete-tokens/by-pid/preview",
         {"task_key": "missing_task", "participant_ids": []},
     ),

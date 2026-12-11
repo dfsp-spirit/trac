@@ -220,10 +220,22 @@
             {% if is_child %}
             <p class="hint">In a proxy study, task tokens belong to the parent. This child has none of its own.</p>
             {% elif external_tasks %}
+            {% set pending_tasks = external_tasks | rejectattr('is_confirmed') | list %}
+            <p class="hint">
+                Manual completion is the recovery path for a provider callback that never reached
+                TRAC. It ignores the diary and task-level locks, is recorded in the admin audit log,
+                and is kept separate from provider confirmations in the exports.
+            </p>
+            <p class="actions actions--flush">
+                {% if pending_tasks %}
+                <button type="button" class="btn-secondary btn-sm" id="confirmAllExternalTasksBtn">Mark all remaining tasks complete</button>
+                {% endif %}
+                <span id="externalTasksStatus" class="hint" role="status"></span>
+            </p>
             <div class="table-container">
                 <table>
                     <thead>
-                        <tr><th>Task</th><th>Name</th><th>Level</th><th>Token</th><th>Status</th><th>Confirmed at</th></tr>
+                        <tr><th>Task</th><th>Name</th><th>Level</th><th>Token</th><th>Status</th><th>Last launched</th><th>Confirmed at</th><th>Action</th></tr>
                     </thead>
                     <tbody>
                         {% for task in external_tasks %}
@@ -235,11 +247,50 @@
                             <td>
                                 {% if task.is_confirmed %}
                                 <span class="text-ok">Confirmed</span>
+                                {% if task.confirmation_source == 'admin' %}
+                                <span class="badge badge-participant">manual</span>
+                                {% endif %}
+                                {% elif task.launched_at %}
+                                <span class="text-warn">Not confirmed</span>
+                                <br><small class="muted">
+                                    {% if task.confirmation_type == 'callback' %}Waiting for provider{% else %}Opened{% endif %}
+                                </small>
                                 {% else %}
-                                Not confirmed
+                                <span class="text-warn">Not confirmed</span>
+                                <br><small class="muted">Not launched</small>
                                 {% endif %}
                             </td>
-                            <td>{{ task.confirmed_at.strftime('%Y-%m-%d %H:%M') if task.confirmed_at else '-' }}</td>
+                            <td>{{ task.launched_at.strftime('%Y-%m-%d %H:%M') if task.launched_at else '-' }}</td>
+                            <td>
+                                {% if task.is_confirmed %}
+                                {{ task.confirmed_at.strftime('%Y-%m-%d %H:%M') if task.confirmed_at else '-' }}
+                                {% if task.confirmed_by %}
+                                <br><small>by {{ task.confirmed_by }}</small>
+                                {% endif %}
+                                {% if task.confirmation_note %}
+                                <br><small class="muted">{{ task.confirmation_note }}</small>
+                                {% endif %}
+                                {% else %}
+                                <span class="muted">-</span>
+                                {% endif %}
+                            </td>
+                            <td class="nowrap">
+                                {% if task.is_confirmed %}
+                                    {% if task.confirmation_source == 'admin' %}
+                                    <button type="button" class="btn-secondary btn-sm"
+                                            data-unconfirm-external-task="{{ task.task_key }}"
+                                            data-task-name="{{ task.name }}"
+                                            title="Reopen this task; only a manual confirmation can be undone">Undo manual completion</button>
+                                    {% else %}
+                                    <span class="muted">-</span>
+                                    {% endif %}
+                                {% else %}
+                                <button type="button" class="btn-secondary btn-sm"
+                                        data-confirm-external-task="{{ task.task_key }}"
+                                        data-task-name="{{ task.name }}"
+                                        title="Mark this task complete without waiting for a provider callback">Mark completed</button>
+                                {% endif %}
+                            </td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -352,4 +403,115 @@
             {% endif %}
         </div>
         {% endif %}
+{% endblock %}
+
+{% block scripts %}
+    <script nonce="{{ request.state.csp_nonce }}">
+        (function () {
+            const studyName = {{ study.name_short|tojson }};
+            const participantId = {{ credential_pid|tojson }};
+            const statusEl = document.getElementById('externalTasksStatus');
+
+            function participantTasksPath(suffix) {
+                return `/api/admin/studies/${encodeURIComponent(studyName)}` +
+                    `/participants/${encodeURIComponent(participantId)}` +
+                    `/external-tasks/${suffix}`;
+            }
+
+            function taskPath(taskKey, suffix) {
+                return `/api/admin/studies/${encodeURIComponent(studyName)}` +
+                    `/participants/${encodeURIComponent(participantId)}` +
+                    `/external-tasks/${encodeURIComponent(taskKey)}/${suffix}`;
+            }
+
+            async function postJson(path, body) {
+                return window.adminFetch(path, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body || {}),
+                });
+            }
+
+            /**
+             * Ask for the optional reason. Null means the administrator closed
+             * the prompt, which aborts the action; an empty string means "no
+             * reason".
+             */
+            function askNote() {
+                return window.prompt(
+                    'Optional reason for the manual completion (stored with the confirmation):'
+                );
+            }
+
+            async function confirmOne(taskKey, taskName) {
+                const ok = window.confirm(
+                    `Mark external task "${taskName}" complete without a provider callback?\n\n` +
+                    'Use this only when the provider confirmed the task but its callback did not reach TRAC. ' +
+                    'The action is recorded in the audit log with your username.'
+                );
+                if (!ok) return;
+                const note = askNote();
+                if (note === null) return;
+
+                window.setStatus(statusEl, 'Marking task complete…', 'info');
+                try {
+                    await postJson(taskPath(taskKey, 'confirm'), { note: note || null });
+                    window.location.reload();
+                } catch (error) {
+                    window.setStatus(statusEl, error.message, 'error');
+                }
+            }
+
+            async function confirmAll(button) {
+                const ok = window.confirm(
+                    'Mark all remaining external tasks of this participant complete without provider callbacks?\n\n' +
+                    'Use this only after a callback outage. Every task is recorded as manually completed ' +
+                    'in the audit log with your username.'
+                );
+                if (!ok) return;
+                const note = askNote();
+                if (note === null) return;
+
+                button.disabled = true;
+                window.setStatus(statusEl, 'Marking all remaining tasks complete…', 'info');
+                try {
+                    await postJson(participantTasksPath('confirm-all'), { note: note || null });
+                    window.location.reload();
+                } catch (error) {
+                    button.disabled = false;
+                    window.setStatus(statusEl, error.message, 'error');
+                }
+            }
+
+            async function unconfirmOne(taskKey, taskName) {
+                const ok = window.confirm(
+                    `Undo the manual completion of external task "${taskName}" and reopen it?\n\n` +
+                    'A task confirmed by the provider cannot be undone here.'
+                );
+                if (!ok) return;
+
+                window.setStatus(statusEl, 'Reopening task…', 'info');
+                try {
+                    await postJson(taskPath(taskKey, 'unconfirm'), {});
+                    window.location.reload();
+                } catch (error) {
+                    window.setStatus(statusEl, error.message, 'error');
+                }
+            }
+
+            document.querySelectorAll('[data-confirm-external-task]').forEach((button) => {
+                button.addEventListener('click', () =>
+                    confirmOne(button.dataset.confirmExternalTask, button.dataset.taskName)
+                );
+            });
+            document.querySelectorAll('[data-unconfirm-external-task]').forEach((button) => {
+                button.addEventListener('click', () =>
+                    unconfirmOne(button.dataset.unconfirmExternalTask, button.dataset.taskName)
+                );
+            });
+            document.getElementById('confirmAllExternalTasksBtn')?.addEventListener('click', (event) =>
+                confirmAll(event.currentTarget)
+            );
+        })();
+    </script>
 {% endblock %}

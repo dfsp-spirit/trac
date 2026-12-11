@@ -670,7 +670,7 @@ participants should visit (for example, external surveys or payment forms).
 | `task_level` | integer | No | Positive integer defining task hierarchy. A task can only be started after all tasks with a lower `task_level` have been completed. Set all to `1` if you don't need hierarchy. Default: `1`. |
 | `name` | `{lang: text}` | **Yes** | Localized display name for the task. |
 | `description` | `{lang: text}` | No | Localized longer description shown next to the task name. |
-| `confirmation_type` | string | No | Either `"none"` (manual, participant self-confirms) or `"callback"` (backend expects a return confirmation). Default: `"none"`. |
+| `confirmation_type` | string | No | Either `"none"` (no callback; an administrator marks the task complete manually) or `"callback"` (backend expects a return confirmation). Default: `"none"`. |
 | `outbound_tokens` | `[object]` | **Yes** | Array of token group definitions. Each group has a `name` (string) and a token source — either `by_participant` (closed studies) or `open_pool` (open studies). See [Token Modes](#token-modes--closed-vs-open-studies) below. |
 | `outbound_url` | string | **Yes** | URL template with placeholders. Supported placeholders: `{participant_id}`, `{study_name}`, `{task_key}`, plus all token group names (e.g., `{pay_token}`). |
 | `hmac_secret_reference` | string | No | Optional name of a shared secret (configured in `.env` via `TUD_EXTERNAL_TASK_HMAC_SECRETS`) for HMAC-signed callbacks. |

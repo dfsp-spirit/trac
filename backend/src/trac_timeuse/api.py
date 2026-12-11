@@ -1175,6 +1175,8 @@ def _build_participant_completion_map(
       {"diary_completed_at": datetime|None,
        "everything_completed_at": datetime|None,
        "task_confirmed_at": {task_key: datetime|None, ...},
+       "task_confirmation_source": {task_key: str|None, ...},
+       "task_confirmed_by": {task_key: str|None, ...},
        "study_submitted_at": datetime|None,
        "all_days_meet_min_coverage": bool,
        "days_with_data": int,
@@ -1203,6 +1205,16 @@ def _build_participant_completion_map(
         from the participant's StudyExternalTaskAssignment for that task, or None
         when no confirmed assignment exists.  Present only when the study has
         external tasks configured, otherwise an empty dict.
+
+    task_confirmation_source
+        Dict keyed by task_key.  ``"callback"`` for a provider confirmation,
+        ``"admin"`` for a manual recovery, or None while unconfirmed.  Rows
+        confirmed before the provenance columns existed read as ``"callback"``.
+
+    task_confirmed_by
+        Dict keyed by task_key.  The admin username for a manual confirmation,
+        retained as an audit trace when a late provider callback upgrades the
+        source; None otherwise.
 
     This function is self-contained (loads its own data) so it can be reused
     from the admin export, study overview, or anywhere participant completion
@@ -1254,6 +1266,8 @@ def _build_participant_completion_map(
     assignments_by_pid: Dict[str, List[StudyExternalTaskAssignment]] = {}
     task_key_by_id: Dict[int, str] = {}
     task_confirmed_by_pid: Dict[str, Dict[str, Optional[datetime]]] = {}
+    task_confirmation_source_by_pid: Dict[str, Dict[str, Optional[str]]] = {}
+    task_confirmed_by_admin_by_pid: Dict[str, Dict[str, Optional[str]]] = {}
     if has_external_tasks:
         task_key_by_id = {t.id: t.task_key for t in external_tasks}
         ext_task_ids = [t.id for t in external_tasks]
@@ -1272,6 +1286,17 @@ def _build_participant_completion_map(
                 task_confirmed_by_pid.setdefault(a.participant_id, {})[tk] = (
                     a.confirmed_at if a.is_confirmed else None
                 )
+                # Rows confirmed before the provenance columns existed were all
+                # provider confirmations.
+                source = a.confirmation_source
+                if a.is_confirmed and source is None:
+                    source = "callback"
+                task_confirmation_source_by_pid.setdefault(a.participant_id, {})[
+                    tk
+                ] = source if a.is_confirmed else None
+                task_confirmed_by_admin_by_pid.setdefault(a.participant_id, {})[
+                    tk
+                ] = a.confirmed_by if a.is_confirmed else None
 
     result: Dict[str, Dict[str, Any]] = {}
     all_pids = set(pid_days.keys()) | set(assignments_by_pid.keys())
@@ -1305,16 +1330,28 @@ def _build_participant_completion_map(
                     )
 
         pid_task_times: Dict[str, Optional[datetime]] = {}
+        pid_task_sources: Dict[str, Optional[str]] = {}
+        pid_task_confirmed_by: Dict[str, Optional[str]] = {}
         if has_external_tasks:
             pid_task_times = dict(task_confirmed_by_pid.get(pid, {}))
+            pid_task_sources = dict(task_confirmation_source_by_pid.get(pid, {}))
+            pid_task_confirmed_by = dict(
+                task_confirmed_by_admin_by_pid.get(pid, {})
+            )
             for tk in task_key_by_id.values():
                 if tk not in pid_task_times:
                     pid_task_times[tk] = None
+                if tk not in pid_task_sources:
+                    pid_task_sources[tk] = None
+                if tk not in pid_task_confirmed_by:
+                    pid_task_confirmed_by[tk] = None
 
         result[pid] = {
             "diary_completed_at": diary_completed_at,
             "everything_completed_at": everything_completed_at,
             "task_confirmed_at": pid_task_times,
+            "task_confirmation_source": pid_task_sources,
+            "task_confirmed_by": pid_task_confirmed_by,
             # Placeholders — populated below in a second pass.
             "study_submitted_at": None,
             "all_days_meet_min_coverage": False,
@@ -3237,6 +3274,8 @@ async def admin_study_detail(
                         "assigned_token": assignment.assigned_token,
                         "is_confirmed": assignment.is_confirmed,
                         "confirmed_at": assignment.confirmed_at,
+                        "confirmation_source": assignment.confirmation_source,
+                        "confirmed_by": assignment.confirmed_by,
                     }
                     for assignment in assignment_rows
                 ],
@@ -7267,9 +7306,14 @@ async def admin_participant_detail(
             "task_key": external_task.task_key,
             "name": external_task.name,
             "task_level": external_task.task_level,
+            "confirmation_type": external_task.confirmation_type,
             "token": assignment.assigned_token,
             "is_confirmed": assignment.is_confirmed,
             "confirmed_at": assignment.confirmed_at,
+            "launched_at": assignment.launched_at,
+            "confirmation_source": assignment.confirmation_source,
+            "confirmed_by": assignment.confirmed_by,
+            "confirmation_note": assignment.confirmation_note,
         }
         for assignment, external_task in task_rows
     ]
@@ -10456,6 +10500,9 @@ async def reset_participant_study_data(
         for assignment in participant_assignments:
             assignment.is_confirmed = False
             assignment.confirmed_at = None
+            assignment.confirmation_source = None
+            assignment.confirmed_by = None
+            assignment.confirmation_note = None
             assignment.launched_at = None
             session.add(assignment)
 
@@ -10675,6 +10722,332 @@ async def reseed_external_tasks_for_participant(
         "study_name_short": study_name_short,
         "participant_id": participant_id,
         "assignment_count": int(assignment_count),
+    }
+
+
+class AdminManualExternalTaskConfirmationPayload(BaseModel):
+    """Optional provenance for a manual external-task completion."""
+
+    note: Optional[str] = Field(default=None, max_length=2048)
+
+
+def _admin_external_task_or_404(
+    session: Session, study: Study, task_key: str
+) -> StudyExternalTask:
+    external_task = session.exec(
+        select(StudyExternalTask).where(
+            StudyExternalTask.study_id == study.id,
+            StudyExternalTask.task_key == task_key,
+        )
+    ).first()
+    if not external_task:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Task '{task_key}' not found in study '{study.name_short}'",
+        )
+    return external_task
+
+
+def _admin_external_task_assignment_or_404(
+    session: Session,
+    study: Study,
+    participant_id: str,
+    task_key: str,
+) -> Tuple[StudyExternalTask, StudyExternalTaskAssignment]:
+    external_task = _admin_external_task_or_404(session, study, task_key)
+    assignment = session.exec(
+        select(StudyExternalTaskAssignment).where(
+            StudyExternalTaskAssignment.external_task_id == external_task.id,
+            StudyExternalTaskAssignment.participant_id == participant_id,
+        )
+    ).first()
+    if not assignment:
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                f"No external task assignment for participant '{participant_id}' "
+                f"and task '{task_key}' in study '{study.name_short}'"
+            ),
+        )
+    return external_task, assignment
+
+
+def _reject_proxy_child_for_external_tasks(
+    session: Session, study: Study, participant_id: str
+) -> None:
+    """External tasks belong to the parent in a proxy study."""
+    association = _get_study_participant_association(session, study, participant_id)
+    if (
+        association is not None
+        and is_proxy_study(study)
+        and association.proxy_participant_id is not None
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Participant '{participant_id}' is a child in this proxy study; "
+                "external tasks belong to the parent."
+            ),
+        )
+
+
+def _manual_confirmation_note(
+    payload: AdminManualExternalTaskConfirmationPayload,
+) -> Optional[str]:
+    note = (payload.note or "").strip()
+    return note or None
+
+
+@app.post(
+    "/api/admin/studies/{study_name_short}/participants/{participant_id}/external-tasks/{task_key}/confirm"
+)
+async def admin_confirm_external_task(
+    study_name_short: str,
+    participant_id: str,
+    task_key: str,
+    payload: AdminManualExternalTaskConfirmationPayload,
+    current_admin: str = Depends(verify_admin),
+    session: Session = Depends(get_session),
+):
+    """Mark one external task complete without a provider callback.
+
+    This is the recovery path for a callback that never reached the server. It
+    deliberately ignores the participant-facing diary and task-level locks: an
+    administrator advances the participant, and the stage machine then derives
+    the next stage from ``is_confirmed``. The action is audited and the row
+    records that it was confirmed manually.
+    """
+    study = session.exec(
+        select(Study).where(Study.name_short == study_name_short)
+    ).first()
+    if not study:
+        raise HTTPException(
+            status_code=404, detail=f"Study '{study_name_short}' not found"
+        )
+    _reject_proxy_child_for_external_tasks(session, study, participant_id)
+    external_task, assignment = _admin_external_task_assignment_or_404(
+        session, study, participant_id, task_key
+    )
+
+    if assignment.is_confirmed:
+        return {
+            "message": "External task was already confirmed",
+            "study_name_short": study_name_short,
+            "participant_id": participant_id,
+            "task_key": external_task.task_key,
+            "is_confirmed": True,
+            "already_confirmed": True,
+            "confirmed_at": assignment.confirmed_at,
+            "confirmation_source": assignment.confirmation_source,
+            "confirmed_by": assignment.confirmed_by,
+        }
+
+    note = _manual_confirmation_note(payload)
+    assignment.is_confirmed = True
+    assignment.confirmed_at = utc_now()
+    assignment.confirmation_source = "admin"
+    assignment.confirmed_by = current_admin
+    assignment.confirmation_note = note
+    session.add(assignment)
+    session.commit()
+    session.refresh(assignment)
+
+    logger.info(
+        "Admin '%s' manually confirmed external task '%s' for participant '%s' in study '%s' (note=%s).",
+        current_admin,
+        external_task.task_key,
+        participant_id,
+        study_name_short,
+        note,
+    )
+    audit_admin_action(
+        current_admin,
+        (
+            f"manually confirmed external task '{external_task.task_key}' for "
+            f"participant '{participant_id}' in study '{study_name_short}'"
+            + (f" (note: {note})" if note else "")
+        ),
+    )
+
+    return {
+        "message": "External task marked completed manually",
+        "study_name_short": study_name_short,
+        "participant_id": participant_id,
+        "task_key": external_task.task_key,
+        "is_confirmed": True,
+        "already_confirmed": False,
+        "confirmed_at": assignment.confirmed_at,
+        "confirmation_source": assignment.confirmation_source,
+        "confirmed_by": assignment.confirmed_by,
+    }
+
+
+@app.post(
+    "/api/admin/studies/{study_name_short}/participants/{participant_id}/external-tasks/confirm-all"
+)
+async def admin_confirm_all_external_tasks(
+    study_name_short: str,
+    participant_id: str,
+    payload: AdminManualExternalTaskConfirmationPayload,
+    current_admin: str = Depends(verify_admin),
+    session: Session = Depends(get_session),
+):
+    """Mark every still-unconfirmed external task of one participant complete.
+
+    Convenience for a participant who hit several failed callbacks (or a task
+    set with levels) while the administrator is already on their detail page.
+    One audit entry records the whole batch.
+    """
+    study = session.exec(
+        select(Study).where(Study.name_short == study_name_short)
+    ).first()
+    if not study:
+        raise HTTPException(
+            status_code=404, detail=f"Study '{study_name_short}' not found"
+        )
+    _reject_proxy_child_for_external_tasks(session, study, participant_id)
+
+    rows = session.exec(
+        select(StudyExternalTaskAssignment, StudyExternalTask)
+        .join(
+            StudyExternalTask,
+            StudyExternalTask.id == StudyExternalTaskAssignment.external_task_id,
+        )
+        .where(
+            StudyExternalTask.study_id == study.id,
+            StudyExternalTaskAssignment.participant_id == participant_id,
+        )
+        .order_by(StudyExternalTask.task_level, StudyExternalTask.task_key)
+    ).all()
+
+    pending = [
+        (assignment, external_task)
+        for assignment, external_task in rows
+        if not assignment.is_confirmed
+    ]
+    if not pending:
+        return {
+            "message": "No unconfirmed external tasks",
+            "study_name_short": study_name_short,
+            "participant_id": participant_id,
+            "confirmed_count": 0,
+            "task_keys": [],
+        }
+
+    note = _manual_confirmation_note(payload)
+    confirmed_at = utc_now()
+    for assignment, _external_task in pending:
+        assignment.is_confirmed = True
+        assignment.confirmed_at = confirmed_at
+        assignment.confirmation_source = "admin"
+        assignment.confirmed_by = current_admin
+        assignment.confirmation_note = note
+        session.add(assignment)
+    session.commit()
+
+    task_keys = [external_task.task_key for _, external_task in pending]
+    logger.info(
+        "Admin '%s' manually confirmed %s external task(s) for participant '%s' in study '%s': %s (note=%s).",
+        current_admin,
+        len(task_keys),
+        participant_id,
+        study_name_short,
+        ", ".join(task_keys),
+        note,
+    )
+    audit_admin_action(
+        current_admin,
+        (
+            f"manually confirmed external tasks {', '.join(task_keys)} for "
+            f"participant '{participant_id}' in study '{study_name_short}'"
+            + (f" (note: {note})" if note else "")
+        ),
+    )
+
+    return {
+        "message": "External tasks marked completed manually",
+        "study_name_short": study_name_short,
+        "participant_id": participant_id,
+        "confirmed_count": len(task_keys),
+        "task_keys": task_keys,
+    }
+
+
+@app.post(
+    "/api/admin/studies/{study_name_short}/participants/{participant_id}/external-tasks/{task_key}/unconfirm"
+)
+async def admin_unconfirm_external_task(
+    study_name_short: str,
+    participant_id: str,
+    task_key: str,
+    current_admin: str = Depends(verify_admin),
+    session: Session = Depends(get_session),
+):
+    """Undo a manual confirmation, never a provider callback.
+
+    A callback-confirmed task reflects something that happened at the provider;
+    clearing it from the admin portal would silently rewrite that record. Use
+    "Reset data" when a real confirmation must be cleared as part of a reset.
+    """
+    study = session.exec(
+        select(Study).where(Study.name_short == study_name_short)
+    ).first()
+    if not study:
+        raise HTTPException(
+            status_code=404, detail=f"Study '{study_name_short}' not found"
+        )
+    _reject_proxy_child_for_external_tasks(session, study, participant_id)
+    external_task, assignment = _admin_external_task_assignment_or_404(
+        session, study, participant_id, task_key
+    )
+
+    if not assignment.is_confirmed:
+        return {
+            "message": "External task is already unconfirmed",
+            "study_name_short": study_name_short,
+            "participant_id": participant_id,
+            "task_key": external_task.task_key,
+            "is_confirmed": False,
+        }
+    if assignment.confirmation_source != "admin":
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "Only manual confirmations can be undone; this task was "
+                "confirmed by the provider."
+            ),
+        )
+
+    assignment.is_confirmed = False
+    assignment.confirmed_at = None
+    assignment.confirmation_source = None
+    assignment.confirmed_by = None
+    assignment.confirmation_note = None
+    session.add(assignment)
+    session.commit()
+    session.refresh(assignment)
+
+    logger.info(
+        "Admin '%s' undid manual confirmation of external task '%s' for participant '%s' in study '%s'.",
+        current_admin,
+        external_task.task_key,
+        participant_id,
+        study_name_short,
+    )
+    audit_admin_action(
+        current_admin,
+        (
+            f"undid manual confirmation of external task '{external_task.task_key}' "
+            f"for participant '{participant_id}' in study '{study_name_short}'"
+        ),
+    )
+
+    return {
+        "message": "Manual external task confirmation undone",
+        "study_name_short": study_name_short,
+        "participant_id": participant_id,
+        "task_key": external_task.task_key,
+        "is_confirmed": False,
     }
 
 
@@ -11630,6 +12003,12 @@ def build_study_participant_export_rows(
             record[f"participant_task_{task_key}_completed_at"] = (
                 confirmed_at.isoformat() if confirmed_at else None
             )
+            record[f"participant_task_{task_key}_confirmation_source"] = comp.get(
+                "task_confirmation_source", {}
+            ).get(task_key)
+            record[f"participant_task_{task_key}_confirmed_by"] = comp.get(
+                "task_confirmed_by", {}
+            ).get(task_key)
 
         # One row per participant, so the full stored blob is safe to include.
         # A study that does not collect this data contributes no columns.
@@ -13837,6 +14216,18 @@ def confirm_external_task_callback(
     if not assignment.is_confirmed:
         assignment.is_confirmed = True
         assignment.confirmed_at = utc_now()
+        assignment.confirmation_source = "callback"
+        assignment.confirmed_by = None
+        assignment.confirmation_note = None
+        session.add(assignment)
+        session.commit()
+        session.refresh(assignment)
+    elif assignment.confirmation_source == "admin":
+        # A provider callback that arrives after a manual recovery is the
+        # authoritative confirmation. Keep confirmed_at (the first completion)
+        # and confirmed_by (who recovered it) as the audit trail, but record
+        # that the provider ultimately confirmed.
+        assignment.confirmation_source = "callback"
         session.add(assignment)
         session.commit()
         session.refresh(assignment)

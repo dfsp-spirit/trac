@@ -398,6 +398,19 @@ longer protocol - can close it from the menu:
   builds the one shape: `{TUD_FRONTEND_URL}/index.html?study=...&pid={participant_id}&callback_task_key=...&callback_token={assigned_token}#/tasks`.
   It is shown in the admin study card; reuse it rather than formatting a return URL again, and
   remember the HMAC message itself does not depend on the URL shape.
+- **Manual external-task completion:** when a provider callback never reaches the
+  server, an administrator can advance the participant from the participant detail
+  page. `POST /api/admin/studies/{s}/participants/{pid}/external-tasks/{task_key}/confirm`
+  (and `/confirm-all`) set `is_confirmed` directly, deliberately bypassing the
+  diary and task-level locks the participant-facing flow enforces; the stage
+  machine then derives the next stage as usual. Every write is audited and records
+  `confirmation_source="admin"`, `confirmed_by` (the admin username) and an
+  optional `confirmation_note` (migration 0039). A later provider callback
+  upgrades the source to `"callback"` and keeps `confirmed_by` as an audit trace.
+  `/unconfirm` reopens only manual confirmations; a provider confirmation is
+  never cleared from the admin portal. The participant export carries
+  `participant_task_<key>_confirmation_source` and `_confirmed_by` next to the
+  completion timestamp.
 - **Export:** the participant export gains `participant_skipped_at`,
   `participant_skip_reason_code` and `participant_skip_note`, but only for studies
   that allow skipping. `study_submitted_at` alone cannot tell a skipped diary
