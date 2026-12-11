@@ -24,8 +24,15 @@ test.describe('welcome page', () => {
     await page.goto(`${BASE_URL}?study=${STUDY}&pid=${pid}&lang=en`);
 
     await expect.poll(() => currentHash(page)).toBe('#/welcome');
-    await expect(page.locator('.t-page__title')).toContainText('Welcome to study');
-    await expect(page.locator('.t-page__lead')).toBeVisible();
+    await expect(page.locator('.t-page__title')).toHaveText('Welcome');
+    await expect(page.locator('.t-page__lead')).toHaveText(
+      'Thank you for considering joining the study:',
+    );
+    await expect(page.locator('.t-welcome__study-title')).toBeVisible();
+    await expect(page.locator('.t-welcome__study-description')).toContainText(
+      'Pilot study TimeUse for adults at MPIAE, open',
+    );
+    await expect(page.locator('.t-welcome__next')).toContainText('Next');
     // The welcome page uses the shared page frame, so the diary shell stays
     // hidden and the app-owned footer is available on desktop.
     await expect(page.locator('.t-shell')).toBeHidden();

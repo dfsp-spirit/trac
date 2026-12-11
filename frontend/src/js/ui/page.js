@@ -40,6 +40,7 @@ export function prose(markdown, { headingOffset = 1 } = {}) {
  *   appNote?: HTMLElement | null,
  *   actions?: HTMLElement[],
  *   mark?: string[],
+ *   pageClass?: string | null,
  * }} view
  * @returns {HTMLElement}
  */
@@ -52,8 +53,12 @@ export function buildPage(view) {
     appNote = null,
     actions = [],
     mark = null,
+    pageClass = null,
   } = view;
-  const page = el('div', mark ? 't-page t-page--confirm' : 't-page');
+  const classes = ['t-page'];
+  if (mark) classes.push('t-page--confirm');
+  if (pageClass) classes.push(pageClass);
+  const page = el('div', classes.join(' '));
 
   if (mark) {
     const badge = el('div', 't-page__mark');

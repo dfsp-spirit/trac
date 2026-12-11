@@ -40,9 +40,12 @@
 ## Welcome page and stage timing
 
 - The first stage for a participant who has not started is `welcome`
-  (`views/welcome.js`). It uses the shared page frame, shows the study name and
-  the localized `description`, and offers one primary **Start** action. The
-  global footer is unchanged: desktop shows it, phones use the menu.
+  (`views/welcome.js`, styled by `styles/welcome.css`). It uses the shared page
+  frame as a centred title page: a welcome heading and thank-you line, the study
+  title and localized description between two thin rules, a short next-step
+  hint, and one primary **Start** action. The study description is body text,
+  not a heading, so the page keeps one `h1` and the study title is its `h2`.
+  The global footer is unchanged: desktop shows it, phones use the menu.
 - Start calls `api.startStudy()` and re-asks the stage machine. The server owns
   the latch, so a reload or a reopened invitation link cannot show the page
   again.

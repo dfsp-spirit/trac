@@ -369,7 +369,9 @@
       "list": "Den här listan"
     },
     "stage": {
-      "welcomeTitle": "Välkommen till studien: {{study}}",
+      "welcomeTitle": "Välkommen",
+      "welcomeLead": "Tack för att du överväger att delta i studien:",
+      "welcomeNext": "Därefter guidas du genom studien innan du börjar med din dagbok.",
       "welcomeStart": "Börja",
       "consentTitle": "Innan du börjar",
       "consentLead": "Läs det här och bestäm om du vill delta.",

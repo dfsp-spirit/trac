@@ -20,11 +20,9 @@ export const config = {
   // timeline's activities in one picker, and 'error' refuses to run.
   multiTimelinePolicy: 'ignore',
 
-  // Per participant from the query string; these are the fallbacks.
   studyName: null,
   participantId: null,
 
-  // Shown in the startup-failure panel: an email address or URL for the people
-  // who run this deployment. Empty means the panel names no contact.
+  // Address shown in the startup-failure panel (email or URL).
   supportContact: null,
 };

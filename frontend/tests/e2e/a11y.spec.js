@@ -47,6 +47,14 @@ test.afterEach(async ({ request }) => {
 });
 
 test.describe('accessibility', () => {
+  test('the welcome page', async ({ page }) => {
+    await page.goto(
+      `${BASE_URL}?study=pilot_mpiae_01_open&pid=welcome_a11y_${Date.now()}&lang=de`
+    );
+    await expect(page.locator('.t-page__title')).toBeVisible();
+    await expectNoA11yViolations(page, 'welcome');
+  });
+
   test('the unavailable page', async ({ page }) => {
     await page.goto(
       `${BASE_URL}?study=newui_02_paused&pid=paused_01_g7ssndn4&lang=de`

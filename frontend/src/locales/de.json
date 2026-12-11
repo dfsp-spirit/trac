@@ -369,7 +369,9 @@
       "list": "Diese Liste"
     },
     "stage": {
-      "welcomeTitle": "Willkommen zur Studie: {{study}}",
+      "welcomeTitle": "Willkommen",
+      "welcomeLead": "Vielen Dank, dass Sie erwägen, an der Studie teilzunehmen:",
+      "welcomeNext": "Als Nächstes werden Sie durch die Studie geführt, bevor Sie mit Ihrem Tagebuch beginnen.",
       "welcomeStart": "Starten",
       "consentTitle": "Bevor Sie beginnen",
       "consentLead": "Bitte lesen Sie dies und entscheiden Sie, ob Sie teilnehmen möchten.",

@@ -7,7 +7,8 @@
  * Once Start has been clicked, the server routes the participant straight to
  * the next stage forever after; this view is never shown again.
  *
- * The page is deliberately thin: study name, the study's description and one
+ * The layout is a title page rather than a form: a centred introduction, the
+ * study's title and description between two rules, what happens next, and one
  * action. The app's own help and the study instructions are not repeated here.
  */
 import { el, button } from '../dom.js';
@@ -27,11 +28,21 @@ export function renderWelcome(host, { session, t, onStart }) {
   const start = button('primary', t('diary.stage.welcomeStart'), () => void begin());
   const description =
     typeof session.description === 'string' ? session.description.trim() : '';
+  const study = el('section', 't-welcome__study');
+  study.append(el('h2', 't-welcome__study-title', session.study_name));
+  if (description) {
+    study.append(el('p', 't-welcome__study-description', description));
+  }
 
   renderPage(host, {
-    title: t('diary.stage.welcomeTitle', { study: session.study_name }),
-    lead: description || null,
-    body: [failureSlot],
+    pageClass: 't-page--welcome',
+    title: t('diary.stage.welcomeTitle'),
+    lead: t('diary.stage.welcomeLead'),
+    body: [
+      study,
+      el('p', 't-welcome__next', t('diary.stage.welcomeNext')),
+      failureSlot,
+    ],
     actions: [start],
   });
 
