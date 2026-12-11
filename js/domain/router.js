@@ -8,6 +8,7 @@
  * whole reason this is a table of six names and not a set of redirects.
  */
 
+export const ROUTE_WELCOME = 'welcome';
 export const ROUTE_CONSENT = 'consent';
 export const ROUTE_INSTRUCTIONS = 'instructions';
 export const ROUTE_DIARY = 'diary';
@@ -18,6 +19,7 @@ export const ROUTE_UNAVAILABLE = 'unavailable';
 /** Every route the client can render, in the order a participant meets them. */
 export const ROUTES = [
   ROUTE_UNAVAILABLE,
+  ROUTE_WELCOME,
   ROUTE_CONSENT,
   ROUTE_INSTRUCTIONS,
   ROUTE_DIARY,
@@ -28,6 +30,7 @@ export const ROUTES = [
 /** @type {Record<string, string>} Stage -> route. `done` has two flavours. */
 const ROUTE_BY_STAGE = {
   unavailable: ROUTE_UNAVAILABLE,
+  welcome: ROUTE_WELCOME,
   consent: ROUTE_CONSENT,
   instructions: ROUTE_INSTRUCTIONS,
   diary: ROUTE_DIARY,

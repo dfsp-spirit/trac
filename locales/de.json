@@ -369,6 +369,8 @@
       "list": "Diese Liste"
     },
     "stage": {
+      "welcomeTitle": "Willkommen zur Studie: {{study}}",
+      "welcomeStart": "Starten",
       "consentTitle": "Bevor Sie beginnen",
       "consentLead": "Bitte lesen Sie dies und entscheiden Sie, ob Sie teilnehmen möchten.",
       "consentAgree": "Ich stimme zu",

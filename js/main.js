@@ -26,6 +26,7 @@ import { adoptParticipantId } from './ui/identity.js';
 import { createPanelController } from './ui/panelController.js';
 import { createPanelHost } from './ui/panelHost.js';
 import { createRouter } from './ui/router.js';
+import { reportStageEntry } from './ui/stageEntry.js';
 import { createSelectionMode } from './ui/selectionMode.js';
 import { createStageMachine } from './ui/stageMachine.js';
 import { createLanguageSwitch } from './ui/languageSwitch.js';
@@ -173,7 +174,7 @@ export function mount({ root, params }) {
     api,
     getLanguage: () => store.get().language,
     onEnterDiary: ({ reset } = { reset: false }) => void actions?.load({ resetDay: reset }),
-    onSession: (session) => (chrome.apply(session), signals.onSession(session)),
+    onSession: (session) => (chrome.apply(session), signals.onSession(session), reportStageEntry(api, session)),
   });
 
   const languageSwitch = createLanguageSwitch({
@@ -257,8 +258,7 @@ export function mount({ root, params }) {
     },
   });
 
-  const onBreakpoint = () => panels.create();
-  wide.addEventListener('change', onBreakpoint);
+  const onBreakpoint = () => panels.create(); wide.addEventListener('change', onBreakpoint);
 
   const stopTopbarWatch = watchTopbarHeight(topbar, root);
 

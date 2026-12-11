@@ -14,11 +14,7 @@
 import { ROUTE_DIARY, ROUTE_TASKS, routeForStage } from '../domain/router.js';
 import { button } from './dom.js';
 import { renderPage } from './page.js';
-import { renderConsent } from './views/consent.js';
-import { renderInstructions } from './views/instructions.js';
-import { renderThanks } from './views/thanks.js';
-import { renderTasks } from './views/tasks.js';
-import { renderUnavailable } from './views/unavailable.js';
+import { renderStagePage } from './stageRenderer.js';
 import { renderStudyList } from './views/studyList.js';
 import { createProxyHandoff } from './proxyHandoff.js';
 
@@ -33,6 +29,7 @@ import { createProxyHandoff } from './proxyHandoff.js';
  *     getStudyConfig: (language: string) => Promise<any>,
  *     giveConsent: (given: boolean) => Promise<{ stage: string }>,
  *     completeInstructions: () => Promise<{ stage: string }>,
+ *     startStudy: () => Promise<{ stage: string }>,
  *     copyPreviousQuestionnaire: () => Promise<any>,
  *   } | null,
  *   getLanguage: () => string,
@@ -146,33 +143,16 @@ export function createStageMachine({
       return;
     }
     if (!session) return;
-    if (route === 'consent') {
-      renderConsent(host, {
-        session, t, tCount,
-        onDecide: async (given) => {
-          await requireApi().giveConsent(given);
-          await refresh();
-        },
-      });
-    } else if (route === 'instructions') {
-      renderInstructions(host, {
-        session, t, tCount,
-        onComplete: async () => {
-          await requireApi().completeInstructions();
-          await refresh();
-        },
-      });
-    } else if (route === 'tasks') {
-      renderTasks(host, {
-        session,
-        t,
-        onRefresh: refresh,
-      });
-    } else if (route === 'thanks') {
-      renderThanks(host, { session, t, returnUrl: router.returnUrl() });
-    } else {
-      renderUnavailable(host, { session, t });
-    }
+    renderStagePage({
+      route,
+      host,
+      session,
+      t,
+      tCount,
+      returnUrl: router.returnUrl(),
+      api: requireApi(),
+      refresh,
+    });
     focusPage();
   }
 
