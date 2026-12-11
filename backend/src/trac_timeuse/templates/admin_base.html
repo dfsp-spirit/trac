@@ -12,6 +12,7 @@
     <div class="container">
         {% block nav %}{% endblock %}
         {% block content %}{% endblock %}
+        <footer class="admin-footer">TRAC version {{ trac_version }}</footer>
     </div>
     <script src="{{ request.scope.root_path }}/static/admin.js"></script>
     {% block scripts %}{% endblock %}

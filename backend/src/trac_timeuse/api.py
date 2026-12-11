@@ -1387,10 +1387,10 @@ current_dir = Path(__file__).parent
 templates = Jinja2Templates(directory=str(current_dir / "templates"))
 static_dir = Path(__file__).parent / "static"
 
-# get version from __init__.py
-
-
 tud_version = trac_timeuse.__version__
+# Every admin page extends admin_base.html, so a global keeps the footer version
+# in one place instead of repeating it in each render context.
+templates.env.globals["trac_version"] = tud_version
 
 
 @asynccontextmanager

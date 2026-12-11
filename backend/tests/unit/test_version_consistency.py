@@ -1,9 +1,10 @@
-"""One version number, three files.
+"""One version number, several surfaces.
 
-The backend version appears in four places a user or a script may read: the
+The backend version appears in five places a user or a script may read: the
 package (`trac_timeuse.__version__`), the participant frontend
-(`APP_VERSION`), the API document (`info.version`, generated from the package)
-and the release itself (a git tag, and `CITATION.cff` when it is filled in).
+(`APP_VERSION`), the API document (`info.version`, generated from the package),
+the footer of every admin page, and the release itself (a git tag, and
+`CITATION.cff` when it is filled in).
 
 A mismatch ships quietly: ``/api/health`` would report one number while the
 browser runs another build, and a bug report would name the wrong release. This
@@ -58,6 +59,17 @@ def test_the_api_document_reports_the_package_version():
     from trac_timeuse.api import app
 
     assert app.openapi()["info"]["version"] == _backend_version()
+
+
+def test_the_admin_footer_reports_the_package_version():
+    """Admins read the running release off every shared admin page."""
+    from types import SimpleNamespace
+
+    from trac_timeuse import api
+
+    request = SimpleNamespace(scope={"root_path": ""})
+    page = api.templates.env.get_template("admin_base.html").render(request=request)
+    assert f"TRAC version {_backend_version()}" in page
 
 
 def test_citation_version_matches_when_it_is_set():

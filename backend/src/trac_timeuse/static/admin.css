@@ -51,6 +51,15 @@ body {
     margin: 0 auto;
 }
 
+.admin-footer {
+    margin-top: 1.5rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 0.8125rem;
+    text-align: right;
+}
+
 /* ── Navigation ─────────────────────────────────────────────────────────── */
 
 .admin-nav {
