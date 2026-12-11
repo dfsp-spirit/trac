@@ -103,6 +103,16 @@ async def test_statistics_page_aggregates_and_never_renders_a_participant_id(
         assert imported.status_code == 200, imported.text
         assert imported.json()["summary"]["created"] == 1
 
+        started = await client.post(
+            f"{BASE_URL}/api/studies/{study}/participants/{participant_id}/study/start"
+        )
+        assert started.status_code == 200, started.text
+        entered = await client.post(
+            f"{BASE_URL}/api/studies/{study}/participants/{participant_id}/stage/entered",
+            json={"stage": "diary"},
+        )
+        assert entered.status_code == 200, entered.text
+
         instructions = await client.post(
             f"{BASE_URL}/api/studies/{study}/participants/{participant_id}/instructions/complete",
             json={"completed": True},
@@ -146,6 +156,11 @@ async def test_statistics_page_aggregates_and_never_renders_a_participant_id(
     assert "Completed, skipped and incomplete" in body
     assert "Participation by cohort and study day" in body
     assert "Where incomplete participants stopped" in body
+    assert "Time per stage" in body
+    assert "Start → Activity page" in body
+    assert "Later returns" in body
+    assert "Spread (p10–p90)" in body
+    assert "timing-spread" in body
     assert "diary_status=in_progress" in body
     assert "Activity entries per participant and study day" in body
     assert "Day 1" in body and "Day 2" in body

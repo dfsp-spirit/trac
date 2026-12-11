@@ -164,10 +164,15 @@ of showing an introduction.
   to any consent/instruction/submission/skip signal if a data migration is
   missed.
 - **Reporting:** the statistics page derives elapsed (not active) time between
-  stage anchors: welcome → start, consent page, instructions page, diary entry →
-  first activity, diary entry → close, and start → close. It also exposes the
-  raw timestamps in the participant export and detail page. `participant_started_at()`
-  and the roster's "In progress" state include `study_started_at`.
+  stage anchors: welcome → start, start → Activity page, consent page,
+  instructions page, Activity page → first activity, Activity page → close, and
+  start → close. Onboarding and page rows over 30 minutes are counted as later
+  returns and excluded from the summary/spread, since leaving and returning is
+  not time spent on that page; whole-diary rows keep their full elapsed time.
+  Each row carries a compact p10-p90 box-plot description for the admin table.
+  The raw timestamps are also exposed in the participant export and detail page.
+  `participant_started_at()` and the roster's "In progress" state include
+  `study_started_at`.
 - **Reset:** `DELETE .../participants/{pid}/data` clears all five timing fields,
   so a reset participant sees the welcome page again.
 

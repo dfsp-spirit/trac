@@ -255,9 +255,11 @@
                             <tr>
                                 <th data-col-fixed>Stage</th>
                                 <th class="num">Participants</th>
+                                <th class="num">Later returns<br><span class="muted">&gt;{{ report.timing_late_limit_minutes }} min</span></th>
                                 <th class="num">Median</th>
                                 <th class="num">Mean</th>
                                 <th class="num">p90</th>
+                                <th>Spread (p10–p90)</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -265,14 +267,38 @@
                             <tr>
                                 <td>{{ row.label }}</td>
                                 <td class="num">{{ row.participants }}</td>
+                                <td class="num">
+                                    {% if row.late_limit_minutes is not none %}{{ row.late_count }}{% else %}–{% endif %}
+                                </td>
                                 <td class="num">{{ row.median_label if row.median_label is not none else '–' }}</td>
                                 <td class="num">{{ row.mean_label if row.mean_label is not none else '–' }}</td>
                                 <td class="num">{{ row.p90_label if row.p90_label is not none else '–' }}</td>
+                                <td class="timing-spread-cell">
+                                    {% if row.spread %}
+                                    <span class="timing-spread{% if row.spread.single %} timing-spread--single{% endif %}" title="{{ row.spread.title }}">
+                                        <span class="timing-spread__range"></span>
+                                        {% if row.spread.single %}
+                                        <span class="timing-spread__point" style="left: 50%;"></span>
+                                        {% else %}
+                                        <span class="timing-spread__box" style="left: {{ row.spread.box_left_pct }}%; width: {{ row.spread.box_width_pct }}%;"></span>
+                                        <span class="timing-spread__median" style="left: {{ row.spread.median_pct }}%;"></span>
+                                        {% endif %}
+                                    </span>
+                                    {% else %}–{% endif %}
+                                </td>
                             </tr>
                         {% endfor %}
                         </tbody>
                     </table>
                 </div>
+                <p class="section-note">
+                    The bar spans p10–p90, the shaded box p25–p75 and the dark line is the
+                    median. For page and onboarding rows, a duration over
+                    {{ report.timing_late_limit_minutes }} minutes is counted as a later
+                    return and left out of the spread, because leaving the app and coming
+                    back says little about the page itself. Whole-diary rows keep their
+                    full elapsed duration.
+                </p>
             </div>
             {% endif %}
 

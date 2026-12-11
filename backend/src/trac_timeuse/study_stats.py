@@ -13,6 +13,12 @@ from collections import Counter
 from datetime import date, datetime, timedelta
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
+#: A page or onboarding duration above this is treated as "left and came back".
+#: Such gaps describe absence, not time spent with the page, and would dominate
+#: the mean and p90 of a small study.
+TIMING_LATE_LIMIT_MINUTES = 30
+TIMING_LATE_LIMIT_SECONDS = TIMING_LATE_LIMIT_MINUTES * 60
+
 
 def _as_date(value: Any) -> Optional[date]:
     if value is None:
@@ -93,6 +99,42 @@ def _seconds_between(
     if start is None or end is None:
         return None
     return max(0.0, (end - start).total_seconds())
+
+
+def _timing_spread(summary: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
+    """A small box-plot description relative to p10-p90.
+
+    The admin table draws this inline rather than on a canvas: each timing row
+    has its own useful range, so one shared axis would flatten most stages into
+    a dot. The title carries the exact values for hover.
+    """
+    if summary["n"] == 0 or summary["p10"] is None or summary["p90"] is None:
+        return None
+    low = float(summary["p10"])
+    high = float(summary["p90"])
+    single = high <= low
+
+    def position(value: Any) -> float:
+        if single:
+            return 50.0
+        return round(
+            min(100.0, max(0.0, (float(value) - low) / (high - low) * 100.0)), 1
+        )
+
+    p25 = position(summary["p25"])
+    p75 = position(summary["p75"])
+    title = (
+        f"p10 {_duration_label(summary['p10'])} · "
+        f"median {_duration_label(summary['median'])} · "
+        f"p90 {_duration_label(summary['p90'])}"
+    )
+    return {
+        "single": single,
+        "box_left_pct": p25,
+        "box_width_pct": round(max(0.0, p75 - p25), 1),
+        "median_pct": position(summary["median"]),
+        "title": title,
+    }
 
 
 def participant_started_at(
@@ -698,6 +740,8 @@ def build_participation_report(
         label: str,
         starts: Iterable[Optional[datetime]],
         ends: Iterable[Optional[datetime]],
+        *,
+        late_limit_seconds: Optional[int] = TIMING_LATE_LIMIT_SECONDS,
     ) -> Dict[str, Any]:
         values = [
             value
@@ -707,17 +751,28 @@ def build_participation_report(
             )
             if value is not None
         ]
+        late_values: List[float] = []
+        if late_limit_seconds is not None:
+            late_values = [value for value in values if value > late_limit_seconds]
+            values = [value for value in values if value <= late_limit_seconds]
         summary = summarize(values)
         return {
             "key": key,
             "label": label,
             "participants": summary["n"],
+            "late_count": len(late_values),
+            "late_limit_minutes": (
+                int(round(late_limit_seconds / 60))
+                if late_limit_seconds is not None
+                else None
+            ),
             "mean": summary["mean"],
             "median": summary["median"],
             "p90": summary["p90"],
             "mean_label": _duration_label(summary["mean"]),
             "median_label": _duration_label(summary["median"]),
             "p90_label": _duration_label(summary["p90"]),
+            "spread": _timing_spread(summary),
         }
 
     def first_activity_of(participant: Mapping[str, Any]) -> Optional[datetime]:
@@ -735,6 +790,12 @@ def build_participation_report(
             (row.get("study_started_at") for row in participant_rows),
         ),
         timing_row(
+            "start_to_diary",
+            "Start → Activity page",
+            (row.get("study_started_at") for row in participant_rows),
+            (row.get("diary_entered_at") for row in participant_rows),
+        ),
+        timing_row(
             "consent",
             "Consent page",
             (row.get("consent_entered_at") for row in participant_rows),
@@ -748,21 +809,23 @@ def build_participation_report(
         ),
         timing_row(
             "diary_first_activity",
-            "Diary entry → first activity",
+            "Activity page → first activity",
             (row.get("diary_entered_at") for row in participant_rows),
             (first_activity_of(row) for row in participant_rows),
         ),
         timing_row(
             "diary_total",
-            "Diary entry → closed",
+            "Activity page → closed",
             (row.get("diary_entered_at") for row in participant_rows),
             (closed_at_of(row) for row in participant_rows),
+            late_limit_seconds=None,
         ),
         timing_row(
             "total",
             "Start → closed",
             (row.get("study_started_at") for row in participant_rows),
             (closed_at_of(row) for row in participant_rows),
+            late_limit_seconds=None,
         ),
     ]
 
@@ -797,6 +860,9 @@ def build_participation_report(
         "cohorts": cohorts,
         "cohort_retention": cohort_retention,
         "timing": timing,
-        "has_timing": any(row["participants"] for row in timing),
+        "has_timing": any(
+            row["participants"] or row["late_count"] for row in timing
+        ),
+        "timing_late_limit_minutes": TIMING_LATE_LIMIT_MINUTES,
         "progress": progress,
     }

@@ -483,6 +483,9 @@ def test_timing_rows_measure_elapsed_time_between_stage_anchors():
     assert report["has_timing"] is True
     assert timing["welcome"]["median"] == 10
     assert timing["welcome"]["median_label"] == "10 s"
+    assert timing["start_to_diary"]["median"] == 120
+    assert timing["start_to_diary"]["late_count"] == 0
+    assert timing["start_to_diary"]["spread"]["single"] is True
     assert timing["consent"]["median"] == 60
     assert timing["consent"]["median_label"] == "1 min 0 s"
     assert timing["instructions"]["median"] == 60
@@ -490,6 +493,73 @@ def test_timing_rows_measure_elapsed_time_between_stage_anchors():
     assert timing["diary_total"]["median"] == 470
     assert timing["total"]["median"] == 590
     assert report["kpis"]["study_first_seen"] == 1
+
+
+def test_timing_splits_later_returns_and_builds_an_inline_spread():
+    start = datetime(2026, 1, 2, 9, 0, 0)
+    participants = [
+        participant("a", study_started_at=start, diary_entered_at=datetime(2026, 1, 2, 9, 5, 0)),
+        participant("b", study_started_at=start, diary_entered_at=datetime(2026, 1, 2, 9, 10, 0)),
+        participant("c", study_started_at=start, diary_entered_at=datetime(2026, 1, 2, 11, 0, 0)),
+    ]
+    report = ss.build_participation_report(
+        participants,
+        [],
+        {},
+        [],
+        [],
+        day_labels=labels(),
+        configured_codes=0,
+        distinct_used_codes=0,
+        study_start=STUDY_START,
+        study_end=STUDY_END,
+        today=TODAY,
+    )
+
+    timing = {row["key"]: row for row in report["timing"]}
+    row = timing["start_to_diary"]
+    assert row["participants"] == 2
+    assert row["late_count"] == 1
+    assert row["late_limit_minutes"] == 30
+    assert row["median"] == 450
+    assert row["spread"]["single"] is False
+    assert row["spread"]["median_pct"] == 50.0
+    assert 18.0 < row["spread"]["box_left_pct"] < 19.0
+    assert 62.0 < row["spread"]["box_width_pct"] < 63.0
+    assert "median 7 min 30 s" in row["spread"]["title"]
+    assert report["timing_late_limit_minutes"] == 30
+    # Whole-diary rows are intentionally allowed to span days and are not cut.
+    assert timing["total"]["late_limit_minutes"] is None
+
+
+def test_timing_with_only_later_returns_still_shows_the_row():
+    participants = [
+        participant(
+            "a",
+            study_started_at=datetime(2026, 1, 2, 9, 0, 0),
+            diary_entered_at=datetime(2026, 1, 2, 11, 0, 0),
+        )
+    ]
+    report = ss.build_participation_report(
+        participants,
+        [],
+        {},
+        [],
+        [],
+        day_labels=labels(),
+        configured_codes=0,
+        distinct_used_codes=0,
+        study_start=STUDY_START,
+        study_end=STUDY_END,
+        today=TODAY,
+    )
+
+    row = {entry["key"]: entry for entry in report["timing"]}["start_to_diary"]
+    assert report["has_timing"] is True
+    assert row["participants"] == 0
+    assert row["late_count"] == 1
+    assert row["median"] is None
+    assert row["spread"] is None
 
 
 def test_timing_without_page_anchors_reports_no_samples():
