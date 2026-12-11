@@ -6,8 +6,8 @@
  */
 
 import { bulkActivities } from './apiBulk.js';
+import { flowApi } from './apiFlow.js';
 import { ApiError, createRequest } from './request.js';
-
 export { ApiError } from './request.js';
 
 /**
@@ -214,8 +214,8 @@ export function createApi(
       request(`${diaryRoot}/activity-groups/${encodeURIComponent(groupId)}`, {
         method: 'DELETE',
       }),
-
     ...bulkActivities(request, diaryRoot),
+    ...flowApi(request, diaryRoot),
     /** @param {{ client_uuids: string[], target_day_indexes: number[], move_sources?: boolean }} body @returns {Promise<any>} */
     copySelectedActivities: (body) =>
       request(`${diaryRoot}/selected-copies`, {

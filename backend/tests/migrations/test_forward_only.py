@@ -19,6 +19,7 @@ otherwise (see README, "Database schema policy").
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 
 import pytest
 from migration_helpers import all_revisions
@@ -73,6 +74,11 @@ COLUMNS_ADDED_AFTER_0003 = (
     ("study_participants", "proxy_deadline_at_encrypted"),
     ("study_participants", "supplied_participant_id"),
     ("study_participants", "consent_text_revision"),
+    ("study_participants", "study_first_seen_at"),
+    ("study_participants", "study_started_at"),
+    ("study_participants", "consent_entered_at"),
+    ("study_participants", "instructions_entered_at"),
+    ("study_participants", "diary_entered_at"),
     ("timelines", "max_overlap"),
     ("activities", "client_uuid"),
     ("activities", "group_id"),
@@ -414,3 +420,61 @@ def test_participant_identity_backfill_keeps_existing_links(scratch_database):
     )
     assert closed["name_short"] == "legacy_closed"
 
+
+def test_study_flow_timing_backfills_start_but_not_page_entries(scratch_database):
+    """Migration 0038 must not send existing participants back to the welcome page.
+
+    ``study_started_at`` is backfilled from the earliest existing flow signal.
+    The page-entry timestamps stay NULL: the past cannot be reconstructed, and a
+    zero-second welcome page would corrupt the timing averages.
+    """
+    scratch_database.upgrade("0037_add_feedback_device")
+    scratch_database.seed(
+        "studies",
+        name="Timing legacy",
+        name_short="timing_legacy",
+    )
+    study_id = scratch_database.scalar(
+        "SELECT id FROM studies WHERE name_short = 'timing_legacy'"
+    )
+    common = {"study_id": study_id}
+    scratch_database.seed(
+        "study_participants",
+        participant_id="consented",
+        consent_decided_at=datetime(2026, 1, 2, 9, tzinfo=UTC),
+        **common,
+    )
+    scratch_database.seed(
+        "study_participants",
+        participant_id="submitted_only",
+        study_submitted_at=datetime(2026, 1, 4, 12, tzinfo=UTC),
+        **common,
+    )
+    scratch_database.seed(
+        "study_participants",
+        participant_id="invited_but_never_opened",
+        **common,
+    )
+
+    scratch_database.upgrade("head")
+
+    assert scratch_database.scalar(
+        "SELECT study_started_at FROM study_participants "
+        "WHERE participant_id = 'consented'"
+    ) is not None
+    assert scratch_database.scalar(
+        "SELECT study_started_at FROM study_participants "
+        "WHERE participant_id = 'submitted_only'"
+    ) is not None
+    assert scratch_database.scalar(
+        "SELECT study_started_at FROM study_participants "
+        "WHERE participant_id = 'invited_but_never_opened'"
+    ) is None
+    assert scratch_database.scalar(
+        "SELECT study_first_seen_at FROM study_participants "
+        "WHERE participant_id = 'consented'"
+    ) is None
+    assert scratch_database.scalar(
+        "SELECT diary_entered_at FROM study_participants "
+        "WHERE participant_id = 'consented'"
+    ) is None

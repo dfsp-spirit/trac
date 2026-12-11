@@ -108,6 +108,12 @@ def _url(study: str, participant: str, suffix: str = "") -> str:
     return f"{BASE_URL}/api/studies/{study}/participants/{participant}{suffix}"
 
 
+async def _start(client: httpx.AsyncClient, study: str, participant: str) -> dict:
+    response = await client.post(_url(study, participant, "/study/start"))
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
 async def _stage(client: httpx.AsyncClient, study: str, participant: str) -> dict:
     response = await client.get(
         f"{BASE_URL}/api/studies/{study}/study-config",
@@ -131,10 +137,18 @@ def _item(start: int = 480, end: int = 600, days=(0, 1, 2)) -> dict:
 
 
 @pytest.mark.asyncio
-async def test_a_plain_study_puts_a_new_participant_in_the_diary():
+async def test_a_new_participant_starts_at_welcome_then_reaches_the_diary():
     participant = f"p_{uuid.uuid4().hex[:6]}"
     async with httpx.AsyncClient() as client:
         study = await _create_study(client)
+        assert (await _stage(client, study, participant))["stage"] == "welcome"
+
+        started = await _start(client, study, participant)
+        assert started["stage"] == "diary"
+        # Idempotent: a reopened link stays in the flow.
+        again = await _start(client, study, participant)
+        assert again["study_started_at"] == started["study_started_at"]
+
         reported = await _stage(client, study, participant)
 
     assert reported == {"stage": "diary", "done_reason": None}
@@ -148,6 +162,9 @@ async def test_consent_then_instructions_then_diary_in_one_walk():
             client, require_consent=True, instructions="Please read this first."
         )
 
+        assert (await _stage(client, study, participant))["stage"] == "welcome"
+        started = await _start(client, study, participant)
+        assert started["stage"] == "consent"
         assert (await _stage(client, study, participant))["stage"] == "consent"
 
         consent = await client.post(
@@ -226,6 +243,8 @@ async def test_an_owed_external_task_keeps_the_participant_in_tasks():
             ],
         )
         # The task is locked behind the diary, so the diary comes first.
+        assert (await _stage(client, study, participant))["stage"] == "welcome"
+        await _start(client, study, participant)
         assert (await _stage(client, study, participant))["stage"] == "diary"
 
         await client.post(
@@ -236,3 +255,53 @@ async def test_an_owed_external_task_keeps_the_participant_in_tasks():
         assert submit.status_code == 200, submit.text
         assert submit.json()["stage"] == "tasks"
         assert (await _stage(client, study, participant))["stage"] == "tasks"
+
+
+@pytest.mark.asyncio
+async def test_stage_entry_and_start_timestamps_are_idempotent():
+    participant = f"p_{uuid.uuid4().hex[:6]}"
+    async with httpx.AsyncClient() as client:
+        study = await _create_study(client)
+
+        # A later page cannot be reported before Start; welcome can.
+        too_early = await client.post(
+            _url(study, participant, "/stage/entered"), json={"stage": "diary"}
+        )
+        assert too_early.status_code == 409, too_early.text
+        welcome = await client.post(
+            _url(study, participant, "/stage/entered"), json={"stage": "welcome"}
+        )
+        assert welcome.status_code == 200, welcome.text
+        assert welcome.json()["recorded"] is True
+        assert (
+            await client.post(
+                _url(study, participant, "/stage/entered"),
+                json={"stage": "welcome"},
+            )
+        ).json()["recorded"] is False
+
+        started = await _start(client, study, participant)
+        diary = await client.post(
+            _url(study, participant, "/stage/entered"), json={"stage": "diary"}
+        )
+        assert diary.status_code == 200, diary.text
+        assert diary.json()["recorded"] is True
+
+        exported = await client.get(
+            f"{BASE_URL}/api/admin/export/{study}/participants",
+            params={"format": "json"},
+            auth=ADMIN_AUTH,
+        )
+        assert exported.status_code == 200, exported.text
+        row = next(
+            entry
+            for entry in exported.json()["data"]
+            if entry["participant_id"] == participant
+        )
+
+    assert row["participant_study_first_seen_at"] is not None
+    assert row["participant_study_started_at"] is not None
+    assert row["participant_diary_entered_at"] is not None
+    assert row["participant_study_first_seen_at"] <= row["participant_study_started_at"]
+    assert row["participant_study_started_at"] <= row["participant_diary_entered_at"]
+    assert started["stage"] == "diary"

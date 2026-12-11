@@ -138,6 +138,39 @@ Rules that must not drift:
   other row. The day window test is day-relative, so a 23:00-01:00 entry is
   intra-day for a study whose day starts at 04:00.
 
+## Study flow: welcome, start and timing
+
+The stage resolver in `stages.py` now has a `welcome` stage before consent,
+instructions and the diary. It is entered only when the participant row has no
+start signal, and it sits after the terminal checks (declined, submitted) and
+after availability, so a paused or finished study still explains itself instead
+of showing an introduction.
+
+- **Start state:** `POST .../study/start` is idempotent, sets
+  `study_started_at` once (and `study_first_seen_at` as a fallback), creates the
+  row for an open study and returns the next stage. Reopening the invitation
+  link therefore never shows the welcome page again, on any device.
+- **Timing anchors:** migration 0038 adds `study_first_seen_at`,
+  `study_started_at`, `consent_entered_at`, `instructions_entered_at` and
+  `diary_entered_at` to `study_participants`. `POST .../stage/entered` records
+  the first render of one stage; later repeats are no-ops and a later page is
+  refused before Start. Family-level pages are stored on the parent row in a
+  proxy study; `diary_entered_at` is stored on the active child.
+- **Existing data:** 0038 backfills `study_started_at` from the earliest
+  existing signal (consent, instructions, first activity, submission, skip) so
+  upgrading never sends an active participant back to welcome. The page-entry
+  timestamps stay NULL for those rows; timing averages only use rows with both
+  anchors, never fabricated zeros. `participant_has_started()` also falls back
+  to any consent/instruction/submission/skip signal if a data migration is
+  missed.
+- **Reporting:** the statistics page derives elapsed (not active) time between
+  stage anchors: welcome → start, consent page, instructions page, diary entry →
+  first activity, diary entry → close, and start → close. It also exposes the
+  raw timestamps in the participant export and detail page. `participant_started_at()`
+  and the roster's "In progress" state include `study_started_at`.
+- **Reset:** `DELETE .../participants/{pid}/data` clears all five timing fields,
+  so a reset participant sees the welcome page again.
+
 ## Participant-facing links (imprint, data protection, study pages)
 
 `GET /api/studies/{study}/study-config` is the only place the participant UI
@@ -490,7 +523,8 @@ in `study-config` and `activities-config`. A child's id is refused everywhere
 
 **Sequence.** A family is finished when every child has `study_submitted_at`
 (submitted or skipped). `stages.stage_for_family` turns that into the parent's
-stage, so no new stage value and no new client route exists.
+stage using the same stage values and client routes as a self-report study;
+welcome/Start is family-level and appears once, before the first child's diary.
 
 **Between children.** `study-config` sends `proxy.active.has_entries`,
 `proxy.previous_child` (the last finished sibling, named even when it has

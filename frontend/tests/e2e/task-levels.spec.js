@@ -13,7 +13,7 @@
  * here, so a second local run skips.
  */
 import { test, expect } from '@playwright/test';
-import { BASE_URL, participantsUrl } from './helpers.js';
+import { BASE_URL, participantsUrl, passWelcome } from './helpers.js';
 
 const STUDY = 'newui_15_task_levels';
 const PID = 'levels_01_2zqknzmi';
@@ -40,6 +40,7 @@ test.describe('task levels', () => {
     );
 
     await page.goto(`${BASE_URL}?study=${STUDY}&pid=${PID}`);
+    await passWelcome(page);
 
     // The diary gate comes first: while it is open the participant is in the
     // diary, and no task page exists for them to shortcut.

@@ -146,8 +146,37 @@ export async function clearActivities(request, pid, study = STUDY) {
  */
 export async function openDiary(page, pid, study = STUDY) {
   await page.goto(`${BASE_URL}?study=${study}&pid=${pid}`);
+  // A participant who has not started yet sees the welcome page first. These
+  // specs are about the diary, so they take the explicit Start action once.
+  await expect
+    .poll(() => page.evaluate(() => window.location.hash))
+    .toMatch(/^#\/(welcome|diary)$/);
+  if ((await page.evaluate(() => window.location.hash)) === '#/welcome') {
+    await page.locator('.t-page__actions .t-btn--primary').click();
+  }
   await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/diary');
   await expect(page.locator('#days .t-timeline-day')).toHaveCount(7);
+}
+
+/**
+ * If this participant has not started yet, take the explicit Start action.
+ *
+ * Specs that navigate directly instead of using `openDiary` still have to pass
+ * the welcome page once. The helper waits until the stage machine has settled
+ * on a route, so a spec can call it right after `page.goto`.
+ *
+ * @param {import('@playwright/test').Page} page
+ */
+export async function passWelcome(page) {
+  await expect
+    .poll(() => page.evaluate(() => window.location.hash))
+    .not.toBe('');
+  if ((await page.evaluate(() => window.location.hash)) === '#/welcome') {
+    await page.locator('.t-page__actions .t-btn--primary').click();
+    await expect
+      .poll(() => page.evaluate(() => window.location.hash))
+      .not.toBe('#/welcome');
+  }
 }
 
 /**

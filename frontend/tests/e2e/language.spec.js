@@ -12,7 +12,7 @@
  * thing that has to follow.
  */
 import { test, expect } from '@playwright/test';
-import { BASE_URL, studyConfigUrl } from './helpers.js';
+import { BASE_URL, studyConfigUrl, passWelcome } from './helpers.js';
 
 const MULTI = 'newui_12_language';
 /** Read-only. */
@@ -40,6 +40,7 @@ test.describe('language', () => {
     // so following the browser would put English chrome around German text -
     // exactly what D40 exists to prevent.
     await page.goto(`${BASE_URL}?study=${SINGLE}&pid=${SINGLE_PID}`);
+    await passWelcome(page);
     await expect.poll(() => htmlLang(page)).toBe('de');
 
     await expect(page.locator('#app-title')).toHaveText('Zeit-Tagebuch');
@@ -48,6 +49,7 @@ test.describe('language', () => {
 
   test('?lang wins over the study language', async ({ page }) => {
     await page.goto(`${BASE_URL}?study=${MULTI}&pid=${READ_PID}&lang=en`);
+    await passWelcome(page);
     await expect.poll(() => htmlLang(page)).toBe('en');
 
     await expect(page.locator('.t-page__title')).toHaveText('Before you start');
@@ -59,6 +61,7 @@ test.describe('language', () => {
 
   test('the menu offers exactly the study languages', async ({ page }) => {
     await page.goto(`${BASE_URL}?study=${MULTI}&pid=${READ_PID}&lang=en`);
+    await passWelcome(page);
     await openMenu(page);
 
     await expect(page.locator('#menu-language-block')).toBeVisible();
@@ -74,6 +77,7 @@ test.describe('language', () => {
 
   test('picking a language re-fetches the study text and the study links', async ({ page }) => {
     await page.goto(`${BASE_URL}?study=${MULTI}&pid=${READ_PID}&lang=en`);
+    await passWelcome(page);
     await expect.poll(() => htmlLang(page)).toBe('en');
     await openMenu(page);
     await expect(page.locator('#menu-pages')).toContainText('Study information');
@@ -102,6 +106,7 @@ test.describe('language', () => {
     );
 
     await page.goto(`${BASE_URL}?study=${MULTI}&pid=${SPEND_PID}&lang=en`);
+    await passWelcome(page);
     await expect.poll(() => htmlLang(page)).toBe('en');
     await page.locator('.t-page__actions .t-btn--primary').click();
 

@@ -21,6 +21,7 @@ from trac_timeuse.stages import (
     STAGE_INSTRUCTIONS,
     STAGE_TASKS,
     STAGE_UNAVAILABLE,
+    STAGE_WELCOME,
     resolve_placement,
 )
 
@@ -29,6 +30,7 @@ def _place(**overrides):
     """A participant who consented, read the instructions, and has an open diary."""
     values = dict(
         available=True,
+        started=True,
         require_consent=True,
         consent_given=True,
         require_instructions=True,
@@ -177,7 +179,11 @@ def test_every_stage_is_a_stable_string(stage):
 def _proxy_family(*children):
     return SimpleNamespace(
         credential_participant_id="parent-1",
-        parent=SimpleNamespace(consent_given=None, instructions_completed=False),
+        parent=SimpleNamespace(
+            consent_given=None,
+            instructions_completed=False,
+            study_started_at=object(),
+        ),
         children=list(children),
     )
 
@@ -256,3 +262,37 @@ def test_stage_for_family_closes_tasks_for_a_fully_skipped_family(monkeypatch):
 
     assert placement.stage == STAGE_DONE
     assert placement.done_reason == DONE_SKIPPED
+
+
+def test_a_participant_who_has_not_started_sees_the_welcome_page():
+    assert _place(started=False).stage == STAGE_WELCOME
+
+
+def test_welcome_comes_after_availability_and_the_terminal_states():
+    assert _place(started=False, available=False).stage == STAGE_UNAVAILABLE
+    assert _place(started=False, submitted=True).stage == STAGE_DONE
+    assert _place(started=False, consent_given=False).stage == STAGE_DONE
+
+
+def test_legacy_progress_counts_as_started_even_without_the_new_timestamp():
+    assert stages.participant_has_started(None) is False
+    assert stages.participant_has_started(SimpleNamespace(study_started_at=None)) is False
+    for field, value in (
+        ("consent_decided_at", object()),
+        ("consent_given", False),
+        ("instructions_completed_at", object()),
+        ("instructions_completed", True),
+        ("study_submitted_at", object()),
+        ("skipped_at", object()),
+    ):
+        row = SimpleNamespace(
+            study_started_at=None,
+            consent_decided_at=None,
+            consent_given=None,
+            instructions_completed_at=None,
+            instructions_completed=False,
+            study_submitted_at=None,
+            skipped_at=None,
+        )
+        setattr(row, field, value)
+        assert stages.participant_has_started(row) is True, field

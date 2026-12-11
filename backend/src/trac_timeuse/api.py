@@ -127,6 +127,7 @@ import html
 import hmac as hmac_lib
 from .api_deps.diary_access import (
     ensure_study_is_currently_available,
+    ensure_study_participant_row,
     family_deadline,
 )
 from .api_deps.participant_session import (
@@ -873,6 +874,21 @@ def _state_participant(
     if context.is_proxy:
         return context.family_participant
     return _get_study_participant_association(session, study, participant_id)
+
+
+def _next_stage_after_flow_change(
+    context: ParticipantContext, session: Session, study: Study
+) -> str:
+    """The stage after a family-level flow change (start, consent, instructions).
+
+    A proxy study's stage is decided by the whole family, so asking only the
+    parent row would report a diary stage even after the last child finished.
+    """
+    if context.is_proxy:
+        return stages.stage_for_family(session, study, context.family).stage
+    return stages.stage_for_participant(
+        session, study, context.participant_id
+    ).stage
 
 
 def _get_study_participant_association(
@@ -2041,6 +2057,11 @@ def _build_study_statistics(session: Session, study: Study) -> Dict[str, Any]:
             StudyParticipant.consent_decided_at,
             StudyParticipant.instructions_completed,
             StudyParticipant.instructions_completed_at,
+            StudyParticipant.study_first_seen_at,
+            StudyParticipant.study_started_at,
+            StudyParticipant.consent_entered_at,
+            StudyParticipant.instructions_entered_at,
+            StudyParticipant.diary_entered_at,
             StudyParticipant.study_submitted_at,
             StudyParticipant.skipped_at,
             StudyParticipant.skip_reason_code,
@@ -2054,6 +2075,11 @@ def _build_study_statistics(session: Session, study: Study) -> Dict[str, Any]:
             "consent_decided_at": _naive(consent_at),
             "instructions_completed": bool(instructions_completed),
             "instructions_completed_at": _naive(instructions_at),
+            "study_first_seen_at": _naive(first_seen_at),
+            "study_started_at": _naive(started_at),
+            "consent_entered_at": _naive(consent_entered_at),
+            "instructions_entered_at": _naive(instructions_entered_at),
+            "diary_entered_at": _naive(diary_entered_at),
             "study_submitted_at": _naive(submitted_at),
             "skipped_at": _naive(skipped_at),
             "skip_reason_code": skip_reason_code,
@@ -2065,6 +2091,11 @@ def _build_study_statistics(session: Session, study: Study) -> Dict[str, Any]:
             consent_at,
             instructions_completed,
             instructions_at,
+            first_seen_at,
+            started_at,
+            consent_entered_at,
+            instructions_entered_at,
+            diary_entered_at,
             submitted_at,
             skipped_at,
             skip_reason_code,
@@ -7510,10 +7541,12 @@ async def admin_participant_management(
         # consent decision, or completed instructions. created_at is the roster
         # import date, not a start.
         started_condition = sa_or_(
+            StudyParticipant.study_started_at.is_not(None),
             last_activity_subquery.c.last_activity_at.is_not(None),
             StudyParticipant.instructions_completed_at.is_not(None),
             StudyParticipant.instructions_completed == true(),
             StudyParticipant.consent_decided_at.is_not(None),
+            StudyParticipant.consent_given.is_not(None),
         )
 
         participant_filters = [StudyParticipant.study_id == selected_study.id]
@@ -7718,10 +7751,12 @@ async def admin_participant_management(
                     "skip_reason_code": association.skip_reason_code,
                     "last_activity_at": last_activity_at,
                     "started": bool(
-                        last_activity_at is not None
+                        association.study_started_at is not None
+                        or last_activity_at is not None
                         or association.instructions_completed
                         or association.instructions_completed_at is not None
                         or association.consent_decided_at is not None
+                        or association.consent_given is not None
                     ),
                     "days_meeting_min_coverage": len(days_meeting),
                     "total_days": study_days_count,
@@ -10451,6 +10486,11 @@ async def reset_participant_study_data(
         association.consent_text_revision = None
         association.instructions_completed = False
         association.instructions_completed_at = None
+        association.study_first_seen_at = None
+        association.study_started_at = None
+        association.consent_entered_at = None
+        association.instructions_entered_at = None
+        association.diary_entered_at = None
         association.study_submitted_at = None
         association.skipped_at = None
         association.skip_reason_code = None
@@ -11497,6 +11537,26 @@ def build_study_participant_export_rows(
                 if state_owner.instructions_completed_at
                 else None
             ),
+            "participant_study_first_seen_at": (
+                state_owner.study_first_seen_at.isoformat()
+                if state_owner.study_first_seen_at
+                else None
+            ),
+            "participant_study_started_at": (
+                state_owner.study_started_at.isoformat()
+                if state_owner.study_started_at
+                else None
+            ),
+            "participant_instructions_entered_at": (
+                state_owner.instructions_entered_at.isoformat()
+                if state_owner.instructions_entered_at
+                else None
+            ),
+            "participant_diary_entered_at": (
+                study_participant.diary_entered_at.isoformat()
+                if study_participant.diary_entered_at
+                else None
+            ),
             "participant_study_submitted_at": (
                 study_participant.study_submitted_at.isoformat()
                 if study_participant.study_submitted_at
@@ -11512,6 +11572,11 @@ def build_study_participant_export_rows(
                     "participant_consent_decided_at": (
                         state_owner.consent_decided_at.isoformat()
                         if state_owner.consent_decided_at
+                        else None
+                    ),
+                    "participant_consent_entered_at": (
+                        state_owner.consent_entered_at.isoformat()
+                        if state_owner.consent_entered_at
                         else None
                     ),
                     "participant_consent_text_revision": (
@@ -13385,6 +13450,7 @@ def get_study_config(
         placement = stages.resolve_placement(
             available=availability.available,
             unavailable_reason=availability.reason,
+            started=stages.participant_has_started(state),
             require_consent=require_consent,
             consent_given=consent_given,
             require_instructions=bool(study_text_instructions),
@@ -13542,6 +13608,132 @@ class ConfirmExternalTaskCallbackPayload(BaseModel):
 
 class CompleteInstructionsPayload(BaseModel):
     completed: bool = True
+
+
+class StageEnteredPayload(BaseModel):
+    """First render of one participant-facing page.
+
+    The client reports the stage it just mounted, and the server records the
+    first entry only. Unknown stages are rejected; a later repeat is a no-op.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    stage: Literal["welcome", "consent", "instructions", "diary"]
+
+
+STAGE_ENTRY_FIELDS = {
+    "welcome": "study_first_seen_at",
+    "consent": "consent_entered_at",
+    "instructions": "instructions_entered_at",
+    "diary": "diary_entered_at",
+}
+
+
+@app.post(
+    "/api/studies/{study_name_short}/participants/{participant_id}/study/start"
+)
+def start_participant_study(
+    study_name_short: str,
+    participant_id: str,
+    session: Session = Depends(get_session),
+    context: ParticipantContext = Depends(get_participant_context),
+):
+    """The explicit Start click on the welcome page.
+
+    Idempotent: reopening the invitation link must not show the welcome page
+    again, and a retried request is not an error. The row is materialised for an
+    open study, which is also what makes "opened the link" visible in the
+    roster. The first-seen timestamp is filled here as a fallback in case the
+    welcome page's entry beacon was lost.
+    """
+    require_valid_participant_id(participant_id)
+    study = context.study
+    ensure_study_is_currently_available(study, family=context.family)
+
+    association = _state_participant(context, session, study, participant_id)
+    if association is None:
+        if not study.allow_unlisted_participants:
+            raise HTTPException(
+                status_code=403,
+                detail=f"Participant '{participant_id}' not authorized for this study",
+            )
+        association = StudyParticipant(
+            study_id=study.id, participant_id=participant_id
+        )
+        session.add(association)
+    ensure_study_participant_row(session, association)
+
+    now = utc_now()
+    if association.study_first_seen_at is None:
+        association.study_first_seen_at = now
+    if association.study_started_at is None:
+        association.study_started_at = now
+    session.add(association)
+    session.commit()
+    session.refresh(association)
+
+    return {
+        "study_name_short": study_name_short,
+        "participant_id": participant_id,
+        "study_first_seen_at": association.study_first_seen_at,
+        "study_started_at": association.study_started_at,
+        "stage": _next_stage_after_flow_change(context, session, study),
+    }
+
+
+@app.post(
+    "/api/studies/{study_name_short}/participants/{participant_id}/stage/entered"
+)
+def record_stage_entered(
+    study_name_short: str,
+    participant_id: str,
+    payload: StageEnteredPayload,
+    session: Session = Depends(get_session),
+    context: ParticipantContext = Depends(get_participant_context),
+):
+    """Record the first render of one stage, once.
+
+    Family-level pages (welcome, consent, instructions) live on the parent row in
+    a proxy study; the diary page belongs to the active child. Only the first
+    entry is kept: this is a timing anchor, not an event log.
+    """
+    require_valid_participant_id(participant_id)
+    study = context.study
+    ensure_study_is_currently_available(study, family=context.family)
+
+    if payload.stage == "diary":
+        association = context.study_participant
+    else:
+        association = context.family_participant
+
+    state_row = context.family_participant
+    if payload.stage != "welcome" and not stages.participant_has_started(state_row):
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "study_not_started",
+                "message": "The study must be started before a later page can be entered.",
+            },
+        )
+
+    ensure_study_participant_row(session, association)
+    field = STAGE_ENTRY_FIELDS[payload.stage]
+    recorded = False
+    if getattr(association, field) is None:
+        setattr(association, field, utc_now())
+        recorded = True
+    if recorded:
+        session.add(association)
+        session.commit()
+        session.refresh(association)
+
+    return {
+        "study_name_short": study_name_short,
+        "participant_id": participant_id,
+        "stage": payload.stage,
+        "recorded": recorded,
+    }
 
 
 @app.post(

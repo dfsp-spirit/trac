@@ -25,6 +25,14 @@ async function openDiaryFromInstructions(page) {
   // The route appears after the study-config request, so wait for the stage
   // machine to settle before reading it.
   await expect
+    .poll(async () =>
+      ['#/welcome', '#/diary', '#/instructions'].includes(await currentHash(page))
+    )
+    .toBe(true);
+  if ((await currentHash(page)) === '#/welcome') {
+    await page.locator('.t-page__actions .t-btn--primary').click();
+  }
+  await expect
     .poll(async () => ['#/diary', '#/instructions'].includes(await currentHash(page)))
     .toBe(true);
   if ((await currentHash(page)) === '#/instructions') {

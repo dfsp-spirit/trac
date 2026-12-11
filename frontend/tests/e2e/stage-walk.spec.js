@@ -12,6 +12,7 @@ import {
   BASE_URL,
   chooseActivity,
   participantsUrl,
+  passWelcome,
   setTime,
 } from './helpers.js';
 
@@ -27,6 +28,7 @@ test.describe('stage walk', () => {
   test('a deep link cannot skip ahead of the consent stage', async ({ page }) => {
     for (const hash of ['#/thanks', '#/diary']) {
       await page.goto(`${BASE_URL}?study=${STUDY}&pid=walk_02_lxynl7d6${hash}`);
+      await passWelcome(page);
       await expect.poll(() => currentHash(page)).toBe('#/consent');
       await expect(page.locator('.t-stage .t-page__title')).toBeVisible();
       await expect(page.locator('.t-shell')).toBeHidden();
@@ -45,6 +47,7 @@ test.describe('stage walk', () => {
     );
 
     await page.goto(`${BASE_URL}?study=${STUDY}&pid=walk_01_ln7e12cf`);
+    await passWelcome(page);
     await expect.poll(() => currentHash(page)).toBe('#/consent');
 
     await page.locator('.t-page__actions .t-btn--primary').click();

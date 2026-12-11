@@ -10,7 +10,7 @@
  * lets it through again.
  */
 import { test, expect } from '@playwright/test';
-import { BASE_URL } from './helpers.js';
+import { BASE_URL, passWelcome } from './helpers.js';
 
 const STUDY = 'newui_06_diary';
 const PID = 'diary_02';
@@ -57,6 +57,7 @@ test.describe('failure page', () => {
     // Let the request through and take the way out it offers.
     await page.unroute('**/study-config*');
     await retry.click();
+    await passWelcome(page);
 
     await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/diary');
     await expect(page.locator('#days .t-timeline-day')).toHaveCount(7);

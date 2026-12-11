@@ -20,7 +20,7 @@
  * run repeatedly.
  */
 import { test, expect } from '@playwright/test';
-import { BASE_URL } from './helpers.js';
+import { BASE_URL, passWelcome } from './helpers.js';
 
 const STUDY = 'newui_07_consent';
 const PID = 'consent_02_o3uajgzf';
@@ -33,6 +33,7 @@ const PID = 'consent_02_o3uajgzf';
  */
 async function openConsent(page, url) {
   await page.goto(url);
+  await passWelcome(page);
   await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/consent');
   await expect(page.locator('.t-page__title')).toHaveText('Before you start');
   await expect(page.locator('.t-page__actions button')).toHaveText([

@@ -8,7 +8,7 @@
  * the feature (open, so the tests can use any pid, but not publicly listed).
  */
 import { test, expect } from '@playwright/test';
-import { BASE_URL, openDiary } from './helpers.js';
+import { BASE_URL, openDiary, passWelcome } from './helpers.js';
 
 const TIMED_STUDY = 'newui_17_timeout';
 const UNTIMED_STUDY = 'newui_06_diary';
@@ -18,6 +18,7 @@ test('shows a static note and redirects after the configured inactivity period',
 }) => {
   await page.clock.install();
   await page.goto(`${BASE_URL}?study=${TIMED_STUDY}&pid=timeout_e2e_01&lang=de`);
+  await passWelcome(page);
   await expect(page.locator('#menu-open')).toBeVisible();
 
   await page.locator('#menu-open').click();
@@ -51,6 +52,7 @@ test('names the timeout above the actions on consent and instructions', async ({
   // database; the notes are what is under test, not the participant.
   const pid = `timeout_note_${Date.now()}`;
   await page.goto(`${BASE_URL}?study=${TIMED_STUDY}&pid=${pid}&lang=de`);
+  await passWelcome(page);
 
   const note = page.locator('.t-stage .t-page__app-note');
   await expect(note).toBeVisible();

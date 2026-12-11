@@ -369,6 +369,8 @@
       "list": "This list"
     },
     "stage": {
+      "welcomeTitle": "Welcome to study: {{study}}",
+      "welcomeStart": "Start",
       "consentTitle": "Before you start",
       "consentLead": "Please read this and decide whether you want to take part.",
       "consentAgree": "I agree",

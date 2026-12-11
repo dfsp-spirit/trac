@@ -16,7 +16,7 @@
  *     with the reset message after the first run (see the plan, 9.5).
  */
 import { test, expect } from '@playwright/test';
-import { BASE_URL, studyConfigUrl } from './helpers.js';
+import { BASE_URL, studyConfigUrl, passWelcome } from './helpers.js';
 
 const STUDY = 'newui_11_skip';
 /** Read-only: this participant is never skipped. */
@@ -49,6 +49,7 @@ async function stageOf(request, pid) {
  */
 async function openSkipDialog(page, pid) {
   await page.goto(`${BASE_URL}?study=${STUDY}&pid=${pid}`);
+  await passWelcome(page);
   await expect.poll(() => currentHash(page)).toBe('#/diary');
   await page.locator('#menu-open').click();
   await expect(page.locator('#menu')).toBeVisible();

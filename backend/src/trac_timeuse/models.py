@@ -583,6 +583,28 @@ class StudyParticipant(SQLModel, table=True):
     proxy_deadline_at_encrypted: Optional[str] = Field(
         default=None, sa_type=String(255)
     )
+    # Flow timing (D37). All nullable: existing participants before 0038 have
+    # only `study_started_at` backfilled from their earliest known signal, and
+    # the page-entry timestamps stay empty because the past cannot be
+    # reconstructed. `study_first_seen_at` is the first rendered stage (the
+    # welcome page in a new flow); `study_started_at` is the explicit Start
+    # click. The family-level stages live on the parent row in a proxy study;
+    # `diary_entered_at` lives on the subject row whose diary is being filled.
+    study_first_seen_at: Optional[datetime] = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+    study_started_at: Optional[datetime] = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+    consent_entered_at: Optional[datetime] = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+    instructions_entered_at: Optional[datetime] = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+    diary_entered_at: Optional[datetime] = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
     consent_given: Optional[bool] = Field(default=None)
     consent_decided_at: Optional[datetime] = Field(
         default=None, sa_column=Column(DateTime(timezone=True), nullable=True)

@@ -16,6 +16,7 @@ import { test, expect } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y.js';
 import {
   BASE_URL,
+  passWelcome,
   addActivity,
   chooseActivity,
   clearActivities,
@@ -58,6 +59,7 @@ test.describe('accessibility', () => {
     await page.goto(
       `${BASE_URL}?study=newui_07_consent&pid=consent_02_o3uajgzf&lang=de`
     );
+    await passWelcome(page);
     await expect(page.locator('.t-page__title')).toBeVisible();
     await expectNoA11yViolations(page, 'consent');
   });
@@ -66,6 +68,7 @@ test.describe('accessibility', () => {
     await page.goto(
       `${BASE_URL}?study=newui_05_instructions&pid=instructions_01_5rww72am&lang=de`
     );
+    await passWelcome(page);
     await expect(page.locator('.t-page__title')).toBeVisible();
     await expectNoA11yViolations(page, 'instructions');
   });
@@ -123,6 +126,7 @@ test.describe('accessibility', () => {
     await page.goto(
       `${BASE_URL}?study=newui_05_instructions&pid=instructions_02_lej9uob4&lang=de`
     );
+    await passWelcome(page);
     // The route lands after the study-config request.
     await expect
       .poll(async () =>
@@ -189,6 +193,7 @@ test.describe('accessibility', () => {
     );
 
     await page.goto(`${BASE_URL}?study=${SPEND_STUDY}&pid=${SPEND_PID}&lang=de`);
+    await passWelcome(page);
     await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/diary');
 
     // The week is prefilled, so submitting is two confirmations.

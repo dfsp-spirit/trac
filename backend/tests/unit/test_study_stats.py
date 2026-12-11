@@ -435,3 +435,91 @@ def test_skip_wins_over_submission_when_classifying_a_cohort():
     )
 
     assert ss.participant_cohort(row, {}) == "skipped"
+
+
+def test_timing_rows_measure_elapsed_time_between_stage_anchors():
+    participants = [
+        participant(
+            "a",
+            study_first_seen_at=datetime(2026, 1, 2, 9, 0, 0),
+            study_started_at=datetime(2026, 1, 2, 9, 0, 10),
+            consent_entered_at=datetime(2026, 1, 2, 9, 0, 10),
+            consent_decided_at=datetime(2026, 1, 2, 9, 1, 10),
+            instructions_entered_at=datetime(2026, 1, 2, 9, 1, 10),
+            instructions_completed_at=datetime(2026, 1, 2, 9, 2, 10),
+            diary_entered_at=datetime(2026, 1, 2, 9, 2, 10),
+            study_submitted_at=datetime(2026, 1, 2, 9, 10, 0),
+        )
+    ]
+    groups = [
+        {
+            "day_index": 0,
+            "day_name": "day_1",
+            "day_display_name": "Day 1",
+            "participant_id": "a",
+            "entries": 1,
+            "distinct_codes": 1,
+            "minutes": 30,
+            "first_at": datetime(2026, 1, 2, 9, 2, 40),
+            "last_at": datetime(2026, 1, 2, 9, 2, 40),
+        }
+    ]
+
+    report = ss.build_participation_report(
+        participants,
+        groups,
+        {0: 1},
+        [],
+        [],
+        day_labels=labels(),
+        configured_codes=1,
+        distinct_used_codes=1,
+        study_start=STUDY_START,
+        study_end=STUDY_END,
+        today=TODAY,
+    )
+
+    timing = {row["key"]: row for row in report["timing"]}
+    assert report["has_timing"] is True
+    assert timing["welcome"]["median"] == 10
+    assert timing["welcome"]["median_label"] == "10 s"
+    assert timing["consent"]["median"] == 60
+    assert timing["consent"]["median_label"] == "1 min 0 s"
+    assert timing["instructions"]["median"] == 60
+    assert timing["diary_first_activity"]["median"] == 30
+    assert timing["diary_total"]["median"] == 470
+    assert timing["total"]["median"] == 590
+    assert report["kpis"]["study_first_seen"] == 1
+
+
+def test_timing_without_page_anchors_reports_no_samples():
+    participants = [participant("legacy", study_submitted_at=datetime(2026, 1, 4, 12))]
+    report = ss.build_participation_report(
+        participants,
+        [],
+        {},
+        [],
+        [],
+        day_labels=labels(),
+        configured_codes=0,
+        distinct_used_codes=0,
+        study_start=STUDY_START,
+        study_end=STUDY_END,
+        today=TODAY,
+    )
+
+    timing = {row["key"]: row for row in report["timing"]}
+    assert report["has_timing"] is False
+    assert timing["welcome"]["participants"] == 0
+    assert timing["welcome"]["median"] is None
+
+
+def test_explicit_start_signal_wins_over_the_older_fallbacks():
+    row = participant(
+        "a",
+        study_started_at=datetime(2026, 1, 2, 8),
+        instructions_completed_at=datetime(2026, 1, 2, 9),
+    )
+    bounds = {"a": (datetime(2026, 1, 3, 8), datetime(2026, 1, 4, 9))}
+
+    assert ss.participant_started_at(row, bounds) == datetime(2026, 1, 2, 8)

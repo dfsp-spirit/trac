@@ -139,6 +139,26 @@
                                 {% endif %}
                             </td>
                         </tr>
+                        <tr>
+                            <th>Link opened</th>
+                            <td>{{ participant.study_first_seen_at.strftime('%Y-%m-%d %H:%M') if participant.study_first_seen_at else '-' }}</td>
+                        </tr>
+                        <tr>
+                            <th>Started</th>
+                            <td>{{ participant.study_started_at.strftime('%Y-%m-%d %H:%M') if participant.study_started_at else '-' }}</td>
+                        </tr>
+                        <tr>
+                            <th>Consent page opened</th>
+                            <td>{{ participant.consent_entered_at.strftime('%Y-%m-%d %H:%M') if participant.consent_entered_at else '-' }}</td>
+                        </tr>
+                        <tr>
+                            <th>Instructions page opened</th>
+                            <td>{{ participant.instructions_entered_at.strftime('%Y-%m-%d %H:%M') if participant.instructions_entered_at else '-' }}</td>
+                        </tr>
+                        <tr>
+                            <th>Diary page opened</th>
+                            <td>{{ participant.diary_entered_at.strftime('%Y-%m-%d %H:%M') if participant.diary_entered_at else '-' }}</td>
+                        </tr>
                         {% if participant.skip_reason_code %}
                         <tr>
                             <th>Skip reason</th>

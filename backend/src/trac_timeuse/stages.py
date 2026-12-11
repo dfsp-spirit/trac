@@ -47,6 +47,7 @@ from .models import (
 from .utils import localized_study_text
 
 STAGE_UNAVAILABLE = "unavailable"
+STAGE_WELCOME = "welcome"
 STAGE_CONSENT = "consent"
 STAGE_INSTRUCTIONS = "instructions"
 STAGE_DIARY = "diary"
@@ -70,10 +71,32 @@ class Placement(NamedTuple):
     unavailable_reason: Optional[str] = None
 
 
+def participant_has_started(link: Optional[StudyParticipant]) -> bool:
+    """Whether this row has passed the welcome page.
+
+    ``study_started_at`` is the normal signal. The fallback keeps participants
+    who predate the column out of the welcome page even if a data backfill was
+    missed: any consent, instructions, submission or skip means they were
+    already inside the flow.
+    """
+    if link is None:
+        return False
+    return bool(
+        getattr(link, "study_started_at", None) is not None
+        or getattr(link, "consent_decided_at", None) is not None
+        or getattr(link, "consent_given", None) is not None
+        or getattr(link, "instructions_completed_at", None) is not None
+        or getattr(link, "instructions_completed", False)
+        or getattr(link, "study_submitted_at", None) is not None
+        or getattr(link, "skipped_at", None) is not None
+    )
+
+
 def resolve_placement(
     *,
     available: bool,
     unavailable_reason: Optional[str] = None,
+    started: bool,
     require_consent: bool,
     consent_given: Optional[bool],
     require_instructions: bool,
@@ -111,6 +134,14 @@ def resolve_placement(
 
     if not available:
         return Placement(STAGE_UNAVAILABLE, None, unavailable_reason)
+
+    # The welcome page exists for everyone who has not started yet. It sits
+    # after availability and the terminal checks: a paused study still says so,
+    # and a finished or declined participant never sees an introduction to a
+    # study they already left.
+    if not started:
+        return Placement(STAGE_WELCOME)
+
     if require_consent and consent_given is not True:
         return Placement(STAGE_CONSENT)
 
@@ -168,6 +199,7 @@ def stage_for_participant(
     return resolve_placement(
         available=availability.available,
         unavailable_reason=availability.reason,
+        started=participant_has_started(link),
         require_consent=bool(study.require_consent),
         consent_given=link.consent_given if link else None,
         require_instructions=bool(
@@ -215,6 +247,7 @@ def stage_for_family(
     return resolve_placement(
         available=availability.available,
         unavailable_reason=availability.reason,
+        started=participant_has_started(family.parent),
         require_consent=bool(study.require_consent),
         consent_given=family.parent.consent_given,
         require_instructions=bool(

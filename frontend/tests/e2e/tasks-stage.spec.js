@@ -12,7 +12,7 @@
  * The link is asserted, never followed - it leads to example.org.
  */
 import { test, expect } from '@playwright/test';
-import { BASE_URL, participantsUrl } from './helpers.js';
+import { BASE_URL, participantsUrl, passWelcome } from './helpers.js';
 
 const STUDY = 'newui_09_tasks';
 const PID = 'tasks_01_d2mwr0p7';
@@ -44,6 +44,7 @@ test.describe('tasks stage', () => {
     );
 
     await page.goto(`${BASE_URL}?study=${STUDY}&pid=${PID}`);
+    await passWelcome(page);
     await expect.poll(() => currentHash(page)).toBe('#/diary');
     await expect(page.locator('#days .t-timeline-day')).toHaveCount(7);
 

@@ -37,6 +37,20 @@
 - Participant context is URL-driven (`study`, `pid`, optional `lang`), not
   login-driven. The stage is re-read from the server on every load (D37).
 
+## Welcome page and stage timing
+
+- The first stage for a participant who has not started is `welcome`
+  (`views/welcome.js`). It uses the shared page frame, shows the study name and
+  the localized `description`, and offers one primary **Start** action. The
+  global footer is unchanged: desktop shows it, phones use the menu.
+- Start calls `api.startStudy()` and re-asks the stage machine. The server owns
+  the latch, so a reload or a reopened invitation link cannot show the page
+  again.
+- `ui/stageEntry.js` reports the first render of welcome, consent, instructions
+  and diary to the server, fire-and-forget. A lost timing hint never blocks a
+  page; the server keeps only the first timestamp per stage. `ui/stageRenderer.js`
+  holds the non-diary stage views so the stage machine stays under its size cap.
+
 ## Inactivity timeout (opt-in)
 - The study-config payload's `inactivity_timeout_minutes` defaults to `0` (off). When it is
   greater than zero, `ui/boot.js` starts a server session before an external-task

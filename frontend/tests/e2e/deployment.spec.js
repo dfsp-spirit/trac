@@ -8,6 +8,7 @@
  * from the API. Those four things are what this pins.
  */
 import { test, expect } from '@playwright/test';
+import { passWelcome } from './helpers.js';
 
 const FRONTEND_URL =
   process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000/report/';
@@ -46,6 +47,7 @@ test.describe('frontend deployment', () => {
       page.on('pageerror', (error) => consoleErrors.push(String(error)));
 
       await page.goto(`${FRONTEND_URL}?study=${study}&pid=${participant}`);
+      await passWelcome(page);
 
       // The route guard puts the URL on the stage the server reported (D37). A
       // failure page never settles on a known route, so this also proves the API

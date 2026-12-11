@@ -115,6 +115,15 @@ async def _import_study(
     assert summary["failed"] == 0, response.json()
 
 
+async def _start(
+    client: httpx.AsyncClient, study_name_short: str, participant_id: str
+) -> httpx.Response:
+    return await client.post(
+        f"{BASE_URL}/api/studies/{study_name_short}/participants/{participant_id}"
+        "/study/start"
+    )
+
+
 async def _skip(
     client: httpx.AsyncClient,
     study_name_short: str,
@@ -151,6 +160,11 @@ async def test_skipping_closes_the_diary_and_moves_to_done(
         await _import_study(client, study_name_short)
 
         # Before: the participant is in the diary, and the option is offered.
+        assert (
+            await _study_config(client, study_name_short, participant_id)
+        )["stage"] == "welcome"
+        started = await _start(client, study_name_short, participant_id)
+        assert started.status_code == 200, started.text
         before = await _study_config(client, study_name_short, participant_id)
         assert before["stage"] == "diary"
         assert before["allow_skip_timeuse"] is True

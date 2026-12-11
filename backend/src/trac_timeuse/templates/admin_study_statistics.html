@@ -43,10 +43,16 @@
                     <div class="stat-label">Participant rows</div>
                     <div class="stat-note muted">roster entries plus materialised open-study rows</div>
                 </div>
+                <div class="stat-card"
+                     title="Participants whose first rendered stage was recorded. Participants who predate the timing columns are not counted here.">
+                    <div class="stat-value">{{ kpis.study_first_seen }}</div>
+                    <div class="stat-label">Opened the study link</div>
+                    <div class="stat-note muted">first rendered stage recorded</div>
+                </div>
                 <div class="stat-card">
                     <div class="stat-value">{{ kpis.started }}</div>
                     <div class="stat-label">Started the study</div>
-                    <div class="stat-note muted">first activity, instructions or consent</div>
+                    <div class="stat-note muted">Start click, or the earliest legacy signal</div>
                 </div>
                 <div class="stat-card">
                     <div class="stat-value">{{ kpis.submitted }}</div>
@@ -228,6 +234,45 @@
                     Never logged an activity: {{ incomplete.never_logged }} of
                     {{ incomplete.participants }} incomplete participants.
                 </p>
+            </div>
+            {% endif %}
+
+            {% if report.has_timing %}
+            <div class="study-section">
+                <div class="study-header">
+                    <h2>Time per stage</h2>
+                    <p class="muted">
+                        Elapsed wall-clock time between the first entry of a stage and the
+                        action that ends it. This is not active-time tracking: a tab left
+                        open counts too. A row with no participants means no one has both
+                        anchors yet; participants who predate the timing columns are
+                        omitted rather than shown as zeros.
+                    </p>
+                </div>
+                <div class="table-container" data-col-menu="statistics-timing">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th data-col-fixed>Stage</th>
+                                <th class="num">Participants</th>
+                                <th class="num">Median</th>
+                                <th class="num">Mean</th>
+                                <th class="num">p90</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        {% for row in report.timing %}
+                            <tr>
+                                <td>{{ row.label }}</td>
+                                <td class="num">{{ row.participants }}</td>
+                                <td class="num">{{ row.median_label if row.median_label is not none else '–' }}</td>
+                                <td class="num">{{ row.mean_label if row.mean_label is not none else '–' }}</td>
+                                <td class="num">{{ row.p90_label if row.p90_label is not none else '–' }}</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
             </div>
             {% endif %}
 

@@ -179,5 +179,5 @@ async def test_the_unavailable_reason_matches_the_collection_window(
         body = (
             await _study_config(client, study_name_short, include_unavailable=True)
         ).json()
-        assert body["stage"] == "diary"
+        assert body["stage"] == "welcome"
         assert body["unavailable_reason"] is None

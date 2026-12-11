@@ -11,7 +11,15 @@ import {
 import { createRouter } from '../../src/js/ui/router.js';
 
 test('every stage maps to a route that exists', () => {
-  const stages = ['unavailable', 'consent', 'instructions', 'diary', 'tasks', 'done'];
+  const stages = [
+    'unavailable',
+    'welcome',
+    'consent',
+    'instructions',
+    'diary',
+    'tasks',
+    'done',
+  ];
   for (const stage of stages) {
     assert.ok(ROUTES.includes(routeForStage(stage)), `${stage} -> ${routeForStage(stage)}`);
   }

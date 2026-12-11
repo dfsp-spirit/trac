@@ -73,18 +73,40 @@ def summarize(values: Iterable[float]) -> Dict[str, Any]:
     }
 
 
+def _duration_label(seconds: Optional[float]) -> Optional[str]:
+    """A compact human duration for an admin table."""
+    if seconds is None:
+        return None
+    total = max(0, int(round(seconds)))
+    hours, remainder = divmod(total, 3600)
+    minutes, secs = divmod(remainder, 60)
+    if hours:
+        return f"{hours} h {minutes} min"
+    if minutes:
+        return f"{minutes} min {secs} s"
+    return f"{secs} s"
+
+
+def _seconds_between(
+    start: Optional[datetime], end: Optional[datetime]
+) -> Optional[float]:
+    if start is None or end is None:
+        return None
+    return max(0.0, (end - start).total_seconds())
+
+
 def participant_started_at(
     participant: Mapping[str, Any],
     activity_bounds: Mapping[str, Tuple[Optional[datetime], Optional[datetime]]],
 ) -> Optional[datetime]:
     """The earliest sign that this participant actually began the study.
 
-    Signals available without a schema change: the first activity they saved,
-    the moment they finished the instructions page, the consent decision, and -
-    for a participant who skipped straight away - the skip timestamp. The
-    earliest one is used because each can be missing depending on the study
-    setup. Submission falls back for the same reason: a finished study must
-    never draw a completion line above the started line.
+    ``study_started_at`` is now the explicit Start click and normally wins.
+    The other signals stay as fallbacks: a participant who predates the welcome
+    page has only the first activity, instructions completion, consent decision,
+    skip or submission, and each can be missing depending on the study setup.
+    The earliest one is used so a finished study never draws a completion line
+    above the started line.
 
     ``StudyParticipant.created_at`` is deliberately not used: for a roster
     study it is the import date, which would count every invited person as
@@ -92,6 +114,7 @@ def participant_started_at(
     """
     bounds = activity_bounds.get(str(participant.get("participant_id")))
     candidates = [
+        participant.get("study_started_at"),
         bounds[0] if bounds else None,
         participant.get("instructions_completed_at"),
         participant.get("consent_decided_at"),
@@ -670,8 +693,84 @@ def build_participation_report(
             }
         )
 
+    def timing_row(
+        key: str,
+        label: str,
+        starts: Iterable[Optional[datetime]],
+        ends: Iterable[Optional[datetime]],
+    ) -> Dict[str, Any]:
+        values = [
+            value
+            for value in (
+                _seconds_between(start, end)
+                for start, end in zip(starts, ends)
+            )
+            if value is not None
+        ]
+        summary = summarize(values)
+        return {
+            "key": key,
+            "label": label,
+            "participants": summary["n"],
+            "mean": summary["mean"],
+            "median": summary["median"],
+            "p90": summary["p90"],
+            "mean_label": _duration_label(summary["mean"]),
+            "median_label": _duration_label(summary["median"]),
+            "p90_label": _duration_label(summary["p90"]),
+        }
+
+    def first_activity_of(participant: Mapping[str, Any]) -> Optional[datetime]:
+        bounds = bounds_by_pid.get(str(participant.get("participant_id")))
+        return bounds[0] if bounds else None
+
+    def closed_at_of(participant: Mapping[str, Any]) -> Optional[datetime]:
+        return participant.get("study_submitted_at") or participant.get("skipped_at")
+
+    timing = [
+        timing_row(
+            "welcome",
+            "Welcome → Start",
+            (row.get("study_first_seen_at") for row in participant_rows),
+            (row.get("study_started_at") for row in participant_rows),
+        ),
+        timing_row(
+            "consent",
+            "Consent page",
+            (row.get("consent_entered_at") for row in participant_rows),
+            (row.get("consent_decided_at") for row in participant_rows),
+        ),
+        timing_row(
+            "instructions",
+            "Instructions page",
+            (row.get("instructions_entered_at") for row in participant_rows),
+            (row.get("instructions_completed_at") for row in participant_rows),
+        ),
+        timing_row(
+            "diary_first_activity",
+            "Diary entry → first activity",
+            (row.get("diary_entered_at") for row in participant_rows),
+            (first_activity_of(row) for row in participant_rows),
+        ),
+        timing_row(
+            "diary_total",
+            "Diary entry → closed",
+            (row.get("diary_entered_at") for row in participant_rows),
+            (closed_at_of(row) for row in participant_rows),
+        ),
+        timing_row(
+            "total",
+            "Start → closed",
+            (row.get("study_started_at") for row in participant_rows),
+            (closed_at_of(row) for row in participant_rows),
+        ),
+    ]
+
     kpis = {
         "participant_rows": rows_total,
+        "study_first_seen": sum(
+            1 for row in participant_rows if row.get("study_first_seen_at") is not None
+        ),
         "started": started_count,
         "first_activity": first_activity_count,
         "submitted": submitted_count,
@@ -697,5 +796,7 @@ def build_participation_report(
         "skip_reasons": skip_reasons,
         "cohorts": cohorts,
         "cohort_retention": cohort_retention,
+        "timing": timing,
+        "has_timing": any(row["participants"] for row in timing),
         "progress": progress,
     }

@@ -394,6 +394,13 @@ async def test_a_twins_roster_is_only_for_proxy_studies():
         assert "only for proxy studies" in refused.json()["detail"]
 
 
+async def _start_family(client: httpx.AsyncClient, study: str, credential: str = "p1") -> None:
+    response = await client.post(
+        f"{BASE_URL}/api/studies/{study}/participants/{credential}/study/start"
+    )
+    assert response.status_code == 200, response.text
+
+
 @pytest.mark.asyncio
 async def test_submitting_one_child_moves_the_family_to_the_next():
     async with httpx.AsyncClient() as client:
@@ -404,6 +411,7 @@ async def test_submitting_one_child_moves_the_family_to_the_next():
             _roster("p1", [("c1", "Ada"), ("c2", "Bo")], _deadline()),
         )
 
+        await _start_family(client, study)
         await _fill_one_day(client, study, "p1")
         first = await client.post(
             f"{BASE_URL}/api/studies/{study}/participants/p1/diary/submit"
@@ -839,6 +847,10 @@ async def test_proxy_diary_requirement_gates_tasks_until_every_child_finishes():
         )
         await _import_tokens(client, study, "survey", {"p1": "tok-1"})
 
+        assert (
+            await _study_config_payload(client, study, "p1")
+        ).json()["stage"] == "welcome"
+        await _start_family(client, study)
         payload = (await _study_config_payload(client, study, "p1")).json()
         assert payload["stage"] == "diary"
         task = _only_task(payload)

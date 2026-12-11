@@ -1593,6 +1593,39 @@
         }
       }
     },
+    "/api/studies/{study_name_short}/participants/{participant_id}/stage/entered": {
+      "post": {
+        "operation_id": "record_stage_entered_api_studies__study_name_short__participants__participant_id__stage_entered_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
+    "/api/studies/{study_name_short}/participants/{participant_id}/study/start": {
+      "post": {
+        "operation_id": "start_participant_study_api_studies__study_name_short__participants__participant_id__study_start_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
     "/api/studies/{study_name_short}/participants/{participant_id}/template-copy": {
       "post": {
         "operation_id": "copy_previous_questionnaire_api_studies__study_name_short__participants__participant_id__template_copy_post",
@@ -2212,6 +2245,14 @@
         "reason_code": "null | string",
         "reason_note": "null | string"
       }
+    },
+    "StageEnteredPayload": {
+      "properties": {
+        "stage": "enum(consent,diary,instructions,welcome)"
+      },
+      "required": [
+        "stage"
+      ]
     },
     "StudyConfigResponse": {
       "properties": {

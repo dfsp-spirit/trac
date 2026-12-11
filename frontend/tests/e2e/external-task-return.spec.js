@@ -14,7 +14,7 @@
  * skips (delete and re-import the study to rerun).
  */
 import { test, expect } from '@playwright/test';
-import { BASE_URL, participantsUrl } from './helpers.js';
+import { BASE_URL, participantsUrl, passWelcome } from './helpers.js';
 
 const STUDY = 'newui_09_tasks';
 const PID = 'tasks_04_q33d6c8z';
@@ -46,6 +46,7 @@ test.describe('returning from an external task', () => {
 
     // Submit the complete week: two confirmations, nothing to fill in.
     await page.goto(invitation);
+    await passWelcome(page);
     await expect.poll(() => currentHash(page)).toBe('#/diary');
     await page.locator('#submit-btn').click();
     await page.locator(`${REVIEW} .t-modal__foot .t-btn--primary`).click();
