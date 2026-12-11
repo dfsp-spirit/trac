@@ -478,6 +478,8 @@
       "delete": "Ta bort aktivitet",
       "noMatches": "Ingen aktivitet matchar ”{{query}}”",
       "matchedTerm": "Hittades via ”{{term}}”",
+      "firstHint": "Börja här: välj en aktivitet och klicka sedan på tidslinjen för att lägga in den.",
+      "firstHintDismiss": "Dölj tipset",
       "met": "kravet uppfyllt",
       "toGo": "{{minutes}} min kvar",
       "emptyDay": "inget tillagt än",

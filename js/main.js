@@ -110,7 +110,7 @@ export function mount({ root, params }) {
     onCopy: () => copy?.open(),
     onReview: () => review.open(),
     getDiary: () => store.get().diary,
-    toastRegion,
+    toastRegion, signals,
   });
 
   const actions = api

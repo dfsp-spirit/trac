@@ -478,6 +478,8 @@
       "delete": "Aktivität löschen",
       "noMatches": "Keine Aktivität passt zu „{{query}}“",
       "matchedTerm": "Gefunden über „{{term}}“",
+      "firstHint": "Hier starten: Wählen Sie eine Aktivität und klicken Sie dann auf die Zeitleiste, um sie einzutragen.",
+      "firstHintDismiss": "Hinweis ausblenden",
       "met": "Anforderung erfüllt",
       "toGo": "{{minutes}} Min. fehlen",
       "emptyDay": "noch nichts eingetragen",

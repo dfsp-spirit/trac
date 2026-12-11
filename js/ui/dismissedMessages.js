@@ -1,6 +1,7 @@
 // @ts-check
 /**
- * Which banners this browser has dismissed.
+ * Which small, non-critical UI notices this browser has dismissed: the message
+ * banners and the desktop starter hint.
  *
  * This is the one module in the app that touches device storage, and it
  * stores nothing but the opaque keys the server sends with each message. A
