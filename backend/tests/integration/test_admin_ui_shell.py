@@ -211,6 +211,7 @@ async def test_file_validation_page_has_a_single_create_flow():
         "nameShortFixStatus",
         "successPanel",
         "activityChecks",
+        "activitiesFileSuggestions",
     ):
         assert f'id="{element_id}"' in body, element_id
 

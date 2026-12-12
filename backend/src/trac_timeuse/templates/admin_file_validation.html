@@ -31,7 +31,8 @@
 
                 <div class="field" id="activitiesFilesField" hidden>
                     <label for="fullActivitiesFiles">Activities files referenced by the study</label>
-                    <input id="fullActivitiesFiles" name="activities_files" type="file" accept=".json" multiple>
+                    <input id="fullActivitiesFiles" name="activities_files" type="file" accept=".json" multiple aria-describedby="activitiesFileSuggestions">
+                    <p class="hint" id="activitiesFileSuggestions" hidden></p>
                 </div>
 
                 <div class="field" id="languageMapField" hidden>
@@ -143,6 +144,7 @@
         const studySelect = document.getElementById('fullStudyNameShort');
         const activitiesField = document.getElementById('activitiesFilesField');
         const activitiesInput = document.getElementById('fullActivitiesFiles');
+        const activitiesSuggestions = document.getElementById('activitiesFileSuggestions');
         const languageMapField = document.getElementById('languageMapField');
         const languageMapInput = document.getElementById('fullLanguageMap');
         const validateBtn = document.getElementById('validateStudyBtn');
@@ -207,6 +209,62 @@
             return Boolean(data && typeof data === 'object' && Object.keys(data).length > 0);
         }
 
+        /**
+         * The activity files a split study references, as language -> path.
+         * Mirrors the server's preference for ``activities_json_files`` over the
+         * legacy ``activities_json_file`` key; nothing is resolved or checked.
+         */
+        function referencedActivityFiles(study) {
+            const fromMap = (map) =>
+                Object.entries(map || {})
+                    .filter(([, path]) => typeof path === 'string' && path.trim())
+                    .map(([language, path]) => ({ language, path: path.trim() }));
+            const references = study && study.activities_json_files;
+            if (references && typeof references === 'object' && !Array.isArray(references)) {
+                return fromMap(references);
+            }
+            const legacy = study && study.activities_json_file;
+            if (typeof legacy === 'string' && legacy.trim()) {
+                return [{ language: '', path: legacy.trim() }];
+            }
+            if (legacy && typeof legacy === 'object' && !Array.isArray(legacy)) {
+                return fromMap(legacy);
+            }
+            return [];
+        }
+
+        function renderActivityFileSuggestions(study) {
+            activitiesSuggestions.replaceChildren();
+            const references = referencedActivityFiles(study);
+            if (!references.length) {
+                activitiesSuggestions.hidden = true;
+                return;
+            }
+
+            activitiesSuggestions.append(
+                document.createTextNode('Referenced by this config: ')
+            );
+            references.forEach((reference, index) => {
+                if (index) {
+                    activitiesSuggestions.append(document.createTextNode(', '));
+                }
+                if (reference.language) {
+                    activitiesSuggestions.append(
+                        document.createTextNode(`${reference.language}: `)
+                    );
+                }
+                const filename = document.createElement('code');
+                filename.textContent = reference.path;
+                activitiesSuggestions.append(filename);
+            });
+            activitiesSuggestions.append(
+                document.createTextNode(
+                    '. Select files with these names so they can be matched.'
+                )
+            );
+            activitiesSuggestions.hidden = false;
+        }
+
         function selectedStudy() {
             if (state.studies.length === 1) {
                 return state.studies[0];
@@ -219,6 +277,8 @@
             if (!study) {
                 state.mode = null;
                 validateBtn.disabled = true;
+                activitiesSuggestions.hidden = true;
+                activitiesSuggestions.replaceChildren();
                 packageMode.textContent = 'Select the study to validate.';
                 return;
             }
@@ -227,6 +287,7 @@
             const embedded = state.mode === 'full_study_embedded';
             activitiesField.hidden = embedded;
             languageMapField.hidden = embedded;
+            renderActivityFileSuggestions(embedded ? null : study);
             validateBtn.disabled = false;
             packageMode.textContent = embedded
                 ? 'Activities are embedded in the config - no extra files needed.'
@@ -257,6 +318,8 @@
             studySelect.innerHTML = '';
             studySelectorField.hidden = true;
             activitiesField.hidden = true;
+            activitiesSuggestions.hidden = true;
+            activitiesSuggestions.replaceChildren();
             languageMapField.hidden = true;
             validateBtn.disabled = true;
 
