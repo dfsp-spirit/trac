@@ -16,12 +16,14 @@
         max      the study's max_overlap (default 2)
         subject  the child's name, as the proxy study's title shows it
         seeded   the diary was just filled from a sibling's copy (1/0)
+        boot     create the modal before the locale loads, as the app does (1/0)
     -->
     <script type="module">
-      import { context, param } from './fixture.js';
+      import { context, flag, param } from './fixture.js';
+      import { createTranslator } from '/src/js/data/i18n.js';
       import { createReviewModal } from '/src/js/ui/reviewModal.js';
 
-      const { t } = await context('de');
+      const { root, messages, t: loadedT } = await context('de');
       const required = Number(param('min', '600'));
       const maxOverlap = Number(param('max', '2'));
 
@@ -60,12 +62,20 @@
         activities: names.map((_, index) => activity(`day-${index}`, index, 0, Math.max(60, required))),
       };
 
+      let translator = flag('boot') ? createTranslator({}) : { t: loadedT };
+      const t = (key, params) => translator.t(key, params);
+
       const modal = createReviewModal({
-        root: document.getElementById('root'),
+        root,
         t,
         onEdit: () => {},
         onSubmit: async () => {},
       });
+
+      // `boot` mirrors the real composition root: the dialog exists before the
+      // locale has loaded, then the translator is swapped in and it is opened.
+      if (flag('boot')) translator = createTranslator(messages);
+
       modal.open(diary, 'de', {
         subjectName: param('subject', ''),
         seeded: param('seeded', '') === '1',

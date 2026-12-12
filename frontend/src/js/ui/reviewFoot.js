@@ -23,7 +23,6 @@ import { el } from './dom.js';
 export function createReviewFoot({ t, onConfirm, onBlocked }) {
   const submit = el('button', 't-btn t-btn--block t-btn--secondary');
   submit.type = 'button';
-  submit.textContent = t('diary.review.submit');
 
   const hint = el('p', 't-hint');
 
@@ -40,6 +39,9 @@ export function createReviewFoot({ t, onConfirm, onBlocked }) {
   const locked = () => gated && !box.checked;
 
   function paint() {
+    // Painted, not set at construction: the foot is built while the translator
+    // is still empty, so a label set there would stay a raw key forever.
+    submit.textContent = t('diary.review.submit');
     submit.disabled = locked();
     submit.classList.toggle('t-btn--primary', ready && !locked());
     submit.classList.toggle('t-btn--secondary', !(ready && !locked()));

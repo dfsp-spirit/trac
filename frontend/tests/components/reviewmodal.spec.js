@@ -12,12 +12,13 @@ test.use({ viewport: { width: 400, height: 800 } });
 
 /**
  * @param {import('@playwright/test').Page} page
- * @param {{min?: number, max?: number, subject?: string, seeded?: boolean}} [options]
+ * @param {{min?: number, max?: number, subject?: string, seeded?: boolean, boot?: boolean}} [options]
  */
-async function open(page, { min = 600, max = 2, subject = '', seeded = false } = {}) {
+async function open(page, { min = 600, max = 2, subject = '', seeded = false, boot = false } = {}) {
   const query = new URLSearchParams({ min: String(min), max: String(max) });
   if (subject) query.set('subject', subject);
   if (seeded) query.set('seeded', '1');
+  if (boot) query.set('boot', '1');
   await page.goto(`reviewmodal.html?${query}`);
   await page.waitForFunction(() => window.__done === true);
 }
@@ -72,6 +73,12 @@ test('the requirement belongs to the week, not to the confirmation', async ({ pa
 
   await expect(page.locator('.t-modal__head h2')).toHaveText('Tagebuch absenden?');
   await expect(page.locator('.t-review__requirement')).toBeHidden();
+});
+
+test('the submit label is translated when the dialog was built before the locale loaded', async ({ page }) => {
+  await open(page, { boot: true });
+
+  await expect(page.locator('.t-modal__foot .t-btn')).toHaveText('Tagebuch absenden');
 });
 
 test('a proxy study names the child in the title', async ({ page }) => {
