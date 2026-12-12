@@ -1135,6 +1135,7 @@ async def test_participant_roster_filters_by_diary_status():
             ]
 
         try:
+            assert await visible_ids("all") == [participant_started, participant_new]
             assert await visible_ids("not_started") == [participant_new]
             assert await visible_ids("in_progress") == [participant_started]
             assert await visible_ids("completed") == []

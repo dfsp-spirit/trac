@@ -3,6 +3,7 @@ TRAC MPIAE Changes
 
 Current WIP
 ------------
+* FIX: the **Filter** button on the participant list no longer fails with a JSON `422 Invalid request data` error. The diary-status dropdown always submits its `all` value, which the backend route now accepts as the no-filter state instead of rejecting it as an unknown status.
 * FIX: the manual external-task completion on the participant detail page now uses the admin's styled dialog for the confirmation and the optional reason instead of the browser `confirm()`/`prompt()`. A failed request keeps the dialog and the typed reason open, and a manual confirmation can show its error there without losing the text.
 
 

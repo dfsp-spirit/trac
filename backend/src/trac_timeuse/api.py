@@ -7463,12 +7463,13 @@ async def admin_participant_management(
         description="Filter participants by a participant ID or display-name substring.",
     ),
     diary_status: Optional[
-        Literal["completed", "skipped", "in_progress", "not_started"]
+        Literal["all", "completed", "skipped", "in_progress", "not_started"]
     ] = Query(
         None,
         description=(
-            "Filter by diary state: completed, skipped, in_progress (started "
-            "but not closed) or not_started (roster row that never touched the app)."
+            "Filter by diary state: all (no filter), completed, skipped, "
+            "in_progress (started but not closed) or not_started (roster row "
+            "that never touched the app)."
         ),
     ),
     participant: Optional[str] = Query(
@@ -7498,6 +7499,7 @@ async def admin_participant_management(
     @param request FastAPI request object for template rendering.
     @param study_name_short Optional selected study short name.
     @param q Optional participant ID or display-name substring filter.
+    @param diary_status Optional diary-state filter; ``all`` means no filter.
     @param participant Optional exact app key to show.
     @param page 1-based page number of the participant table.
     @param per_page Page size of the participant table.
@@ -7546,6 +7548,10 @@ async def admin_participant_management(
 
     # Pagination/filter state, also needed by the template when no study is selected.
     participant_query = (q or "").strip()
+    # "all" is the filter form's explicit no-filter value; normalizing it here
+    # keeps the count query unfiltered and the paging links clean.
+    if diary_status == "all":
+        diary_status = None
     page_number = page
     total_participants = 0
     total_pages = 1
