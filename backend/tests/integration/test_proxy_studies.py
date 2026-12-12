@@ -624,6 +624,12 @@ async def test_participant_management_marks_parents_and_uses_the_roster_help():
         assert len(re.findall(r"<td>\s*Parent\s*</td>", body)) == 1
         assert len(re.findall(r"<td>\s*Child\s*</td>", body)) == 2
 
+        # A parent has no diary of its own, so its two diary cells say NA
+        # instead of a 0 that would look like "did nothing" beside a child.
+        assert len(re.findall(r">NA</span>", body)) == 2
+        # Each child keeps its own numbers (no activity saved yet, so 0).
+        assert len(re.findall(r"<td>\s*0\s*</td>", body)) == 2
+
         # The extra column is in the header and in every row: a conditional
         # cell that the header forgot would shift the whole table.
         roster = body[body.index('class="table-sticky-first"') :]

@@ -220,9 +220,20 @@
                             {% endif %}
                         </td>
                         {% endif %}
-                        <td>{{ participant.activity_count }}</td>
+                        {# A parent has no questionnaire of its own: the diary belongs
+                           to each child's row, so a 0 here would read as "did nothing". #}
+                        {% set no_own_diary = selected_study_is_proxy and participant.proxy_role != 'child' %}
                         <td>
-                            {% if participant.all_days_meet_min_coverage %}
+                            {% if no_own_diary %}
+                            <span class="muted" title="No diary of its own: in a proxy study each child's row carries the diary.">NA</span>
+                            {% else %}
+                            {{ participant.activity_count }}
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if no_own_diary %}
+                            <span class="muted" title="No diary of its own: in a proxy study each child's row carries the diary.">NA</span>
+                            {% elif participant.all_days_meet_min_coverage %}
                             <span class="text-ok">{{ participant.total_days }} of {{ participant.total_days }}</span>
                             {% else %}
                             {{ participant.days_meeting_min_coverage }} of {{ participant.total_days }}
