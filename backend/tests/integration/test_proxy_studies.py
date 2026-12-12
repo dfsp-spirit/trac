@@ -12,6 +12,7 @@ import csv
 import io
 import json
 import os
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -611,6 +612,31 @@ async def test_participant_management_marks_parents_and_uses_the_roster_help():
         assert f"index.html?study={study}&amp;pid=p1" in body
         assert f"index.html?study={study}&amp;pid=c1" not in body
         assert "via parent" in body
+
+        # Invitation links are credentials for parents, not for the children a
+        # parent fills in: the count matches the export (1), not the roster (3).
+        assert "Invitation links (1):" in body
+        assert "Invitation links (3):" not in body
+
+        # The roster says who is who, in the same parent/child vocabulary as
+        # the rest of the admin interface.
+        assert re.search(r"<th>\s*User type\s*</th>", body)
+        assert len(re.findall(r"<td>\s*Parent\s*</td>", body)) == 1
+        assert len(re.findall(r"<td>\s*Child\s*</td>", body)) == 2
+
+        # The extra column is in the header and in every row: a conditional
+        # cell that the header forgot would shift the whole table.
+        roster = body[body.index('class="table-sticky-first"') :]
+        roster = roster[: roster.index("</table>")]
+        header_cells = len(re.findall(r"<th\b[^>]*>", roster))
+        body_rows = [
+            row for row in re.findall(r"<tr>(.*?)</tr>", roster, flags=re.S)
+            if "<td" in row
+        ]
+        assert body_rows
+        assert {len(re.findall(r"<td\b", row)) for row in body_rows} == {
+            header_cells
+        }
 
         # The roster stays narrow: the decrypted child name moved to the
         # participant details page, which shows the family both ways round.

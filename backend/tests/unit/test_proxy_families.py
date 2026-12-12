@@ -30,12 +30,16 @@ from trac_timeuse.models import (  # noqa: E402
     StudyParticipant,
 )
 from trac_timeuse.proxy_families import (  # noqa: E402
+    ROLE_CHILD,
+    ROLE_PARENT,
+    ROLE_UNLINKED,
     ProxyResolutionError,
     family_children,
     family_state_owner,
     family_submitted_at,
     is_proxy_study,
     resolve_family,
+    role_for,
 )
 
 TEST_KEY = "dHJhYy11bml0LXRlc3Qta2V5LTMyYnl0ZXMtcGFkISE="
@@ -281,3 +285,23 @@ def test_family_state_owner_maps_each_child_to_its_parent():
     assert owner == {"c1": parent, "c2": parent}
     # Parents and unlinked rows own themselves; no mapping is needed for them.
     assert family_state_owner([parent, other_parent]) == {}
+
+
+def test_role_for_classifies_a_parent_a_child_and_an_unlinked_row():
+    """The roster's role column, from a set of ids that act as parents.
+
+    ``roles_for`` needs the whole roster; the paginated admin table cannot load
+    it, so ``role_for`` answers per row from one distinct query instead.
+    """
+    parent = StudyParticipant(study_id=1, participant_id="p1")
+    child = StudyParticipant(
+        study_id=1, participant_id="c1", proxy_participant_id="p1"
+    )
+    unlinked = StudyParticipant(study_id=1, participant_id="x1")
+
+    parents = {"p1"}
+    assert role_for(parent, parents) == ROLE_PARENT
+    assert role_for(child, parents) == ROLE_CHILD
+    assert role_for(unlinked, parents) == ROLE_UNLINKED
+    # A row nobody names as a parent is not one, even with no children at all.
+    assert role_for(parent, set()) == ROLE_UNLINKED

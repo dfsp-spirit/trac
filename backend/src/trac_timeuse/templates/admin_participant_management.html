@@ -116,11 +116,11 @@
                     <button class="btn-secondary" type="submit">Find</button>
                 </form>
                 <div>
-                    {% if study_participant_total %}
+                    {% if invitation_link_total %}
                     <span class="inline-cluster">
-                        <span>&#11015; Invitation links ({{ study_participant_total }}):</span>
-                        <a class="btn-secondary" href="{{ request.scope.root_path }}/api/admin/studies/{{ study_qs }}/export-invitation-links?format=csv" title="All participants of this study (ignores the ID filter): supplied id, participant id and invitation link">CSV</a>
-                        <a class="btn-secondary" href="{{ request.scope.root_path }}/api/admin/studies/{{ study_qs }}/export-invitation-links?format=tsv" title="All participants of this study (ignores the ID filter): supplied id, participant id and invitation link, tab-separated">TSV</a>
+                        <span>&#11015; Invitation links ({{ invitation_link_total }}):</span>
+                        <a class="btn-secondary" href="{{ request.scope.root_path }}/api/admin/studies/{{ study_qs }}/export-invitation-links?format=csv" title="Every invitation link of this study (ignores the ID filter): supplied id, participant id and invitation link{% if selected_study_is_proxy %}; children have no link and are not included{% endif %}">CSV</a>
+                        <a class="btn-secondary" href="{{ request.scope.root_path }}/api/admin/studies/{{ study_qs }}/export-invitation-links?format=tsv" title="Every invitation link of this study (ignores the ID filter): supplied id, participant id and invitation link, tab-separated{% if selected_study_is_proxy %}; children have no link and are not included{% endif %}">TSV</a>
                     </span>
                     {% else %}
                     <span class="hint">Invitation links download unavailable: no participants yet.</span>
@@ -143,6 +143,9 @@
                         <th data-col-fixed>Participant ID</th>
                         <th data-col-fixed>Action</th>
                         <th>Supplied ID</th>
+                        {% if selected_study_is_proxy %}
+                        <th>User type</th>
+                        {% endif %}
                         <th class="col-md-hide">Joined</th>
                         <th class="col-md-hide">Last activity</th>
                         {% if selected_study_requires_consent %}
@@ -186,6 +189,15 @@
                             </div>
                         </td>
                         <td><code>{{ participant.supplied_participant_id or '-' }}</code></td>
+                        {% if selected_study_is_proxy %}
+                        <td>
+                            {% if participant.proxy_role == 'unlinked' %}
+                            <span class="muted" title="Neither a parent of a roster child nor a child of a roster parent.">Unlinked</span>
+                            {% else %}
+                            {{ participant.proxy_role|capitalize }}
+                            {% endif %}
+                        </td>
+                        {% endif %}
                         <td class="col-md-hide">{{ participant.created_at.strftime('%Y-%m-%d %H:%M') if participant.created_at else '-' }}</td>
                         <td class="col-md-hide">{{ participant.last_activity_at.strftime('%Y-%m-%d %H:%M') if participant.last_activity_at else '-' }}</td>
                         {% if selected_study_requires_consent %}

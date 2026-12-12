@@ -24,7 +24,7 @@ Identity vocabulary, because two ids now exist in one request:
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Dict, List, NamedTuple, Optional, Sequence
+from typing import Collection, Dict, List, NamedTuple, Optional, Sequence
 
 from sqlmodel import Session, select
 
@@ -189,6 +189,24 @@ def roles_for(participants: Sequence[StudyParticipant], study: Study) -> Dict[st
         else:
             roles[row.participant_id] = ROLE_UNLINKED
     return roles
+
+
+def role_for(participant: StudyParticipant, parent_ids: Collection[str]) -> str:
+    """The role of one row, given the ids that are parents in the study.
+
+    Same vocabulary as :func:`roles_for`, for a caller that cannot load the whole
+    roster at once (the paginated participant table). ``parent_ids`` is what the
+    caller learned from the children's ``proxy_participant_id`` values.
+
+    @param participant The row to classify.
+    @param parent_ids Every participant id that some child names as its parent.
+    @returns ``parent``, ``child`` or ``unlinked``.
+    """
+    if is_subject(participant):
+        return ROLE_CHILD
+    if participant.participant_id in parent_ids:
+        return ROLE_PARENT
+    return ROLE_UNLINKED
 
 
 def children_by_parent(

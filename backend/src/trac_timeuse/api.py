@@ -207,6 +207,7 @@ from .proxy_families import (
     family_submitted_at,
     is_proxy_study,
     resolve_family,
+    role_for,
     roles_for,
 )
 from .proxy_roster import (
@@ -7557,7 +7558,7 @@ async def admin_participant_management(
     total_pages = 1
     first_row = 0
     last_row = 0
-    study_participant_total = 0
+    invitation_link_total = 0
 
     if study_name_short:
         selected_study = session.exec(
@@ -7660,18 +7661,21 @@ async def admin_participant_management(
         # A stale bookmark or a shrinking result set must not show an empty table.
         page_number = min(page, total_pages)
 
-        # The invitation-link export covers the whole study, so its button must
-        # not disappear when the filter happens to match nothing.
-        study_participant_total = total_participants
-        if participant_query or diary_status:
-            study_participant_total = (
-                session.exec(
-                    select(func.count(StudyParticipant.id)).where(
-                        StudyParticipant.study_id == selected_study.id
-                    )
-                ).first()
-                or 0
+        # The download lists one row per invitee: every participant except a
+        # proxy study's children, whose ids are refused as credentials. The
+        # count has to match the file, and it covers the whole study even when
+        # the table is filtered down to nothing.
+        invitation_filters = [StudyParticipant.study_id == selected_study.id]
+        if selected_study_is_proxy:
+            invitation_filters.append(
+                StudyParticipant.proxy_participant_id.is_(None)
             )
+        invitation_link_total = (
+            session.exec(
+                select(func.count(StudyParticipant.id)).where(*invitation_filters)
+            ).first()
+            or 0
+        )
 
         participant_page_rows = session.exec(
             select(StudyParticipant, last_activity_subquery.c.last_activity_at)
@@ -7746,6 +7750,22 @@ async def admin_participant_management(
             ).all():
                 activity_counts_by_participant[participant_id] = activity_count
 
+        # Who is a parent is a property of the whole study (a parent's children
+        # may be on another page), so one distinct query decides the role
+        # column. Same vocabulary as roles_for: parent, child, unlinked.
+        proxy_parent_ids = set()
+        if selected_study_is_proxy:
+            proxy_parent_ids = set(
+                session.exec(
+                    select(StudyParticipant.proxy_participant_id)
+                    .where(
+                        StudyParticipant.study_id == selected_study.id,
+                        StudyParticipant.proxy_participant_id.is_not(None),
+                    )
+                    .distinct()
+                ).all()
+            )
+
         # How many children each visible parent owns, so the table can explain
         # why a parent's Remove button is unavailable. One grouped query.
         child_counts_by_parent = {}
@@ -7788,6 +7808,11 @@ async def admin_participant_management(
                     # In a proxy study the parent's row has no proxy link; the
                     # children point at it. Only parents can use a join link.
                     "is_proxy_parent": association.proxy_participant_id is None,
+                    "proxy_role": (
+                        role_for(association, proxy_parent_ids)
+                        if selected_study_is_proxy
+                        else None
+                    ),
                     "child_count": child_counts_by_parent.get(participant_id, 0),
                     # The per-study join date; participants have no server-wide
                     # record any more.
@@ -7848,7 +7873,7 @@ async def admin_participant_management(
         "total_pages": total_pages,
         "first_row": first_row,
         "last_row": last_row,
-        "study_participant_total": study_participant_total,
+        "invitation_link_total": invitation_link_total,
     }
     if selected_study:
         external_tasks = session.exec(

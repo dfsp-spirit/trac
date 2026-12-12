@@ -879,7 +879,9 @@ https://your.domain.example.com/report/index.html?study=default&pid=Ey5NODuQktSH
 
 You do not have to assemble the list by hand. Open **Participant Management** in
 the admin panel, select the study and press **Invitation links: CSV** (or
-**TSV** for a tab-separated download). The download has one row per participant
+**TSV** for a tab-separated download). The number in the label counts the links
+in the file: in a proxy study it is the number of parents, because a child's id
+is not a credential and never gets a link. The download has one row per invitee
 and three columns:
 
 | Column | Content |
