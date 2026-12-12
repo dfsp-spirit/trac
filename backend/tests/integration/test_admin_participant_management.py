@@ -65,8 +65,9 @@ async def test_admin_participant_management_page_and_actions_work():
         # and the tabs - the dropdown label is too small to rely on.
         assert "This is a <strong>self-report study</strong>" in selected_page.text
         # Parent/child roles are a proxy-study concept; the roster is not
-        # widened for a self-report study.
+        # widened for a self-report study, and neither is its filter.
         assert "User type" not in selected_page.text
+        assert 'id="participantUserType"' not in selected_page.text
         note = selected_page.text.index('class="study-mode-note"')
         assert (
             selected_page.text.index('id="loadParticipantsBtn"')

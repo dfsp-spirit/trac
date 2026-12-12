@@ -642,6 +642,34 @@ async def test_participant_management_marks_parents_and_uses_the_roster_help():
         # participant details page, which shows the family both ways round.
         assert "Ada" not in body
 
+        # The role filter narrows the roster to one side of the family, and
+        # every filter the page offers is also shown in the form.
+        assert 'id="participantUserType"' in body
+        assert "All user types" in body
+        children_only = await client.get(
+            f"{BASE_URL}/admin/participant-management",
+            params={"study_name_short": study, "user_type": "child"},
+            auth=ADMIN_AUTH,
+        )
+        assert children_only.status_code == 200, children_only.text
+        assert f"Participants in study {study} (2)" in children_only.text
+        assert len(re.findall(r"<td>\s*Child\s*</td>", children_only.text)) == 2
+        assert len(re.findall(r"<td>\s*Parent\s*</td>", children_only.text)) == 0
+        assert re.search(r'<option value="child"\s+selected>', children_only.text)
+        # The download count is the file (parents), never the filtered table.
+        assert "Invitation links (1):" in children_only.text
+
+        parents_only = await client.get(
+            f"{BASE_URL}/admin/participant-management",
+            params={"study_name_short": study, "user_type": "parent"},
+            auth=ADMIN_AUTH,
+        )
+        assert parents_only.status_code == 200, parents_only.text
+        assert f"Participants in study {study} (1)" in parents_only.text
+        assert len(re.findall(r"<td>\s*Parent\s*</td>", parents_only.text)) == 1
+        assert len(re.findall(r"<td>\s*Child\s*</td>", parents_only.text)) == 0
+        assert re.search(r'<option value="parent"\s+selected>', parents_only.text)
+
         child_details = await client.get(
             f"{BASE_URL}/admin/participant",
             params={"study_name_short": study, "participant_id": "c1"},

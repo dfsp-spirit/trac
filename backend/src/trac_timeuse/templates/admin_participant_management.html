@@ -60,7 +60,7 @@
         {% if selected_study %}
         {% set study_qs = selected_study.name_short|urlencode %}
         {% macro page_href(target_page) -%}
-{{ request.scope.root_path }}/admin/participant-management?study_name_short={{ study_qs }}&amp;page={{ target_page }}&amp;per_page={{ per_page }}{% if participant_query %}&amp;q={{ participant_query|urlencode }}{% endif %}{% if diary_status and diary_status != 'all' %}&amp;diary_status={{ diary_status }}{% endif %}
+{{ request.scope.root_path }}/admin/participant-management?study_name_short={{ study_qs }}&amp;page={{ target_page }}&amp;per_page={{ per_page }}{% if participant_query %}&amp;q={{ participant_query|urlencode }}{% endif %}{% if diary_status and diary_status != 'all' %}&amp;diary_status={{ diary_status }}{% endif %}{% if user_type and user_type != 'all' %}&amp;user_type={{ user_type }}{% endif %}
 {%- endmacro %}
         <div class="pm-tabs" data-tab-group data-tab-persist>
             <div class="tabs">
@@ -78,6 +78,8 @@
                         showing {{ first_row }}&ndash;{{ last_row }}, most recent activity first
                     {% elif participant_query %}
                         no matches for &ldquo;{{ participant_query }}&rdquo;
+                    {% elif (diary_status and diary_status != 'all') or (user_type and user_type != 'all') %}
+                        no matches for the current filters
                     {% else %}
                         no participants
                     {% endif %}
@@ -97,6 +99,13 @@
                         <option value="in_progress" {% if diary_status == 'in_progress' %}selected{% endif %}>In progress</option>
                         <option value="not_started" {% if diary_status == 'not_started' %}selected{% endif %}>Not started</option>
                     </select>
+                    {% if selected_study_is_proxy %}
+                    <select id="participantUserType" name="user_type" aria-label="Filter by user type" class="pm-page-size">
+                        <option value="all" {% if user_type == 'all' %}selected{% endif %}>All user types</option>
+                        <option value="parent" {% if user_type == 'parent' %}selected{% endif %}>Parents</option>
+                        <option value="child" {% if user_type == 'child' %}selected{% endif %}>Children</option>
+                    </select>
+                    {% endif %}
                     {% set page_sizes = [25, 50, 100, 200] %}
                     {% if per_page not in page_sizes %}{% set page_sizes = [per_page] + page_sizes %}{% endif %}
                     <select id="participantPageSize" name="per_page" aria-label="Rows per page" class="pm-page-size">
@@ -105,7 +114,7 @@
                         {% endfor %}
                     </select>
                     <button class="btn-secondary" type="submit">Filter</button>
-                    {% if participant_query or (diary_status and diary_status != 'all') %}
+                    {% if participant_query or (diary_status and diary_status != 'all') or (user_type and user_type != 'all') %}
                     <a class="btn-secondary" href="{{ request.scope.root_path }}/admin/participant-management?study_name_short={{ study_qs }}&amp;per_page={{ per_page }}">Clear</a>
                     {% endif %}
                 </form>

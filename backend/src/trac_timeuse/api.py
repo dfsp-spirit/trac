@@ -7473,6 +7473,13 @@ async def admin_participant_management(
             "that never touched the app)."
         ),
     ),
+    user_type: Optional[Literal["all", "parent", "child"]] = Query(
+        None,
+        description=(
+            "Proxy studies only: show parents, children, or everyone. "
+            "Ignored for a self-report study."
+        ),
+    ),
     participant: Optional[str] = Query(
         None,
         description=(
@@ -7501,6 +7508,7 @@ async def admin_participant_management(
     @param study_name_short Optional selected study short name.
     @param q Optional participant ID or display-name substring filter.
     @param diary_status Optional diary-state filter; ``all`` means no filter.
+    @param user_type Optional proxy-study role filter; ``all`` means no filter.
     @param participant Optional exact app key to show.
     @param page 1-based page number of the participant table.
     @param per_page Page size of the participant table.
@@ -7553,6 +7561,8 @@ async def admin_participant_management(
     # keeps the count query unfiltered and the paging links clean.
     if diary_status == "all":
         diary_status = None
+    if user_type == "all":
+        user_type = None
     page_number = page
     total_participants = 0
     total_pages = 1
@@ -7575,6 +7585,10 @@ async def admin_participant_management(
 
         selected_study_is_proxy = is_proxy_study(selected_study)
         selected_study_requires_consent = bool(selected_study.require_consent)
+        if not selected_study_is_proxy:
+            # A role filter only means something where roles exist; ignoring the
+            # parameter also keeps a hand-typed URL from showing a stray filter.
+            user_type = None
 
         # Most recently active first: that is the row an admin debugging a
         # study wants, and it still falls back to the join date for participants
@@ -7643,6 +7657,23 @@ async def admin_participant_management(
             participant_filters.append(StudyParticipant.study_submitted_at.is_(None))
             participant_filters.append(StudyParticipant.skipped_at.is_(None))
             participant_filters.append(sa_not_(started_condition))
+
+        # The role is derived, never stored: a child carries its parent's id, so
+        # "parent" is a subquery over the same study. A row that nobody names is
+        # neither, and only the unfiltered table shows it.
+        if selected_study_is_proxy and user_type == "child":
+            participant_filters.append(
+                StudyParticipant.proxy_participant_id.is_not(None)
+            )
+        elif selected_study_is_proxy and user_type == "parent":
+            participant_filters.append(
+                StudyParticipant.participant_id.in_(
+                    select(StudyParticipant.proxy_participant_id).where(
+                        StudyParticipant.study_id == selected_study.id,
+                        StudyParticipant.proxy_participant_id.is_not(None),
+                    )
+                )
+            )
 
         count_statement = select(func.count(StudyParticipant.id))
         if diary_status in ("in_progress", "not_started"):
@@ -7865,6 +7896,7 @@ async def admin_participant_management(
         "current_time": utc_now(),
         "participant_query": participant_query,
         "diary_status": diary_status or "all",
+        "user_type": user_type or "all",
         "participant_filter": participant,
         "lookup_failed": bool(lookup_failed),
         "page": page_number,
