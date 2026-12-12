@@ -1326,6 +1326,23 @@ textarea {
     flex-wrap: wrap;
 }
 
+/* Manual external-task dialog: reason field and inline request status. */
+.external-task-dialog .field {
+    margin-top: 0;
+}
+
+.external-task-dialog textarea {
+    min-height: 84px;
+    font-family: var(--font-sans);
+}
+
+.external-task-dialog .modal-status {
+    min-height: 1.25rem;
+    margin: 0.5rem 0 0;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
 .danger-modal {
     position: fixed;
     inset: 0;

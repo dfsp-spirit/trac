@@ -207,6 +207,10 @@ async def test_manual_confirmation_advances_participant_and_is_idempotent():
         assert details.status_code == 200, details.text
         assert 'data-confirm-external-task="survey"' in details.text
         assert "Mark all remaining tasks complete" in details.text
+        # The manual completion flow uses the styled dialog, not browser prompts.
+        assert 'id="externalTaskModal"' in details.text
+        assert 'id="externalTaskModalNote"' in details.text
+        assert "window.prompt" not in details.text
 
         confirm_url = _admin_task_url(study, participant_id, f"{TASK_KEY}/confirm")
         first = await client.post(

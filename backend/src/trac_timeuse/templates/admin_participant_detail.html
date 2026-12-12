@@ -230,7 +230,6 @@
                 {% if pending_tasks %}
                 <button type="button" class="btn-secondary btn-sm" id="confirmAllExternalTasksBtn">Mark all remaining tasks complete</button>
                 {% endif %}
-                <span id="externalTasksStatus" class="hint" role="status"></span>
             </p>
             <div class="table-container">
                 <table>
@@ -403,6 +402,25 @@
             {% endif %}
         </div>
         {% endif %}
+
+    <div id="externalTaskModal" class="modal-overlay" role="dialog" aria-modal="true"
+         aria-labelledby="externalTaskModalTitle" aria-describedby="externalTaskModalBody">
+        <div class="modal-dialog external-task-dialog">
+            <h3 id="externalTaskModalTitle"></h3>
+            <p id="externalTaskModalBody"></p>
+            <div class="field" id="externalTaskModalNoteField">
+                <label for="externalTaskModalNote">Reason (optional)</label>
+                <textarea id="externalTaskModalNote" rows="3" maxlength="2048"
+                          placeholder="For example: provider callback outage"></textarea>
+                <div class="hint">Stored with the confirmation and written to the audit log.</div>
+            </div>
+            <p class="modal-status" id="externalTaskModalStatus" role="alert"></p>
+            <div class="modal-actions">
+                <button type="button" class="btn-secondary" id="externalTaskModalCancel">Cancel</button>
+                <button type="button" class="btn-primary" id="externalTaskModalConfirm">Confirm</button>
+            </div>
+        </div>
+    </div>
 {% endblock %}
 
 {% block scripts %}
@@ -410,7 +428,6 @@
         (function () {
             const studyName = {{ study.name_short|tojson }};
             const participantId = {{ credential_pid|tojson }};
-            const statusEl = document.getElementById('externalTasksStatus');
 
             function participantTasksPath(suffix) {
                 return `/api/admin/studies/${encodeURIComponent(studyName)}` +
@@ -433,70 +450,156 @@
             }
 
             /**
-             * Ask for the optional reason. Null means the administrator closed
-             * the prompt, which aborts the action; an empty string means "no
-             * reason".
+             * Styled confirmation dialog for the manual-completion controls.
+             *
+             * It replaces the browser confirm()/prompt() pair: the reason is
+             * collected next to the warning, and a failed request keeps the
+             * dialog (and the typed reason) open instead of discarding it.
              */
-            function askNote() {
-                return window.prompt(
-                    'Optional reason for the manual completion (stored with the confirmation):'
-                );
+            const taskDialog = (function () {
+                const overlay = document.getElementById('externalTaskModal');
+                const titleEl = document.getElementById('externalTaskModalTitle');
+                const bodyEl = document.getElementById('externalTaskModalBody');
+                const noteField = document.getElementById('externalTaskModalNoteField');
+                const noteEl = document.getElementById('externalTaskModalNote');
+                const statusEl = document.getElementById('externalTaskModalStatus');
+                const cancelBtn = document.getElementById('externalTaskModalCancel');
+                const confirmBtn = document.getElementById('externalTaskModalConfirm');
+
+                let handler = null;
+                let busy = false;
+                let lastFocused = null;
+
+                function setBusy(value) {
+                    busy = value;
+                    cancelBtn.disabled = value;
+                    confirmBtn.disabled = value;
+                }
+
+                function close() {
+                    overlay.classList.remove('active');
+                    handler = null;
+                    setBusy(false);
+                    window.setStatus(statusEl, '', 'info');
+                    if (lastFocused && typeof lastFocused.focus === 'function') {
+                        lastFocused.focus();
+                    }
+                }
+
+                function submit() {
+                    if (busy || !handler) return;
+                    const note = noteField.hidden ? null : noteEl.value.trim();
+                    setBusy(true);
+                    window.setStatus(statusEl, handler.busyMessage, 'info');
+                    handler.action(note).catch((error) => {
+                        window.setStatus(statusEl, error.message, 'error');
+                        setBusy(false);
+                    });
+                }
+
+                function open(options) {
+                    handler = options;
+                    lastFocused = document.activeElement;
+                    titleEl.textContent = options.title;
+                    bodyEl.textContent = options.message;
+                    confirmBtn.textContent = options.confirmLabel;
+                    noteField.hidden = !options.withNote;
+                    noteEl.value = '';
+                    window.setStatus(statusEl, '', 'info');
+                    setBusy(false);
+                    overlay.classList.add('active');
+                    (options.withNote ? noteEl : confirmBtn).focus();
+                }
+
+                cancelBtn.addEventListener('click', () => {
+                    if (!busy) close();
+                });
+                confirmBtn.addEventListener('click', submit);
+                overlay.addEventListener('mousedown', (event) => {
+                    if (event.target === overlay && !busy) close();
+                });
+                noteEl.addEventListener('keydown', (event) => {
+                    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+                        event.preventDefault();
+                        submit();
+                    }
+                });
+                document.addEventListener('keydown', (event) => {
+                    if (!overlay.classList.contains('active')) return;
+                    if (event.key === 'Escape') {
+                        if (!busy) {
+                            event.preventDefault();
+                            close();
+                        }
+                        return;
+                    }
+                    if (event.key !== 'Tab') return;
+                    const focusables = Array.from(
+                        overlay.querySelectorAll('button, textarea')
+                    ).filter((element) => !element.disabled && !element.closest('[hidden]'));
+                    if (focusables.length === 0) return;
+                    const first = focusables[0];
+                    const last = focusables[focusables.length - 1];
+                    if (event.shiftKey && document.activeElement === first) {
+                        event.preventDefault();
+                        last.focus();
+                    } else if (!event.shiftKey && document.activeElement === last) {
+                        event.preventDefault();
+                        first.focus();
+                    }
+                });
+
+                return { open };
+            })();
+
+            function confirmOne(taskKey, taskName) {
+                taskDialog.open({
+                    title: 'Mark external task complete',
+                    message:
+                        `Mark "${taskName}" complete without a provider callback? ` +
+                        'Use this only when the provider confirmed the task but its callback did not ' +
+                        'reach TRAC. The action is recorded in the audit log with your username.',
+                    confirmLabel: 'Mark complete',
+                    busyMessage: 'Marking task complete…',
+                    withNote: true,
+                    action: async (note) => {
+                        await postJson(taskPath(taskKey, 'confirm'), { note: note || null });
+                        window.location.reload();
+                    },
+                });
             }
 
-            async function confirmOne(taskKey, taskName) {
-                const ok = window.confirm(
-                    `Mark external task "${taskName}" complete without a provider callback?\n\n` +
-                    'Use this only when the provider confirmed the task but its callback did not reach TRAC. ' +
-                    'The action is recorded in the audit log with your username.'
-                );
-                if (!ok) return;
-                const note = askNote();
-                if (note === null) return;
-
-                window.setStatus(statusEl, 'Marking task complete…', 'info');
-                try {
-                    await postJson(taskPath(taskKey, 'confirm'), { note: note || null });
-                    window.location.reload();
-                } catch (error) {
-                    window.setStatus(statusEl, error.message, 'error');
-                }
+            function confirmAll() {
+                taskDialog.open({
+                    title: 'Mark all remaining tasks complete',
+                    message:
+                        'Mark all remaining external tasks of this participant complete without ' +
+                        'provider callbacks? Use this only after a callback outage. Every task is ' +
+                        'recorded as manually completed in the audit log with your username.',
+                    confirmLabel: 'Mark all complete',
+                    busyMessage: 'Marking all remaining tasks complete…',
+                    withNote: true,
+                    action: async (note) => {
+                        await postJson(participantTasksPath('confirm-all'), { note: note || null });
+                        window.location.reload();
+                    },
+                });
             }
 
-            async function confirmAll(button) {
-                const ok = window.confirm(
-                    'Mark all remaining external tasks of this participant complete without provider callbacks?\n\n' +
-                    'Use this only after a callback outage. Every task is recorded as manually completed ' +
-                    'in the audit log with your username.'
-                );
-                if (!ok) return;
-                const note = askNote();
-                if (note === null) return;
-
-                button.disabled = true;
-                window.setStatus(statusEl, 'Marking all remaining tasks complete…', 'info');
-                try {
-                    await postJson(participantTasksPath('confirm-all'), { note: note || null });
-                    window.location.reload();
-                } catch (error) {
-                    button.disabled = false;
-                    window.setStatus(statusEl, error.message, 'error');
-                }
-            }
-
-            async function unconfirmOne(taskKey, taskName) {
-                const ok = window.confirm(
-                    `Undo the manual completion of external task "${taskName}" and reopen it?\n\n` +
-                    'A task confirmed by the provider cannot be undone here.'
-                );
-                if (!ok) return;
-
-                window.setStatus(statusEl, 'Reopening task…', 'info');
-                try {
-                    await postJson(taskPath(taskKey, 'unconfirm'), {});
-                    window.location.reload();
-                } catch (error) {
-                    window.setStatus(statusEl, error.message, 'error');
-                }
+            function unconfirmOne(taskKey, taskName) {
+                taskDialog.open({
+                    title: 'Reopen external task',
+                    message:
+                        `Undo the manual completion of external task "${taskName}" and reopen it? ` +
+                        'A task confirmed by the provider cannot be undone here.',
+                    confirmLabel: 'Reopen task',
+                    busyMessage: 'Reopening task…',
+                    withNote: false,
+                    action: async () => {
+                        await postJson(taskPath(taskKey, 'unconfirm'), {});
+                        window.location.reload();
+                    },
+                });
             }
 
             document.querySelectorAll('[data-confirm-external-task]').forEach((button) => {
@@ -509,9 +612,7 @@
                     unconfirmOne(button.dataset.unconfirmExternalTask, button.dataset.taskName)
                 );
             });
-            document.getElementById('confirmAllExternalTasksBtn')?.addEventListener('click', (event) =>
-                confirmAll(event.currentTarget)
-            );
+            document.getElementById('confirmAllExternalTasksBtn')?.addEventListener('click', confirmAll);
         })();
     </script>
 {% endblock %}
