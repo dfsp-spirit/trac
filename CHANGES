@@ -4,7 +4,7 @@ TRAC MPIAE Changes
 Current WIP
 ------------
 
-v1.0.0-rc.1 -- Functional proxy studies, improve admin interface
+v1.0.0rc1 -- Functional proxy studies, improve admin interface
 ------------------------------------------------------------------
 * FIX: the **participant roster of a proxy study** now counts only invitation links next to the CSV/TSV download and shows a **User type** column. The download has one row per invitee, and a child's id is never a link, so the label showed the roster size (parents plus children) where it had to say how many links the file contains; it now reports the exported rows (parents only in a normal roster). The roster gains a Parent/Child column for proxy studies, with a muted "Unlinked" only for a roster row that is neither (which a successful import never produces). The role is derived the same way the rest of the admin does it (`role_for`), from one distinct parent-id query, so a parent whose children sit on another page is still a parent. A parent row has no questionnaire of its own, so the **Last activity**, **Activity Count** and **Days Complete** cells say **NA** there instead of a 0 or "-" that reads like a bug next to a child's finished week. The filter bar gains a matching **user type** selection (all / parents / children) for proxy studies, combinable with the diary status and the text filter; paging and the Clear link keep it.
 * TST: the proxy integration test on the participant-management page asserts the link count (1 for a parent with two children), the role cells and the parent/child filters (table size, selected option, download count unchanged); the self-report test asserts the column and the filter stay absent.
