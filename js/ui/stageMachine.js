@@ -11,6 +11,7 @@
  * diary mount itself once, because the diary has its own data, render loop and
  * save state.
  */
+import { reviewSubjectName } from '../domain/displayName.js';
 import { ROUTE_DIARY, ROUTE_TASKS, routeForStage } from '../domain/router.js';
 import { button } from './dom.js';
 import { renderPage } from './page.js';
@@ -33,7 +34,7 @@ import { createProxyHandoff } from './proxyHandoff.js';
  *     copyPreviousQuestionnaire: () => Promise<any>,
  *   } | null,
  *   getLanguage: () => string,
- *   onEnterDiary: (options: { reset: boolean }) => void,
+ *   onEnterDiary: (options: { reset: boolean, seeded: boolean }) => void,
  *   onSession?: (session: any) => void,
  * }} deps
  */
@@ -59,6 +60,8 @@ export function createStageMachine({
   let activeSubject = null;
   /** Set when the subject changed, so the diary screen is rebuilt from scratch. */
   let pendingDiaryReset = false;
+  /** Set when the diary about to mount was seeded from a sibling's copy. */
+  let pendingDiarySeeded = false;
   const proxyHandoff = createProxyHandoff({ host, t, api });
   /** @param {any} payload The study-config payload. @returns {string} */
   const subjectOf = (payload) => payload?.proxy?.active?.participant_id || '';
@@ -87,9 +90,17 @@ export function createStageMachine({
     }
   }
 
-  /** Leave the between-children page and mount the next child's diary. */
-  function startDiary() {
-    diaryMounted = false; pendingDiaryReset = true; render(ROUTE_DIARY);
+  /**
+   * Leave the between-children page and mount the next child's diary.
+   *
+   * @param {{ seeded?: boolean }} [options] `seeded` when the parent chose to
+   *   copy the previous child's entries.
+   */
+  function startDiary(options = {}) {
+    diaryMounted = false;
+    pendingDiaryReset = true;
+    pendingDiarySeeded = options.seeded === true;
+    render(ROUTE_DIARY);
   }
 
   /** @param {string} stage */
@@ -137,8 +148,9 @@ export function createStageMachine({
     if (diary) {
       if (!diaryMounted) {
         diaryMounted = true;
-        onEnterDiary({ reset: pendingDiaryReset });
+        onEnterDiary({ reset: pendingDiaryReset, seeded: pendingDiarySeeded });
         pendingDiaryReset = false;
+        pendingDiarySeeded = false;
       }
       return;
     }
@@ -270,6 +282,9 @@ export function createStageMachine({
     refresh,
 
     currentRoute: () => shownRoute,
+
+    /** The child whose diary is open, or '' outside a proxy study. */
+    subjectName: () => reviewSubjectName(session),
 
     destroy() {
       document.removeEventListener('visibilitychange', onVisibility);

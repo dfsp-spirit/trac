@@ -29,7 +29,7 @@ export function createBulkDelete({ store, api, create }) {
    * @returns {Promise<() => Promise<void>>}
    */
   async function removeManyWithUndo(clientUuids) {
-    store.set({ saveState: 'saving' });
+    store.set({ saveState: 'saving', seededFromCopy: false });
     let result;
     try {
       result = await api.bulkDeleteActivities({ client_uuids: clientUuids });

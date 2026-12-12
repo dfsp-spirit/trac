@@ -25,7 +25,7 @@ export function createBulkUpdate({ store, api }) {
    * @returns {Promise<{ result: any, undo: () => Promise<any> }>}
    */
   async function setActivityMany(updates) {
-    store.set({ saveState: 'saving' });
+    store.set({ saveState: 'saving', seededFromCopy: false });
     /** @type {any} */
     let result;
     try {

@@ -79,6 +79,7 @@ export function createDiaryScreen({
       locked,
       catalogue: state.catalogue,
       shortcuts: state.shortcuts,
+      seeded: state.seededFromCopy === true,
     });
     panels.sync(locked);
     // The timeline keeps its DOM while the diary does not change, but a change

@@ -544,10 +544,11 @@ in `study-config` and `activities-config`. A child's id is refused everywhere
 stage using the same stage values and client routes as a self-report study;
 welcome/Start is family-level and appears once, before the first child's diary.
 
-**Between children.** `study-config` sends `proxy.active.has_entries`,
-`proxy.previous_child` (the last finished sibling, named even when it has
-nothing to copy) and `proxy.copy_source` (that sibling only when it has entries
-and `allow_template_copy` is on). The client shows a full between-children page
+**Between children.** `study-config` sends `proxy.children` (every child in
+roster order as `{index, display_name}` - names only, no ids), and while a child
+is open `proxy.active.has_entries`, `proxy.previous_child` (the last finished
+sibling, named even when it has nothing to copy) and `proxy.copy_source` (that
+sibling only when it has entries and `allow_template_copy` is on). The client shows a full between-children page
 for an empty next child; the server stage stays `diary`. Copying goes through
 `POST /template-copy`, which uses the same last-finished source and refuses when
 `allow_template_copy` is off (`template_copy.disabled`). The page text is

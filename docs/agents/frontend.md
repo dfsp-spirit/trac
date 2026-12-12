@@ -747,9 +747,12 @@
   exists, `finished_count >= 1`, `active.has_entries === false`, child not
   handled in this tab); `ui/proxyHandoff.js` renders it with the same page frame
   as consent/instructions.
+- The welcome page lists the family's children in roster order by name
+  (`proxy.children`, names only - the list carries no ids).
 - The page names the finished child and the next child, says the previous diary
-  can no longer be changed, and offers **"Copy entries from <child>"** or
-  **"Start with an empty diary"**. The copy source is the server's
+  can no longer be changed, and offers **"Use <child>'s entries as a starting
+  point"** or **"Start with an empty diary"**. The default text presents the copy
+  as an adaptation task, not a shortcut. The copy source is the server's
   `proxy.copy_source` (last finished sibling with entries); `previous_child` is
   named even when there is nothing to copy. Copying calls
   `POST /template-copy` and refreshes the diary; a failed copy keeps the choice
@@ -757,13 +760,25 @@
 - The stage machine sets `diaryMounted = false` when the active subject changes
   and waits for the page's choice before `onEnterDiary({ reset: true })`. Without
   that, the next child's name sat above the previous child's read-only entries.
+- A copy marks the next diary **seeded** (`seededFromCopy`: `onEnterDiary({
+  reset, seeded })` -> `actions.load`) until the first write. While seeded the
+  notice above the timeline asks for adaptation and the top bar does not switch
+  to the submit call to action; the review modal additionally requires the
+  "I have gone through the entries ..." acknowledgement before submitting. Both
+  are client-side only (no provenance, decision 18).
+- In a proxy study the review title names the child (`reviewSubjectName` from
+  `participant_display_name`); self-report studies keep the generic title.
 - Copying is a study setting (`allow_template_copy`, default on). The page text
   is `study_text_proxy_handoff` (placeholders `{previous_child}`,
   `{next_child}`) with localized `diary.proxyHandoff.*` defaults.
-- Tests: `tests/unit/proxy-handoff.test.js` for the condition,
-  `tests/components/proxyhandoff.spec.js` for the page states and
+- Tests: `tests/unit/proxy-handoff.test.js` and
+  `tests/unit/welcome-children.test.js` for the conditions,
+  `tests/components/proxyhandoff.spec.js` for the page states,
   `tests/components/stagehandoff.spec.js` for the "do not mount the next diary
-  before the choice" ordering.
+  before the choice" ordering (and the `seeded` flag), plus
+  `tests/components/welcome.spec.js`, `tests/components/diarynotice.spec.js` and
+  `tests/components/reviewmodal.spec.js` for the proxy wording and the
+  acknowledgement.
 
 ## Toast placement
 - Above 1200px the toast keeps the panel's width and stays tied to the panel it

@@ -173,7 +173,7 @@ export function mount({ root, params }) {
     tCount,
     api,
     getLanguage: () => store.get().language,
-    onEnterDiary: ({ reset } = { reset: false }) => void actions?.load({ resetDay: reset }),
+    onEnterDiary: ({ reset, seeded }) => void actions?.load({ resetDay: reset, seeded }),
     onSession: (session) => (chrome.apply(session), signals.onSession(session), reportStageEntry(api, session)),
   });
 

@@ -31,6 +31,7 @@ export function renderStagePage({ route, host, session, t, tCount, returnUrl, ap
     renderWelcome(host, {
       session,
       t,
+      tCount,
       onStart: async () => {
         await api.startStudy();
         await refresh();
