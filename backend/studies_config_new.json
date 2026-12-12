@@ -1922,6 +1922,78 @@
       "require_diary_before_external_tasks": false,
       "external_tasks": [],
       "activities_logged_by_userid": {}
+    },
+    {
+      "name": "Fixture: Proxy one-day diary",
+      "name_short": "newui_18_proxy",
+      "participant_id_policy": "as_supplied",
+      "description": {
+        "en": "Fixture for the parent/child proxy flow: one day, one parent and two children from a roster upload."
+      },
+      "report_mode": "proxy",
+      "allow_unlisted_participants": false,
+      "is_listed_publicly": false,
+      "allow_skip_timeuse": true,
+      "allow_template_copy": true,
+      "day_start_minutes": 0,
+      "day_labels": [
+        {
+          "name": "monday",
+          "display_order": 0,
+          "display_names": {
+            "en": "Monday"
+          }
+        }
+      ],
+      "study_participant_ids": [],
+      "default_language": "en",
+      "supported_languages": [
+        "en"
+      ],
+      "activities_json_data": {
+        "en": {
+          "general": {
+            "app_name": "TRAC",
+            "version": "fixture",
+            "language": "en"
+          },
+          "timeline": {
+            "primary": {
+              "name": "Primary",
+              "description": "",
+              "mode": "single-choice",
+              "min_coverage": 10,
+              "max_overlap": 1,
+              "categories": [
+                {
+                  "name": "General",
+                  "activities": [
+                    {
+                      "name": "Sleeping",
+                      "code": 1101,
+                      "search_terms": ["sleep"],
+                      "childItems": []
+                    },
+                    {
+                      "name": "Resting",
+                      "code": 1102,
+                      "search_terms": ["rest"],
+                      "childItems": []
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "data_collection_start": "2024-01-01T00:00:00Z",
+      "data_collection_end": "2027-12-31T23:59:59Z",
+      "is_paused": false,
+      "require_consent": false,
+      "require_diary_before_external_tasks": false,
+      "external_tasks": [],
+      "activities_logged_by_userid": {}
     }
   ]
 }

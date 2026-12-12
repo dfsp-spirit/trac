@@ -771,6 +771,12 @@
 - Copying is a study setting (`allow_template_copy`, default on). The page text
   is `study_text_proxy_handoff` (placeholders `{previous_child}`,
   `{next_child}`) with localized `diary.proxyHandoff.*` defaults.
+- The e2e fixture is `newui_18_proxy` (`backend/studies_config_new.json`): one
+  day, closed, so its family comes from a roster upload - the same path a real
+  proxy study takes. `tests/e2e/proxy-study.spec.js` uploads that roster (one
+  parent, two children) through the admin endpoint, then drives the whole flow:
+  fill in and submit the first child, copy its entries for the second, adapt one
+  entry and submit that diary too.
 - Tests: `tests/unit/proxy-handoff.test.js` and
   `tests/unit/welcome-children.test.js` for the conditions,
   `tests/components/proxyhandoff.spec.js` for the page states,
