@@ -3,6 +3,7 @@ TRAC MPIAE Changes
 
 Current WIP
 ------------
+* FIX: in a **proxy study**, the **second child's diary could not be edited after copying the first child's entries** (issue #192). The submitted state replaced the desktop activity panel's markup with the "Submitted. The diary can be read, not changed." note and never restored it; the panel host now clones the template back when the slot does not hold the panel, so the editor returns with the next child. Component coverage mounts the host, fills the slot with the note and asserts the panel is rebuilt.
 * CHG: **Study Setup** shows the activity file names a `studies_config.json` references directly under the activity-file picker, with their language keys, so the right files are easier to choose in a large download folder. The values are read from the uploaded file on the client; they are not checked against the selected files.
 * CHG: the participant roster puts the **Action** buttons directly beside the participant ID, so Details, Reset data and Remove user stay reachable without scrolling past the per-task token columns.
 * FIX: the **Filter** button on the participant list no longer fails with a JSON `422 Invalid request data` error. The diary-status dropdown always submits its `all` value, which the backend route now accepts as the no-filter state instead of rejecting it as an unknown status.

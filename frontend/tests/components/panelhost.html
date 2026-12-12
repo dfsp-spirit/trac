@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>mount: activity panel host</title>
+    <!-- Both panel slots, as in index.html: the desktop column is the section,
+         the phone host is the dialog. Filled from the template. -->
+    <link rel="stylesheet" href="/src/styles/tokens.css" />
+  </head>
+  <body>
+    <section class="t-activity-panel" id="panel-host"></section>
+    <dialog id="dialog-host"></dialog>
+    <template id="panel-tpl">
+      <div data-slot="head">
+        <h2 data-slot="title">Activities</h2>
+      </div>
+      <div data-slot="content"></div>
+    </template>
+    <script type="module">
+      import { createPanelHost } from '/src/js/ui/panelHost.js';
+
+      const host = createPanelHost({
+        section: document.getElementById('panel-host'),
+        dialog: document.getElementById('dialog-host'),
+        template: document.getElementById('panel-tpl'),
+        isWide: () => true,
+        translate: () => {},
+      });
+      window.__hostPanel = host.hostPanel;
+    </script>
+  </body>
+</html>

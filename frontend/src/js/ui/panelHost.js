@@ -34,7 +34,10 @@ export function createPanelHost({ section, dialog, template, isWide, translate }
     other.replaceChildren();
     if (wide && dialog?.open) dialog.close();
 
-    if (!target.firstElementChild) {
+    // A note can occupy the slot without being the panel (a submitted diary,
+    // `panelController`): the panel is only mounted when its own markup is
+    // there, and a proxy study can make the next child editable again.
+    if (!target.querySelector('[data-slot="title"]')) {
       target.replaceChildren(template.content.cloneNode(true));
       translate(target);
     }
