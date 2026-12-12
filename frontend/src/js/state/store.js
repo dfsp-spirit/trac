@@ -12,6 +12,8 @@
  * @property {string} language
  * @property {boolean} shortcuts Whether the keyboard shortcuts respond (D31).
  * @property {number} revision Bumped by every change to the diary.
+ * @property {boolean} seededFromCopy Whether the open diary was seeded from a
+ *   sibling's copy and has not been changed since (proxy studies).
  */
 
 /**
@@ -32,6 +34,7 @@ export function createInitialState({ language }) {
     language,
     shortcuts: true,
     revision: 0,
+    seededFromCopy: false,
   };
 }
 

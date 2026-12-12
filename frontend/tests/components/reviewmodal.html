@@ -12,8 +12,10 @@
     <div id="root"></div>
     <!--
       Query parameters:
-        min   the study's min_coverage (default 600)
-        max   the study's max_overlap (default 2)
+        min      the study's min_coverage (default 600)
+        max      the study's max_overlap (default 2)
+        subject  the child's name, as the proxy study's title shows it
+        seeded   the diary was just filled from a sibling's copy (1/0)
     -->
     <script type="module">
       import { context, param } from './fixture.js';
@@ -64,7 +66,10 @@
         onEdit: () => {},
         onSubmit: async () => {},
       });
-      modal.open(diary, 'de');
+      modal.open(diary, 'de', {
+        subjectName: param('subject', ''),
+        seeded: param('seeded', '') === '1',
+      });
 
       window.__modal = { modal };
       window.__done = true;

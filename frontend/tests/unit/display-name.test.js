@@ -4,6 +4,7 @@ import {
   documentTitle,
   forWhomLabel,
   participantDisplayName,
+  reviewSubjectName,
 } from '../../src/js/domain/displayName.js';
 
 // The study config carries the label the diary is filled out for
@@ -38,4 +39,12 @@ test('the topbar label names the participant, and is empty without one', () => {
 test('the document title tells two diaries apart', () => {
   assert.equal(documentTitle({ participant_display_name: 'Tim' }, t), 'Tim · Time diary');
   assert.equal(documentTitle({}, t), 'Time diary');
+});
+
+test('the review title names the child in a proxy study only', () => {
+  const proxy = { proxy: { active: { participant_id: 'c1' } }, participant_display_name: ' Tim ' };
+  assert.equal(reviewSubjectName(proxy), 'Tim');
+  assert.equal(reviewSubjectName({ participant_display_name: 'Tim' }), '');
+  assert.equal(reviewSubjectName({ proxy: {} }), '');
+  assert.equal(reviewSubjectName(null), '');
 });

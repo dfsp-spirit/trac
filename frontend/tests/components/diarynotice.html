@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>mount: diary notice</title>
+    <link rel="stylesheet" href="/src/styles/tokens.css" />
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/components.css" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <!--
+      Query parameters:
+        mode  ready (default), seeded, submitted or idle
+    -->
+    <script type="module">
+      import { context, param } from './fixture.js';
+      import { renderDiaryNotice } from '/src/js/ui/diaryNotice.js';
+
+      const { root, t } = await context('en');
+      const mode = param('mode', 'ready');
+      window.__reviewed = 0;
+      renderDiaryNotice(root, {
+        submitted: mode === 'submitted',
+        ready: mode === 'ready' || mode === 'seeded',
+        seeded: mode === 'seeded',
+        t,
+        onReview: () => {
+          window.__reviewed += 1;
+        },
+      });
+      window.__done = true;
+    </script>
+  </body>
+</html>

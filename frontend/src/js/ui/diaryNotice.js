@@ -30,12 +30,30 @@ function el(tag, className, text) {
  * @param {{
  *   submitted: boolean,
  *   ready: boolean,
+ *   seeded?: boolean,
  *   t: (key: string, params?: Record<string, string | number>) => string,
  *   onReview: () => void,
  *   parallelHint?: { onDismiss: () => void } | null,
- * }} view
+ * }} view `seeded` is a diary that was just filled from a sibling's copy: the
+ *   page then asks the parent to adapt it and deliberately offers no action, so
+ *   a complete-looking copy is not submitted with one tap.
  */
-export function renderDiaryNotice(host, { submitted, ready, t, onReview, parallelHint = null }) {
+export function renderDiaryNotice(
+  host,
+  { submitted, ready, seeded = false, t, onReview, parallelHint = null }
+) {
+  if (!submitted && seeded) {
+    host.replaceChildren(
+      noticeBox({
+        title: t('diary.notice.adaptTitle'),
+        text: t('diary.notice.adaptText'),
+        tone: 'attention',
+        role: 'status',
+      })
+    );
+    return;
+  }
+
   if (!submitted && ready) {
     const action = el('button', 't-btn t-btn--primary t-btn--block', t('diary.review.submit'));
     action.type = 'button';

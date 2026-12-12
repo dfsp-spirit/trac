@@ -13484,6 +13484,18 @@ class ProxyActiveSubjectResponse(BaseModel):
     has_entries: bool = False
 
 
+class ProxyChildResponse(BaseModel):
+    """One child of the family, in roster order, for the welcome page.
+
+    Name and position only: the client names the children it will fill in, and
+    never gets an id to act with.
+    """
+
+    display_name: Optional[str] = None
+    #: 1-based position in the roster, the same numbering as the active child.
+    index: int
+
+
 class ProxyFamilyResponse(BaseModel):
     """Where the family stands. Absent for a self-report study.
 
@@ -13491,6 +13503,9 @@ class ProxyFamilyResponse(BaseModel):
     itself is derived by the server on every request, never sent back.
     """
 
+    #: Every child, in roster order, so the welcome page can name them in the
+    #: order they will be filled in. Display text only, no participant ids.
+    children: List[ProxyChildResponse] = []
     active: Optional[ProxyActiveSubjectResponse] = None
     finished_count: int = 0
     total: int = 0
@@ -13898,6 +13913,13 @@ def get_study_config(
         ):
             copy_source = previous_child
         proxy_payload = ProxyFamilyResponse(
+            children=[
+                ProxyChildResponse(
+                    display_name=resolve_display_name(child),
+                    index=position,
+                )
+                for position, child in enumerate(children, start=1)
+            ],
             active=(
                 ProxyActiveSubjectResponse(
                     participant_id=active.participant_id,

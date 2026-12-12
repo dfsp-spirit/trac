@@ -1224,20 +1224,28 @@ the participants that failed.
 
 ### What a parent sees
 
-One invitation link, no child in it. The app shows the first child whose
-questionnaire is not finished. Submitting one child opens a between-children
-page: it names the finished child and the next one, says the previous diary is
-submitted and cannot be changed, and offers either to copy the previous child's
-entries as a starting point or to start with an empty diary. Only after the last
-child does the family reach the thank-you page. Skipping closes every
-still-unfinished child at once. The deadline is a hard stop: nothing can be
-saved, submitted or skipped afterwards.
+One invitation link, no child in it. Before starting, the welcome page names
+**how many children** the parent will fill in and lists them **in the order they
+will be filled in**. The app then shows the
+first child whose questionnaire is not finished. Submitting one child opens a
+between-children page: it names the finished child and the next one, says the
+previous diary is submitted and cannot be changed, and offers either to use the
+previous child's entries as a starting point or to start with an empty diary.
+Only after the last child does the family reach the thank-you page. Skipping
+closes every still-unfinished child at once. The deadline is a hard stop: nothing
+can be saved, submitted or skipped afterwards.
 
 Copying is controlled by `allow_template_copy` (default `true`). Turning it off
 removes only the copy button; the between-children page stays. Its text is
 configurable with `study_text_proxy_handoff` (see the study texts table), with
 `{previous_child}` and `{next_child}` placeholders; an empty value uses the
-built-in localized default.
+built-in localized default, which presents the copy as a **starting point to
+adapt**, not as a finished diary: the copied week is complete by construction, so
+the diary page asks the parent to adapt it instead of offering the submit action,
+and the review requires an explicit acknowledgement before it can be sent. The
+review title names the child ("Check the diary for Tim"). None of this stores
+provenance: the acknowledgement lives in the open page, and a copied diary is
+still indistinguishable from a filled-in one afterwards.
 
 ## The Activities File
 

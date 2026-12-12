@@ -16,7 +16,7 @@ test.describe('proxy handoff view', () => {
     await expect(page.locator('.t-page__lead')).toHaveText('1 of 2 children completed');
     await expect(page.locator('.t-prose')).toContainText('the diary for Ada is complete');
     await expect(page.locator('.t-page__actions .t-btn--primary')).toHaveText(
-      'Copy entries from Ada'
+      'Use Ada\'s entries as a starting point'
     );
     await expect(page.locator('.t-page__actions .t-btn--secondary')).toHaveText(
       'Start with an empty diary'
@@ -30,6 +30,8 @@ test.describe('proxy handoff view', () => {
 
     await expect.poll(() => page.evaluate(() => window.__copied())).toBe(true);
     await expect.poll(() => page.evaluate(() => window.__started)).toBe(1);
+    // The parent chose the copy, so the next diary opens as seeded.
+    await expect.poll(() => page.evaluate(() => window.__startOptions)).toEqual({ seeded: true });
     await expect.poll(() => page.evaluate(() => window.__active())).toBe(false);
   });
 
@@ -40,6 +42,7 @@ test.describe('proxy handoff view', () => {
 
     await expect.poll(() => page.evaluate(() => window.__started)).toBe(1);
     await expect.poll(() => page.evaluate(() => window.__copied())).toBe(false);
+    await expect.poll(() => page.evaluate(() => window.__startOptions)).toEqual({});
   });
 
   test('there is only a start button when the previous diary is empty', async ({ page }) => {
@@ -75,7 +78,7 @@ test.describe('proxy handoff view', () => {
     await expect(page.locator('.t-notice')).toBeVisible();
     await expect(page.locator('.t-notice')).toContainText('Could not copy the entries');
     await expect(copy).toBeEnabled();
-    await expect(copy).toHaveText('Copy entries from Ada');
+    await expect(copy).toHaveText('Use Ada\'s entries as a starting point');
     await expect.poll(() => page.evaluate(() => window.__started)).toBe(0);
   });
 

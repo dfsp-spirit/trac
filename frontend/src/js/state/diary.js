@@ -51,10 +51,13 @@ export function createDiaryActions({
   }
 
   /**
-   * @param {{ resetDay?: boolean }} [options] `resetDay` starts at day 0, which
-   *   is what a freshly opened questionnaire (another child) means.
+   * @param {{ resetDay?: boolean, seeded?: boolean }} [options] `resetDay`
+   *   starts at day 0, which is what a freshly opened questionnaire (another
+   *   child) means. `seeded` marks a diary that was just filled from a
+   *   sibling's copy; leaving it out keeps the previous answer, which is what a
+   *   plain reload (a language switch) must do.
    */
-  async function load({ resetDay = false } = {}) {
+  async function load({ resetDay = false, seeded } = {}) {
     store.set({ status: 'loading', error: null });
     try {
       const policy = normalizePolicy(multiTimelinePolicy);
@@ -81,6 +84,7 @@ export function createDiaryActions({
       }
       store.set((state) => ({
         ...state,
+        ...(seeded === undefined ? {} : { seededFromCopy: seeded === true }),
         status: 'ready',
         diary,
         catalogue,
@@ -103,7 +107,7 @@ export function createDiaryActions({
    * @returns {Promise<any>}
    */
   async function create(body) {
-    store.set({ saveState: 'saving' });
+    store.set({ saveState: 'saving', seededFromCopy: false });
     try {
       const result = await api.createActivities(body);
       store.set((state) => ({
@@ -126,7 +130,7 @@ export function createDiaryActions({
    * @returns {Promise<ApiActivity>}
    */
   async function update(clientUuid, changes) {
-    store.set({ saveState: 'saving' });
+    store.set({ saveState: 'saving', seededFromCopy: false });
     try {
       const updated = await api.updateActivity(clientUuid, changes);
       store.set((state) => ({
@@ -148,7 +152,7 @@ export function createDiaryActions({
    * @returns {Promise<void>}
    */
   async function remove(clientUuid) {
-    store.set({ saveState: 'saving' });
+    store.set({ saveState: 'saving', seededFromCopy: false });
     try {
       await api.deleteActivity(clientUuid);
       store.set((state) => ({
@@ -169,7 +173,7 @@ export function createDiaryActions({
    * @returns {Promise<void>}
    */
   async function removeGroup(groupId, uuids) {
-    store.set({ saveState: 'saving' });
+    store.set({ saveState: 'saving', seededFromCopy: false });
     try {
       await api.deleteGroup(groupId);
       store.set((state) => ({
@@ -206,7 +210,7 @@ export function createDiaryActions({
    * @returns {Promise<{ study_submitted_at: string, already_submitted: boolean, stage: string }>}
    */
   async function submit() {
-    store.set({ saveState: 'saving' });
+    store.set({ saveState: 'saving', seededFromCopy: false });
     try {
       const result = await api.submitDiary();
       store.set((state) => ({
@@ -236,7 +240,7 @@ export function createDiaryActions({
    * @returns {Promise<{ study_submitted_at: string, skipped_at: string, stage: string }>}
    */
   async function skip(body = {}) {
-    store.set({ saveState: 'saving' });
+    store.set({ saveState: 'saving', seededFromCopy: false });
     try {
       const result = await api.skipDiary(body);
       store.set((state) => ({

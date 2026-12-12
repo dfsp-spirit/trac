@@ -42,7 +42,7 @@ export function createCopyActions({ store, api, onRefused, create, remove, remov
    * @returns {Promise<any>}
    */
   async function copyDay(body) {
-    store.set({ saveState: 'saving' });
+    store.set({ saveState: 'saving', seededFromCopy: false });
     try {
       const result = await api.copyDay(body);
       store.set((state) => ({
@@ -68,7 +68,7 @@ export function createCopyActions({ store, api, onRefused, create, remove, remov
    * @returns {Promise<any>}
    */
   async function copySelected(body) {
-    store.set({ saveState: 'saving' });
+    store.set({ saveState: 'saving', seededFromCopy: false });
     try {
       const result = await api.copySelectedActivities(body);
       store.set((state) => ({

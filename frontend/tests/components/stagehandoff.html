@@ -74,6 +74,7 @@
       let index = 0;
       let copied = false;
       window.__enters = [];
+      window.__seeds = [];
       const api = {
         getStudyConfig: async () => sessions[index],
         giveConsent: async () => ({ stage: 'diary' }),
@@ -90,7 +91,10 @@
         t,
         api,
         getLanguage: () => 'en',
-        onEnterDiary: ({ reset }) => window.__enters.push(reset),
+        onEnterDiary: ({ reset, seeded }) => {
+          window.__enters.push(reset);
+          window.__seeds.push(seeded);
+        },
         onSession: () => {},
       });
       window.__copied = () => copied;

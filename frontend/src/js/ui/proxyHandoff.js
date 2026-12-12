@@ -54,7 +54,7 @@ export function createProxyHandoff({ host, t, api }) {
 
   /**
    * @param {any} session
-   * @param {() => void} onStart
+   * @param {(options?: { seeded?: boolean }) => void} onStart
    * @returns {boolean} true when the page was rendered
    */
   function show(session, onStart) {
@@ -116,7 +116,7 @@ export function createProxyHandoff({ host, t, api }) {
     }
     const actions =
       canCopy && copyButton
-        ? [copyButton, button('secondary', t('diary.proxyHandoff.blank'), finish)]
+        ? [copyButton, button('secondary', t('diary.proxyHandoff.blank'), () => finish())]
         : [button('primary', t('diary.proxyHandoff.start', { name: next }), finish)];
 
     renderPage(host, {
@@ -147,7 +147,9 @@ export function createProxyHandoff({ host, t, api }) {
     try {
       if (!api?.copyPreviousQuestionnaire) throw new Error('no participant');
       await api.copyPreviousQuestionnaire();
-      finish();
+      // The next diary opens complete and untouched: it was seeded, not filled
+      // in, and the diary says so instead of inviting a submit.
+      finish({ seeded: true });
     } catch {
       if (copy) {
         copy.disabled = false;
@@ -162,11 +164,12 @@ export function createProxyHandoff({ host, t, api }) {
     }
   }
 
-  function finish() {
+  /** @param {{ seeded?: boolean }} [options] `seeded` when the entries were copied. */
+  function finish(options = {}) {
     const onStart = current?.onStart;
     handledSubject = current?.subjectId || handledSubject;
     clear();
-    onStart?.();
+    onStart?.(options);
   }
 
   return {

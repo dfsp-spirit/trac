@@ -149,6 +149,32 @@ Encryption and participant identity, from the meeting updates in
     [participant_ids.py](../../backend/src/trac_timeuse/participant_ids.py)
     applies in full.
 
+### 2c. Decisions taken 2026-12-12
+
+From [dfsp-spirit/trac#191](https://github.com/dfsp-spirit/trac/issues/191)
+(follow-up from manual testing of the proxy demo; the "second child cannot be
+edited after copying" report was #192, fixed separately).
+
+38. **The welcome page names how many children there are, and lists them in
+    roster order by name.** This
+    narrows §0's "the client never has to know which children exist" to "the
+    client never has to know their ids": `study-config` gains
+    `proxy.children`, a name-only list (`{index, display_name}`) built from the
+    family, so a parent can see which diaries are coming. No child id enters
+    that list, and consent/instructions remain family-level.
+39. **A copied questionnaire is presented as a starting point to adapt, not as
+    a shortcut.** The between-children default text and copy button say so. Right
+    after a copy the client knows the week is complete but untouched, so the
+    diary shows an adaptation notice instead of the "ready to submit" banner and
+    call to action, and the review requires an explicit acknowledgement ("I have
+    gone through the entries ...") before the submit button unlocks. This is
+    client-side only and remembers nothing: decision 18 (no provenance) stands,
+    and a reload simply shows the normal ready state again. The state clears on
+    the first edit, because the parent has then started adapting.
+40. **The review title names the child in proxy studies** ("Check the diary for
+    Tim"), from `participant_display_name`; a self-report study keeps the
+    generic title even when it stores a name.
+
 ## 3. Data model (current design)
 
 ### 3.1 Study

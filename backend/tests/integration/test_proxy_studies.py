@@ -1026,6 +1026,26 @@ async def test_proxy_handoff_payload_names_the_previous_child_and_offers_copy():
 
 
 @pytest.mark.asyncio
+async def test_study_config_lists_the_children_in_roster_order_for_the_welcome_page():
+    async with httpx.AsyncClient() as client:
+        study = await _create_proxy_study(client)
+        await _upload_roster(
+            client,
+            study,
+            _roster("p1", [("c1", "Ada"), ("c2", "Bo")], _deadline()),
+        )
+
+        payload = (await _study_config_payload(client, study, "p1")).json()
+        assert payload["stage"] == "welcome"
+        children = payload["proxy"]["children"]
+        # Roster order, names only - no ids a client could act with.
+        assert children == [
+            {"display_name": "Ada", "index": 1},
+            {"display_name": "Bo", "index": 2},
+        ]
+
+
+@pytest.mark.asyncio
 async def test_proxy_handoff_copy_can_be_disabled():
     async with httpx.AsyncClient() as client:
         study = await _create_proxy_study(client, allow_template_copy=False)

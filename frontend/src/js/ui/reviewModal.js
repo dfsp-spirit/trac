@@ -15,6 +15,7 @@ import { formatClock } from '../domain/time.js';
 import { review } from '../domain/review.js';
 import { describeError } from './messages.js';
 import { showAlert } from './notice.js';
+import { createReviewFoot } from './reviewFoot.js';
 import { renderReviewList } from './reviewList.js';
 import { durationText } from './formFields.js';
 
@@ -95,11 +96,27 @@ export function createReviewModal({ root, t, onEdit, onSubmit }) {
   dialog.setAttribute('aria-labelledby', title.id);
   root.append(dialog);
 
+  const reviewFoot = createReviewFoot({
+    t,
+    onConfirm: () => renderConfirm(),
+    onBlocked: () => {
+      if (!model) return;
+      showNotice(
+        t('diary.review.rejectedTitle'),
+        t('diary.review.rejected', { days: model.incompleteLabels.join(', ') })
+      );
+    },
+  });
+
   /** @type {import('../domain/review.js').Review | null} */
   let model = null;
   /** @type {import('../domain/diary.js').ApiDiary | null} */
   let diary = null;
   let busy = false;
+  /** The child's name in the title; '' outside a proxy study. */
+  let subjectName = '';
+  /** Whether this diary was just filled from a sibling's copy. */
+  let seeded = false;
 
   /**
    * @param {string} heading
@@ -145,7 +162,9 @@ export function createReviewModal({ root, t, onEdit, onSubmit }) {
   function renderReview() {
     if (!model || !diary) return;
     backButton.hidden = true;
-    title.textContent = t('diary.review.title');
+    title.textContent = subjectName
+      ? t('diary.review.titleFor', { name: subjectName })
+      : t('diary.review.title');
     stepNote.textContent = t('diary.review.step', { current: 1, total: 2 });
     renderLead();
 
@@ -160,31 +179,10 @@ export function createReviewModal({ root, t, onEdit, onSubmit }) {
       t,
     });
 
-    // White while days are still open: pressing it then explains what is missing
-    // (see the notice below), so it is a check, not the call to action. It only
-    // becomes the black button once the week can actually be sent.
-    const ready = model.canSubmit;
-    const submit = el(
-      'button',
-      `t-btn t-btn--block ${ready ? 't-btn--primary' : 't-btn--secondary'}`
-    );
-    submit.type = 'button';
-    submit.textContent = t('diary.review.submit');
-    submit.addEventListener('click', () => {
-      if (!model) return;
-      if (!model.canSubmit) {
-        showNotice(
-          t('diary.review.rejectedTitle'),
-          t('diary.review.rejected', { days: model.incompleteLabels.join(', ') })
-        );
-        return;
-      }
-      renderConfirm();
-    });
-
-    const hint = el('p', 't-hint');
-    hint.textContent = ready ? t('diary.review.hint') : t('diary.review.hintOpen');
-    foot.replaceChildren(submit, hint);
+    // The foot explains itself: white while days are open, black once the week
+    // can be sent - and held back by the acknowledgement when the diary was
+    // copied from a sibling.
+    foot.replaceChildren(...reviewFoot.render({ ready: model.canSubmit, seeded, subjectName }));
     clearNotice();
   }
 
@@ -252,16 +250,21 @@ export function createReviewModal({ root, t, onEdit, onSubmit }) {
     /**
      * @param {import('../domain/diary.js').ApiDiary} current
      * @param {string} language
+     * @param {{ subjectName?: string, seeded?: boolean }} [options] `subjectName`
+     *   names the child in the title (proxy studies); `seeded` asks for the
+     *   acknowledgement before a copied diary can be sent.
      */
-    open(current, language) {
+    open(current, language, { subjectName: name = '', seeded: fromCopy = false } = {}) {
+      subjectName = String(name || '').trim();
+      seeded = fromCopy === true;
+      reviewFoot.reset();
       diary = current;
       model = review(current, language);
       renderReview();
       if (!dialog.open) dialog.showModal();
-      // Focus the action, whichever style it wears: an incomplete week has no
-      // `--primary` button in the foot at all.
-      const action = foot.querySelector('.t-btn--primary') || foot.querySelector('.t-btn');
-      if (action instanceof HTMLElement) action.focus();
+      // Focus the first thing that is actually actionable: the acknowledgement
+      // when one is required, otherwise the action button.
+      reviewFoot.focusTarget().focus();
     },
     close,
     destroy() {

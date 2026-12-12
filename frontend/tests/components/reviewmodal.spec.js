@@ -10,9 +10,15 @@ import { test, expect } from '@playwright/test';
 // A phone width, where the head's layout is the one participants get.
 test.use({ viewport: { width: 400, height: 800 } });
 
-/** @param {import('@playwright/test').Page} page @param {{min?: number, max?: number}} [options] */
-async function open(page, { min = 600, max = 2 } = {}) {
-  await page.goto(`reviewmodal.html?min=${min}&max=${max}`);
+/**
+ * @param {import('@playwright/test').Page} page
+ * @param {{min?: number, max?: number, subject?: string, seeded?: boolean}} [options]
+ */
+async function open(page, { min = 600, max = 2, subject = '', seeded = false } = {}) {
+  const query = new URLSearchParams({ min: String(min), max: String(max) });
+  if (subject) query.set('subject', subject);
+  if (seeded) query.set('seeded', '1');
+  await page.goto(`reviewmodal.html?${query}`);
   await page.waitForFunction(() => window.__done === true);
 }
 
@@ -66,4 +72,54 @@ test('the requirement belongs to the week, not to the confirmation', async ({ pa
 
   await expect(page.locator('.t-modal__head h2')).toHaveText('Tagebuch absenden?');
   await expect(page.locator('.t-review__requirement')).toBeHidden();
+});
+
+test('a proxy study names the child in the title', async ({ page }) => {
+  await open(page, { subject: 'Ada' });
+
+  await expect(page.locator('#review-title')).toHaveText('Tagebuch für Ada prüfen');
+});
+
+test('a self-report study keeps the generic title', async ({ page }) => {
+  await open(page);
+
+  await expect(page.locator('#review-title')).toHaveText('Tagebuch prüfen');
+});
+
+test('a copied diary needs the acknowledgement before it can be sent', async ({ page }) => {
+  await open(page, { subject: 'Ada', seeded: true });
+
+  const ack = page.locator('.t-review__ack input');
+  const submit = page.locator('.t-modal__foot .t-btn');
+  await expect(ack).not.toBeChecked();
+  await expect(page.locator('.t-review__ack')).toContainText(
+    'Ich habe die Einträge für Ada durchgesehen und angepasst'
+  );
+  await expect(submit).toBeDisabled();
+  await expect(submit).not.toHaveClass(/t-btn--primary/);
+  await expect(page.locator('.t-modal__foot .t-hint')).toHaveText(
+    'Absenden ist erst möglich, wenn du das bestätigst.'
+  );
+
+  await ack.check();
+  await expect(submit).toBeEnabled();
+  await expect(submit).toHaveClass(/t-btn--primary/);
+  await expect(page.locator('.t-modal__foot .t-hint')).toHaveText(
+    'Vor dem Absenden bestätigst du im nächsten Schritt.'
+  );
+
+  await submit.click();
+  await expect(page.locator('#review-title')).toHaveText('Tagebuch absenden?');
+});
+
+test('an adapted diary asks for no acknowledgement', async ({ page }) => {
+  await open(page, { subject: 'Ada' });
+
+  await expect(page.locator('.t-review__ack')).toHaveCount(0);
+});
+
+test('a seeded diary without a child name cannot ask for the acknowledgement', async ({ page }) => {
+  await open(page, { seeded: true });
+
+  await expect(page.locator('.t-review__ack')).toHaveCount(0);
 });

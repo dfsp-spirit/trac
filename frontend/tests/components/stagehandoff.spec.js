@@ -35,6 +35,8 @@ test.describe('stage machine proxy handoff', () => {
 
     await expect.poll(() => page.evaluate(() => window.__copied())).toBe(true);
     await expect.poll(() => page.evaluate(() => window.__enters)).toEqual([false, true]);
+    // The next diary is seeded: the diary page must not invite a submit.
+    await expect.poll(() => page.evaluate(() => window.__seeds)).toEqual([false, true]);
     await expect.poll(() => page.evaluate(() => window.__hostHidden())).toBe(true);
   });
 
@@ -47,5 +49,6 @@ test.describe('stage machine proxy handoff', () => {
 
     await expect.poll(() => page.evaluate(() => window.__copied())).toBe(false);
     await expect.poll(() => page.evaluate(() => window.__enters)).toEqual([false, true]);
+    await expect.poll(() => page.evaluate(() => window.__seeds)).toEqual([false, false]);
   });
 });

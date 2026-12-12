@@ -46,10 +46,12 @@
         },
       });
       window.__started = 0;
+      window.__startOptions = null;
       window.__copied = () => copied;
       window.__active = () => handoff.active();
-      handoff.show(study, () => {
+      handoff.show(study, (options = {}) => {
         window.__started += 1;
+        window.__startOptions = options;
       });
     </script>
   </body>

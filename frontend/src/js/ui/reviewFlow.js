@@ -14,11 +14,13 @@ import { createReviewModal } from './reviewModal.js';
  *   root: HTMLElement,
  *   t: (key: string, params?: Record<string, string | number>) => string,
  *   actions: { submit: () => Promise<{ stage: string }> } | null,
- *   stageMachine: { refresh: () => Promise<void> },
- *   getState: () => { diary: any, language: string },
+ *   stageMachine: { refresh: () => Promise<void>, subjectName?: () => string },
+ *   getState: () => { diary: any, language: string, seededFromCopy?: boolean },
  *   isLocked: () => boolean,
  *   onEdit: (dayIndex: number) => void,
- * }} deps
+ * }} deps `stageMachine.subjectName()` names the child in the title (proxy
+ *   studies only) and, together with an untouched copied diary, turns on the
+ *   acknowledgement that unlocks submitting.
  */
 export function createReviewFlow({ root, t, actions, stageMachine, getState, isLocked, onEdit }) {
   const modal = createReviewModal({
@@ -37,9 +39,12 @@ export function createReviewFlow({ root, t, actions, stageMachine, getState, isL
   });
 
   function open() {
-    const { diary, language } = getState();
+    const { diary, language, seededFromCopy } = getState();
     if (isLocked() || !diary) return;
-    modal.open(diary, language);
+    modal.open(diary, language, {
+      subjectName: stageMachine.subjectName?.() ?? '',
+      seeded: seededFromCopy === true,
+    });
   }
 
   return { open, destroy: () => modal.destroy() };

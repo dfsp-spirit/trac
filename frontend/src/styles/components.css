@@ -439,6 +439,10 @@ html:has(dialog[open]) { overflow: hidden; }
 /* What the study asks for, stated once above the per-day numbers. */
 .t-review__requirement { display: grid; gap: var(--space-1); }
 .t-review__requirement p { margin: 0; }
+/* The acknowledgement a diary seeded from a sibling's copy needs before it can
+   be sent: one deliberate tap, not a second dialog. */
+.t-review__ack { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: 0.875rem; line-height: 1.35; cursor: pointer; }
+.t-review__ack input { flex: none; inline-size: 1.15rem; block-size: 1.15rem; margin: 0; accent-color: var(--ink); }
 
 /* ---------- Facts list (keyboard shortcuts) ---------- */
 .t-facts { display: grid; gap: var(--space-1); margin: 0; }

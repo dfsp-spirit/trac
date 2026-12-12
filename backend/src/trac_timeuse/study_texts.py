@@ -103,9 +103,10 @@ STUDY_TEXT_FIELD_SPECS: tuple[StudyTextFieldSpec, ...] = (
         help_text=(
             "Shown between two children's questionnaires in a proxy study. "
             "Markdown is supported. Placeholders: {previous_child}, {next_child}. "
-            "Leave empty to use the built-in localized default. The page always "
-            "appears; the copy button also needs a finished sibling with entries "
-            "and the study's copy setting."
+            "Leave empty to use the built-in localized default, which asks the "
+            "parent to adapt the copied entries rather than just check them. The "
+            "page always appears; the copy button also needs a finished sibling "
+            "with entries and the study's copy setting."
         ),
     ),
     StudyTextFieldSpec(

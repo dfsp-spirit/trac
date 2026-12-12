@@ -45,6 +45,54 @@ export function welcomeSteps(session, t) {
 }
 
 /**
+ * The children the parent will fill in, in roster order (proxy studies only).
+ *
+ * Names only: the server sends no ids in this list, and a child without a stored
+ * name falls back to a numbered label - the same choice the handoff page makes
+ * for "the next child".
+ *
+ * @param {any} session
+ * @param {(key: string, params?: Record<string, string | number>) => string} t
+ * @returns {Array<{ index: number, name: string }>}
+ */
+export function welcomeChildren(session, t) {
+  const children = session?.proxy?.children;
+  if (!Array.isArray(children)) return [];
+  return children.map((/** @type {any} */ child, /** @type {number} */ position) => {
+    const index = Number(child?.index) || position + 1;
+    const stored =
+      typeof child?.display_name === 'string' ? child.display_name.trim() : '';
+    return {
+      index,
+      name: stored || t('diary.stage.welcomeChildFallback', { index }),
+    };
+  });
+}
+
+/**
+ * @param {Array<{ index: number, name: string }>} children
+ * @param {{
+ *   t: (key: string) => string,
+ *   tCount: (key: string, count: number) => string,
+ * }} deps
+ * @returns {HTMLElement}
+ */
+function childrenSection(children, { t, tCount }) {
+  const section = el('section', 't-welcome__children');
+  section.append(
+    el(
+      'h2',
+      't-welcome__children-title',
+      tCount('diary.stage.welcomeChildrenTitle', children.length)
+    )
+  );
+  const list = el('ol', 't-welcome__children-list');
+  for (const child of children) list.append(el('li', 't-welcome__child', child.name));
+  section.append(list);
+  return section;
+}
+
+/**
  * @param {string[]} steps
  * @param {(key: string) => string} t
  * @returns {HTMLElement}
@@ -63,10 +111,11 @@ function nextSteps(steps, t) {
  * @param {{
  *   session: any,
  *   t: (key: string, params?: Record<string, string | number>) => string,
+ *   tCount: (key: string, count: number) => string,
  *   onStart: () => Promise<void>,
  * }} view
  */
-export function renderWelcome(host, { session, t, onStart }) {
+export function renderWelcome(host, { session, t, tCount, onStart }) {
   const failureSlot = el('div');
   const start = button('primary', t('diary.stage.welcomeStart'), () => void begin());
   const description =
@@ -81,12 +130,20 @@ export function renderWelcome(host, { session, t, onStart }) {
     steps.length > 1
       ? nextSteps(steps, t)
       : el('p', 't-welcome__next-single', t('diary.stage.welcomeNextDiary'));
+  const children = welcomeChildren(session, t);
 
   renderPage(host, {
     pageClass: 't-page--welcome',
     title: t('diary.stage.welcomeTitle'),
     lead: t('diary.stage.welcomeLead'),
-    body: [study, next, failureSlot],
+    body: [
+      study,
+      // A parent filling in several diaries should know which children and in
+      // which order before starting; a self-report visitor has nothing here.
+      ...(children.length > 0 ? [childrenSection(children, { t, tCount })] : []),
+      next,
+      failureSlot,
+    ],
     actions: [start],
   });
 

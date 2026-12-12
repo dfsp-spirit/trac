@@ -2230,6 +2230,15 @@
         "total"
       ]
     },
+    "ProxyChildResponse": {
+      "properties": {
+        "display_name": "null | string",
+        "index": "integer"
+      },
+      "required": [
+        "index"
+      ]
+    },
     "ProxyCopySourceResponse": {
       "properties": {
         "display_name": "null | string",
@@ -2244,6 +2253,7 @@
     "ProxyFamilyResponse": {
       "properties": {
         "active": "ProxyActiveSubjectResponse | null",
+        "children": "array<ProxyChildResponse>",
         "copy_source": "ProxyCopySourceResponse | null",
         "finished_count": "integer",
         "previous_child": "ProxyCopySourceResponse | null",

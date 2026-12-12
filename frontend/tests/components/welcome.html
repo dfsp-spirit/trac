@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>mount: welcome page</title>
+    <link rel="stylesheet" href="/src/styles/tokens.css" />
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/page.css" />
+    <link rel="stylesheet" href="/src/styles/welcome.css" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <!--
+      Query parameters:
+        mode  proxy (default) or self
+    -->
+    <script type="module">
+      import { context, param, session } from './fixture.js';
+      import { renderWelcome } from '/src/js/ui/views/welcome.js';
+
+      const { root, t, tCount } = await context('en');
+      const mode = param('mode', 'proxy');
+      const study = session({
+        study_name: 'Fixture study',
+        description: null,
+        require_consent: false,
+        proxy:
+          mode === 'proxy'
+            ? {
+                children: [
+                  { display_name: 'Ada', index: 1 },
+                  { display_name: 'Bo', index: 2 },
+                ],
+              }
+            : null,
+      });
+
+      renderWelcome(root, { session: study, t, tCount, onStart: async () => {} });
+      window.__done = true;
+    </script>
+  </body>
+</html>

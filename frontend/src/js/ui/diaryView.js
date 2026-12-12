@@ -78,11 +78,23 @@ export function createDiaryView({
    *   locked: boolean,
    *   catalogue: any,
    *   shortcuts?: boolean,
+   *   seeded?: boolean,
    * }} view `catalogue` is where the words for a stored frequency key live.
    *   `shortcuts` is the participant's switch (D31): the block's arrow-key hint
-   *   advertises nothing while it is off.
+   *   advertises nothing while it is off. `seeded` is a diary filled from a
+   *   sibling's copy and not changed yet: complete, but the parent has to adapt
+   *   it before "ready to send" is the right thing to say.
    */
-  function render({ diary, language, revision, currentDay, locked, catalogue, shortcuts = true }) {
+  function render({
+    diary,
+    language,
+    revision,
+    currentDay,
+    locked,
+    catalogue,
+    shortcuts = true,
+    seeded = false,
+  }) {
     lastDiary = diary;
     // A submitted diary is read-only: no action is offered on its blocks.
     /** @type {Set<string>} */
@@ -123,6 +135,9 @@ export function createDiaryView({
 
     const done = progress(diary);
     const ready = !locked && done.total > 0 && done.done === done.total;
+    // A copied week is complete by construction. Until the parent changes
+    // something, the page asks them to adapt it instead of offering the submit.
+    const invite = ready && !seeded;
     const parallelHint =
       showParallelNotice && !parallelHintDismissed
         ? {
@@ -134,7 +149,8 @@ export function createDiaryView({
         : null;
     renderDiaryNotice(noticesHost, {
       submitted: locked,
-      ready,
+      ready: invite,
+      seeded,
       t,
       onReview: review.open,
       parallelHint,
@@ -143,7 +159,7 @@ export function createDiaryView({
     renderDayNav(nav, { diary, language, currentDay, t });
     progressNote.hidden = false;
     progressNote.textContent = t('diary.progress.summary', done);
-    renderCta(ready);
+    renderCta(invite);
   }
 
   /**
