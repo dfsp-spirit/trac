@@ -171,6 +171,10 @@
                 </thead>
                 <tbody>
                     {% for participant in current_participants %}
+                    {# A row that is not a child has no questionnaire of its own: the
+                       diary belongs to each child's row, so diary facts are NA. #}
+                    {% set no_own_diary = selected_study_is_proxy and participant.proxy_role != 'child' %}
+                    {% set no_own_diary_title = "No diary of its own: in a proxy study each child's row carries the diary." %}
                     <tr>
                         <td><code>{{ participant.id }}</code></td>
                         <td>
@@ -208,7 +212,13 @@
                         </td>
                         {% endif %}
                         <td class="col-md-hide">{{ participant.created_at.strftime('%Y-%m-%d %H:%M') if participant.created_at else '-' }}</td>
-                        <td class="col-md-hide">{{ participant.last_activity_at.strftime('%Y-%m-%d %H:%M') if participant.last_activity_at else '-' }}</td>
+                        <td class="col-md-hide">
+                            {% if no_own_diary %}
+                            <span class="muted" title="{{ no_own_diary_title }}">NA</span>
+                            {% else %}
+                            {{ participant.last_activity_at.strftime('%Y-%m-%d %H:%M') if participant.last_activity_at else '-' }}
+                            {% endif %}
+                        </td>
                         {% if selected_study_requires_consent %}
                         <td>
                             {% if participant.consent_given is none %}
@@ -220,19 +230,16 @@
                             {% endif %}
                         </td>
                         {% endif %}
-                        {# A parent has no questionnaire of its own: the diary belongs
-                           to each child's row, so a 0 here would read as "did nothing". #}
-                        {% set no_own_diary = selected_study_is_proxy and participant.proxy_role != 'child' %}
                         <td>
                             {% if no_own_diary %}
-                            <span class="muted" title="No diary of its own: in a proxy study each child's row carries the diary.">NA</span>
+                            <span class="muted" title="{{ no_own_diary_title }}">NA</span>
                             {% else %}
                             {{ participant.activity_count }}
                             {% endif %}
                         </td>
                         <td>
                             {% if no_own_diary %}
-                            <span class="muted" title="No diary of its own: in a proxy study each child's row carries the diary.">NA</span>
+                            <span class="muted" title="{{ no_own_diary_title }}">NA</span>
                             {% elif participant.all_days_meet_min_coverage %}
                             <span class="text-ok">{{ participant.total_days }} of {{ participant.total_days }}</span>
                             {% else %}
@@ -314,7 +321,7 @@
         {% endif %}
 
         <div class="card">
-            <h2>{% if selected_study_is_proxy %}Upload long format proxy roster for study {{ selected_study.name_short }}: one parent-child per row{% else %}Upload participants for study {{ selected_study.name_short }}{% endif %}</h2>
+            <h2>{% if selected_study_is_proxy %}Upload long format proxy roster for study {{ selected_study.name_short }}: one parent-child pair per row{% else %}Upload participants for study {{ selected_study.name_short }}{% endif %}</h2>
             {% if selected_study.participant_id_policy == 'alias' %}
             <div class="hint mb-xs">Supplied IDs are stored and exported, but invitation links and server logs use a random alias instead.</div>
             {% else %}

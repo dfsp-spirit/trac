@@ -1178,7 +1178,7 @@ layouts. Both are uploaded under *Admin → Study → Participants* and both wri
 the same families, so they can be mixed across uploads and a corrected file can
 be re-uploaded at any time.
 
-**Long format** (*Upload long format proxy roster*, one parent-child per row):
+**Long format** (*Upload long format proxy roster*, one parent-child pair per row):
 
 ```
 parent_id,subject_id,subject_name,latest_possible_submission_at
