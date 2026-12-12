@@ -48,10 +48,21 @@ def test_backend_and_frontend_versions_match():
     )
 
 
-def test_the_version_looks_like_a_release():
+_RELEASE_VERSION_PATTERN = r"\d+\.\d+\.\d+(?:(?:a|b|rc)\.?\d+)?"
+
+
+def test_the_version_is_a_release_or_a_release_candidate():
+    """No local or development segment ever reaches a published build.
+
+    A release candidate is versioned rather than only tagged, so that
+    ``/api/health``, the admin footer and UX feedback name the build under test
+    instead of the final release it precedes. PEP 440 orders it below the
+    final version, so pip never prefers it.
+    """
     version = _backend_version()
-    assert re.fullmatch(r"\d+\.\d+\.\d+", version), (
-        f"expected a plain MAJOR.MINOR.PATCH version, got {version!r}"
+    assert re.fullmatch(_RELEASE_VERSION_PATTERN, version), (
+        "expected MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCHrcN, got "
+        f"{version!r}"
     )
 
 
