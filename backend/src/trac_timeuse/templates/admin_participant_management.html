@@ -141,6 +141,7 @@
                 <thead>
                     <tr>
                         <th data-col-fixed>Participant ID</th>
+                        <th data-col-fixed>Action</th>
                         <th>Supplied ID</th>
                         <th class="col-md-hide">Joined</th>
                         <th class="col-md-hide">Last activity</th>
@@ -154,13 +155,36 @@
                         {% for key in selected_study_external_task_keys %}
                         <th>Token {{ key }}</th>
                         {% endfor %}
-                        <th data-col-fixed>Action</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for participant in current_participants %}
                     <tr>
                         <td><code>{{ participant.id }}</code></td>
+                        <td>
+                            <div class="pm-row-actions">
+                                <a class="btn-secondary btn-sm" href="{{ request.scope.root_path }}/admin/participant?study_name_short={{ study_qs }}&amp;participant_id={{ participant.id|urlencode }}" title="Everything known about this participant">Details</a>
+                                {% if selected_study_is_proxy and participant.is_proxy_parent and participant.child_count %}
+                                <button type="button" class="btn-secondary btn-sm" disabled
+                                        title="Consent and instructions belong to the whole family. Reset the diary of one of this parent's children instead.">
+                                    Reset data
+                                </button>
+                                {% else %}
+                                <button type="button" class="btn-secondary btn-sm" data-reset-participant="{{ participant.id }}"
+                                        title="Clear consent, instructions, the diary and the submitted state, keeping the participant and their task tokens">
+                                    Reset data
+                                </button>
+                                {% endif %}
+                                {% if selected_study_is_proxy and participant.is_proxy_parent and participant.child_count %}
+                                <button type="button" class="btn-danger btn-sm" disabled
+                                        title="This parent still has children. In the Danger zone, select the parent together with all of its children to remove the family.">
+                                    Parent of {{ participant.child_count }} child{{ '' if participant.child_count == 1 else 'ren' }}
+                                </button>
+                                {% else %}
+                                <button type="button" class="btn-danger btn-sm" data-remove-participant="{{ participant.id }}">Remove user</button>
+                                {% endif %}
+                            </div>
+                        </td>
                         <td><code>{{ participant.supplied_participant_id or '-' }}</code></td>
                         <td class="col-md-hide">{{ participant.created_at.strftime('%Y-%m-%d %H:%M') if participant.created_at else '-' }}</td>
                         <td class="col-md-hide">{{ participant.last_activity_at.strftime('%Y-%m-%d %H:%M') if participant.last_activity_at else '-' }}</td>
@@ -205,30 +229,6 @@
                         {% for key in selected_study_external_task_keys %}
                         <td>{{ participant.tokens.get(key, '-') }}</td>
                         {% endfor %}
-                        <td>
-                            <div class="pm-row-actions">
-                                <a class="btn-secondary btn-sm" href="{{ request.scope.root_path }}/admin/participant?study_name_short={{ study_qs }}&amp;participant_id={{ participant.id|urlencode }}" title="Everything known about this participant">Details</a>
-                                {% if selected_study_is_proxy and participant.is_proxy_parent and participant.child_count %}
-                                <button type="button" class="btn-secondary btn-sm" disabled
-                                        title="Consent and instructions belong to the whole family. Reset the diary of one of this parent's children instead.">
-                                    Reset data
-                                </button>
-                                {% else %}
-                                <button type="button" class="btn-secondary btn-sm" data-reset-participant="{{ participant.id }}"
-                                        title="Clear consent, instructions, the diary and the submitted state, keeping the participant and their task tokens">
-                                    Reset data
-                                </button>
-                                {% endif %}
-                                {% if selected_study_is_proxy and participant.is_proxy_parent and participant.child_count %}
-                                <button type="button" class="btn-danger btn-sm" disabled
-                                        title="This parent still has children. In the Danger zone, select the parent together with all of its children to remove the family.">
-                                    Parent of {{ participant.child_count }} child{{ '' if participant.child_count == 1 else 'ren' }}
-                                </button>
-                                {% else %}
-                                <button type="button" class="btn-danger btn-sm" data-remove-participant="{{ participant.id }}">Remove user</button>
-                                {% endif %}
-                            </div>
-                        </td>
                     </tr>
                     {% endfor %}
                 </tbody>

@@ -283,6 +283,12 @@ async def test_wide_tables_offer_a_column_menu():
     # The roster hides the token columns it may have, never the id or the actions.
     assert "<th data-col-fixed>Participant ID</th>" in roster.text
     assert "<th data-col-fixed>Action</th>" in roster.text
+    # Actions sit beside the sticky participant id, before the dynamic token
+    # columns, so they stay reachable without scrolling past long tokens.
+    assert re.search(
+        r"<th data-col-fixed>Participant ID</th>\s*<th data-col-fixed>Action</th>",
+        roster.text,
+    )
 
 
 @pytest.mark.asyncio
