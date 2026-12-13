@@ -600,9 +600,23 @@ Because TRAC collects research data from study participants over the internet, y
 
 ## Author, License and Citing
 
-TRAC was written by Tim Schäfer as part of employment at the [Department of Cognitive Neuropsychology, Max-Planck Institute for Empirical Aesthetics, Frankfurt am Main, Germany](https://www.aesthetics.mpg.de/en/research/department-of-cognitive-neuropsychology.html).
+The TRAC software was written by Tim Schäfer as part of employment at the [Department of Cognitive Neuropsychology (Fredrik Ullén's Lab), Max-Planck Institute for Empirical Aesthetics, Frankfurt am Main, Germany](https://www.aesthetics.mpg.de/en/research/department-of-cognitive-neuropsychology.html).
 
 Copyright 2025-2026 Max-Planck Institute for Empirical Aesthetics.
+
+
+The core project team at MPIAE and Karolinska Insitutet responsible for TRAC consists of:
+
+* [Miriam Mosing](https://ki.se/en/people/miriam-mosing)
+* [Fredrik Ullén](https://www.aesthetics.mpg.de/en/research/department-of-cognitive-neuropsychology.html)
+* Ana Henriques Fürst
+* Tim Schäfer
+
+We received valuable input from a number of other people, including:
+
+* **Alexander Dominic Horré** designed the prototype of the user interface and the user experience
+* Various people at Karolinska provided suggestions on features and improvements
+
 
 TRAC is published under the very permissive [MIT License](./LICENSE).
 
