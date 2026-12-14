@@ -398,8 +398,22 @@ longer protocol - can close it from the menu:
   confirmation, and only the provider's callback changes `is_confirmed`.
 - **External-task return URL:** `_build_external_task_expected_return_url_template`
   builds the one shape: `{TUD_FRONTEND_URL}/index.html?study=...&pid={participant_id}&callback_task_key=...&callback_token={assigned_token}#/tasks`.
-  It is shown in the admin study card; reuse it rather than formatting a return URL again, and
-  remember the HMAC message itself does not depend on the URL shape.
+  The `#/tasks` fragment is optional; the client reads the query string and then
+  settles on the server-reported stage. It is shown in the admin study card;
+  reuse it rather than formatting a return URL again, and remember the HMAC
+  message itself does not depend on the URL shape.
+- **External-task callback logging:** launch and confirmation attempts both emit
+  one `external_task_*` INFO line (to journald via gunicorn) with study, task,
+  participant, `token_hash` (never the raw token), `success`, `reason`, HTTP
+  status, request id, source IP, user agent and referer. Callback reasons include
+  `confirmed`, `already_confirmed`, `confirmed_after_manual`,
+  `assignment_not_found`, `diary_not_completed`, `task_locked`,
+  `participant_not_authorized` and the HMAC failures. Pair it with `token_hash`
+  from the launch line or with nginx's access log (which records the full query
+  string of the return page load) when investigating a participant who says
+  they returned. A failed redemption keeps the callback parameters in the URL;
+  pressing Refresh on the tasks page retries the confirmation before re-reading
+  the stage.
 - **Manual external-task completion:** when a provider callback never reaches the
   server, an administrator can advance the participant from the participant detail
   page. `POST /api/admin/studies/{s}/participants/{pid}/external-tasks/{task_key}/confirm`
