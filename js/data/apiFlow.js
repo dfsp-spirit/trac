@@ -34,5 +34,22 @@ export function flowApi(request, diaryRoot) {
         body: JSON.stringify({ stage }),
         keepalive: true,
       }),
+
+    /**
+     * Self-report completion of a callback task whose provider callback never
+     * arrived. The server checks that the task allows this, was launched, and
+     * its delay has elapsed.
+     *
+     * @param {string} taskKey
+     * @returns {Promise<{ task_key: string, is_confirmed: boolean, confirmation_source: string }>}
+     */
+    selfConfirmExternalTask: (taskKey) =>
+      request(
+        `${diaryRoot}/external-tasks/${encodeURIComponent(taskKey)}/self-confirm`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ confirmed: true }),
+        }
+      ),
   };
 }

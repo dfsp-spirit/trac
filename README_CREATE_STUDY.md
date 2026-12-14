@@ -42,6 +42,7 @@ for installation and deployment instructions.
       - [External Task Fields](#external-task-fields)
       - [Token Modes — Closed vs. Open Studies](#token-modes--closed-vs-open-studies)
       - [How External Tasks Work at Runtime](#how-external-tasks-work-at-runtime)
+      - [Participant Self-Confirmation (Callback Fallback)](#participant-self-confirmation-callback-fallback)
     - [HMAC-Signed Callbacks (Optional Per-Task)](#hmac-signed-callbacks-optional-per-task)
     - [Participant Invitation Links](#participant-invitation-links)
       - [Downloading invitation links for a whole study](#downloading-invitation-links-for-a-whole-study)
@@ -678,7 +679,9 @@ participants should visit (for example, external surveys or payment forms).
 | `task_level` | integer | No | Positive integer defining task hierarchy. A task can only be started after all tasks with a lower `task_level` have been completed. Set all to `1` if you don't need hierarchy. Default: `1`. |
 | `name` | `{lang: text}` | **Yes** | Localized display name for the task. |
 | `description` | `{lang: text}` | No | Localized longer description shown next to the task name. |
-| `confirmation_type` | string | No | Either `"none"` (no callback; an administrator marks the task complete manually) or `"callback"` (backend expects a return confirmation). Default: `"none"`. |
+| `confirmation_type` | string | No | Either `"none"` or `"callback"`. `"none"` means the task is **not** confirmed automatically: only an administrator can mark it complete manually after checking the external system. `"callback"` expects a return confirmation from the provider. Default: `"none"`. |
+| `allow_self_confirmation` | boolean | No | Only valid with `confirmation_type: "callback"`. When `true`, a participant may confirm completion themselves after opening the task and waiting `self_confirmation_delay_minutes`, as a fallback if the provider callback never arrives. Recorded as `confirmation_source="self_reported"`. Default: `false`. |
+| `self_confirmation_delay_minutes` | integer | No | Minutes between the task launch and the earliest allowed self-confirmation. Server-enforced; integer `0`–`1440`. Default: `5`. |
 | `outbound_tokens` | `[object]` | **Yes** | Array of token group definitions. Each group has a `name` (string) and a token source — either `by_participant` (closed studies) or `open_pool` (open studies). See [Token Modes](#token-modes--closed-vs-open-studies) below. |
 | `outbound_url` | string | **Yes** | URL template with placeholders. Supported placeholders: `{participant_id}`, `{study_name}`, `{task_key}`, plus all token group names (e.g., `{pay_token}`). |
 | `hmac_secret_reference` | string | No | Optional name of a shared secret (configured in `.env` via `TUD_EXTERNAL_TASK_HMAC_SECRETS`) for HMAC-signed callbacks. |
@@ -795,6 +798,46 @@ In both cases:
    `POST /api/studies/{study_name}/participants/{participant_id}/external-tasks/confirm`
 
    with body `{ "task_key": "<task_key>", "assigned_token": "<token>" }`.
+
+#### Participant Self-Confirmation (Callback Fallback)
+
+Provider callbacks can be lost (network or server hiccups even when both sides
+are configured correctly). For a task with `confirmation_type: "callback"`, the
+study can opt into a participant self-confirmation fallback:
+
+```json
+{
+    "task_key": "lebensgewohnheiten",
+    "name": { "de": "Fragebogen zu Lebensgewohnheiten" },
+    "confirmation_type": "callback",
+    "allow_self_confirmation": true,
+    "self_confirmation_delay_minutes": 5,
+    "outbound_tokens": [ /* ... */ ],
+    "outbound_url": "https://survey.example.org/f/779764?token={token}&pid={participant_id}"
+}
+```
+
+How it works:
+
+- The participant must first open the task through TRAC (the launch endpoint
+  records `launched_at`). Self-confirmation is unavailable before that.
+- The **server** enforces the delay from the last launch, the diary lock and
+  task-level locks. Editing the browser or calling the API early does not bypass
+  them.
+- On the tasks page, once the delay has elapsed, the participant sees an
+  explicit checkbox ("I have completed this task") and a confirmation button.
+- The confirmation is stored with `confirmation_source="self_reported"` and
+  `confirmed_by=None`. It is **not** the same as a provider callback.
+- If the provider callback arrives later, it is authoritative: the source is
+  upgraded to `"callback"` (the log says `confirmed_after_self_report`), while
+  the original completion timestamp stays.
+- Administrators can undo a self-reported confirmation from the participant
+  detail page (never a provider callback). Self-reported completions remain
+  visible in the export and should still be checked before payment or other
+  downstream decisions.
+- `allow_self_confirmation: true` is rejected when `confirmation_type` is
+  `"none"`; `"none"` continues to mean **manual admin approval only**.
+- Runtime exports include both new fields for backup/restore round trips.
 
 ---
 

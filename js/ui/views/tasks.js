@@ -3,9 +3,11 @@
  * The `tasks` stage (D37): what the study still wants after the diary.
  *
  * Each task links straight to the study's outbound URL through the launch
- * endpoint, which logs the launch and redirects. Confirmation happens on the
- * provider's side and comes back to the API, so this page never decides that a
- * task is done - it lists what the server reports and offers a refresh.
+ * endpoint, which logs the launch and redirects. Confirmation normally comes
+ * from the provider's callback; a callback task may also opt into an explicit
+ * participant self-confirmation after a server-enforced delay. Either way this
+ * page never decides that a task is done - it asks the server and re-reads what
+ * the server reports, and also offers a refresh.
  *
  * Nor does it decide what may be opened. The server sends `locked_reason` per
  * task: every task of level n must be confirmed before level n + 1 opens, and a
@@ -19,6 +21,8 @@
  * one step when there are more.
  */
 import {
+  canSelfConfirm,
+  selfConfirmationAvailableAt,
   taskState,
   remainingTaskCount,
   TASK_DONE,
@@ -42,14 +46,87 @@ const LOCKED_KEY = {
 };
 
 /**
+ * @param {any} task
+ * @param {(key: string, params?: Record<string, string | number>) => string} t
+ * @param {(taskKey: string) => Promise<void>} onSelfConfirm
+ * @returns {HTMLElement | null}
+ */
+function buildSelfConfirmation(task, t, onSelfConfirm) {
+  const availableAt = selfConfirmationAvailableAt(task);
+  if (!availableAt) return null;
+  const availableAtMs = Date.parse(availableAt);
+  if (!Number.isFinite(availableAtMs)) return null;
+
+  const panel = el('div', 't-task__self-confirm');
+  const label = el('label', 't-task__self-confirm-check');
+  const checkbox = /** @type {HTMLInputElement} */ (el('input', 't-task__self-confirm-input'));
+  checkbox.type = 'checkbox';
+  label.append(checkbox, el('span', null, t('diary.stage.taskSelfConfirmCheckbox')));
+
+  const hint = el('p', 't-task__self-confirm-hint');
+  const action = /** @type {HTMLButtonElement} */ (
+    el('button', 't-btn t-btn--secondary t-btn--sm', t('diary.stage.taskSelfConfirmAction'))
+  );
+  action.type = 'button';
+  const status = el('span', 't-task__self-confirm-status');
+  status.setAttribute('role', 'status');
+  status.setAttribute('aria-live', 'polite');
+  panel.append(label, hint, action, status);
+
+  function updateAvailability() {
+    const available = canSelfConfirm(task);
+    action.disabled = !available;
+    checkbox.disabled = !available;
+    if (available) {
+      hint.textContent = t('diary.stage.taskSelfConfirmHint');
+    } else {
+      const remainingMs = Math.max(0, availableAtMs - Date.now());
+      const minutes = Math.max(1, Math.ceil(remainingMs / 60_000));
+      hint.textContent = t('diary.stage.taskSelfConfirmAvailableIn', { minutes });
+    }
+    return available;
+  }
+  function scheduleUpdate() {
+    if (updateAvailability()) return;
+    const delay = Math.max(0, availableAtMs - Date.now());
+    if (delay <= 0) return;
+    setTimeout(() => {
+      if (!panel.isConnected) return;
+      if (!updateAvailability()) scheduleUpdate();
+    }, Math.min(delay, 60_000));
+  }
+
+  action.addEventListener('click', async () => {
+    if (!checkbox.checked) {
+      status.textContent = t('diary.stage.taskSelfConfirmNeedCheckbox');
+      checkbox.focus();
+      return;
+    }
+    action.disabled = true;
+    checkbox.disabled = true;
+    status.textContent = t('diary.stage.taskSelfConfirmSaving');
+    try {
+      await onSelfConfirm(task.task_key);
+    } catch {
+      status.textContent = t('diary.stage.taskSelfConfirmFailed');
+      updateAvailability();
+    }
+  });
+
+  scheduleUpdate();
+  return panel;
+}
+
+/**
  * @param {HTMLElement} host
  * @param {{
  *   session: any,
  *   t: (key: string, params?: Record<string, string | number>) => string,
  *   onRefresh: () => Promise<void>,
+ *   onSelfConfirm?: (taskKey: string) => Promise<void>,
  * }} view
  */
-export function renderTasks(host, { session, t, onRefresh }) {
+export function renderTasks(host, { session, t, onRefresh, onSelfConfirm }) {
   const tasks = Array.isArray(session.external_tasks) ? session.external_tasks : [];
   const remaining = remainingTaskCount(tasks);
 
@@ -66,6 +143,10 @@ export function renderTasks(host, { session, t, onRefresh }) {
       pending.append(icon(PENDING));
       pending.append(el('span', null, t('diary.stage.taskPending')));
       body.append(pending);
+    }
+    if (state.state !== TASK_DONE && state.state !== TASK_LOCKED && typeof onSelfConfirm === 'function') {
+      const control = buildSelfConfirmation(task, t, onSelfConfirm);
+      if (control) body.append(control);
     }
     item.append(body);
 

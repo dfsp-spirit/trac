@@ -396,7 +396,12 @@ longer protocol - can close it from the menu:
   The same payload carries `launched_at` (migration 0034), written by the launch
   redirect. A callback task that was launched but not confirmed is rendered as
   "awaiting confirmation"; it stays a hint for the participant, never a
-  confirmation, and only the provider's callback changes `is_confirmed`.
+  confirmation. `is_confirmed` is changed by the provider's callback, by an admin
+  manual completion, or - only for a callback task with
+  `allow_self_confirmation=true` - by the participant self-confirm endpoint. The
+  payload also carries `allow_self_confirmation`,
+  `self_confirmation_delay_minutes` and `self_confirmation_available_at` (null
+  until launched or when self-confirmation is disallowed).
 - **External-task return URL:** `_build_external_task_expected_return_url_template`
   builds the one shape: `{TUD_FRONTEND_URL}/index.html?study=...&pid={participant_id}&callback_task_key=...&callback_token={assigned_token}#/tasks`.
   The `#/tasks` fragment is optional; the client reads the query string and then
@@ -408,9 +413,13 @@ longer protocol - can close it from the menu:
   participant, `token_hash` (never the raw token), `success`, `reason`, HTTP
   status, request id, source IP, user agent and referer. Callback reasons include
   `confirmed`, `already_confirmed`, `confirmed_after_manual`,
-  `assignment_not_found`, `diary_not_completed`, `task_locked`,
-  `participant_not_authorized` and the HMAC failures. Pair it with `token_hash`
-  from the launch line or with nginx's access log (which records the full query
+  `confirmed_after_self_report`, `assignment_not_found`,
+  `diary_not_completed`, `task_locked`, `participant_not_authorized` and the
+  HMAC failures. Self-confirmation attempts emit `external_task_self_confirm`
+  with reasons such as `self_confirmed`, `already_confirmed`,
+  `self_confirmation_not_allowed`, `not_launched`,
+  `self_confirmation_too_early` and `confirmation_required`. Pair it with
+  `token_hash` from the launch line or with nginx's access log (which records the full query
   string of the return page load) when investigating a participant who says
   they returned. A failed redemption keeps the callback parameters in the URL;
   pressing Refresh on the tasks page retries the confirmation before re-reading
@@ -424,10 +433,21 @@ longer protocol - can close it from the menu:
   `confirmation_source="admin"`, `confirmed_by` (the admin username) and an
   optional `confirmation_note` (migration 0039). A later provider callback
   upgrades the source to `"callback"` and keeps `confirmed_by` as an audit trace.
-  `/unconfirm` reopens only manual confirmations; a provider confirmation is
-  never cleared from the admin portal. The participant export carries
-  `participant_task_<key>_confirmation_source` and `_confirmed_by` next to the
-  completion timestamp.
+  `/unconfirm` reopens only manual or self-reported confirmations; a provider
+  confirmation is never cleared from the admin portal. The participant export
+  carries `participant_task_<key>_confirmation_source` and `_confirmed_by` next
+  to the completion timestamp.
+- **Participant self-confirmation fallback:** for callback tasks that opt in on
+  the study (or in the admin task editor), `POST
+  /api/studies/{s}/participants/{pid}/external-tasks/{task_key}/self-confirm`
+  with `{ "confirmed": true }` marks the assignment complete with
+  `confirmation_source="self_reported"`, `confirmed_by=None`. The server
+  enforces the opt-in, diary/task-level locks, a recorded launch and the
+  configured delay (`self_confirmation_delay_minutes`, 0-1440, default 5);
+  `confirmation_type="none"` can never opt in because `none` stays manual admin
+  approval only. A late provider callback upgrades `self_reported` to
+  `callback` (log reason `confirmed_after_self_report`) and preserves the
+  original completion timestamp. Both fields travel in runtime exports.
 - **Export:** the participant export gains `participant_skipped_at`,
   `participant_skip_reason_code` and `participant_skip_note`, but only for studies
   that allow skipping. `study_submitted_at` alone cannot tell a skipped diary
