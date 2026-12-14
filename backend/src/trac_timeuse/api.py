@@ -28,6 +28,7 @@ from typing import (
     List,
     Literal,
     Mapping,
+    NoReturn,
     Optional,
     Sequence,
     Tuple,
@@ -14262,6 +14263,7 @@ def record_stage_entered(
     "/api/studies/{study_name_short}/participants/{participant_id}/external-tasks/confirm"
 )
 def confirm_external_task_callback(
+    request: Request,
     study_name_short: str,
     participant_id: str,
     payload: ConfirmExternalTaskCallbackPayload,
@@ -14271,23 +14273,61 @@ def confirm_external_task_callback(
         require_participant_session
     ),
 ):
+    event_at = utc_now().isoformat()
+    request_id = request.headers.get("x-request-id") or str(uuid.uuid4())
+    x_forwarded_for = request.headers.get("x-forwarded-for", "")
+    source_ip = (
+        x_forwarded_for.split(",")[0].strip()
+        if x_forwarded_for
+        else (request.client.host if request.client else "unknown")
+    )
+    user_agent = request.headers.get("user-agent", "")
+    referer = request.headers.get("referer", "")
+    token_hash = (
+        hashlib.sha256(payload.assigned_token.encode("utf-8")).hexdigest()
+        if payload.assigned_token
+        else "none"
+    )
+
+    def log_callback(success: bool, reason: str, status_code: int) -> None:
+        logger.info(
+            "external_task_callback event_type=%s event_at=%s study=%s task_key=%s participant_id=%s token_hash=%s hmac_present=%s success=%s reason=%s status=%s request_id=%s source_ip=%s user_agent=%s referer=%s",
+            "confirm",
+            event_at,
+            study_name_short,
+            payload.task_key,
+            participant_id,
+            token_hash,
+            bool(payload.hmac),
+            success,
+            reason,
+            status_code,
+            request_id,
+            source_ip,
+            user_agent,
+            referer,
+        )
+
+    def reject(status_code: int, reason: str, detail: str) -> NoReturn:
+        log_callback(False, reason, status_code)
+        raise HTTPException(status_code=status_code, detail=detail)
+
     require_valid_participant_id(participant_id)
     study = session.exec(
         select(Study).where(Study.name_short == study_name_short)
     ).first()
     if not study:
-        raise HTTPException(
-            status_code=404, detail=f"Study '{study_name_short}' not found"
-        )
+        reject(404, "study_not_found", f"Study '{study_name_short}' not found")
 
     if not study.allow_unlisted_participants:
         study_participant = _get_study_participant_association(
             session, study, participant_id
         )
         if not study_participant:
-            raise HTTPException(
-                status_code=403,
-                detail=f"Participant '{participant_id}' not authorized for this study",
+            reject(
+                403,
+                "participant_not_authorized",
+                f"Participant '{participant_id}' not authorized for this study",
             )
 
     day_labels = session.exec(
@@ -14300,9 +14340,10 @@ def confirm_external_task_callback(
         study_days_count=len(day_labels),
         family=context.family,
     ):
-        raise HTTPException(
-            status_code=409,
-            detail="External tasks are locked until the diary is completed",
+        reject(
+            409,
+            "diary_not_completed",
+            "External tasks are locked until the diary is completed",
         )
 
     assignment_row = session.exec(
@@ -14321,22 +14362,32 @@ def confirm_external_task_callback(
     ).first()
 
     if not assignment_row:
-        raise HTTPException(
-            status_code=404,
-            detail="No matching callback external task assignment found",
+        reject(
+            404,
+            "assignment_not_found",
+            "No matching callback external task assignment found",
         )
 
     assignment, external_task = assignment_row
 
     # --- HMAC validation (optional, per-task) ---
-    _validate_callback_hmac(
-        external_task=external_task,
-        hmac_from_client=payload.hmac,
-        study_name_short=study_name_short,
-        participant_id=participant_id,
-        task_key=payload.task_key,
-        assigned_token=payload.assigned_token,
-    )
+    try:
+        _validate_callback_hmac(
+            external_task=external_task,
+            hmac_from_client=payload.hmac,
+            study_name_short=study_name_short,
+            participant_id=participant_id,
+            task_key=payload.task_key,
+            assigned_token=payload.assigned_token,
+        )
+    except HTTPException as error:
+        reason = {
+            400: "hmac_missing",
+            403: "hmac_invalid",
+            500: "hmac_secret_missing",
+        }.get(error.status_code, "hmac_rejected")
+        log_callback(False, reason, error.status_code)
+        raise
 
     participant_rows = session.exec(
         select(StudyExternalTaskAssignment, StudyExternalTask)
@@ -14351,9 +14402,10 @@ def confirm_external_task_callback(
     ).all()
     unlock_by_task_id = _build_participant_external_task_unlock_map(participant_rows)
     if not unlock_by_task_id.get(external_task.id, True):
-        raise HTTPException(
-            status_code=409,
-            detail="External task is locked until lower-level tasks are completed",
+        reject(
+            409,
+            "task_locked",
+            "External task is locked until lower-level tasks are completed",
         )
 
     if not assignment.is_confirmed:
@@ -14365,6 +14417,7 @@ def confirm_external_task_callback(
         session.add(assignment)
         session.commit()
         session.refresh(assignment)
+        log_callback(True, "confirmed", 200)
     elif assignment.confirmation_source == "admin":
         # A provider callback that arrives after a manual recovery is the
         # authoritative confirmation. Keep confirmed_at (the first completion)
@@ -14374,6 +14427,9 @@ def confirm_external_task_callback(
         session.add(assignment)
         session.commit()
         session.refresh(assignment)
+        log_callback(True, "confirmed_after_manual", 200)
+    else:
+        log_callback(True, "already_confirmed", 200)
 
     return {
         "study_name_short": study_name_short,
