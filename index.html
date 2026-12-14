@@ -217,6 +217,13 @@
           <button class="t-drawer__item" type="button" id="menu-feedback"
                   data-i18n="diary.feedback.menuEntry">Send feedback about the app</button>
         </li>
+        <!-- The contact page (issue #193): the study team and the deployment's
+             technical support, whichever are configured. Hidden when neither is
+             (shellChrome.apply), so the entry never opens an empty dialog. -->
+        <li id="menu-contact-item" hidden>
+          <button class="t-drawer__item" type="button" id="menu-contact"
+                  data-i18n="diary.shell.contact">Contact</button>
+        </li>
         <li><button class="t-drawer__item" type="button" id="menu-shortcuts" aria-keyshortcuts="?"
                     data-i18n="diary.shell.keyboardShortcuts">Keyboard shortcuts</button></li>
         <!-- Reviewing needs the diary, which is why both of these are hidden

@@ -178,11 +178,12 @@
 
 ## Server-wide settings (migration 0035)
 - `server_settings` is the other singleton row (`id = 1`, no autoincrement) and
-  holds values a super admin may change at runtime, currently `imprint_url` and
-  `privacy_url`. Never insert a second row.
-- `server_settings.effective_legal_links` owns the resolution rule: while no row
-  exists the environment (`TUD_IMPRINT_URL` / `TUD_PRIVACY_URL`) supplies the
-  defaults; once a row exists it is authoritative, and a `NULL` column means
-  "not configured" (the environment does not come back).
+  holds values a super admin may change at runtime, currently `imprint_url`,
+  `privacy_url` and `support_contact`. Never insert a second row.
+- `server_settings.effective_legal_links` / `effective_support_contact` own the
+  resolution rule: while no row exists the environment (`TUD_IMPRINT_URL` /
+  `TUD_PRIVACY_URL` / `TUD_SUPPORT_CONTACT`) supplies the defaults; once a row
+  exists it is authoritative, and a `NULL` column means "not configured" (the
+  environment does not come back).
 - The table is **additive** and belongs in `TABLES_ADDED_AFTER_0003`.
 

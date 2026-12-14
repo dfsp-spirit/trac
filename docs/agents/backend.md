@@ -188,6 +188,8 @@ JavaScript file:
 | `privacy_url` | `server_settings.privacy_url` (fallback: `TUD_PRIVACY_URL`) | menu, desktop footer |
 | `footer_links` | `studies.footer_links` (per study) | menu only |
 | `hide_server_wide_links` | `studies.hide_server_wide_links` (per study) | hides the two deployment links |
+| `study_contact_email` / `study_contact_note` | `studies.study_contact_email` (also a runtime setting) / `studies.study_contact_note` (per study) | in-app contact page |
+| `support_contact` | `server_settings.support_contact` (fallback: `TUD_SUPPORT_CONTACT`) | in-app contact page |
 
 - Both links are optional; empty or whitespace-only means "not configured"
   and the field is `null`. Until a super admin saves the editor on the admin
