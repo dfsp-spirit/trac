@@ -58,6 +58,7 @@ Notes:
 - `by_participant` maps participant IDs directly to their token values.
 - `task_level` controls unlock order: tasks at level `N` are locked until all tasks at levels `< N` are confirmed for that participant.
 - `hmac_secret_reference` (optional) references a shared secret in `.env` for HMAC-signed callbacks (§5a).
+- `allow_self_confirmation` (optional boolean, default `false`) and `self_confirmation_delay_minutes` (integer 0-1440, default `5`) allow a participant to self-report completion of a `callback` task after launching it and waiting the delay. They are forbidden with `confirmation_type: "none"`, which remains manual admin approval only.
 
 ## 4. Outbound URL Templating
 
@@ -122,7 +123,8 @@ Security effect:
 
 `GET …/study-config` returns one entry per assigned task with `task_key`, `name`, `description`,
 `confirmation_type`, `assigned_token`, `continuation_url`, `is_confirmed`, `confirmed_at`,
-`launched_at`, `task_level` and `locked_reason`.
+`launched_at`, `task_level`, `locked_reason`, `allow_self_confirmation`,
+`self_confirmation_delay_minutes` and `self_confirmation_available_at`.
 
 - `continuation_url` is the launch URL while the task may be opened, and empty while it may not.
 - `locked_reason` is `null` when the participant may open the task now, and otherwise names the gate:
@@ -187,6 +189,7 @@ Validation should fail fast if any rule is violated.
 Task-level:
 - `task_key` required, unique within study, lowercase letters/numbers/underscore.
 - `confirmation_type` allowed values: `none`, `callback`.
+- `allow_self_confirmation` requires `confirmation_type: "callback"`; `self_confirmation_delay_minutes` must be an integer between 0 and 1440.
 - `name` must contain at least one localized entry.
 - `outbound_url` must be non-empty.
 

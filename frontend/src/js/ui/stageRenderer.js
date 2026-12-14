@@ -58,7 +58,15 @@ export function renderStagePage({ route, host, session, t, tCount, returnUrl, ap
       },
     });
   } else if (route === 'tasks') {
-    renderTasks(host, { session, t, onRefresh: refresh });
+    renderTasks(host, {
+      session,
+      t,
+      onRefresh: refresh,
+      onSelfConfirm: async (taskKey) => {
+        await api.selfConfirmExternalTask(taskKey);
+        await refresh();
+      },
+    });
   } else if (route === 'thanks') {
     renderThanks(host, { session, t, returnUrl });
   } else {

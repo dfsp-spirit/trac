@@ -1535,6 +1535,24 @@
         }
       }
     },
+    "/api/studies/{study_name_short}/participants/{participant_id}/external-tasks/{task_key}/self-confirm": {
+      "post": {
+        "operation_id": "confirm_external_task_self_api_studies__study_name_short__participants__participant_id__external_tasks__task_key__self_confirm_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
     "/api/studies/{study_name_short}/participants/{participant_id}/feedback": {
       "post": {
         "operation_id": "submit_feedback_api_studies__study_name_short__participants__participant_id__feedback_post",
@@ -1872,6 +1890,7 @@
     },
     "CfgFileExternalTask": {
       "properties": {
+        "allow_self_confirmation": "boolean",
         "callback_token_name": "null | string",
         "confirmation_type": "string",
         "description": "null | object",
@@ -1879,6 +1898,7 @@
         "name": "object",
         "outbound_tokens": "array<CfgFileExternalTaskOutboundToken>",
         "outbound_url": "string",
+        "self_confirmation_delay_minutes": "integer",
         "task_key": "string",
         "task_level": "integer"
       },
@@ -1941,6 +1961,14 @@
         "task_key"
       ]
     },
+    "ConfirmExternalTaskSelfPayload": {
+      "properties": {
+        "confirmed": "boolean"
+      },
+      "required": [
+        "confirmed"
+      ]
+    },
     "CopyDayRequest": {
       "properties": {
         "catalogue_version": "null | string",
@@ -1964,12 +1992,14 @@
     },
     "CreateStudyExternalTaskRequest": {
       "properties": {
+        "allow_self_confirmation": "boolean",
         "callback_token_name": "null | string",
         "confirmation_type": "enum(callback,none)",
         "description": "null | string",
         "hmac_secret_reference": "null | string",
         "name": "string",
         "outbound_url": "string",
+        "self_confirmation_delay_minutes": "integer",
         "task_key": "string",
         "task_level": "integer",
         "token_group_name": "string"
@@ -2168,6 +2198,7 @@
     },
     "ParticipantExternalTaskResponse": {
       "properties": {
+        "allow_self_confirmation": "boolean",
         "assigned_token": "null | string",
         "confirmation_type": "string",
         "confirmed_at": "null | string",
@@ -2177,6 +2208,8 @@
         "launched_at": "null | string",
         "locked_reason": "null | string",
         "name": "string",
+        "self_confirmation_available_at": "null | string",
+        "self_confirmation_delay_minutes": "integer",
         "task_key": "string",
         "task_level": "integer"
       },
@@ -2467,10 +2500,12 @@
     },
     "UpdateStudyExternalTaskRequest": {
       "properties": {
+        "allow_self_confirmation": "boolean | null",
         "confirmation_type": "enum(callback,none) | null",
         "description": "null | string",
         "name": "null | string",
         "outbound_url": "null | string",
+        "self_confirmation_delay_minutes": "integer | null",
         "task_level": "integer | null"
       }
     },

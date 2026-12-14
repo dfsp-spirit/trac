@@ -51,6 +51,8 @@ from .parsers.studies_config import (
     CfgFileDayGroup,
     CfgFileExternalTask,
     CfgFileExternalTaskOutboundToken,
+    DEFAULT_SELF_CONFIRMATION_DELAY_MINUTES,
+    MAX_SELF_CONFIRMATION_DELAY_MINUTES,
     OLDEST_READABLE_STUDIES_CONFIG_SCHEMA_VERSION,
     get_external_task_callback_tokens,
     rewrite_external_task_token_keys,
@@ -478,6 +480,43 @@ def _external_task_locked_reason(
     return "diary" if locked_by_diary_requirement else "task_level"
 
 
+def _external_task_allow_self_confirmation(
+    external_task: StudyExternalTask,
+) -> bool:
+    """Whether a callback task allows participant self-reported completion."""
+    if external_task.confirmation_type != "callback":
+        return False
+    config = external_task.config if isinstance(external_task.config, dict) else {}
+    return bool(config.get("allow_self_confirmation", False))
+
+
+def _external_task_self_confirmation_delay_minutes(
+    external_task: StudyExternalTask,
+) -> int:
+    config = external_task.config if isinstance(external_task.config, dict) else {}
+    value = config.get("self_confirmation_delay_minutes")
+    if (
+        isinstance(value, int)
+        and not isinstance(value, bool)
+        and 0 <= value <= MAX_SELF_CONFIRMATION_DELAY_MINUTES
+    ):
+        return value
+    return DEFAULT_SELF_CONFIRMATION_DELAY_MINUTES
+
+
+def _external_task_self_confirmation_available_at(
+    external_task: StudyExternalTask,
+    assignment: StudyExternalTaskAssignment,
+) -> Optional[datetime]:
+    if not _external_task_allow_self_confirmation(external_task):
+        return None
+    if assignment.is_confirmed or assignment.launched_at is None:
+        return None
+    return _coerce_utc_aware(assignment.launched_at) + timedelta(
+        minutes=_external_task_self_confirmation_delay_minutes(external_task)
+    )
+
+
 def _get_hmac_secret_reference_from_task(
     external_task: StudyExternalTask,
 ) -> Optional[str]:
@@ -776,6 +815,12 @@ def _get_participant_external_tasks(
             is_confirmed = (
                 existing_assignment.is_confirmed if existing_assignment else False
             )
+            allow_self_confirmation = _external_task_allow_self_confirmation(
+                external_task
+            )
+            self_confirmation_delay_minutes = (
+                _external_task_self_confirmation_delay_minutes(external_task)
+            )
 
             tasks.append(
                 ParticipantExternalTaskResponse(
@@ -816,6 +861,15 @@ def _get_participant_external_tasks(
                     ),
                     launched_at=(
                         existing_assignment.launched_at
+                        if existing_assignment
+                        else None
+                    ),
+                    allow_self_confirmation=allow_self_confirmation,
+                    self_confirmation_delay_minutes=self_confirmation_delay_minutes,
+                    self_confirmation_available_at=(
+                        _external_task_self_confirmation_available_at(
+                            external_task, existing_assignment
+                        )
                         if existing_assignment
                         else None
                     ),
@@ -864,6 +918,17 @@ def _get_participant_external_tasks(
                     is_confirmed=assignment.is_confirmed,
                     can_launch=can_launch,
                     locked_by_diary_requirement=locked_by_diary_requirement,
+                ),
+                allow_self_confirmation=_external_task_allow_self_confirmation(
+                    external_task
+                ),
+                self_confirmation_delay_minutes=(
+                    _external_task_self_confirmation_delay_minutes(external_task)
+                ),
+                self_confirmation_available_at=(
+                    _external_task_self_confirmation_available_at(
+                        external_task, assignment
+                    )
                 ),
             )
         )
@@ -3278,6 +3343,12 @@ async def admin_study_detail(
                 ),
                 "confirmation_type": external_task.confirmation_type,
                 "task_level": external_task.task_level,
+                "allow_self_confirmation": _external_task_allow_self_confirmation(
+                    external_task
+                ),
+                "self_confirmation_delay_minutes": (
+                    _external_task_self_confirmation_delay_minutes(external_task)
+                ),
                 "token_group_name": (
                     outbound_tokens[0].get("name")
                     if outbound_tokens and isinstance(outbound_tokens[0], dict)
@@ -3317,6 +3388,10 @@ async def admin_study_detail(
             "outbound_url": task["url"],
             "confirmation_type": task["confirmation_type"],
             "task_level": task["task_level"],
+            "allow_self_confirmation": task["allow_self_confirmation"],
+            "self_confirmation_delay_minutes": task[
+                "self_confirmation_delay_minutes"
+            ],
             "token_group_name": task["token_group_name"],
             "has_open_pool": task["has_open_pool"],
             "assignment_count": task["assignment_count"],
@@ -4085,6 +4160,12 @@ class CreateStudyExternalTaskRequest(BaseModel):
     token_group_name: str = "token"
     callback_token_name: Optional[str] = None
     hmac_secret_reference: Optional[str] = None
+    allow_self_confirmation: bool = False
+    self_confirmation_delay_minutes: int = Field(
+        default=DEFAULT_SELF_CONFIRMATION_DELAY_MINUTES,
+        ge=0,
+        le=MAX_SELF_CONFIRMATION_DELAY_MINUTES,
+    )
 
 
 class UpdateStudyExternalTaskRequest(BaseModel):
@@ -4101,6 +4182,12 @@ class UpdateStudyExternalTaskRequest(BaseModel):
     outbound_url: Optional[str] = None
     confirmation_type: Optional[Literal["none", "callback"]] = None
     task_level: Optional[int] = Field(default=None, ge=1)
+    allow_self_confirmation: Optional[bool] = None
+    self_confirmation_delay_minutes: Optional[int] = Field(
+        default=None,
+        ge=0,
+        le=MAX_SELF_CONFIRMATION_DELAY_MINUTES,
+    )
 
 
 class RenameStudyRequest(BaseModel):
@@ -5531,6 +5618,19 @@ def _external_task_payload_for_validation(
     if not isinstance(hmac_secret_reference, str) or not hmac_secret_reference:
         hmac_secret_reference = None
 
+    allow_self_confirmation = bool(config.get("allow_self_confirmation", False))
+    delay_from_config = config.get(
+        "self_confirmation_delay_minutes",
+        DEFAULT_SELF_CONFIRMATION_DELAY_MINUTES,
+    )
+    self_confirmation_delay_minutes = (
+        delay_from_config
+        if isinstance(delay_from_config, int)
+        and not isinstance(delay_from_config, bool)
+        and 0 <= delay_from_config <= MAX_SELF_CONFIRMATION_DELAY_MINUTES
+        else DEFAULT_SELF_CONFIRMATION_DELAY_MINUTES
+    )
+
     return CfgFileExternalTask(
         task_key=external_task.task_key,
         name=dict(name_i18n),
@@ -5541,6 +5641,8 @@ def _external_task_payload_for_validation(
         callback_token_name=callback_token_name,
         task_level=task_level,
         hmac_secret_reference=hmac_secret_reference,
+        allow_self_confirmation=allow_self_confirmation,
+        self_confirmation_delay_minutes=self_confirmation_delay_minutes,
     )
 
 
@@ -6958,6 +7060,14 @@ async def export_runtime_studies_config(
                         "outbound_url": external_task.url,
                         "confirmation_type": external_task.confirmation_type,
                         "task_level": external_task.task_level,
+                        "allow_self_confirmation": (
+                            _external_task_allow_self_confirmation(external_task)
+                        ),
+                        "self_confirmation_delay_minutes": (
+                            _external_task_self_confirmation_delay_minutes(
+                                external_task
+                            )
+                        ),
                         "outbound_tokens": _export_outbound_token_groups(
                             external_task,
                             open_study=study.allow_unlisted_participants,
@@ -8066,6 +8176,8 @@ async def create_study_external_task(
             if payload.hmac_secret_reference
             else None
         ),
+        allow_self_confirmation=payload.allow_self_confirmation,
+        self_confirmation_delay_minutes=payload.self_confirmation_delay_minutes,
     )
 
     participant_ids_in_order = _ordered_study_participant_ids(session, study)
@@ -8099,6 +8211,10 @@ async def create_study_external_task(
         "outbound_url": row.url,
         "confirmation_type": row.confirmation_type,
         "task_level": row.task_level,
+        "allow_self_confirmation": _external_task_allow_self_confirmation(row),
+        "self_confirmation_delay_minutes": (
+            _external_task_self_confirmation_delay_minutes(row)
+        ),
         "token_group_name": token_group_name,
         "token_mode": (
             "open_pool" if study.allow_unlisted_participants else "by_participant"
@@ -8172,6 +8288,14 @@ async def update_study_external_task(
         external_task_payload.confirmation_type = changes["confirmation_type"]
     if "task_level" in changes:
         external_task_payload.task_level = changes["task_level"]
+    if "allow_self_confirmation" in changes:
+        external_task_payload.allow_self_confirmation = changes[
+            "allow_self_confirmation"
+        ]
+    if "self_confirmation_delay_minutes" in changes:
+        external_task_payload.self_confirmation_delay_minutes = changes[
+            "self_confirmation_delay_minutes"
+        ]
 
     participant_ids_in_order = _ordered_study_participant_ids(session, study)
     _require_valid_external_task(study, external_task_payload, participant_ids_in_order)
@@ -8183,6 +8307,12 @@ async def update_study_external_task(
     else:
         config.pop("description", None)
     config["task_level"] = external_task_payload.task_level
+    config["allow_self_confirmation"] = (
+        external_task_payload.allow_self_confirmation
+    )
+    config["self_confirmation_delay_minutes"] = (
+        external_task_payload.self_confirmation_delay_minutes
+    )
 
     row.name = external_task_payload.name.get(study.default_language) or next(
         iter(external_task_payload.name.values())
@@ -8220,6 +8350,10 @@ async def update_study_external_task(
         "outbound_url": row.url,
         "confirmation_type": row.confirmation_type,
         "task_level": row.task_level,
+        "allow_self_confirmation": _external_task_allow_self_confirmation(row),
+        "self_confirmation_delay_minutes": (
+            _external_task_self_confirmation_delay_minutes(row)
+        ),
     }
 
 
@@ -11141,7 +11275,7 @@ async def admin_unconfirm_external_task(
     current_admin: str = Depends(verify_admin),
     session: Session = Depends(get_session),
 ):
-    """Undo a manual confirmation, never a provider callback.
+    """Undo a manual or self-reported confirmation, never a provider callback.
 
     A callback-confirmed task reflects something that happened at the provider;
     clearing it from the admin portal would silently rewrite that record. Use
@@ -11167,15 +11301,16 @@ async def admin_unconfirm_external_task(
             "task_key": external_task.task_key,
             "is_confirmed": False,
         }
-    if assignment.confirmation_source != "admin":
+    if assignment.confirmation_source not in {"admin", "self_reported"}:
         raise HTTPException(
             status_code=409,
             detail=(
-                "Only manual confirmations can be undone; this task was "
-                "confirmed by the provider."
+                "Only manual or self-reported confirmations can be undone; "
+                "this task was confirmed by the provider."
             ),
         )
 
+    previous_source = assignment.confirmation_source
     assignment.is_confirmed = False
     assignment.confirmed_at = None
     assignment.confirmation_source = None
@@ -11186,8 +11321,9 @@ async def admin_unconfirm_external_task(
     session.refresh(assignment)
 
     logger.info(
-        "Admin '%s' undid manual confirmation of external task '%s' for participant '%s' in study '%s'.",
+        "Admin '%s' undid %s confirmation of external task '%s' for participant '%s' in study '%s'.",
         current_admin,
+        previous_source,
         external_task.task_key,
         participant_id,
         study_name_short,
@@ -11195,13 +11331,13 @@ async def admin_unconfirm_external_task(
     audit_admin_action(
         current_admin,
         (
-            f"undid manual confirmation of external task '{external_task.task_key}' "
+            f"undid {previous_source} confirmation of external task '{external_task.task_key}' "
             f"for participant '{participant_id}' in study '{study_name_short}'"
         ),
     )
 
     return {
-        "message": "Manual external task confirmation undone",
+        "message": "External task confirmation undone",
         "study_name_short": study_name_short,
         "participant_id": participant_id,
         "task_key": external_task.task_key,
@@ -13610,6 +13746,11 @@ class ParticipantExternalTaskResponse(BaseModel):
     #: unconfirmed lower-level task holds it closed, "diary" while the study
     #: requires a submitted diary first (D37, D41).
     locked_reason: Optional[str] = None
+    #: Callback tasks may optionally let the participant self-report completion
+    #: after a delay when the provider callback never arrives.
+    allow_self_confirmation: bool = False
+    self_confirmation_delay_minutes: int = DEFAULT_SELF_CONFIRMATION_DELAY_MINUTES
+    self_confirmation_available_at: Optional[datetime] = None
 
 
 class ProxyCopySourceResponse(BaseModel):
@@ -14180,6 +14321,10 @@ class ConfirmExternalTaskCallbackPayload(BaseModel):
     hmac: Optional[str] = None
 
 
+class ConfirmExternalTaskSelfPayload(BaseModel):
+    confirmed: bool
+
+
 class CompleteInstructionsPayload(BaseModel):
     completed: bool = True
 
@@ -14469,16 +14614,21 @@ def confirm_external_task_callback(
         session.commit()
         session.refresh(assignment)
         log_callback(True, "confirmed", 200)
-    elif assignment.confirmation_source == "admin":
-        # A provider callback that arrives after a manual recovery is the
-        # authoritative confirmation. Keep confirmed_at (the first completion)
-        # and confirmed_by (who recovered it) as the audit trail, but record
-        # that the provider ultimately confirmed.
+    elif assignment.confirmation_source in {"admin", "self_reported"}:
+        # A provider callback that arrives after a manual recovery or a
+        # participant self-report is the authoritative confirmation. Keep
+        # confirmed_at (the first completion) and confirmed_by as the audit
+        # trail, but record that the provider ultimately confirmed.
+        reason = (
+            "confirmed_after_manual"
+            if assignment.confirmation_source == "admin"
+            else "confirmed_after_self_report"
+        )
         assignment.confirmation_source = "callback"
         session.add(assignment)
         session.commit()
         session.refresh(assignment)
-        log_callback(True, "confirmed_after_manual", 200)
+        log_callback(True, reason, 200)
     else:
         log_callback(True, "already_confirmed", 200)
 
@@ -14489,6 +14639,186 @@ def confirm_external_task_callback(
         "confirmation_type": external_task.confirmation_type,
         "is_confirmed": assignment.is_confirmed,
         "confirmed_at": assignment.confirmed_at,
+    }
+
+
+@app.post(
+    "/api/studies/{study_name_short}/participants/{participant_id}/external-tasks/{task_key}/self-confirm"
+)
+def confirm_external_task_self(
+    request: Request,
+    study_name_short: str,
+    participant_id: str,
+    task_key: str,
+    payload: ConfirmExternalTaskSelfPayload,
+    session: Session = Depends(get_session),
+    context: ParticipantContext = Depends(get_participant_context),
+    participant_session: Optional[ParticipantSessionContext] = Depends(
+        require_participant_session
+    ),
+):
+    event_at = utc_now().isoformat()
+    request_id = request.headers.get("x-request-id") or str(uuid.uuid4())
+    x_forwarded_for = request.headers.get("x-forwarded-for", "")
+    source_ip = (
+        x_forwarded_for.split(",")[0].strip()
+        if x_forwarded_for
+        else (request.client.host if request.client else "unknown")
+    )
+    user_agent = request.headers.get("user-agent", "")
+    referer = request.headers.get("referer", "")
+
+    def log_self_confirm(success: bool, reason: str, status_code: int) -> None:
+        logger.info(
+            "external_task_self_confirm event_type=%s event_at=%s study=%s task_key=%s participant_id=%s success=%s reason=%s status=%s request_id=%s source_ip=%s user_agent=%s referer=%s",
+            "self_confirm",
+            event_at,
+            study_name_short,
+            task_key,
+            participant_id,
+            success,
+            reason,
+            status_code,
+            request_id,
+            source_ip,
+            user_agent,
+            referer,
+        )
+
+    def reject(status_code: int, reason: str, detail: str) -> NoReturn:
+        log_self_confirm(False, reason, status_code)
+        raise HTTPException(status_code=status_code, detail=detail)
+
+    require_valid_participant_id(participant_id)
+    study = session.exec(
+        select(Study).where(Study.name_short == study_name_short)
+    ).first()
+    if not study:
+        reject(404, "study_not_found", f"Study '{study_name_short}' not found")
+
+    if not study.allow_unlisted_participants:
+        study_participant = _get_study_participant_association(
+            session, study, participant_id
+        )
+        if not study_participant:
+            reject(
+                403,
+                "participant_not_authorized",
+                f"Participant '{participant_id}' not authorized for this study",
+            )
+
+    if not payload.confirmed:
+        reject(
+            400,
+            "confirmation_required",
+            "Explicit confirmation is required to self-confirm this task.",
+        )
+
+    day_labels = session.exec(
+        select(DayLabel).where(DayLabel.study_id == study.id)
+    ).all()
+    if _external_tasks_are_locked(
+        session=session,
+        study=study,
+        participant_id=participant_id,
+        study_days_count=len(day_labels),
+        family=context.family,
+    ):
+        reject(
+            409,
+            "diary_not_completed",
+            "External tasks are locked until the diary is completed",
+        )
+
+    external_task = session.exec(
+        select(StudyExternalTask).where(
+            StudyExternalTask.study_id == study.id,
+            StudyExternalTask.task_key == task_key,
+        )
+    ).first()
+    if not external_task:
+        reject(404, "task_not_found", f"External task '{task_key}' not found")
+
+    if not _external_task_allow_self_confirmation(external_task):
+        reject(
+            409,
+            "self_confirmation_not_allowed",
+            "Self-confirmation is not enabled for this task.",
+        )
+
+    assignment = session.exec(
+        select(StudyExternalTaskAssignment).where(
+            StudyExternalTaskAssignment.external_task_id == external_task.id,
+            StudyExternalTaskAssignment.participant_id == participant_id,
+        )
+    ).first()
+    if not assignment:
+        reject(
+            404,
+            "assignment_not_found",
+            "No matching external task assignment found",
+        )
+
+    participant_rows = session.exec(
+        select(StudyExternalTaskAssignment, StudyExternalTask)
+        .join(
+            StudyExternalTask,
+            StudyExternalTask.id == StudyExternalTaskAssignment.external_task_id,
+        )
+        .where(
+            StudyExternalTask.study_id == study.id,
+            StudyExternalTaskAssignment.participant_id == participant_id,
+        )
+    ).all()
+    unlock_by_task_id = _build_participant_external_task_unlock_map(participant_rows)
+    if not unlock_by_task_id.get(external_task.id, True):
+        reject(
+            409,
+            "task_locked",
+            "External task is locked until lower-level tasks are completed",
+        )
+
+    if assignment.is_confirmed:
+        log_self_confirm(True, "already_confirmed", 200)
+    else:
+        if assignment.launched_at is None:
+            reject(
+                409,
+                "not_launched",
+                "This task must be opened before it can be confirmed.",
+            )
+        delay_minutes = _external_task_self_confirmation_delay_minutes(
+            external_task
+        )
+        available_at = _coerce_utc_aware(assignment.launched_at) + timedelta(
+            minutes=delay_minutes
+        )
+        if _coerce_utc_aware(utc_now()) < available_at:
+            reject(
+                409,
+                "self_confirmation_too_early",
+                "Self-confirmation is not available yet.",
+            )
+
+        assignment.is_confirmed = True
+        assignment.confirmed_at = utc_now()
+        assignment.confirmation_source = "self_reported"
+        assignment.confirmed_by = None
+        assignment.confirmation_note = None
+        session.add(assignment)
+        session.commit()
+        session.refresh(assignment)
+        log_self_confirm(True, "self_confirmed", 200)
+
+    return {
+        "study_name_short": study_name_short,
+        "participant_id": participant_id,
+        "task_key": external_task.task_key,
+        "confirmation_type": external_task.confirmation_type,
+        "is_confirmed": assignment.is_confirmed,
+        "confirmed_at": assignment.confirmed_at,
+        "confirmation_source": assignment.confirmation_source,
+        "launched_at": assignment.launched_at,
     }
 
 

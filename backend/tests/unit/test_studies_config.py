@@ -596,6 +596,99 @@ def test_load_studies_config_rejects_external_tasks_with_invalid_task_level(tmp_
         load_studies_config(str(config_file))
 
 
+def test_load_studies_config_accepts_external_task_self_confirmation(tmp_path):
+    _write_default_multilingual_activities(tmp_path)
+    payload = _valid_studies_payload()
+    external_task = _external_task_payload("payment", confirmation_type="callback")
+    external_task["allow_self_confirmation"] = True
+    external_task["self_confirmation_delay_minutes"] = 15
+    payload["studies"][0]["external_tasks"] = [external_task]
+
+    config_file = tmp_path / "studies_config.json"
+    config_file.write_text(json.dumps(payload), encoding="utf-8")
+
+    config = load_studies_config(str(config_file))
+
+    loaded = config.studies[0].external_tasks[0]
+    assert loaded.allow_self_confirmation is True
+    assert loaded.self_confirmation_delay_minutes == 15
+
+
+def test_external_task_self_confirmation_defaults_off(tmp_path):
+    _write_default_multilingual_activities(tmp_path)
+    payload = _valid_studies_payload()
+    payload["studies"][0]["external_tasks"] = [
+        _external_task_payload("payment", confirmation_type="callback")
+    ]
+
+    config_file = tmp_path / "studies_config.json"
+    config_file.write_text(json.dumps(payload), encoding="utf-8")
+
+    loaded = load_studies_config(str(config_file)).studies[0].external_tasks[0]
+    assert loaded.allow_self_confirmation is False
+    assert loaded.self_confirmation_delay_minutes == 5
+
+
+def test_load_studies_config_rejects_self_confirmation_without_callback(tmp_path):
+    _write_default_multilingual_activities(tmp_path)
+    payload = _valid_studies_payload()
+    external_task = _external_task_payload("payment", confirmation_type="none")
+    external_task["allow_self_confirmation"] = True
+    payload["studies"][0]["external_tasks"] = [external_task]
+
+    config_file = tmp_path / "studies_config.json"
+    config_file.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(
+        ValueError,
+        match="allow_self_confirmation requires confirmation_type 'callback'",
+    ):
+        load_studies_config(str(config_file))
+
+
+@pytest.mark.parametrize(
+    "delay, expected_message",
+    [
+        (True, "Input should be a valid integer"),
+        (-1, "self_confirmation_delay_minutes must be an integer between 0 and 1440"),
+        (1441, "self_confirmation_delay_minutes must be an integer between 0 and 1440"),
+    ],
+)
+def test_load_studies_config_rejects_invalid_self_confirmation_delay(
+    tmp_path, delay, expected_message
+):
+    _write_default_multilingual_activities(tmp_path)
+    payload = _valid_studies_payload()
+    external_task = _external_task_payload("payment", confirmation_type="callback")
+    external_task["self_confirmation_delay_minutes"] = delay
+    payload["studies"][0]["external_tasks"] = [external_task]
+
+    config_file = tmp_path / "studies_config.json"
+    config_file.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match=expected_message):
+        load_studies_config(str(config_file))
+
+
+def test_external_task_effective_config_keeps_self_confirmation_fields(tmp_path):
+    _write_default_multilingual_activities(tmp_path)
+    payload = _valid_studies_payload()
+    external_task = _external_task_payload("payment", confirmation_type="callback")
+    external_task["allow_self_confirmation"] = True
+    external_task["self_confirmation_delay_minutes"] = 20
+    payload["studies"][0]["external_tasks"] = [external_task]
+    config_file = tmp_path / "studies_config.json"
+    config_file.write_text(json.dumps(payload), encoding="utf-8")
+
+    loaded = load_studies_config(str(config_file)).studies[0].external_tasks[0]
+
+    from trac_timeuse.parsers.studies_config import get_external_task_effective_config
+
+    effective = get_external_task_effective_config(loaded)
+    assert effective["allow_self_confirmation"] is True
+    assert effective["self_confirmation_delay_minutes"] == 20
+
+
 def test_load_studies_config_rejects_external_tasks_with_duplicate_task_keys(tmp_path):
     _write_default_multilingual_activities(tmp_path)
     payload = _valid_studies_payload()

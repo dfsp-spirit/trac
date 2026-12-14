@@ -222,9 +222,10 @@
             {% elif external_tasks %}
             {% set pending_tasks = external_tasks | rejectattr('is_confirmed') | list %}
             <p class="hint">
-                Manual completion is the recovery path for a provider callback that never reached
-                TRAC. It ignores the diary and task-level locks, is recorded in the admin audit log,
-                and is kept separate from provider confirmations in the exports.
+                Manual completion is the recovery path when a provider callback never reached TRAC
+                and the participant could not self-confirm. It ignores the diary and task-level
+                locks, is recorded in the admin audit log, and is kept separate from provider
+                confirmations in the exports.
             </p>
             <p class="actions actions--flush">
                 {% if pending_tasks %}
@@ -248,6 +249,8 @@
                                 <span class="text-ok">Confirmed</span>
                                 {% if task.confirmation_source == 'admin' %}
                                 <span class="badge badge-participant">manual</span>
+                                {% elif task.confirmation_source == 'self_reported' %}
+                                <span class="badge badge-participant">self-reported</span>
                                 {% endif %}
                                 {% elif task.launched_at %}
                                 <span class="text-warn">Not confirmed</span>
@@ -279,7 +282,12 @@
                                     <button type="button" class="btn-secondary btn-sm"
                                             data-unconfirm-external-task="{{ task.task_key }}"
                                             data-task-name="{{ task.name }}"
-                                            title="Reopen this task; only a manual confirmation can be undone">Undo manual completion</button>
+                                            title="Reopen this task; manual and self-reported confirmations can be undone">Undo manual completion</button>
+                                    {% elif task.confirmation_source == 'self_reported' %}
+                                    <button type="button" class="btn-secondary btn-sm"
+                                            data-unconfirm-external-task="{{ task.task_key }}"
+                                            data-task-name="{{ task.name }}"
+                                            title="Reopen this task; manual and self-reported confirmations can be undone">Undo self-reported completion</button>
                                     {% else %}
                                     <span class="muted">-</span>
                                     {% endif %}
@@ -590,7 +598,7 @@
                 taskDialog.open({
                     title: 'Reopen external task',
                     message:
-                        `Undo the manual completion of external task "${taskName}" and reopen it? ` +
+                        `Undo the completion of external task "${taskName}" and reopen it? ` +
                         'A task confirmed by the provider cannot be undone here.',
                     confirmLabel: 'Reopen task',
                     busyMessage: 'Reopening task…',

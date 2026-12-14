@@ -171,8 +171,11 @@
                                 <span class="badge badge-warn">By participant</span>
                                 {% endif %}
                             </h3>
-                            <p><strong>Confirmation:</strong> {{ external_task.confirmation_type }}</p>
+                            <p><strong>Confirmation:</strong> {{ external_task.confirmation_type }}{% if external_task.confirmation_type == 'none' %} (manual admin approval){% endif %}</p>
                             <p><strong>Task level:</strong> {{ external_task.task_level }}</p>
+                            {% if external_task.confirmation_type == 'callback' %}
+                            <p><strong>Self-confirmation:</strong> {% if external_task.allow_self_confirmation %}allowed after {{ external_task.self_confirmation_delay_minutes }} min{% else %}off{% endif %}</p>
+                            {% endif %}
                             {% if external_task.has_open_pool %}
                             <p><strong>Pool tokens:</strong> {{ external_task.pool_total }}</p>
                             {% else %}
@@ -202,7 +205,7 @@
                                         <tr>
                                             <td>{{ assignment.participant_id }}</td>
                                             <td>{{ assignment.assigned_token }}</td>
-                                            <td>{% if assignment.is_confirmed %}{% if assignment.confirmation_source == 'admin' %}manual{% else %}yes{% endif %}{% if assignment.confirmed_at %} ({{ assignment.confirmed_at.strftime('%Y-%m-%d %H:%M') }}){% endif %}{% if assignment.confirmed_by %} by {{ assignment.confirmed_by }}{% endif %}{% else %}no{% endif %}</td>
+                                            <td>{% if assignment.is_confirmed %}{% if assignment.confirmation_source == 'admin' %}manual{% elif assignment.confirmation_source == 'self_reported' %}self-reported{% else %}yes{% endif %}{% if assignment.confirmed_at %} ({{ assignment.confirmed_at.strftime('%Y-%m-%d %H:%M') }}){% endif %}{% if assignment.confirmed_by %} by {{ assignment.confirmed_by }}{% endif %}{% else %}no{% endif %}</td>
                                         </tr>
                                         {% endfor %}
                                     </tbody>
@@ -846,9 +849,24 @@
                     <div class="field">
                         <label for="etConfirmation">Confirmation</label>
                         <select id="etConfirmation">
-                            <option value="none">none (manual)</option>
-                            <option value="callback">callback (signed return)</option>
+                            <option value="none">none (manual admin approval)</option>
+                            <option value="callback">callback (provider return)</option>
                         </select>
+                        <p class="hint"><code>none</code> means only an admin can mark the task complete.</p>
+                    </div>
+                </div>
+                <div class="external-task-form-row" id="etSelfConfirmRow">
+                    <div class="field">
+                        <label for="etAllowSelfConfirm" class="external-task-checkbox-label">
+                            <input id="etAllowSelfConfirm" type="checkbox">
+                            Allow participant self-confirmation
+                        </label>
+                        <p class="hint">For callback tasks: after opening the task and waiting the delay, the participant may report completion if the provider callback never arrives.</p>
+                    </div>
+                    <div class="field">
+                        <label for="etSelfConfirmDelay">Self-confirmation delay (minutes)</label>
+                        <input id="etSelfConfirmDelay" type="number" min="0" max="1440" step="1" value="5">
+                        <p class="hint">Enforced by the server from the last launch time (0–1440 minutes).</p>
                     </div>
                 </div>
                 <p class="hint" id="etTokenModeHint"></p>
@@ -1923,6 +1941,8 @@
         const etTokenGroupInput = document.getElementById('etTokenGroup');
         const etLevelInput = document.getElementById('etLevel');
         const etConfirmationSelect = document.getElementById('etConfirmation');
+        const etAllowSelfConfirmInput = document.getElementById('etAllowSelfConfirm');
+        const etSelfConfirmDelayInput = document.getElementById('etSelfConfirmDelay');
         const etTokenModeHint = document.getElementById('etTokenModeHint');
         const etSaveBtn = document.getElementById('etSaveBtn');
         const etModalStatus = document.getElementById('etModalStatus');
@@ -1985,6 +2005,9 @@
             etTokenGroupInput.disabled = editing;
             etLevelInput.value = task ? task.task_level : 1;
             etConfirmationSelect.value = task ? task.confirmation_type : 'none';
+            etAllowSelfConfirmInput.checked = task ? Boolean(task.allow_self_confirmation) : false;
+            etSelfConfirmDelayInput.value = task ? task.self_confirmation_delay_minutes : 5;
+            syncExternalTaskConfirmationFields();
             etTokenModeHint.textContent = STUDY_IS_OPEN
                 ? 'Open study: tokens come from a shared pool.'
                 : 'Closed study: tokens are assigned per participant.';
@@ -2003,6 +2026,15 @@
             setExternalTaskStatus('');
         }
 
+        function syncExternalTaskConfirmationFields() {
+            const isCallback = etConfirmationSelect.value === 'callback';
+            if (!isCallback) {
+                etAllowSelfConfirmInput.checked = false;
+            }
+            etAllowSelfConfirmInput.disabled = !isCallback;
+            etSelfConfirmDelayInput.disabled = !isCallback || !etAllowSelfConfirmInput.checked;
+        }
+
         function collectExternalTaskForm() {
             const taskKey = (etTaskKeyInput.value || '').trim();
             const name = (etNameInput.value || '').trim();
@@ -2010,6 +2042,9 @@
             const tokenGroup = (etTokenGroupInput.value || '').trim();
             const description = (etDescriptionInput.value || '').trim();
             const taskLevel = Number(etLevelInput.value);
+            const confirmationType = etConfirmationSelect.value;
+            const allowSelfConfirmation = confirmationType === 'callback' && etAllowSelfConfirmInput.checked;
+            const selfConfirmationDelay = Number(etSelfConfirmDelayInput.value);
 
             if (!editingExternalTaskKey) {
                 if (!/^[a-z0-9_]+$/.test(taskKey)) {
@@ -2031,13 +2066,18 @@
             if (!Number.isInteger(taskLevel) || taskLevel < 1) {
                 throw new Error('Task level must be a whole number of at least 1.');
             }
+            if (!Number.isInteger(selfConfirmationDelay) || selfConfirmationDelay < 0 || selfConfirmationDelay > 1440) {
+                throw new Error('Self-confirmation delay must be a whole number between 0 and 1440 minutes.');
+            }
 
             const payload = {
                 name,
                 description: description || null,
                 outbound_url: outboundUrl,
-                confirmation_type: etConfirmationSelect.value,
+                confirmation_type: confirmationType,
                 task_level: taskLevel,
+                allow_self_confirmation: allowSelfConfirmation,
+                self_confirmation_delay_minutes: selfConfirmationDelay,
             };
             if (!editingExternalTaskKey) {
                 payload.task_key = taskKey;
@@ -2148,6 +2188,8 @@
             button.addEventListener('click', () => openDeleteExternalTaskModal(button.dataset.taskKey));
         });
         etSaveBtn?.addEventListener('click', saveExternalTask);
+        etConfirmationSelect?.addEventListener('change', syncExternalTaskConfirmationFields);
+        etAllowSelfConfirmInput?.addEventListener('change', syncExternalTaskConfirmationFields);
         document.getElementById('etCancelBtn')?.addEventListener('click', closeExternalTaskModal);
         deleteExternalTaskInput?.addEventListener('input', updateDeleteExternalTaskConfirmState);
         document.getElementById('deleteExternalTaskCancelBtn')?.addEventListener('click', closeDeleteExternalTaskModal);

@@ -116,3 +116,45 @@ test.describe('tasks view', () => {
     await expect(page.locator('.t-page__actions button')).toHaveClass(/t-btn--secondary/);
   });
 });
+
+test.describe('tasks view self-confirmation', () => {
+  test('is hidden unless the task allows it', async ({ page }) => {
+    await page.goto('tasks.html?launched=1');
+
+    await expect(page.locator('.t-task__self-confirm')).toHaveCount(0);
+  });
+
+  test('a ready fallback requires the checkbox before it posts', async ({ page }) => {
+    await page.goto('tasks.html?selfconfirm=ready');
+
+    const panel = page.locator('.t-task__self-confirm');
+    await expect(panel).toBeVisible();
+    const checkbox = panel.locator('.t-task__self-confirm-input');
+    const action = panel.getByRole('button', { name: 'Abschluss bestätigen' });
+    await expect(checkbox).toBeEnabled();
+    await expect(action).toBeEnabled();
+
+    await action.click();
+    await expect(panel.locator('.t-task__self-confirm-status')).toHaveText(
+      'Bitte zuerst das Kästchen anklicken.'
+    );
+    expect(await page.evaluate(() => window.__selfConfirms)).toEqual([]);
+
+    await checkbox.check();
+    await action.click();
+    await expect
+      .poll(() => page.evaluate(() => window.__selfConfirms))
+      .toEqual(['fixture_survey']);
+  });
+
+  test('the fallback stays disabled during the configured delay', async ({ page }) => {
+    await page.goto('tasks.html?selfconfirm=waiting');
+
+    const panel = page.locator('.t-task__self-confirm');
+    await expect(panel.locator('.t-task__self-confirm-input')).toBeDisabled();
+    await expect(panel.getByRole('button', { name: 'Abschluss bestätigen' })).toBeDisabled();
+    await expect(panel.locator('.t-task__self-confirm-hint')).toHaveText(
+      /in etwa \d+ Min\./
+    );
+  });
+});

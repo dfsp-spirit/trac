@@ -7,6 +7,8 @@ from pydantic import (
     field_validator,
     Field,
     ConfigDict,
+    StrictBool,
+    StrictInt,
     ValidationError,
 )
 import yaml
@@ -200,6 +202,10 @@ class CfgFileExternalTaskOutboundToken(BaseModel):
     open_pool: Optional[List[str]] = None
 
 
+DEFAULT_SELF_CONFIRMATION_DELAY_MINUTES = 5
+MAX_SELF_CONFIRMATION_DELAY_MINUTES = 1440
+
+
 class CfgFileExternalTask(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -255,6 +261,13 @@ class CfgFileExternalTask(BaseModel):
     # to sign callback return URLs. When set the remote system must include a
     # valid HMAC in the callback query string.
     hmac_secret_reference: Optional[str] = None
+    # When true on a callback task, the participant may self-report completion
+    # after launching the task and waiting the configured delay. Recorded as
+    # confirmation_source="self_reported"; a late provider callback upgrades it.
+    allow_self_confirmation: StrictBool = False
+    self_confirmation_delay_minutes: StrictInt = (
+        DEFAULT_SELF_CONFIRMATION_DELAY_MINUTES
+    )
 
 
 def _extract_template_placeholders(template: str) -> List[str]:
@@ -333,6 +346,8 @@ def get_external_task_effective_config(
         ],
         "callback_token_name": get_external_task_callback_token_name(external_task),
         "task_level": external_task.task_level,
+        "allow_self_confirmation": external_task.allow_self_confirmation,
+        "self_confirmation_delay_minutes": external_task.self_confirmation_delay_minutes,
     }
     if external_task.hmac_secret_reference:
         result["hmac_secret_reference"] = external_task.hmac_secret_reference
@@ -507,10 +522,34 @@ def validate_external_tasks_for_study(
 
         if (
             not isinstance(external_task.task_level, int)
+            or isinstance(external_task.task_level, bool)
             or external_task.task_level < 1
         ):
             raise ValueError(
                 f"Study '{study_name_short}': external task '{external_task.task_key}' task_level must be an integer >= 1"
+            )
+
+        if not isinstance(external_task.allow_self_confirmation, bool):
+            raise ValueError(
+                f"Study '{study_name_short}': external task '{external_task.task_key}' allow_self_confirmation must be a boolean"
+            )
+
+        if (
+            not isinstance(external_task.self_confirmation_delay_minutes, int)
+            or isinstance(external_task.self_confirmation_delay_minutes, bool)
+            or not 0
+            <= external_task.self_confirmation_delay_minutes
+            <= MAX_SELF_CONFIRMATION_DELAY_MINUTES
+        ):
+            raise ValueError(
+                f"Study '{study_name_short}': external task '{external_task.task_key}' "
+                f"self_confirmation_delay_minutes must be an integer between 0 and {MAX_SELF_CONFIRMATION_DELAY_MINUTES}"
+            )
+
+        if external_task.allow_self_confirmation and external_task.confirmation_type != "callback":
+            raise ValueError(
+                f"Study '{study_name_short}': external task '{external_task.task_key}' "
+                "allow_self_confirmation requires confirmation_type 'callback'"
             )
 
         if not external_task.outbound_tokens:
