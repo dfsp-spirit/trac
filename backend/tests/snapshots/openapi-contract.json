@@ -2094,6 +2094,8 @@
         "require_diary_before_external_tasks": "boolean",
         "save_browser_identification": "boolean",
         "save_ux_events": "boolean",
+        "study_contact_email": "null | string",
+        "study_contact_note": "null | object",
         "study_participant_ids": "array<string>",
         "study_text_consent": "null | object",
         "study_text_end_completed": "null | object",
@@ -2118,13 +2120,15 @@
     "LegalLinksState": {
       "properties": {
         "imprint_url": "null | string",
-        "privacy_url": "null | string"
+        "privacy_url": "null | string",
+        "support_contact": "null | string"
       }
     },
     "LegalLinksUpdate": {
       "properties": {
         "imprint_url": "null | string",
-        "privacy_url": "null | string"
+        "privacy_url": "null | string",
+        "support_contact": "null | string"
       }
     },
     "MessageContent": {
@@ -2354,6 +2358,8 @@
         "save_ux_events": "boolean",
         "selected_language": "string",
         "stage": "string",
+        "study_contact_email": "null | string",
+        "study_contact_note": "null | string",
         "study_days_count": "integer",
         "study_name": "string",
         "study_name_short": "string",
@@ -2367,6 +2373,7 @@
         "study_text_instructions_title": "null | string",
         "study_text_intro": "null | string",
         "study_text_proxy_handoff": "null | string",
+        "support_contact": "null | string",
         "supported_languages": "array<string>",
         "timelines": "array<TimelineConfigResponse>",
         "unavailable_reason": "null | string"
@@ -2487,6 +2494,7 @@
         "require_consent": "boolean | null",
         "save_browser_identification": "boolean | null",
         "save_ux_events": "boolean | null",
+        "study_contact_email": "null | string",
         "time_step_minutes": "integer | null"
       }
     },

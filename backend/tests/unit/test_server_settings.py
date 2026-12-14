@@ -14,7 +14,9 @@ from trac_timeuse.server_settings import (
     LEGAL_LINK_MAX_LENGTH,
     ServerSettingsValidationError,
     normalize_legal_link,
+    normalize_support_contact,
     resolve_legal_links,
+    resolve_support_contact,
 )
 
 
@@ -88,3 +90,52 @@ def test_saved_empty_field_clears_the_environment_default():
         env_imprint="https://env.example/imprint",
         env_privacy="https://env.example/privacy",
     ) == (None, "https://db.example/privacy")
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["support@example.org", "https://helpdesk.example.org/trac"],
+)
+def test_support_contact_accepts_an_email_or_an_http_url(value):
+    assert normalize_support_contact(f"  {value}  ") == value
+
+
+@pytest.mark.parametrize("value", [None, "", "   "])
+def test_blank_support_contact_means_not_configured(value):
+    assert normalize_support_contact(value) is None
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "not-an-address",
+        "ftp://example.org/help",
+        "javascript:alert(1)",
+        "helpdesk.example.org",
+        "https://",
+    ],
+)
+def test_invalid_support_contact_is_rejected(value):
+    with pytest.raises(ServerSettingsValidationError):
+        normalize_support_contact(value)
+
+
+def test_support_contact_falls_back_to_the_environment_without_a_row():
+    assert (
+        resolve_support_contact(None, env_support="support@env.example")
+        == "support@env.example"
+    )
+    assert resolve_support_contact(None, env_support=None) is None
+
+
+def test_saved_support_contact_overrides_the_environment():
+    row = ServerSettings(support_contact="support@db.example")
+    assert (
+        resolve_support_contact(row, env_support="support@env.example")
+        == "support@db.example"
+    )
+
+
+def test_saved_empty_support_contact_clears_the_environment_default():
+    row = ServerSettings(support_contact=None)
+    assert resolve_support_contact(row, env_support="support@env.example") is None

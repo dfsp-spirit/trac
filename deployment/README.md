@@ -137,6 +137,7 @@ Set at least:
   deployed `js/config.js`.
 - `TUD_API_ADMIN_USERNAME` / `TUD_API_ADMIN_PASSWORD` — strong, unique.
 - `TUD_IMPRINT_URL` / `TUD_PRIVACY_URL` — initial defaults for the deployment's legal pages. Super admins can change the links in the admin overview without a restart.
+- `TUD_SUPPORT_CONTACT` — initial default for the deployment-wide technical support contact (email address or absolute http(s) URL) shown on the participant contact page; also written into `js/config.js` as `supportContact` by `tud frontend-config`. Super admins can change it in the admin overview without a restart.
 
 Optional, and only if the deployment uses them: `TUD_API_SCIENTISTS`,
 `TUD_API_BACKUP_USERS`, `TUD_FIELD_ENCRYPTION_KEYS` (required for proxy studies,

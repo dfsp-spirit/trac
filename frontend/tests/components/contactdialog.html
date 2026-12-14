@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>mount: contact dialog</title>
+    <link rel="stylesheet" href="/src/styles/tokens.css" />
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/components.css" />
+    <link rel="stylesheet" href="/src/styles/dialogs.css" />
+  </head>
+  <body>
+    <button id="opener" type="button">open</button>
+    <div id="root"></div>
+    <!--
+      Query parameters (all optional):
+        lang       de (default) | en | sv
+        study      study_contact_email
+        note       study_contact_note
+        support    support_contact
+    -->
+    <script type="module">
+      import { context, param } from './fixture.js';
+      import { createContactDialog } from '/src/js/ui/contactDialog.js';
+
+      const language = param('lang', 'de');
+      const { root, t } = await context(language);
+      const contactSession = {
+        study_contact_email: param('study'),
+        study_contact_note: param('note'),
+        support_contact: param('support'),
+      };
+      const dialog = createContactDialog({
+        root,
+        t,
+        getSession: () => contactSession,
+      });
+
+      document.getElementById('opener')?.addEventListener('click', () => {
+        dialog.open();
+      });
+
+      window.__dialog = dialog;
+      window.__done = true;
+    </script>
+  </body>
+</html>

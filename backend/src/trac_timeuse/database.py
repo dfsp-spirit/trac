@@ -156,6 +156,7 @@ _STUDY_TEXT_FIELDS = (
     "study_text_consent",
     "study_text_instructions",
     "study_text_instructions_title",
+    "study_contact_note",
 )
 
 
@@ -1013,6 +1014,8 @@ def create_config_file_studies_in_database(config_path: str) -> list[dict[str, o
                     inactivity_page_custom_text=study_config.inactivity_page_custom_text,
                     footer_links=config_footer_links,
                     hide_server_wide_links=study_config.hide_server_wide_links,
+                    study_contact_email=study_config.study_contact_email,
+                    study_contact_note=study_config.study_contact_note,
                     save_browser_identification=study_config.save_browser_identification,
                     save_ux_events=study_config.save_ux_events,
                 )

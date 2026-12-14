@@ -110,6 +110,18 @@ STUDY_TEXT_FIELD_SPECS: tuple[StudyTextFieldSpec, ...] = (
         ),
     ),
     StudyTextFieldSpec(
+        key="study_contact_note",
+        label="Contact page note",
+        group="Contact",
+        format="plain",
+        help_text=(
+            "Optional note under the study team's email address on the in-app "
+            "contact page, e.g. office hours or \"mention your participant "
+            "code\". Plain text; line breaks are preserved. The address itself "
+            "is set with study_contact_email in the study config."
+        ),
+    ),
+    StudyTextFieldSpec(
         key="inactivity_page_custom_text",
         label="Inactivity page text",
         group="Inactivity page",

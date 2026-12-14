@@ -1355,3 +1355,62 @@ def test_a_proxy_study_takes_its_participants_from_the_roster_upload():
 def test_an_unknown_report_mode_is_rejected():
     with pytest.raises(ValidationError, match="report_mode must be one of"):
         CfgFileStudies(studies=[_proxy_study_payload(report_mode="teacher")])
+
+
+def test_load_studies_config_study_contact_is_optional(tmp_path):
+    _write_default_multilingual_activities(tmp_path)
+    payload = _valid_studies_payload()
+
+    config_file = tmp_path / "studies_config.json"
+    config_file.write_text(json.dumps(payload), encoding="utf-8")
+
+    config = load_studies_config(str(config_file))
+
+    assert config.studies[0].study_contact_email is None
+    assert config.studies[0].study_contact_note is None
+
+
+def test_load_studies_config_accepts_study_contact_email_and_note(tmp_path):
+    _write_default_multilingual_activities(tmp_path)
+    payload = _valid_studies_payload()
+    payload["studies"][0]["study_contact_email"] = "  study@example.org  "
+    payload["studies"][0]["study_contact_note"] = {
+        "en": "Mention your participant code.",
+        "sv": "Ange din deltagarkod.",
+    }
+
+    config_file = tmp_path / "studies_config.json"
+    config_file.write_text(json.dumps(payload), encoding="utf-8")
+
+    config = load_studies_config(str(config_file))
+
+    assert config.studies[0].study_contact_email == "study@example.org"
+    assert config.studies[0].study_contact_note == {
+        "en": "Mention your participant code.",
+        "sv": "Ange din deltagarkod.",
+    }
+
+
+def test_load_studies_config_rejects_an_invalid_study_contact_email(tmp_path):
+    _write_default_multilingual_activities(tmp_path)
+    payload = _valid_studies_payload()
+    payload["studies"][0]["study_contact_email"] = "not-an-address"
+
+    config_file = tmp_path / "studies_config.json"
+    config_file.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="study_contact_email"):
+        load_studies_config(str(config_file))
+
+
+def test_load_studies_config_requires_complete_contact_note_translations(tmp_path):
+    """The note is a study text: missing translations are refused like any other."""
+    _write_default_multilingual_activities(tmp_path)
+    payload = _valid_studies_payload()
+    payload["studies"][0]["study_contact_note"] = {"en": "Only English."}
+
+    config_file = tmp_path / "studies_config.json"
+    config_file.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="study_contact_note"):
+        load_studies_config(str(config_file))

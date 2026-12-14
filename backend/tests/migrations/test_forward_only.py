@@ -60,6 +60,8 @@ COLUMNS_ADDED_AFTER_0003 = (
     ("studies", "participant_id_policy"),
     ("studies", "allow_template_copy"),
     ("studies", "study_text_proxy_handoff"),
+    ("studies", "study_contact_email"),
+    ("studies", "study_contact_note"),
     ("day_labels", "display_names"),
     ("study_participants", "study_submitted_at"),
     ("study_participants", "display_name"),

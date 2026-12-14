@@ -49,6 +49,13 @@
                     Off
                 {% endif %}
             </div>
+            <div><strong>Study contact:</strong>
+                {% if study.study_contact_email %}
+                    <a href="mailto:{{ study.study_contact_email }}">{{ study.study_contact_email }}</a>
+                {% else %}
+                    not configured
+                {% endif %}
+            </div>
             <div><strong>Participant feedback:</strong>
                 {% if study.allow_diary_feedback %}
                     <a href="{{ request.scope.root_path }}/admin/study/{{ study.name_short|urlencode }}/feedback">Collecting (view)</a>
@@ -615,6 +622,20 @@
                             <label for="runtime-inactivity-timeout-{{ study.id }}"><strong>Inactivity timeout (minutes)</strong></label>
                             <input id="runtime-inactivity-timeout-{{ study.id }}" type="number" min="0" step="1" value="{{ study.inactivity_timeout_minutes }}" disabled>
                             <p class="hint">0 disables it. A positive value requires browser cookies and redirects idle tabs to the timeout page.</p>
+                        </div>
+
+                        <div class="window-control-field">
+                            <label for="runtime-study-contact-{{ study.id }}"><strong>Study contact email</strong></label>
+                            <input id="runtime-study-contact-{{ study.id }}" type="email"
+                                   value="{{ study.study_contact_email or '' }}"
+                                   placeholder="study-xyz@example.org"
+                                   autocomplete="off" spellcheck="false" disabled>
+                            <p class="hint">
+                                Shown on the participant contact page as the study team address. Leave
+                                empty to show only the deployment’s technical support contact. The optional
+                                note under the address is edited on the
+                                <a href="{{ request.scope.root_path }}/admin/study/{{ study.name_short }}/texts">Texts page</a>.
+                            </p>
                         </div>
 
                         <div class="window-control-field">
@@ -1712,7 +1733,8 @@
             const saveUx = runtimeSettingsElement(studyId, 'save-ux');
             const saveClientInfo = runtimeSettingsElement(studyId, 'save-client-info');
             const hideLinks = runtimeSettingsElement(studyId, 'hide-links');
-            if (!recent || !step || !minDuration || !timeout || !requireConsent || !allowSkip || !allowFeedback || !saveUx || !saveClientInfo || !hideLinks) {
+            const contactEmail = runtimeSettingsElement(studyId, 'study-contact');
+            if (!recent || !step || !minDuration || !timeout || !requireConsent || !allowSkip || !allowFeedback || !saveUx || !saveClientInfo || !hideLinks || !contactEmail) {
                 return null;
             }
             return {
@@ -1729,6 +1751,7 @@
                 min_duration_minutes: readIntegerField(minDuration),
                 inactivity_timeout_minutes: readIntegerField(timeout),
                 hide_server_wide_links: hideLinks.checked,
+                study_contact_email: contactEmail.value.trim() || null,
             };
         }
 
@@ -1776,6 +1799,10 @@
                 showRuntimeSettingsStatus(studyId, timingError, true);
                 return;
             }
+            if (settings.study_contact_email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(settings.study_contact_email)) {
+                showRuntimeSettingsStatus(studyId, 'Study contact must be a valid email address.', true);
+                return;
+            }
             if (settings.require_consent && !INITIAL_RUNTIME_SETTINGS.require_consent && MISSING_CONSENT_LANGUAGES.length > 0) {
                 showRuntimeSettingsStatus(
                     studyId,
@@ -1787,7 +1814,11 @@
 
             const payload = {};
             for (const key of Object.keys(INITIAL_RUNTIME_SETTINGS)) {
-                if (settings[key] !== INITIAL_RUNTIME_SETTINGS[key]) payload[key] = settings[key];
+                if (settings[key] !== INITIAL_RUNTIME_SETTINGS[key]) {
+                    // The API drops null fields (omitted = unchanged), so an
+                    // emptied contact email is sent as "" to clear it.
+                    payload[key] = settings[key] === null ? '' : settings[key];
+                }
             }
             if (Object.keys(payload).length === 0) {
                 showRuntimeSettingsStatus(studyId, 'No changes to save.');

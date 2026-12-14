@@ -32,6 +32,13 @@
   once left a bare HTML shell - explain itself. The text is hard-coded English
   plus German: the locale files may be what failed. Keep the guard in the
   minified build as a separate file (`tools/build-minified.mjs` copies it).
+- **The contact page (issue #193)** is an in-app dialog (`ui/contactDialog.js`,
+  opened from the menu via `ui/contactEntry.js`), not an external link. It
+  renders `study_contact_email` + `study_contact_note` (study team) and
+  `support_contact` (deployment technical support) from the study-config
+  payload; the role texts and the "write to both" hint are app locale strings.
+  Visibility and section rules live in `domain/contact.js`. The menu entry is
+  hidden when neither address is configured.
 - Backend API is typically mounted under `/api` (or deployment-specific
   prefixes).
 - Participant context is URL-driven (`study`, `pid`, optional `lang`), not

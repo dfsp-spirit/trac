@@ -86,6 +86,19 @@ class TUDBackendSettings:
         return (os.getenv("TUD_PRIVACY_URL") or "").strip() or None
 
     @property
+    def support_contact(self) -> Optional[str]:
+        """Server-wide technical support contact for the participant app.
+
+        An email address or an absolute http(s) URL. Like the legal links this
+        is only the default: a super admin can store an override in the
+        ``server_settings`` table, which is then authoritative. The same
+        environment variable is also read by ``tud frontend-config`` for the
+        static ``supportContact`` in ``js/config.js`` (the boot-failure panel
+        cannot wait for an API response), so one setting feeds both.
+        """
+        return (os.getenv("TUD_SUPPORT_CONTACT") or "").strip() or None
+
+    @property
     def frontend_url(self) -> str:
         """Get the frontend base URL used for participant-facing links.
 

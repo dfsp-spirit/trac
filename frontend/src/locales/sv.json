@@ -256,6 +256,18 @@
       "noScript": "Den här sidan behöver JavaScript för att visa din dagbok.",
       "studyInstructions": "Studieinstruktioner"
     },
+    "contact": {
+      "title": "Kontakt",
+      "lead": "Frågor om studien eller ett tekniskt problem med appen? Skriv till rätt team nedan.",
+      "studyTitle": "Studieteamet",
+      "studyText": "Frågor om studien, dagboken, dina uppgifter eller ditt samtycke.",
+      "supportTitle": "Teknisk support",
+      "supportText": "Problem med själva appen: den öppnas inte, en sida är trasig eller du har tappat din länk.",
+      "sharedTitle": "Studieteamet och teknisk support",
+      "sharedText": "En adress för frågor om studien och för tekniska problem med appen.",
+      "ccHint": "Osäker på vilken adress du ska använda? Skicka ditt meddelande till båda (CC).",
+      "close": "Stäng"
+    },
     "help": {
       "menuEntry": "Så fungerar dagboken",
       "open": "Så fungerar dagboken",

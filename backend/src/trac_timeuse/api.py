@@ -140,6 +140,7 @@ from .api_session import router as session_router
 from .server_settings import (
     ServerSettingsValidationError,
     effective_legal_links,
+    effective_support_contact,
     save_legal_links,
 )
 from .messages import (
@@ -147,6 +148,7 @@ from .messages import (
     get_study_message,
     server_message_languages as list_server_message_languages,
 )
+from .contacts import normalize_email_address
 from .coverage import (
     TimedActivity,
     coverage_by_day_and_timeline,
@@ -2729,6 +2731,7 @@ async def admin_overview(
     # DB-backed values that a super admin may change without a restart; the
     # environment variables are only the initial defaults.
     imprint_url, privacy_url = effective_legal_links(session)
+    support_contact = effective_support_contact(session)
 
     # Render template manually to avoid Starlette TemplateResponse caching issues with wheel-installed packages.
     # When templates are installed from a wheel, Starlette's TemplateResponse cache fails with "unhashable type: dict".
@@ -2751,6 +2754,7 @@ async def admin_overview(
         "legal_links": {
             "imprint_url": imprint_url,
             "privacy_url": privacy_url,
+            "support_contact": support_contact,
         },
         "admin_directory": admin_directory,
         "is_super_admin": identity.is_super_admin,
@@ -2765,23 +2769,25 @@ async def admin_overview(
 
 
 class LegalLinksState(BaseModel):
-    """The deployment's effective legal pages, after DB/env resolution."""
+    """The deployment's effective legal pages and support contact."""
 
     imprint_url: Optional[str] = None
     privacy_url: Optional[str] = None
+    support_contact: Optional[str] = None
 
 
 class LegalLinksUpdate(BaseModel):
-    """An update of the deployment's legal pages.
+    """An update of the deployment's legal pages and support contact.
 
-    ``None`` or an empty string clears a link; validation happens in
-    ``server_settings.normalize_legal_link`` so the rules live in one place.
+    ``None`` or an empty string clears a value; validation happens in
+    ``server_settings`` so the rules live in one place.
     """
 
     model_config = ConfigDict(extra="forbid")
 
     imprint_url: Optional[str] = None
     privacy_url: Optional[str] = None
+    support_contact: Optional[str] = None
 
 
 @app.get(
@@ -2795,7 +2801,11 @@ def get_legal_links(
 ):
     """Return the links participants currently see, including env defaults."""
     imprint_url, privacy_url = effective_legal_links(session)
-    return LegalLinksState(imprint_url=imprint_url, privacy_url=privacy_url)
+    return LegalLinksState(
+        imprint_url=imprint_url,
+        privacy_url=privacy_url,
+        support_contact=effective_support_contact(session),
+    )
 
 
 @app.put(
@@ -2818,6 +2828,7 @@ def update_legal_links(
             session,
             imprint_url=payload.imprint_url,
             privacy_url=payload.privacy_url,
+            support_contact=payload.support_contact,
             updated_by=identity.username,
         )
     except ServerSettingsValidationError as exc:
@@ -2826,15 +2837,19 @@ def update_legal_links(
     session.commit()
     session.refresh(row)
     logger.info(
-        "Admin '%s' updated the legal links (imprint=%s, privacy=%s).",
+        "Admin '%s' updated the legal links (imprint=%s, privacy=%s, support=%s).",
         identity.username,
         row.imprint_url,
         row.privacy_url,
+        row.support_contact,
     )
-    audit_admin_action(identity.username, "updated the server-wide legal links")
+    audit_admin_action(
+        identity.username, "updated the server-wide legal links and support contact"
+    )
     return LegalLinksState(
         imprint_url=row.imprint_url,
         privacy_url=row.privacy_url,
+        support_contact=row.support_contact,
     )
 
 
@@ -4016,6 +4031,7 @@ STUDY_RUNTIME_SETTING_FIELDS = (
     "min_duration_minutes",
     "inactivity_timeout_minutes",
     "hide_server_wide_links",
+    "study_contact_email",
 )
 
 
@@ -4040,6 +4056,7 @@ class UpdateStudyRuntimeSettingsRequest(BaseModel):
     min_duration_minutes: Optional[int] = Field(default=None, ge=1)
     inactivity_timeout_minutes: Optional[int] = Field(default=None, ge=0)
     hide_server_wide_links: Optional[bool] = None
+    study_contact_email: Optional[str] = None
 
 
 class CreateStudyExternalTaskRequest(BaseModel):
@@ -4192,8 +4209,18 @@ class ImportStudiesConfigStudy(BaseModel):
     inactivity_page_custom_text: Optional[Dict[str, str]] = None
     footer_links: Optional[List[Dict[str, Any]]] = None
     hide_server_wide_links: bool = False
+    study_contact_email: Optional[str] = None
+    study_contact_note: Optional[Dict[str, str]] = None
     save_browser_identification: bool = False
     save_ux_events: bool = False
+
+    @field_validator("study_contact_email")
+    @classmethod
+    def validate_study_contact_email(cls, v: Optional[str]) -> Optional[str]:
+        try:
+            return normalize_email_address(v)
+        except ValueError as error:
+            raise ValueError(f"study_contact_email {error}") from error
 
     @field_validator("day_start_minutes")
     @classmethod
@@ -5611,6 +5638,8 @@ def _create_study_from_import_payload(
         inactivity_page_custom_text=study_payload.inactivity_page_custom_text,
         footer_links=study_payload.footer_links,
         hide_server_wide_links=study_payload.hide_server_wide_links,
+        study_contact_email=study_payload.study_contact_email,
+        study_contact_note=study_payload.study_contact_note,
         save_browser_identification=study_payload.save_browser_identification,
         save_ux_events=study_payload.save_ux_events,
         owner_usernames=(list(owner_usernames) if owner_usernames else None),
@@ -6180,6 +6209,18 @@ async def update_study_runtime_settings(
             status_code=400,
             detail="At least one runtime setting must be provided",
         )
+    if "study_contact_email" in changes:
+        # Validated here rather than in the request model so that an empty
+        # string can clear the address (it normalizes to None).
+        try:
+            changes["study_contact_email"] = normalize_email_address(
+                changes["study_contact_email"]
+            )
+        except ValueError as error:
+            raise HTTPException(
+                status_code=400,
+                detail=f"study_contact_email {error}",
+            ) from error
 
     previous = {field: getattr(study, field) for field in field_names}
     effective = {**previous, **changes}
@@ -6883,6 +6924,8 @@ async def export_runtime_studies_config(
                 "inactivity_page_custom_text": study.inactivity_page_custom_text,
                 "footer_links": study.footer_links,
                 "hide_server_wide_links": study.hide_server_wide_links,
+                "study_contact_email": study.study_contact_email,
+                "study_contact_note": study.study_contact_note,
                 "external_tasks": [
                     {
                         "task_key": external_task.task_key,
@@ -13603,6 +13646,11 @@ class StudyConfigResponse(BaseModel):
     study_text_instructions: Optional[str] = None
     study_text_instructions_title: Optional[str] = None
     study_text_proxy_handoff: Optional[str] = None
+    # Contact page (issue #193): the study team's address and optional note,
+    # plus the deployment's technical support contact.
+    study_contact_email: Optional[str] = None
+    study_contact_note: Optional[str] = None
+    support_contact: Optional[str] = None
     consent_given: Optional[bool] = None
     consent_decided_at: Optional[datetime] = None
     instructions_completed: bool = False
@@ -13818,6 +13866,9 @@ def get_study_config(
     study_text_proxy_handoff = _get_localized_study_text(
         study, "study_text_proxy_handoff", selected_language
     )
+    study_contact_note = _get_localized_study_text(
+        study, "study_contact_note", selected_language
+    )
     require_consent = bool(study.require_consent)
 
     # Consent and instructions are family-level in a proxy study (decision 14),
@@ -13871,6 +13922,9 @@ def get_study_config(
     )
     study_text_proxy_handoff = substitute_study_text_placeholders(
         study_text_proxy_handoff, text_values
+    )
+    study_contact_note = substitute_study_text_placeholders(
+        study_contact_note, text_values
     )
 
     participant_external_tasks = _get_participant_external_tasks(
@@ -14011,6 +14065,7 @@ def get_study_config(
     )
 
     imprint_url, privacy_url = effective_legal_links(session)
+    support_contact = effective_support_contact(session)
 
     return StudyConfigResponse(
         study_name=study.name,
@@ -14057,6 +14112,9 @@ def get_study_config(
         inactivity_page_custom_text=study.inactivity_page_custom_text,
         footer_links=study.footer_links,
         hide_server_wide_links=study.hide_server_wide_links,
+        study_contact_email=study.study_contact_email,
+        study_contact_note=study_contact_note,
+        support_contact=support_contact,
         imprint_url=imprint_url,
         privacy_url=privacy_url,
         save_browser_identification=study.save_browser_identification,

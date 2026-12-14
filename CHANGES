@@ -3,6 +3,10 @@ TRAC MPIAE Changes
 
 Current WIP
 ------------
+* NEW: an in-app **Contact** entry in the participant menu (issue #193), available in every stage. The dialog lists the study team's address (`study_contact_email` in the study config, with the optional localized note `study_contact_note`) and the deployment's technical support contact (`support_contact`, editable by a super admin on the admin overview, default `TUD_SUPPORT_CONTACT`, email or http(s) URL). It explains which team to write to for what, and that writing to both (CC) is fine when in doubt. With only one address configured (or the same address for both), only that section is shown and the CC hint is dropped; with none the menu entry is hidden. The study contact email is editable at runtime on the admin study detail page (the optional note is edited on the Texts page, the technical support contact on the admin overview), and a footer_links "Contact" entry is no longer needed (the study-creation docs were updated).
+* MIG: 0040 adds `studies.study_contact_email`, `studies.study_contact_note` and `server_settings.support_contact` (all nullable, additive).
+* TST: unit coverage for the email validation, the support-contact normalization and DB/env resolution, and the study-config parser (email trimming/validation, complete note translations); integration coverage for the contact fields in study-config, the localized note, runtime editing and validation of the study contact email, the super-admin support contact settings and export/import roundtrip; frontend unit coverage for the contact section rules and component coverage for the dialog (both contacts, single contact, shared address, helpdesk URL).
+
 
 v1.0.0rc1 -- Functional proxy studies, improve admin interface
 ------------------------------------------------------------------

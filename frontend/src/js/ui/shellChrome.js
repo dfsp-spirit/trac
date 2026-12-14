@@ -10,13 +10,13 @@
  */
 import { config } from '../config.js';
 import { documentTitle, forWhomLabel } from '../domain/displayName.js';
-import { canShowAppHelp } from '../domain/help.js';
 import { canShowInstructions } from '../domain/instructions.js';
 import { offersLanguageChoice, studyLanguageOptions } from '../domain/language.js';
 import { canSkipDiary } from '../domain/skip.js';
+import { createContactEntry } from './contactEntry.js';
 import { createDrawer } from './drawer.js';
 import { createFeedbackEntry } from './feedbackEntry.js';
-import { createHelpDialog } from './helpDialog.js';
+import { createHelpEntry } from './helpEntry.js';
 import { restrictLanguageOptions } from './i18n-dom.js';
 import { createInstructionsDialog } from './instructionsDialog.js';
 import { createLegalLinks } from './legalLinks.js';
@@ -27,6 +27,8 @@ import { createSkipDialog } from './skipDialog.js';
  * @param {{
  *   shell: {
  *     root: HTMLElement,
+ *     menuContact: HTMLElement | null,
+ *     menuContactItem: HTMLElement | null,
  *     menu: HTMLDialogElement | null,
  *     menuOpen: HTMLElement | null,
  *     menuClose: HTMLElement | null,
@@ -130,20 +132,17 @@ export function createShellChrome({
   };
   shell.menuInstructions?.addEventListener('click', onInstructionsClick);
 
-  // The app's own help is a static modal: ours, not the study's text, so it is
-  // built from the locale and needs no payload. Same dialog from the topbar
-  // button on desktop.
-  const helpDialog = createHelpDialog({
+  // The app's own help (static modal, topbar button on desktop) and the
+  // contact page (issue #193: study team and technical support).
+  const help = createHelpEntry({
     root: shell.root,
+    shell,
     t,
     getLanguage,
+    closeMenu,
+    signals,
   });
-  /** @param {string} source */
-  const trackHelp = (source) => signals?.track('help.opened', { source });
-  const onMenuHelpClick = () => { closeMenu(); helpDialog.open(); trackHelp('menu'); };
-  const onTopbarHelpClick = () => { helpDialog.open(); trackHelp('topbar'); };
-  shell.menuHelp?.addEventListener('click', onMenuHelpClick);
-  shell.helpOpen?.addEventListener('click', onTopbarHelpClick);
+  const contact = createContactEntry({ root: shell.root, shell, t, closeMenu });
 
   // Optional participant feedback (issue #186): opt-in per study, and the only
   // entry that stays available while the diary is empty.
@@ -244,15 +243,13 @@ export function createShellChrome({
         shell.menuLanguageBlock.hidden = !offersLanguageChoice(languages);
       }
       legal.render(session);
+      contact.apply(session);
       if (shell.menuSkipItem) shell.menuSkipItem.hidden = !canSkipDiary(session);
       const inDiary = session?.stage === 'diary';
       if (shell.menuInstructionsItem) {
         shell.menuInstructionsItem.hidden = !canShowInstructions(session);
       }
-      const helpAvailable = canShowAppHelp(session);
-      if (shell.menuHelpItem) shell.menuHelpItem.hidden = !helpAvailable;
-      shell.helpOpen?.classList.toggle('is-available', helpAvailable);
-      if (!helpAvailable) helpDialog.close();
+      help.apply(session);
       if (shell.menuCopyItem) shell.menuCopyItem.hidden = !inDiary;
       if (shell.menuReviewItem) shell.menuReviewItem.hidden = !inDiary;
     },
@@ -282,13 +279,12 @@ export function createShellChrome({
       shell.menuCopy?.removeEventListener('click', onCopyClick);
       shell.menuReview?.removeEventListener('click', onReviewClick);
       shell.menuInstructions?.removeEventListener('click', onInstructionsClick);
-      shell.menuHelp?.removeEventListener('click', onMenuHelpClick);
-      shell.helpOpen?.removeEventListener('click', onTopbarHelpClick);
       sessionLifecycle.destroy();
       drawer?.destroy();
       skipDialog.destroy();
       instructionsDialog.destroy();
-      helpDialog.destroy();
+      help.destroy();
+      contact.destroy();
       feedback?.destroy();
       legal.destroy();
     },

@@ -39,6 +39,7 @@ from ..participant_ids import (
     normalize_participant_ids,
 )
 from ..study_names import validate_study_name_short
+from ..contacts import normalize_email_address
 from ..study_texts import study_text_values_from_object, validate_study_text_values
 
 # Oldest studies_config schema this reader still parses. Currently only the
@@ -753,6 +754,23 @@ class CfgFileStudy(BaseModel):
         default=False,
         description="When true, hide the server-wide legal links (imprint/privacy) from the footer.",
     )
+    # Participant-facing contact (issue #193): one email address for the study
+    # team, shown on the in-app contact page, plus an optional localized note
+    # (validated with the other study texts; see `study_texts.py`).
+    study_contact_email: Optional[str] = Field(
+        default=None,
+        description=(
+            "Email address of the study team, shown on the in-app contact page. "
+            "Leave unset to show only the deployment's technical support contact."
+        ),
+    )
+    study_contact_note: Optional[Dict[str, str]] = Field(
+        default=None,
+        description=(
+            "Optional localized note shown under the study contact address, "
+            "e.g. office hours or 'mention your participant code'."
+        ),
+    )
     save_browser_identification: bool = Field(
         default=False,
         description=(
@@ -1199,6 +1217,18 @@ class CfgFileStudy(BaseModel):
             )
         except InvalidParticipantIdError as error:
             raise ValueError(str(error)) from error
+
+    @model_validator(mode="after")
+    def validate_study_contact(self) -> "CfgFileStudy":
+        try:
+            self.study_contact_email = normalize_email_address(
+                self.study_contact_email
+            )
+        except ValueError as error:
+            raise ValueError(
+                f"Study '{self.name_short}': study_contact_email {error}"
+            ) from error
+        return self
 
     @model_validator(mode="after")
     def validate_footer_links(self) -> "CfgFileStudy":

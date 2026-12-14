@@ -175,6 +175,16 @@ class Study(SQLModel, table=True):
         default=None, sa_column=Column(JSON, nullable=True)
     )
     hide_server_wide_links: bool = Field(default=False)
+    # Participant-facing study contact (issue #193): one email address the
+    # contact page shows for the study team, plus an optional localized note
+    # (see `study_texts.py`). Both empty means the page offers only the
+    # deployment's technical support contact, if any.
+    study_contact_email: Optional[str] = Field(
+        default=None, sa_type=String(320)
+    )
+    study_contact_note: Optional[Dict[str, str]] = Field(
+        default=None, sa_column=Column(JSON, nullable=True)
+    )
     # When true (opt-in, default false), the frontend captures browser/device
     # identification data (raw user agent + parsed ua-parser-js result + a few
     # environment signals) and stores it per participant. Used to assess whether
@@ -977,6 +987,9 @@ class ServerSettings(SQLModel, table=True):
     )
     imprint_url: Optional[str] = Field(default=None, sa_type=String(2048))
     privacy_url: Optional[str] = Field(default=None, sa_type=String(2048))
+    # Technical support contact for the participant app (issue #193): an email
+    # address or an absolute http(s) URL. Shown on the in-app contact page.
+    support_contact: Optional[str] = Field(default=None, sa_type=String(2048))
     updated_at: datetime = Field(
         default_factory=utc_now,
         sa_column=Column(DateTime(timezone=True), nullable=False),

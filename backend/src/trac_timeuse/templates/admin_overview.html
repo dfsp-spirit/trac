@@ -352,10 +352,12 @@
              Super admins edit them here; the rest see the current values. -->
         <div class="study-section">
             <div class="study-header">
-                <h2>Legal links</h2>
+                <h2>Legal links and support contact</h2>
                 <p>
-                    One pair for this whole deployment: every study's footer links to these pages
-                    unless the study hides them (a study can also add footer links of its own).
+                    One pair of legal pages for this whole deployment: every study's footer links
+                    to these pages unless the study hides them (a study can also add footer links
+                    of its own). The support contact is the deployment-wide address participants
+                    see for technical problems with the app.
                     {% if is_super_admin %}
                     Changes take effect immediately; no server restart is needed.
                     {% endif %}
@@ -366,8 +368,10 @@
                 <form class="legal-links-form" data-legal-links-form>
                     <p class="hint">
                         Leave a field empty to hide that link. Until the first save the
-                        values come from <code>TUD_IMPRINT_URL</code> and
-                        <code>TUD_PRIVACY_URL</code>; after that, this form is the source.
+                        values come from <code>TUD_IMPRINT_URL</code>,
+                        <code>TUD_PRIVACY_URL</code> and <code>TUD_SUPPORT_CONTACT</code>;
+                        after that, this form is the source. The support contact is an
+                        email address or an absolute http(s) URL.
                     </p>
                     <label class="legal-links-field">
                         <span>Imprint URL</span>
@@ -382,6 +386,13 @@
                                value="{{ legal_links.privacy_url or '' }}"
                                placeholder="https://example.org/privacy"
                                autocomplete="url" spellcheck="false">
+                    </label>
+                    <label class="legal-links-field">
+                        <span>Technical support contact</span>
+                        <input type="text" data-legal-link="support_contact"
+                               value="{{ legal_links.support_contact or '' }}"
+                               placeholder="support@example.org or https://helpdesk.example.org"
+                               autocomplete="off" spellcheck="false">
                     </label>
                     <div class="message-actions">
                         <button type="button" class="btn-primary" id="legalLinksSaveBtn">Save links</button>
@@ -402,6 +413,14 @@
                         <strong>Data protection</strong>
                         {% if legal_links.privacy_url %}
                         <a href="{{ legal_links.privacy_url }}" target="_blank" rel="noopener">{{ legal_links.privacy_url }}</a>
+                        {% else %}
+                        <span class="muted">not configured</span>
+                        {% endif %}
+                    </li>
+                    <li>
+                        <strong>Technical support contact</strong>
+                        {% if legal_links.support_contact %}
+                        {{ legal_links.support_contact }}
                         {% else %}
                         <span class="muted">not configured</span>
                         {% endif %}
