@@ -230,7 +230,8 @@ def resolve_admin_identity(
             return AdminIdentity(username=credentials.username, role=ROLE_BACKUP)
 
     logger.info(
-        "Failed admin authentication attempt for user '%s'", credentials.username
+        "Failed admin authentication attempt (account=%s)",
+        "known" if username_is_configured else "unknown",
     )
     record_failed_login(
         session,

@@ -2348,8 +2348,8 @@ textarea {
     color: var(--error);
 }
 
-/* Super-admin application event log tail on the Tools page. */
-.app-log-tail {
+/* Super-admin application event and admin audit log tails on the Tools page. */
+.log-tail {
     margin-top: 1rem;
     padding: 1rem;
     max-height: 32rem;

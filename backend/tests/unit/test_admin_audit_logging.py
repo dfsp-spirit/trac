@@ -17,7 +17,10 @@ def test_admin_audit_logger_writes_to_dedicated_file(tmp_path, monkeypatch):
 
     audit_logger = get_admin_audit_logger()
     audit_logger.info("Admin 'bernd' added 3 users to study 'xy'")
+    audit_logger.info("Admin 'eve' did thing\nINFO | forged line\r\x1b[31m")
 
     assert log_file.exists()
     content = log_file.read_text(encoding="utf-8")
     assert "Admin 'bernd' added 3 users to study 'xy'" in content
+    assert len(content.splitlines()) == 2
+    assert "Admin 'eve' did thing\\nINFO | forged line\\r\\x1b[31m" in content

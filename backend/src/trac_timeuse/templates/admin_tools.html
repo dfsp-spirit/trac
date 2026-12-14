@@ -93,7 +93,7 @@
         <div class="card" id="application-log">
             <h2>Application event log</h2>
             <p>
-                The last {{ app_log_tail_lines }} lines from TRAC's own application logger
+                The last {{ log_tail_lines }} lines from TRAC's own application logger
                 (not web-server access logs), written to <code>{{ app_log_path }}</code>.
             </p>
             <div class="actions">
@@ -102,9 +102,27 @@
             {% if app_log_error %}
             <p class="status status--error">{{ app_log_error }}</p>
             {% elif app_log_lines %}
-            <pre class="app-log-tail">{{ app_log_lines | join('\n') }}</pre>
+            <pre class="log-tail">{{ app_log_lines | join('\n') }}</pre>
             {% else %}
             <p class="muted">No application event log lines have been recorded yet.</p>
+            {% endif %}
+        </div>
+
+        <div class="card" id="admin-audit-log">
+            <h2>Admin audit log</h2>
+            <p>
+                The last {{ log_tail_lines }} lines of administrative actions, written to
+                <code>{{ audit_log_path }}</code>. Read-only; entries are not editable here.
+            </p>
+            <div class="actions">
+                <a class="btn-secondary" href="{{ request.scope.root_path }}/admin/tools#admin-audit-log">Refresh</a>
+            </div>
+            {% if audit_log_error %}
+            <p class="status status--error">{{ audit_log_error }}</p>
+            {% elif audit_log_lines %}
+            <pre class="log-tail">{{ audit_log_lines | join('\n') }}</pre>
+            {% else %}
+            <p class="muted">No admin audit log lines have been recorded yet.</p>
             {% endif %}
         </div>
         {% endif %}

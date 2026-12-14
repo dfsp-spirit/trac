@@ -72,6 +72,7 @@ from .formats import (
 import secrets
 from .logging_config import (
     APP_LOG_TAIL_LINES,
+    get_admin_audit_log_path,
     get_admin_audit_logger,
     get_app_log_path,
     read_log_tail,
@@ -9277,16 +9278,34 @@ async def admin_tools(
     app_log_path = None
     app_log_lines: List[str] = []
     app_log_error = None
+    audit_log_path = None
+    audit_log_lines: List[str] = []
+    audit_log_error = None
     if is_super_admin:
-        log_path = get_app_log_path()
-        app_log_path = str(log_path)
+        app_log_path_obj = get_app_log_path()
+        app_log_path = str(app_log_path_obj)
         try:
-            app_log_lines = read_log_tail(log_path, max_lines=APP_LOG_TAIL_LINES)
+            app_log_lines = read_log_tail(
+                app_log_path_obj, max_lines=APP_LOG_TAIL_LINES
+            )
         except FileNotFoundError:
             app_log_error = "The application event log file does not exist yet."
         except OSError as error:
             app_log_error = (
                 f"Could not read the application event log: {error.strerror or error}."
+            )
+
+        audit_log_path_obj = get_admin_audit_log_path()
+        audit_log_path = str(audit_log_path_obj)
+        try:
+            audit_log_lines = read_log_tail(
+                audit_log_path_obj, max_lines=APP_LOG_TAIL_LINES
+            )
+        except FileNotFoundError:
+            audit_log_error = "The admin audit log file does not exist yet."
+        except OSError as error:
+            audit_log_error = (
+                f"Could not read the admin audit log: {error.strerror or error}."
             )
 
     context_dict = {
@@ -9299,7 +9318,10 @@ async def admin_tools(
         "app_log_path": app_log_path,
         "app_log_lines": app_log_lines,
         "app_log_error": app_log_error,
-        "app_log_tail_lines": APP_LOG_TAIL_LINES,
+        "audit_log_path": audit_log_path,
+        "audit_log_lines": audit_log_lines,
+        "audit_log_error": audit_log_error,
+        "log_tail_lines": APP_LOG_TAIL_LINES,
     }
     template = templates.get_template("admin_tools.html")
     html_content = template.render(context_dict)
