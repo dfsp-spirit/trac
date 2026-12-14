@@ -2343,3 +2343,23 @@ textarea {
     overflow-wrap: anywhere;
     max-width: 52ch;
 }
+
+.status--error {
+    color: var(--error);
+}
+
+/* Super-admin application event log tail on the Tools page. */
+.app-log-tail {
+    margin-top: 1rem;
+    padding: 1rem;
+    max-height: 32rem;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    background: var(--surface-100);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+}

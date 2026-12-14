@@ -145,7 +145,10 @@ and unrecoverable if lost), `TUD_EXTERNAL_TASK_HMAC_SECRETS`,
 `TUD_UX_EVENT_RETENTION_DAYS` (default 90; used by `tud data purge` and the
 retention timer), `TUD_FEEDBACK_RATE_LIMIT` (default 5 participant feedback
 messages per credential, per worker, per hour - a runaway-client ceiling, not a
-participant quota).
+participant quota), `TUD_APP_LOG_FILE` (default `app.log` next to
+`TUD_ADMIN_AUDIT_LOG_FILE`, i.e. `/var/log/trac/app.log` in the shipped unit;
+super admins see the last 100 lines of TRAC's own application event logger on
+the Admin Tools page), `TUD_APP_LOG_MAX_BYTES`, `TUD_APP_LOG_BACKUP_COUNT`.
 
 Install the unit and start it:
 

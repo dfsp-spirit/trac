@@ -70,7 +70,13 @@ from .formats import (
     ensure_supported_schema_version,
 )
 import secrets
-from .logging_config import setup_logging, get_admin_audit_logger
+from .logging_config import (
+    APP_LOG_TAIL_LINES,
+    get_admin_audit_logger,
+    get_app_log_path,
+    read_log_tail,
+    setup_logging,
+)
 from .admin_auth_events import (
     failed_login_summary,
     purge_expired_admin_auth_failures,
@@ -9255,15 +9261,33 @@ async def export_pool_tokens(
 @app.get("/admin/tools", name="Admin Tools Page", response_class=HTMLResponse)
 async def admin_tools(
     request: Request,
+    identity: AdminIdentity = Depends(require_admin_identity),
     current_admin: str = Depends(verify_admin),
 ):
     """Render a small admin tools page with utilities for integration tasks.
 
     Uses direct Jinja rendering to avoid TemplateResponse caching issues when the package is
-    installed from a wheel (Starlette/Jinja template cache bug).
+    installed from a wheel (Starlette/Jinja template cache bug). Super admins also get the
+    tail of TRAC's own application event log; scientists never receive its content.
     """
     logger.info("Admin '%s' accessed the admin tools page.", current_admin)
     audit_admin_action(current_admin, "opened admin tools page")
+
+    is_super_admin = identity.is_super_admin
+    app_log_path = None
+    app_log_lines: List[str] = []
+    app_log_error = None
+    if is_super_admin:
+        log_path = get_app_log_path()
+        app_log_path = str(log_path)
+        try:
+            app_log_lines = read_log_tail(log_path, max_lines=APP_LOG_TAIL_LINES)
+        except FileNotFoundError:
+            app_log_error = "The application event log file does not exist yet."
+        except OSError as error:
+            app_log_error = (
+                f"Could not read the application event log: {error.strerror or error}."
+            )
 
     context_dict = {
         "request": request,
@@ -9271,6 +9295,11 @@ async def admin_tools(
         "current_time": utc_now(),
         "frontend_url": settings.frontend_url,
         "frontend_check": peek_frontend_check(settings.frontend_url),
+        "is_super_admin": is_super_admin,
+        "app_log_path": app_log_path,
+        "app_log_lines": app_log_lines,
+        "app_log_error": app_log_error,
+        "app_log_tail_lines": APP_LOG_TAIL_LINES,
     }
     template = templates.get_template("admin_tools.html")
     html_content = template.render(context_dict)

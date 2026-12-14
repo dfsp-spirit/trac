@@ -88,6 +88,26 @@
                 <button type="submit" class="btn-primary">Check now</button>
             </form>
         </div>
+
+        {% if is_super_admin %}
+        <div class="card" id="application-log">
+            <h2>Application event log</h2>
+            <p>
+                The last {{ app_log_tail_lines }} lines from TRAC's own application logger
+                (not web-server access logs), written to <code>{{ app_log_path }}</code>.
+            </p>
+            <div class="actions">
+                <a class="btn-secondary" href="{{ request.scope.root_path }}/admin/tools#application-log">Refresh</a>
+            </div>
+            {% if app_log_error %}
+            <p class="status status--error">{{ app_log_error }}</p>
+            {% elif app_log_lines %}
+            <pre class="app-log-tail">{{ app_log_lines | join('\n') }}</pre>
+            {% else %}
+            <p class="muted">No application event log lines have been recorded yet.</p>
+            {% endif %}
+        </div>
+        {% endif %}
 {% endblock %}
 
 {% block scripts %}
