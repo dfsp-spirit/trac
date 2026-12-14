@@ -11,7 +11,7 @@
 }
 
 /* A name the URL asked for that no joinable study answers to. The list below
-   is still the way forward, so the note stays quiet and above it. */
+   is still the way forward, so the note stays quiet at the top of the page. */
 .t-entry__notice {
   margin: 0;
   padding: var(--space-3);

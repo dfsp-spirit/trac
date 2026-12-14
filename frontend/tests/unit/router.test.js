@@ -72,13 +72,18 @@ test('identity comes from the query string and progress never does', () => {
   );
 });
 
-test('a study_name hint is remembered without becoming identity', () => {
+test('the legacy study_name parameter is accepted as an alias for study', () => {
   assert.deepEqual(parseIdentity('?study_name=default'), {
-    study: null,
+    study: 'default',
     participant: null,
     language: null,
     requestedStudy: 'default',
   });
+  assert.deepEqual(
+    parseIdentity('?study=adult&study_name=legacy'),
+    { study: 'adult', participant: null, language: null, requestedStudy: 'adult' },
+    'study wins when both spellings are present'
+  );
 });
 
 test('settle corrects a hash that no longer names the stage route', () => {

@@ -73,9 +73,19 @@ test.describe('entry page', () => {
       'No active, public study with the requested name was found.'
     );
     await expect(page.locator('.t-study-list')).toBeVisible();
+    await expect(page.locator('.t-page > :first-child')).toHaveClass(/t-entry__notice/);
   });
 
-  test('remembers a study_name hint without joining it', async ({ page }) => {
+  test('accepts the legacy study_name parameter and joins the study', async ({ page }) => {
+    await page.goto(`${BASE_URL}?study_name=${LISTED_STUDY}&lang=en`);
+
+    await expect(page).toHaveURL(/[?&]pid=/);
+    await expect(page.locator('.t-page__title')).toBeVisible();
+    await expect(page.locator('.t-study-list')).toHaveCount(0);
+    await expect(page.locator('.t-entry__notice')).toHaveCount(0);
+  });
+
+  test('treats an unknown legacy study_name as a miss', async ({ page }) => {
     await page.goto(`${BASE_URL}?study_name=no_such_public_study&lang=en`);
 
     await expect(page.locator('.t-page__title')).toHaveText('Available studies');
