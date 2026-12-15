@@ -12,10 +12,12 @@ TRAC is a web-based data collection software for time-use research: users can re
 
 TRAC comes with excellent support for mobile clients and a modern, calendar-like user experience (UX) that will instantly feel familiar to your participants.
 
+Technically, TRAC consists of a light-weight backend (Python/FastAPI + a Database) and a frontend written in Javascript.
+
 
 ![TRAC](./trac.png?raw=true "TRAC user interface on a desktop browser")
 
-TRAC support parallel activities, internationalisation (i18n), a whide array of browsers, has great accessibility, and a convenient, web-based administration interface for scientists, and full API support for power users or automation.
+TRAC support parallel activities, internationalisation (i18n), a wide array of browsers, has great accessibility, and a convenient, web-based administration interface for scientists, and full API support for power users or automation.
 
 When using the software in this repo for academical research, please cite it using this [DOI](https://doi.org/10.5281/zenodo.19594929).
 
