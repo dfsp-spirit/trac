@@ -256,18 +256,6 @@
       "noScript": "Diese Seite benötigt JavaScript, um Ihr Tagebuch anzuzeigen.",
       "studyInstructions": "Studienanleitung"
     },
-    "contact": {
-      "title": "Kontakt",
-      "lead": "Fragen zur Studie oder ein technisches Problem mit der App? Schreiben Sie an das passende Team unten.",
-      "studyTitle": "Studienteam",
-      "studyText": "Fragen zur Studie, zum Tagebuch, zu Ihren Daten oder Ihrer Einwilligung.",
-      "supportTitle": "Technischer Support",
-      "supportText": "Probleme mit der App selbst: Sie öffnet nicht, eine Seite ist fehlerhaft oder Sie haben Ihren Link verloren.",
-      "sharedTitle": "Studienteam und technischer Support",
-      "sharedText": "Eine Adresse für Fragen zur Studie und für technische Probleme mit der App.",
-      "ccHint": "Unsicher, welche Adresse die richtige ist? Senden Sie Ihre Nachricht an beide (CC).",
-      "close": "Schließen"
-    },
     "help": {
       "menuEntry": "So funktioniert das Tagebuch",
       "open": "So funktioniert das Tagebuch",
@@ -413,13 +401,6 @@
       "taskReopen": "Erneut öffnen",
       "taskPending": "Bestätigung ausstehend",
       "taskDone": "Erledigt",
-      "taskSelfConfirmCheckbox": "Ich habe diese Aufgabe abgeschlossen",
-      "taskSelfConfirmAction": "Abschluss bestätigen",
-      "taskSelfConfirmHint": "Bitte nur wählen, wenn Sie die Aufgabe auf der externen Seite tatsächlich abgeschlossen haben. Ihr Abschluss wird weiterhin geprüft.",
-      "taskSelfConfirmAvailableIn": "Sie können den Abschluss in etwa {{minutes}} Min. selbst bestätigen, falls die externe Seite nicht automatisch hierher zurückkehrt.",
-      "taskSelfConfirmNeedCheckbox": "Bitte zuerst das Kästchen anklicken.",
-      "taskSelfConfirmSaving": "Wird gespeichert…",
-      "taskSelfConfirmFailed": "Die Aufgabe konnte nicht bestätigt werden. Bitte aktualisieren und erneut versuchen.",
       "tasksRefresh": "Aktualisieren",
       "unavailableTitle": "Diese Studie ist derzeit nicht verfügbar",
       "unavailableText": "Sie ist pausiert oder nimmt keine Daten mehr auf. Bitte wenden Sie sich an das Forschungsteam, wenn Sie eine Teilnahme erwartet haben.",

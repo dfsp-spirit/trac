@@ -71,37 +71,3 @@
   font-size: 0.875rem;
   line-height: 1.25rem;
 }
-
-/* Optional callback fallback: the participant can self-report completion
-   after opening the task and waiting the configured delay. */
-.t-task__self-confirm {
-  display: grid;
-  gap: var(--space-1);
-  margin-top: var(--space-2);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--line);
-}
-.t-task__self-confirm-check {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  cursor: pointer;
-}
-.t-task__self-confirm-input {
-  flex: 0 0 auto;
-  width: 1rem;
-  height: 1rem;
-  margin-top: 0.15rem;
-  accent-color: var(--ink);
-}
-.t-task__self-confirm-hint,
-.t-task__self-confirm-status {
-  color: var(--ink-muted);
-  font-size: 0.8125rem;
-  line-height: 1.2rem;
-}
-.t-task__self-confirm .t-btn {
-  justify-self: start;
-}

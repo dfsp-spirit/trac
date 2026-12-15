@@ -42,7 +42,6 @@ for installation and deployment instructions.
       - [External Task Fields](#external-task-fields)
       - [Token Modes — Closed vs. Open Studies](#token-modes--closed-vs-open-studies)
       - [How External Tasks Work at Runtime](#how-external-tasks-work-at-runtime)
-      - [Participant Self-Confirmation (Callback Fallback)](#participant-self-confirmation-callback-fallback)
     - [HMAC-Signed Callbacks (Optional Per-Task)](#hmac-signed-callbacks-optional-per-task)
     - [Participant Invitation Links](#participant-invitation-links)
       - [Downloading invitation links for a whole study](#downloading-invitation-links-for-a-whole-study)
@@ -553,13 +552,6 @@ inactivity. There is no countdown or stress indicator.
 | `footer_links` | `[object]` | No | Array of study-specific footer links. Each link has `title` (localized map) and `target_url` (string). A target on this server opens in the same tab; anything external opens in a new tab. There is no per-link "new tab" flag. |
 | `hide_server_wide_links` | boolean | No | If `true`, hides the server-wide legal links (imprint/privacy) from the footer for this study. Displaying these is legally required in some countries, so check legislation before removing these. (Server-wide links are set by a super admin on the admin overview; `TUD_IMPRINT_URL` and `TUD_PRIVACY_URL` are the initial defaults.) Default: `false`. |
 
-#### Study Contact
-
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `study_contact_email` | string | No | Email address of the study team, shown on the in-app **Contact** page (menu entry, available in every stage). Validated as a single email address. See [Study Contact Page](#study-contact-page). |
-| `study_contact_note` | `{lang: text}` | No | Optional localized note under the study contact address (office hours, "mention your participant code"). Plain text; line breaks are preserved. Must exist for every supported language when configured. Editable on the study's **Texts** page like the other study texts. |
-
 #### Browser Identification
 
 | Field | Type | Required | Description |
@@ -658,7 +650,6 @@ Admins and study owners can change these participant-facing settings without re-
 - `min_duration_minutes`
 - `inactivity_timeout_minutes`
 - `hide_server_wide_links`
-- `study_contact_email` (empty clears it; the contact page then shows only the technical support contact)
 
 Changes take effect for participants on their next page load. The backend validates the time step and minimum duration together, so changing only one of them can still be refused when the pair is invalid.
 
@@ -679,9 +670,7 @@ participants should visit (for example, external surveys or payment forms).
 | `task_level` | integer | No | Positive integer defining task hierarchy. A task can only be started after all tasks with a lower `task_level` have been completed. Set all to `1` if you don't need hierarchy. Default: `1`. |
 | `name` | `{lang: text}` | **Yes** | Localized display name for the task. |
 | `description` | `{lang: text}` | No | Localized longer description shown next to the task name. |
-| `confirmation_type` | string | No | Either `"none"` or `"callback"`. `"none"` means the task is **not** confirmed automatically: only an administrator can mark it complete manually after checking the external system. `"callback"` expects a return confirmation from the provider. Default: `"none"`. |
-| `allow_self_confirmation` | boolean | No | Only valid with `confirmation_type: "callback"`. When `true`, a participant may confirm completion themselves after opening the task and waiting `self_confirmation_delay_minutes`, as a fallback if the provider callback never arrives. Recorded as `confirmation_source="self_reported"`. Default: `false`. |
-| `self_confirmation_delay_minutes` | integer | No | Minutes between the task launch and the earliest allowed self-confirmation. Server-enforced; integer `0`–`1440`. Default: `5`. |
+| `confirmation_type` | string | No | Either `"none"` (no callback; an administrator marks the task complete manually) or `"callback"` (backend expects a return confirmation). Default: `"none"`. |
 | `outbound_tokens` | `[object]` | **Yes** | Array of token group definitions. Each group has a `name` (string) and a token source — either `by_participant` (closed studies) or `open_pool` (open studies). See [Token Modes](#token-modes--closed-vs-open-studies) below. |
 | `outbound_url` | string | **Yes** | URL template with placeholders. Supported placeholders: `{participant_id}`, `{study_name}`, `{task_key}`, plus all token group names (e.g., `{pay_token}`). |
 | `hmac_secret_reference` | string | No | Optional name of a shared secret (configured in `.env` via `TUD_EXTERNAL_TASK_HMAC_SECRETS`) for HMAC-signed callbacks. |
@@ -798,46 +787,6 @@ In both cases:
    `POST /api/studies/{study_name}/participants/{participant_id}/external-tasks/confirm`
 
    with body `{ "task_key": "<task_key>", "assigned_token": "<token>" }`.
-
-#### Participant Self-Confirmation (Callback Fallback)
-
-Provider callbacks can be lost (network or server hiccups even when both sides
-are configured correctly). For a task with `confirmation_type: "callback"`, the
-study can opt into a participant self-confirmation fallback:
-
-```json
-{
-    "task_key": "lebensgewohnheiten",
-    "name": { "de": "Fragebogen zu Lebensgewohnheiten" },
-    "confirmation_type": "callback",
-    "allow_self_confirmation": true,
-    "self_confirmation_delay_minutes": 5,
-    "outbound_tokens": [ /* ... */ ],
-    "outbound_url": "https://survey.example.org/f/779764?token={token}&pid={participant_id}"
-}
-```
-
-How it works:
-
-- The participant must first open the task through TRAC (the launch endpoint
-  records `launched_at`). Self-confirmation is unavailable before that.
-- The **server** enforces the delay from the last launch, the diary lock and
-  task-level locks. Editing the browser or calling the API early does not bypass
-  them.
-- On the tasks page, once the delay has elapsed, the participant sees an
-  explicit checkbox ("I have completed this task") and a confirmation button.
-- The confirmation is stored with `confirmation_source="self_reported"` and
-  `confirmed_by=None`. It is **not** the same as a provider callback.
-- If the provider callback arrives later, it is authoritative: the source is
-  upgraded to `"callback"` (the log says `confirmed_after_self_report`), while
-  the original completion timestamp stays.
-- Administrators can undo a self-reported confirmation from the participant
-  detail page (never a provider callback). Self-reported completions remain
-  visible in the export and should still be checked before payment or other
-  downstream decisions.
-- `allow_self_confirmation: true` is rejected when `confirmation_type` is
-  `"none"`; `"none"` continues to mean **manual admin approval only**.
-- Runtime exports include both new fields for backup/restore round trips.
 
 ---
 
@@ -1020,46 +969,6 @@ admin Overview page (`/admin`).
 
 ---
 
-### Study Contact Page
-
-The app has a built-in **Contact** entry in the menu (available in every stage,
-not only the diary). It is a page rendered by the app, not a link to your
-website, so participants always find an address without relying on the consent
-page. It shows two contacts when both are configured:
-
-- **Study team** - `study_contact_email` from this config, with the optional
-  `study_contact_note` under it.
-- **Technical support** - the deployment-wide support contact, set by a super
-  admin on the admin Overview page (**Legal links and support contact**; the
-  environment variable `TUD_SUPPORT_CONTACT` is only the initial default). It
-  may be an email address or an absolute http(s) URL.
-
-If in doubt, the page tells participants that writing to both (CC) is fine. If
-only one contact is configured, only that section is shown; if both use the
-same address, they are shown as one shared section. A study with neither gets
-no menu entry at all.
-
-```json
-"study_contact_email": "study-xyz@example.org",
-"study_contact_note": {
-  "en": "Write in English or Swedish, Mon-Fri. Please mention your participant code.",
-  "sv": "Skriv på engelska eller svenska, mån-fre. Ange gärna din deltagarkod."
-}
-```
-
-`study_contact_email` is set in the study config at creation and can be changed
-later without re-importing the study on the study detail page under **Edit
-study → Enable editing → Participant runtime settings**. `study_contact_note`
-is edited on the study's **Texts** page.
-
-Please also name the study contact in your consent text and instructions. The
-contact page is the always-available fallback; it does not replace the contact
-information in the approved study texts, and it is not injected into them
-automatically. A `footer_links` entry titled "Contact" is no longer needed now
-that the built-in page exists.
-
----
-
 ### Full Example
 
 Below is a complete, fully-featured study configuration based on the `"default"`
@@ -1208,12 +1117,6 @@ window.
         "de": "Ihre Sitzung wurde beendet, weil Sie 30 Minuten lang inaktiv waren. Bitte verwenden Sie Ihren Einladungslink, um fortzufahren.",
         "sv": "Din session har avslutats eftersom du var inaktiv i 30 minuter. Vänligen använd din inbjudningslänk för att fortsätta."
       },
-      "study_contact_email": "study-xyz@example.org",
-      "study_contact_note": {
-        "en": "Write in English or German, Mon-Fri.",
-        "sv": "Skriv på engelska eller tyska, mån-fre.",
-        "de": "Schreiben Sie auf Englisch oder Deutsch, Mo-Fr."
-      },
       "footer_links": [
         {
           "title": {
@@ -1222,6 +1125,14 @@ window.
             "de": "Studieninformation"
           },
           "target_url": "https://example.com/study-info"
+        },
+        {
+          "title": {
+            "en": "Contact",
+            "sv": "Kontakt",
+            "de": "Kontakt"
+          },
+          "target_url": "https://example.com/contact"
         }
       ]
     }

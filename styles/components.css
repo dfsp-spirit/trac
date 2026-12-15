@@ -37,11 +37,11 @@
    the hierarchy, so two groups never need a card frame. */
 .t-activity-group + .t-activity-group { margin-block-start: var(--space-2); }
 /* The catalogue's categories are sections, not captions: ink text instead of
-   muted, and a rule under the line. The line box is the one the caption already
-   had, so nothing here adds height - only contrast, which is what the coloured
-   activity rows had taken away. Sticky keeps the current category visible
-   while scrolling. */
-.t-activity-group > h3 { position: sticky; top: 0; z-index: 1; display: flex; align-items: baseline; gap: var(--space-2); margin: 0; padding: var(--space-2) 0; background: var(--bg); border-block-end: 1px solid var(--line-strong); font-size: 0.875rem; line-height: 1.25rem; font-weight: 700; color: var(--ink); letter-spacing: 0.02em; text-transform: uppercase; }
+   muted, a bar on the start edge and a rule under the line. The line box is the
+   one the caption already had, so nothing here adds height - only contrast,
+   which is what the coloured activity rows had taken away. Sticky keeps the
+   current category visible while scrolling. */
+.t-activity-group > h3 { position: sticky; top: 0; z-index: 1; display: flex; align-items: baseline; gap: var(--space-2); margin: 0; padding: var(--space-2) 0; padding-inline-start: calc(var(--space-2) + 3px); background: var(--bg); border-block-end: 1px solid var(--line-strong); box-shadow: inset 3px 0 0 var(--ink); font-size: 0.875rem; line-height: 1.25rem; font-weight: 700; color: var(--ink); letter-spacing: 0.02em; text-transform: uppercase; }
 .t-activity-group__name { min-width: 0; }
 /* How many rows the category has, while browsing. Decoration on top of the
    list itself, so it stays out of the accessibility tree. */
@@ -84,11 +84,12 @@
 .t-field > label, .t-label { font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; }
 /* A refused field marks itself, so the complaint is visible where the fix goes
    rather than only in the notice at the end of the form: the notice names the
-   problem, this says which field it is about. The label is underlined because
+   problem, this says which field it is about. The bar repeats the notice's
+   start-side bar, so both read as one message; the label is underlined because
    on a phone the control alone can sit under the thumb that pressed the button. */
 .t-field--invalid > label { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .t-field--invalid .t-input,
-.t-field--invalid .t-select { border-color: var(--ink); }
+.t-field--invalid .t-select { border-color: var(--ink); box-shadow: inset 4px 0 0 var(--ink); }
 .t-hint { font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-muted); margin: 0; }
 /* Desktop starter hint: the phone has the FAB, the desktop column needs a
    first nudge. It lives in the panel, so it never covers the timeline. */
@@ -216,7 +217,7 @@ html:has(dialog[open]) { overflow: hidden; }
 .t-drawer ul { list-style: none; margin: 0; padding: var(--space-2) 0; }
 .t-drawer__item { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--tap-min); padding: 0 var(--space-4); border: 0; background: transparent; color: var(--ink); font-size: 1rem; line-height: 1.375rem; text-align: start; text-decoration: none; cursor: pointer; }
 .t-drawer__item:active { background: var(--surface-300); }
-.t-drawer__item[aria-current="page"] { font-weight: 700; }
+.t-drawer__item[aria-current="page"] { font-weight: 700; box-shadow: inset 4px 0 0 var(--ink); }
 .t-drawer hr { margin: var(--space-1) var(--space-4); border: 0; border-top: 1px solid var(--line); }
 .t-drawer__section { margin: var(--space-3) var(--space-4) 0; font-size: 0.75rem; line-height: 1rem; font-weight: 500; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.04em; }
 
@@ -359,8 +360,8 @@ html:has(dialog[open]) { overflow: hidden; }
 .t-notice__example { font-style: italic; color: var(--ink-muted); }
 .t-notice p { margin: 0; }
 .t-notice a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 2px; }
-/* Needs action: heavier edge */
-.t-notice--attention { border-color: var(--ink); }
+/* Needs action: heavier edge, a bar down the start side */
+.t-notice--attention { border-color: var(--ink); box-shadow: inset 6px 0 0 var(--ink); padding-inline-start: calc(var(--space-4) + 6px); }
 /* Read-only: quiet, dashed */
 .t-notice--readonly { background: var(--surface-100); border-style: dashed; }
 /* One flash per refused attempt (`ui/attention.js`). Pressing the same button

@@ -74,12 +74,15 @@ export function renderStudyList(host, { studies, language, requestedStudy = null
   list.setAttribute('aria-label', t('diary.entry.listLabel'));
   list.append(...studies.map((study) => studyItem(study, language)));
 
+  /** @type {Array<Node | null | undefined>} */
+  const body = [];
   const missing = requestedStudy && !studies.some((study) => study.name_short === requestedStudy);
+  if (missing) body.push(notFoundNotice(t('diary.entry.requestedStudyNotFound')));
+  body.push(list);
 
   renderPage(host, {
-    banner: missing ? notFoundNotice(t('diary.entry.requestedStudyNotFound')) : null,
     title: t('diary.entry.title'),
     lead: t('diary.entry.lead'),
-    body: [list],
+    body,
   });
 }

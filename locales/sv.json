@@ -256,18 +256,6 @@
       "noScript": "Den här sidan behöver JavaScript för att visa din dagbok.",
       "studyInstructions": "Studieinstruktioner"
     },
-    "contact": {
-      "title": "Kontakt",
-      "lead": "Frågor om studien eller ett tekniskt problem med appen? Skriv till rätt team nedan.",
-      "studyTitle": "Studieteamet",
-      "studyText": "Frågor om studien, dagboken, dina uppgifter eller ditt samtycke.",
-      "supportTitle": "Teknisk support",
-      "supportText": "Problem med själva appen: den öppnas inte, en sida är trasig eller du har tappat din länk.",
-      "sharedTitle": "Studieteamet och teknisk support",
-      "sharedText": "En adress för frågor om studien och för tekniska problem med appen.",
-      "ccHint": "Osäker på vilken adress du ska använda? Skicka ditt meddelande till båda (CC).",
-      "close": "Stäng"
-    },
     "help": {
       "menuEntry": "Så fungerar dagboken",
       "open": "Så fungerar dagboken",
@@ -413,13 +401,6 @@
       "taskReopen": "Öppna igen",
       "taskPending": "Väntar på bekräftelse",
       "taskDone": "Klar",
-      "taskSelfConfirmCheckbox": "Jag har slutfört den här uppgiften",
-      "taskSelfConfirmAction": "Bekräfta slutförande",
-      "taskSelfConfirmHint": "Använd detta bara om du faktiskt har slutfört uppgiften på den externa webbplatsen. Ditt slutförande kommer fortfarande att kontrolleras.",
-      "taskSelfConfirmAvailableIn": "Du kan själv bekräfta slutförandet om cirka {{minutes}} min om den externa webbplatsen inte skickar tillbaka dig automatiskt.",
-      "taskSelfConfirmNeedCheckbox": "Markera kryssrutan först.",
-      "taskSelfConfirmSaving": "Sparar…",
-      "taskSelfConfirmFailed": "Det gick inte att bekräfta uppgiften. Uppdatera och försök igen.",
       "tasksRefresh": "Uppdatera",
       "unavailableTitle": "Studien är inte tillgänglig just nu",
       "unavailableText": "Den är pausad eller tar inte längre emot data. Kontakta forskargruppen om du hade väntat dig att delta.",

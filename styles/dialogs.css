@@ -53,37 +53,3 @@
   color: var(--danger);
   font-weight: 600;
 }
-
-/* Contact page (ui/contactDialog.js): one block per configured contact, the
-   address doubling as the link text. */
-.t-contact__lead {
-  margin: 0;
-  max-width: 62ch;
-}
-.t-contact__sections {
-  display: grid;
-  gap: var(--space-5);
-}
-.t-contact__section {
-  display: grid;
-  gap: var(--space-1);
-}
-.t-contact__section h3 {
-  margin: 0;
-  font-size: 1.125rem;
-}
-.t-contact__description,
-.t-contact__note,
-.t-contact__cc {
-  margin: 0;
-  max-width: 62ch;
-  color: var(--ink-muted);
-}
-.t-contact__address {
-  margin: 0;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.t-contact__note {
-  white-space: pre-line;
-}

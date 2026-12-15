@@ -67,8 +67,6 @@ export function readShell(root) {
     feedbackOpen: maybe('#feedback-open'),
     menuFeedback: maybe('#menu-feedback'),
     menuFeedbackItem: maybe('#menu-feedback-item'),
-    menuContact: maybe('#menu-contact'),
-    menuContactItem: maybe('#menu-contact-item'),
     menuShortcuts: maybe('#menu-shortcuts'),
     menuInstructions: maybe('#menu-instructions'),
     menuInstructionsItem: maybe('#menu-instructions-item'),

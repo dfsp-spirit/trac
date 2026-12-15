@@ -256,18 +256,6 @@
       "noScript": "This page needs JavaScript to show your diary.",
       "studyInstructions": "Study instructions"
     },
-    "contact": {
-      "title": "Contact",
-      "lead": "Questions about the study or a technical problem with the app? Write to the right team below.",
-      "studyTitle": "Study team",
-      "studyText": "Questions about the study, the diary, your data or your consent.",
-      "supportTitle": "Technical support",
-      "supportText": "Problems with the app itself: it does not open, a page is broken, or you lost your link.",
-      "sharedTitle": "Study team and technical support",
-      "sharedText": "One address for questions about the study and for technical problems with the app.",
-      "ccHint": "Not sure which one to use? Send your message to both (CC).",
-      "close": "Close"
-    },
     "help": {
       "menuEntry": "How to use the diary",
       "open": "How to use the diary",
@@ -413,13 +401,6 @@
       "taskReopen": "Open again",
       "taskPending": "Awaiting confirmation",
       "taskDone": "Done",
-      "taskSelfConfirmCheckbox": "I have completed this task",
-      "taskSelfConfirmAction": "Confirm completion",
-      "taskSelfConfirmHint": "Only use this if you actually completed the task on the external site. Your completion will still be checked.",
-      "taskSelfConfirmAvailableIn": "You can confirm completion yourself in about {{minutes}} min if the external site does not return automatically.",
-      "taskSelfConfirmNeedCheckbox": "Please tick the checkbox first.",
-      "taskSelfConfirmSaving": "Saving…",
-      "taskSelfConfirmFailed": "Could not confirm this task. Please refresh and try again.",
       "tasksRefresh": "Refresh",
       "unavailableTitle": "This study is not available right now",
       "unavailableText": "It is either paused or no longer collecting. Please contact the research team if you expected to take part.",

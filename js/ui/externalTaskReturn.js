@@ -31,13 +31,22 @@ import { parseCallbackParams, withoutCallbackParams } from '../domain/externalTa
  * @returns {Promise<boolean>} whether the participant's state changed
  */
 export async function confirmReturningTask({ api, session, search, replaceUrl }) {
-  const currentSearch = search ?? window.location.search;
-  const callback = parseCallbackParams(currentSearch);
+  const callback = parseCallbackParams(search ?? window.location.search);
   if (!callback || !api) return false;
 
   /** @type {Array<{ task_key?: string, is_confirmed?: boolean }>} */
   const tasks = Array.isArray(session?.external_tasks) ? session.external_tasks : [];
   const task = tasks.find((item) => item.task_key === callback.taskKey);
+  // The server already knows, so there is nothing to send and nothing to
+  // re-read: a reload of the same URL stays a single GET.
+  if (task?.is_confirmed) return false;
+
+  try {
+    await api.confirmExternalTask(callback);
+  } catch (error) {
+    console.warn('[external-task] the returned confirmation was not accepted:', error);
+    return false;
+  }
 
   // The token is a per-task credential. Keep the study, the participant and any
   // `return_url`; drop what has just been spent.
@@ -48,23 +57,7 @@ export async function confirmReturningTask({ api, session, search, replaceUrl })
       url.search = nextSearch;
       window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
     });
-  const dropCallbackParams = () => rewrite(withoutCallbackParams(currentSearch));
-
-  // The server already knows, so there is nothing to send and nothing to
-  // re-read; still drop the spent parameters from the address bar.
-  if (task?.is_confirmed) {
-    dropCallbackParams();
-    return false;
-  }
-
-  try {
-    await api.confirmExternalTask(callback);
-  } catch (error) {
-    console.warn('[external-task] the returned confirmation was not accepted:', error);
-    return false;
-  }
-
-  dropCallbackParams();
+  rewrite(withoutCallbackParams(search ?? window.location.search));
 
   return true;
 }
