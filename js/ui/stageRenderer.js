@@ -8,6 +8,7 @@
  * route again, exactly as before.
  */
 import { renderConsent } from './views/consent.js';
+import { renderInlineQuestionnaire } from './views/inlineQuestionnaire.js';
 import { renderInstructions } from './views/instructions.js';
 import { renderTasks } from './views/tasks.js';
 import { renderThanks } from './views/thanks.js';
@@ -58,7 +59,36 @@ export function renderStagePage({ route, host, session, t, tCount, returnUrl, ap
       },
     });
   } else if (route === 'tasks') {
-    renderTasks(host, { session, t, onRefresh: refresh });
+    const showTasks = () => {
+      renderTasks(host, {
+        session,
+        t,
+        onRefresh: refresh,
+        onSelfConfirm: async (taskKey) => {
+          await api.selfConfirmExternalTask(taskKey);
+          await refresh();
+        },
+        onOpenInlineTask: (taskKey) => {
+          const task = (Array.isArray(session.external_tasks) ? session.external_tasks : [])
+            .find((/** @type {any} */ item) => item.task_key === taskKey);
+          if (!task) {
+            showTasks();
+            return;
+          }
+          renderInlineQuestionnaire(host, {
+            session,
+            task,
+            t,
+            onBack: showTasks,
+            onSubmit: async (answers) => {
+              await api.submitInlineTask(taskKey, answers);
+              await refresh();
+            },
+          });
+        },
+      });
+    };
+    showTasks();
   } else if (route === 'thanks') {
     renderThanks(host, { session, t, returnUrl });
   } else {

@@ -18,6 +18,7 @@ import { renderPage } from './page.js';
 import { renderStagePage } from './stageRenderer.js';
 import { renderStudyList } from './views/studyList.js';
 import { createProxyHandoff } from './proxyHandoff.js';
+import { confirmReturningTask } from './externalTaskReturn.js';
 
 /**
  * @param {{
@@ -32,6 +33,9 @@ import { createProxyHandoff } from './proxyHandoff.js';
  *     completeInstructions: () => Promise<{ stage: string }>,
  *     startStudy: () => Promise<{ stage: string }>,
  *     copyPreviousQuestionnaire: () => Promise<any>,
+ *     confirmExternalTask: (input: {
+ *       taskKey: string, assignedToken: string, hmac?: string | null
+ *     }) => Promise<any>,
  *   } | null,
  *   getLanguage: () => string,
  *   onEnterDiary: (options: { reset: boolean, seeded: boolean }) => void,
@@ -120,6 +124,7 @@ export function createStageMachine({
    */
   async function refresh() {
     lastRefreshAt = Date.now();
+    if (session && api) await confirmReturningTask({ api, session });
     session = await requireApi().getStudyConfig(getLanguage());
     const nextSubject = subjectOf(session);
     // Submitting one child leaves the stage at `diary` again - for the next one.

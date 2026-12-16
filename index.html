@@ -30,6 +30,7 @@
   <link rel="stylesheet" href="styles/dialogs.css">
   <link rel="stylesheet" href="styles/help.css">
   <link rel="stylesheet" href="styles/stage.css">
+  <link rel="stylesheet" href="styles/inlineQuestionnaire.css">
   <link rel="stylesheet" href="styles/entry.css">
   <link rel="stylesheet" href="styles/layout.css">
   <link rel="stylesheet" href="styles/rail.css">
@@ -216,6 +217,13 @@
         <li id="menu-feedback-item" hidden>
           <button class="t-drawer__item" type="button" id="menu-feedback"
                   data-i18n="diary.feedback.menuEntry">Send feedback about the app</button>
+        </li>
+        <!-- The contact page (issue #193): the study team and the deployment's
+             technical support, whichever are configured. Hidden when neither is
+             (shellChrome.apply), so the entry never opens an empty dialog. -->
+        <li id="menu-contact-item" hidden>
+          <button class="t-drawer__item" type="button" id="menu-contact"
+                  data-i18n="diary.shell.contact">Contact</button>
         </li>
         <li><button class="t-drawer__item" type="button" id="menu-shortcuts" aria-keyshortcuts="?"
                     data-i18n="diary.shell.keyboardShortcuts">Keyboard shortcuts</button></li>

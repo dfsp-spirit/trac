@@ -34,6 +34,7 @@
 - **Scientist data exports:** `/api/admin/export/{study}/activities` is ordered by participant, `DayLabel.display_order`, then `start_minutes`, and every row carries `day_label_index` plus the two derived columns `start_minutes_since_diary_start` / `end_minutes_since_diary_start` (from `coverage.to_study_relative_minutes`): minutes since the start of the day label with display order 0, so the axis continues across days (day 0 22:00 -> 1320, 04:00 on day 1 -> 1440) instead of restarting every day. They are computed on read - never stored and never authoritative - and are part of the base record, not of the optional metadata columns; `study_day_start_minutes` (metadata only) documents the axis origin. CSV picks the columns up from the record keys, so a new derived field must be added to the shared `record` dict, not to `export_csv`.
 - **Invitation-link export:** `/api/admin/studies/{s}/export-invitation-links` returns one row per participant with exactly `pid,invitation_link` - no participant data, consent state or external-task tokens, because those belong to exports with a different audience. Links point into the participant frontend; reuse `_build_frontend_study_join_url` rather than formatting URLs again. A `pid` link is a participant credential, so the response sets `Cache-Control: no-store` and the download is audited. It passes explicit rows to `tabular_export()` and not `export_csv()`, which sorts column names and would put the link before the `pid`.
 - **Participant app health:** `frontend_health.py` fetches `TUD_FRONTEND_URL` (index, entry script, `js/config.js` against `config-manifest.json`, one locale) with a short timeout and an in-process cache. It never raises and distinguishes `broken`/`warning` from `unchecked` (the server could not reach its own public URL), so hairpin NAT does not raise false alarms. The dashboard shows it in **Needs attention** for super admins only; **Admin Tools → Participant app** always runs it and lists every file; `tud doctor` runs the same check for deploy/CI. `frontend_config.py` backs `tud frontend-config --check/--write`, which compares/repairs a deployed `js/config.js` without evaluating JavaScript (the file is flat by design).
+- **Application event log:** `logging_config.py` attaches a rotating file handler to the `trac_timeuse` package logger only (not the root logger, so web-server access logs and third-party loggers stay out). The path is `TUD_APP_LOG_FILE`, defaulting to `app.log` next to `TUD_ADMIN_AUDIT_LOG_FILE`; rotation uses `TUD_APP_LOG_MAX_BYTES` / `TUD_APP_LOG_BACKUP_COUNT`. Setup is best-effort: an unwritable path logs a warning instead of failing startup. `/admin/tools` shows the last 100 lines (`read_log_tail`) of the application event log and the admin audit log to super admins only; scientists do not receive the lines or the file paths. Both file handlers use `SafeLogFormatter` and `read_log_tail` sanitizes every displayed line, so control characters, newlines, bidi overrides and terminal escapes cannot forge log lines; the templates HTML-escape the rest. Failed admin authentication logs only `account=known|unknown`, never the attacker-supplied username.
 - **Participant ids:** `participant_ids.py` is the only place that defines what an id may look like (`[A-Za-z0-9_-]+`, at most 100 characters). Never write a second regex or a local `strip()` loop: import `normalize_participant_ids` (bulk input) or `validate_participant_id` (single value) and let it raise. `api_deps/participant_identity.py` wraps the rule into a 400 with the offending value, because the global validation handler deliberately reduces pydantic errors to "Invalid request data". Enforced in the paste box, `/import-participants`, the token imports, the study-config import (`_validate_import_study_payload`, the CLI model `CfgFileStudy`), and every participant-facing route, so an open study cannot store an arbitrary string from a URL.
 - **Study texts:** `study_texts.py` owns the editable text registry (`STUDY_TEXT_FIELD_SPECS`), the per-language completeness rules, canonicalization of the legacy string `description`, and the content-hash revision used by the admin editor. The CLI parser (`CfgFileStudy`), the admin upload/import path (`_validate_import_study_payload`) and the text PATCH endpoint must all call `validate_study_text_values`; do not add a fourth text policy. The editor is the **Texts** page per study (`templates/admin_study_texts.html` + `static/admin_study_texts.js`), and its field list comes from `study_text_specs_payload()`. The CLI and editor keep `require_complete_translations=True`; the admin upload/create helpers pass `False` because they also restore exports of legacy rows with partial maps. In that mode missing translations become `text_warnings` (surfaced as `text_translation_warning`) instead of errors.
 - **Runtime config export is a *configuration* contract, not a data backup:** treat its outer envelope (`{studies_config, activities, ...}`) as stable. The admin file-validation upload accepts that envelope and unwraps it; the inner `studies_config` is the bare importable shape. `tests/integration/test_admin_export_import_roundtrip.py::test_runtime_export_is_lossless_for_every_backup_field` exports, imports with only `name`/`name_short` changed, exports again and asserts full equality. When adding a backup-relevant `Study` field, add it to `export_runtime_studies_config` and to that kitchen-sink test.
@@ -188,6 +189,8 @@ JavaScript file:
 | `privacy_url` | `server_settings.privacy_url` (fallback: `TUD_PRIVACY_URL`) | menu, desktop footer |
 | `footer_links` | `studies.footer_links` (per study) | menu only |
 | `hide_server_wide_links` | `studies.hide_server_wide_links` (per study) | hides the two deployment links |
+| `study_contact_email` / `study_contact_note` | `studies.study_contact_email` (also a runtime setting) / `studies.study_contact_note` (per study) | in-app contact page |
+| `support_contact` | `server_settings.support_contact` (fallback: `TUD_SUPPORT_CONTACT`) | in-app contact page |
 
 - Both links are optional; empty or whitespace-only means "not configured"
   and the field is `null`. Until a super admin saves the editor on the admin
@@ -393,11 +396,34 @@ longer protocol - can close it from the menu:
   The same payload carries `launched_at` (migration 0034), written by the launch
   redirect. A callback task that was launched but not confirmed is rendered as
   "awaiting confirmation"; it stays a hint for the participant, never a
-  confirmation, and only the provider's callback changes `is_confirmed`.
+  confirmation. `is_confirmed` is changed by the provider's callback, by an admin
+  manual completion, or - only for a callback task with
+  `allow_self_confirmation=true` - by the participant self-confirm endpoint. The
+  payload also carries `allow_self_confirmation`,
+  `self_confirmation_delay_minutes` and `self_confirmation_available_at` (null
+  until launched or when self-confirmation is disallowed).
 - **External-task return URL:** `_build_external_task_expected_return_url_template`
   builds the one shape: `{TUD_FRONTEND_URL}/index.html?study=...&pid={participant_id}&callback_task_key=...&callback_token={assigned_token}#/tasks`.
-  It is shown in the admin study card; reuse it rather than formatting a return URL again, and
-  remember the HMAC message itself does not depend on the URL shape.
+  The `#/tasks` fragment is optional; the client reads the query string and then
+  settles on the server-reported stage. It is shown in the admin study card;
+  reuse it rather than formatting a return URL again, and remember the HMAC
+  message itself does not depend on the URL shape.
+- **External-task callback logging:** launch and confirmation attempts both emit
+  one `external_task_*` INFO line (to journald via gunicorn) with study, task,
+  participant, `token_hash` (never the raw token), `success`, `reason`, HTTP
+  status, request id, source IP, user agent and referer. Callback reasons include
+  `confirmed`, `already_confirmed`, `confirmed_after_manual`,
+  `confirmed_after_self_report`, `assignment_not_found`,
+  `diary_not_completed`, `task_locked`, `participant_not_authorized` and the
+  HMAC failures. Self-confirmation attempts emit `external_task_self_confirm`
+  with reasons such as `self_confirmed`, `already_confirmed`,
+  `self_confirmation_not_allowed`, `not_launched`,
+  `self_confirmation_too_early` and `confirmation_required`. Pair it with
+  `token_hash` from the launch line or with nginx's access log (which records the full query
+  string of the return page load) when investigating a participant who says
+  they returned. A failed redemption keeps the callback parameters in the URL;
+  pressing Refresh on the tasks page retries the confirmation before re-reading
+  the stage.
 - **Manual external-task completion:** when a provider callback never reaches the
   server, an administrator can advance the participant from the participant detail
   page. `POST /api/admin/studies/{s}/participants/{pid}/external-tasks/{task_key}/confirm`
@@ -407,10 +433,21 @@ longer protocol - can close it from the menu:
   `confirmation_source="admin"`, `confirmed_by` (the admin username) and an
   optional `confirmation_note` (migration 0039). A later provider callback
   upgrades the source to `"callback"` and keeps `confirmed_by` as an audit trace.
-  `/unconfirm` reopens only manual confirmations; a provider confirmation is
-  never cleared from the admin portal. The participant export carries
-  `participant_task_<key>_confirmation_source` and `_confirmed_by` next to the
-  completion timestamp.
+  `/unconfirm` reopens only manual or self-reported confirmations; a provider
+  confirmation is never cleared from the admin portal. The participant export
+  carries `participant_task_<key>_confirmation_source` and `_confirmed_by` next
+  to the completion timestamp.
+- **Participant self-confirmation fallback:** for callback tasks that opt in on
+  the study (or in the admin task editor), `POST
+  /api/studies/{s}/participants/{pid}/external-tasks/{task_key}/self-confirm`
+  with `{ "confirmed": true }` marks the assignment complete with
+  `confirmation_source="self_reported"`, `confirmed_by=None`. The server
+  enforces the opt-in, diary/task-level locks, a recorded launch and the
+  configured delay (`self_confirmation_delay_minutes`, 0-1440, default 5);
+  `confirmation_type="none"` can never opt in because `none` stays manual admin
+  approval only. A late provider callback upgrades `self_reported` to
+  `callback` (log reason `confirmed_after_self_report`) and preserves the
+  original completion timestamp. Both fields travel in runtime exports.
 - **Export:** the participant export gains `participant_skipped_at`,
   `participant_skip_reason_code` and `participant_skip_note`, but only for studies
   that allow skipping. `study_submitted_at` alone cannot tell a skipped diary

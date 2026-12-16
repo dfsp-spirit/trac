@@ -34,5 +34,39 @@ export function flowApi(request, diaryRoot) {
         body: JSON.stringify({ stage }),
         keepalive: true,
       }),
+
+    /**
+     * Self-report completion of a callback task whose provider callback never
+     * arrived. The server checks that the task allows this, was launched, and
+     * its delay has elapsed.
+     *
+     * @param {string} taskKey
+     * @returns {Promise<{ task_key: string, is_confirmed: boolean, confirmation_source: string }>}
+     */
+    selfConfirmExternalTask: (taskKey) =>
+      request(
+        `${diaryRoot}/external-tasks/${encodeURIComponent(taskKey)}/self-confirm`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ confirmed: true }),
+        }
+      ),
+
+    /**
+     * Submit the answers to one inline questionnaire task. The server validates
+     * every answer and marks the task confirmed; a second submission is refused.
+     *
+     * @param {string} taskKey
+     * @param {Record<string, string | number>} answers
+     * @returns {Promise<{ task_key: string, is_confirmed: boolean }>}
+     */
+    submitInlineTask: (taskKey, answers) =>
+      request(
+        `${diaryRoot}/inline-tasks/${encodeURIComponent(taskKey)}/submit`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ answers }),
+        }
+      ),
   };
 }
