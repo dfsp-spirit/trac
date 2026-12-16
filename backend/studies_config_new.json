@@ -1994,6 +1994,240 @@
       "require_diary_before_external_tasks": false,
       "external_tasks": [],
       "activities_logged_by_userid": {}
+    },
+    {
+      "name": "Fixture: One-day diary with short questionnaire",
+      "name_short": "newui_19_inline_questionnaire",
+      "participant_id_policy": "alias",
+      "description": {
+        "en": "Public one-day study with a short inline questionnaire (demographics and feedback) after the diary."
+      },
+      "report_mode": "self",
+      "allow_unlisted_participants": true,
+      "is_listed_publicly": true,
+      "allow_skip_timeuse": false,
+      "day_start_minutes": 0,
+      "time_step_minutes": 10,
+      "min_duration_minutes": 10,
+      "day_labels": [
+        {
+          "name": "day1",
+          "display_order": 0,
+          "display_names": {
+            "en": "Day 1"
+          }
+        }
+      ],
+      "study_participant_ids": [],
+      "default_language": "en",
+      "supported_languages": [
+        "en"
+      ],
+      "activities_json_data": {
+        "en": {
+          "general": {
+            "app_name": "TRAC",
+            "version": "fixture",
+            "language": "en",
+            "schema_version": 3
+          },
+          "timeline": {
+            "primary": {
+              "name": "Primary",
+              "description": "",
+              "mode": "single-choice",
+              "min_coverage": 10,
+              "max_overlap": 1,
+              "categories": [
+                {
+                  "name": "General",
+                  "activities": [
+                    {
+                      "name": "Activity 1",
+                      "code": 1101,
+                      "color": "#A8D8EA",
+                      "childItems": []
+                    },
+                    {
+                      "name": "Activity 2",
+                      "code": 1102,
+                      "color": "#B0E0E6",
+                      "childItems": []
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "data_collection_start": "2024-01-01T00:00:00Z",
+      "data_collection_end": "2028-12-31T23:59:59Z",
+      "is_paused": false,
+      "require_consent": false,
+      "require_diary_before_external_tasks": true,
+      "external_tasks": [
+        {
+          "task_key": "short_feedback",
+          "task_type": "inline_questionnaire",
+          "task_level": 1,
+          "name": {
+            "en": "Short questions after the diary"
+          },
+          "description": {
+            "en": "A few short questions about you and your feedback on the diary."
+          },
+          "sections": [
+            {
+              "title": {
+                "en": "Demographics"
+              },
+              "questions": [
+                {
+                  "question_key": "age",
+                  "type": "number",
+                  "text": {
+                    "en": "How old are you?"
+                  },
+                  "required": true,
+                  "min": 18,
+                  "max": 120
+                },
+                {
+                  "question_key": "highest_education",
+                  "type": "single_choice",
+                  "text": {
+                    "en": "What is your highest level of education?"
+                  },
+                  "required": true,
+                  "options": [
+                    {
+                      "key": "school",
+                      "label": {
+                        "en": "School"
+                      }
+                    },
+                    {
+                      "key": "vocational",
+                      "label": {
+                        "en": "Vocational training"
+                      }
+                    },
+                    {
+                      "key": "university",
+                      "label": {
+                        "en": "University"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "question_key": "employment",
+                  "type": "single_choice",
+                  "text": {
+                    "en": "What is your current employment status?"
+                  },
+                  "required": false,
+                  "options": [
+                    {
+                      "key": "employed",
+                      "label": {
+                        "en": "Employed"
+                      }
+                    },
+                    {
+                      "key": "student",
+                      "label": {
+                        "en": "Student"
+                      }
+                    },
+                    {
+                      "key": "retired",
+                      "label": {
+                        "en": "Retired"
+                      }
+                    },
+                    {
+                      "key": "other",
+                      "label": {
+                        "en": "Other"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "question_key": "household_size",
+                  "type": "number",
+                  "text": {
+                    "en": "How many people live in your household (including you)?"
+                  },
+                  "required": false,
+                  "min": 1,
+                  "max": 20
+                }
+              ]
+            },
+            {
+              "title": {
+                "en": "Feedback"
+              },
+              "questions": [
+                {
+                  "question_key": "diary_clarity",
+                  "type": "scale_5",
+                  "text": {
+                    "en": "The diary instructions were clear to me."
+                  },
+                  "required": true,
+                  "labels": {
+                    "1": {
+                      "en": "Strongly disagree"
+                    },
+                    "5": {
+                      "en": "Strongly agree"
+                    }
+                  }
+                },
+                {
+                  "question_key": "ease_of_use",
+                  "type": "scale_5",
+                  "text": {
+                    "en": "The diary was easy to use."
+                  },
+                  "required": true,
+                  "labels": {
+                    "1": {
+                      "en": "Strongly disagree"
+                    },
+                    "2": {
+                      "en": "Disagree"
+                    },
+                    "3": {
+                      "en": "Neutral"
+                    },
+                    "4": {
+                      "en": "Agree"
+                    },
+                    "5": {
+                      "en": "Strongly agree"
+                    }
+                  }
+                },
+                {
+                  "question_key": "improvements",
+                  "type": "text",
+                  "text": {
+                    "en": "What should we improve?"
+                  },
+                  "required": false,
+                  "max_length": 1000
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "activities_logged_by_userid": {}
     }
   ]
 }
