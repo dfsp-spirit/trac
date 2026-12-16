@@ -582,6 +582,7 @@ async def test_admin_export_external_tasks_roundtrip(created_studies_for_cleanup
         assert exported_study["external_tasks"] == [
             {
                 "task_key": "payment",
+                "task_type": "external_link",
                 "name": {"en": "Payment Survey"},
                 "description": {"en": "Complete payment handoff."},
                 "outbound_url": "https://example.org/payment?pid={participant_id}&study={study_name}&task={task_key}&survey_token={survey_token}",
@@ -713,6 +714,8 @@ async def test_study_config_returns_participant_external_tasks_for_none_confirma
 
         assert external_tasks_by_key["payment"] == {
             "task_key": "payment",
+            "task_type": "external_link",
+            "sections": [],
             "name": "Payment Survey",
             "description": "Complete payment handoff.",
             "confirmation_type": "none",
@@ -730,6 +733,8 @@ async def test_study_config_returns_participant_external_tasks_for_none_confirma
 
         assert external_tasks_by_key["callback_only"] == {
             "task_key": "callback_only",
+            "task_type": "external_link",
+            "sections": [],
             "name": "Callback Task",
             "description": "Should not be shown yet.",
             "confirmation_type": "callback",

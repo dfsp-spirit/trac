@@ -86,6 +86,7 @@ COLUMNS_ADDED_AFTER_0003 = (
     ("activities", "group_id"),
     ("activities", "catalogue_version"),
     ("activities", "updated_at"),
+    ("study_external_tasks", "task_type"),
     ("study_external_task_assignments", "launched_at"),
     ("study_external_task_assignments", "confirmation_source"),
     ("study_external_task_assignments", "confirmed_by"),
@@ -98,6 +99,7 @@ COLUMNS_ADDED_AFTER_0003 = (
 TABLES_ADDED_AFTER_0003 = (
     "ux_events",
     "study_feedback",
+    "study_inline_task_responses",
     "server_message",
     "study_messages",
     "participant_sessions",

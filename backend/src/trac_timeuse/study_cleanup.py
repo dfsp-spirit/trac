@@ -26,6 +26,7 @@ from .models import (
     StudyExternalTask,
     StudyExternalTaskAssignment,
     StudyFeedback,
+    StudyInlineTaskResponse,
     StudyMessage,
     StudyParticipant,
     Timeline,
@@ -61,6 +62,13 @@ def delete_study_data(session: Session, study_name_short: str) -> bool:
     ).all()
 
     if external_task_ids:
+        # Responses reference assignments, so they go first on backends without
+        # enforced cascade.
+        session.exec(
+            delete(StudyInlineTaskResponse).where(
+                StudyInlineTaskResponse.study_id == study.id
+            )
+        )
         session.exec(
             delete(StudyExternalTaskAssignment).where(
                 StudyExternalTaskAssignment.external_task_id.in_(external_task_ids)

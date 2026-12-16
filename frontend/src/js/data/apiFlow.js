@@ -51,5 +51,22 @@ export function flowApi(request, diaryRoot) {
           body: JSON.stringify({ confirmed: true }),
         }
       ),
+
+    /**
+     * Submit the answers to one inline questionnaire task. The server validates
+     * every answer and marks the task confirmed; a second submission is refused.
+     *
+     * @param {string} taskKey
+     * @param {Record<string, string | number>} answers
+     * @returns {Promise<{ task_key: string, is_confirmed: boolean }>}
+     */
+    submitInlineTask: (taskKey, answers) =>
+      request(
+        `${diaryRoot}/inline-tasks/${encodeURIComponent(taskKey)}/submit`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ answers }),
+        }
+      ),
   };
 }

@@ -39,6 +39,8 @@
 
       window.__refreshes = 0;
       window.__selfConfirms = [];
+      window.__inlineOpens = [];
+      const inlineTask = flag('inline');
 
       const tasks = [
         {
@@ -83,6 +85,21 @@
           locked_reason: null,
         });
       }
+      if (inlineTask) {
+        tasks.push({
+          task_key: 'fixture_inline',
+          task_type: 'inline_questionnaire',
+          name: 'Fixture: Kurze Rückfragen',
+          description: 'Direkt hier beantworten.',
+          confirmation_type: 'none',
+          assigned_token: null,
+          continuation_url: '',
+          sections: [{ title: 'Abschnitt', questions: [] }],
+          is_confirmed: false,
+          launched_at: null,
+          locked_reason: null,
+        });
+      }
 
       renderTasks(root, {
         t,
@@ -94,6 +111,9 @@
         },
         onSelfConfirm: async (taskKey) => {
           window.__selfConfirms.push(taskKey);
+        },
+        onOpenInlineTask: (taskKey) => {
+          window.__inlineOpens.push(taskKey);
         },
       });
     </script>

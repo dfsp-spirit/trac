@@ -107,7 +107,7 @@ test.describe('tasks view', () => {
       'Das Forschungsteam braucht dies, um Ihre Teilnahme abzuschließen.'
     );
     await expect(page.locator('.t-hint')).toHaveText(
-      'Die Aufgaben öffnen sich auf externen Seiten. Sobald Sie dort fertig sind, kehren Sie automatisch hierher zurück.'
+      'Einige Aufgaben öffnen sich auf externen Seiten; andere sind kurze Fragen, die Sie direkt hier beantworten. Nach einer externen Aufgabe kehren Sie automatisch hierher zurück.'
     );
     await expect(page.locator('h1')).toHaveCount(1);
     await expect(page.locator('.t-page__actions button')).toHaveCount(1);
@@ -156,5 +156,15 @@ test.describe('tasks view self-confirmation', () => {
     await expect(panel.locator('.t-task__self-confirm-hint')).toHaveText(
       /in etwa \d+ Min\./
     );
+  });
+
+  test('an inline questionnaire opens inside the app instead of a launch link', async ({ page }) => {
+    await page.goto('tasks.html?inline=1');
+
+    await expect(page.locator('.t-task')).toHaveCount(2);
+    const inlineItem = page.locator('.t-task', { hasText: 'Fixture: Kurze Rückfragen' });
+    await expect(inlineItem.locator('a.t-btn')).toHaveCount(0);
+    await inlineItem.getByRole('button', { name: 'Beantworten' }).click();
+    expect(await page.evaluate(() => window.__inlineOpens)).toEqual(['fixture_inline']);
   });
 });

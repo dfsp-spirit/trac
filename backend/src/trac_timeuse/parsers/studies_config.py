@@ -1,5 +1,5 @@
 # config/study_config.py
-from typing import List, Optional, Any, Dict, Union, Sequence
+from typing import Annotated, List, Literal, Optional, Any, Dict, Union, Sequence
 from datetime import datetime, timezone
 from pydantic import (
     BaseModel,
@@ -194,6 +194,11 @@ class CfgFileLoggedActivity(BaseModel):
     end_minutes: int
 
 
+TASK_TYPE_EXTERNAL_LINK = "external_link"
+TASK_TYPE_INLINE_QUESTIONNAIRE = "inline_questionnaire"
+EXTERNAL_TASK_TYPES = (TASK_TYPE_EXTERNAL_LINK, TASK_TYPE_INLINE_QUESTIONNAIRE)
+
+
 class CfgFileExternalTaskOutboundToken(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -205,13 +210,93 @@ class CfgFileExternalTaskOutboundToken(BaseModel):
 DEFAULT_SELF_CONFIRMATION_DELAY_MINUTES = 5
 MAX_SELF_CONFIRMATION_DELAY_MINUTES = 1440
 
+INLINE_QUESTION_TYPE_SCALE_5 = "scale_5"
+INLINE_QUESTION_TYPE_SINGLE_CHOICE = "single_choice"
+INLINE_QUESTION_TYPE_NUMBER = "number"
+INLINE_QUESTION_TYPE_TEXT = "text"
+INLINE_QUESTION_TYPES = (
+    INLINE_QUESTION_TYPE_SCALE_5,
+    INLINE_QUESTION_TYPE_SINGLE_CHOICE,
+    INLINE_QUESTION_TYPE_NUMBER,
+    INLINE_QUESTION_TYPE_TEXT,
+)
+DEFAULT_INLINE_TEXT_MAX_LENGTH = 2000
+MAX_INLINE_TEXT_LENGTH = 5000
+
+
+class CfgFileInlineQuestionOption(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    key: str
+    label: Dict[str, str]
+
+
+class CfgFileInlineQuestionScale5(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question_key: str
+    type: Literal["scale_5"]
+    text: Dict[str, str]
+    required: StrictBool = False
+    # Optional localized labels for individual points, keyed "1".."5".
+    labels: Optional[Dict[str, Dict[str, str]]] = None
+
+
+class CfgFileInlineQuestionSingleChoice(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question_key: str
+    type: Literal["single_choice"]
+    text: Dict[str, str]
+    required: StrictBool = False
+    options: List[CfgFileInlineQuestionOption]
+
+
+class CfgFileInlineQuestionNumber(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question_key: str
+    type: Literal["number"]
+    text: Dict[str, str]
+    required: StrictBool = False
+    min: Optional[StrictInt] = None
+    max: Optional[StrictInt] = None
+
+
+class CfgFileInlineQuestionText(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question_key: str
+    type: Literal["text"]
+    text: Dict[str, str]
+    required: StrictBool = False
+    max_length: StrictInt = DEFAULT_INLINE_TEXT_MAX_LENGTH
+
+
+CfgFileInlineQuestion = Annotated[
+    Union[
+                CfgFileInlineQuestionScale5,
+                CfgFileInlineQuestionSingleChoice,
+                CfgFileInlineQuestionNumber,
+                CfgFileInlineQuestionText,
+    ],
+    Field(discriminator="type"),
+]
+
+
+class CfgFileInlineQuestionSection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: Optional[Dict[str, str]] = None
+    questions: List[CfgFileInlineQuestion] = Field(min_length=1)
+
 
 class CfgFileExternalTask(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    """Study-config entry for one external task.
+    """Study-config entry for one follow-up task.
 
-    Example:
+    Example (external link):
     {
         "task_key": "payment",
                 "name": {"en": "Payment Survey"},
@@ -230,6 +315,27 @@ class CfgFileExternalTask(BaseModel):
                 "callback_token_name": "survey_token"
     }
 
+    Example (inline questionnaire):
+    {
+                "task_key": "short_feedback",
+                "task_type": "inline_questionnaire",
+                "name": {"en": "Short questions"},
+                "task_level": 1,
+                "sections": [
+                    {
+                        "title": {"en": "About you"},
+                        "questions": [
+                            {
+                                "question_key": "age",
+                                "type": "number",
+                                "text": {"en": "Your age"},
+                                "required": true
+                            }
+                        ]
+                    }
+                ]
+    }
+
     Notes:
         - "outbound_tokens" can define one or more named token groups.
         - Each token group must provide exactly one token per listed participant.
@@ -237,18 +343,25 @@ class CfgFileExternalTask(BaseModel):
             confirmation. If omitted, the first outbound token group is used.
         - Supported outbound_url placeholders are:
             {participant_id}, {study_name}, {task_key}, and all outbound token names.
+                - Inline questionnaires are answered inside TRAC. They do not accept
+                    outbound_url, outbound_tokens, callback settings or self-confirmation;
+                    tokens are generated internally per participant.
     """
 
     # Stable machine key for this task in API payloads and callbacks.
     task_key: str
+    # What the task asks the participant to do; see models.TASK_TYPES.
+    task_type: Literal["external_link", "inline_questionnaire"] = "external_link"
     # Human-facing localized task name shown in admin and participant views.
     name: Dict[str, str]
     # Optional long description shown next to the task name.
     description: Optional[Dict[str, str]] = None
-    # URL template of the external task target.
-    outbound_url: str
+    # URL template of the external task target (external links only).
+    outbound_url: Optional[str] = None
     # Supported values: "none" (manual completion) or "callback" (backend callback).
     confirmation_type: str = "none"
+    # Inline questionnaires only: ordered question sections.
+    sections: List[CfgFileInlineQuestionSection] = Field(default_factory=list)
     # Named outbound token groups.
     outbound_tokens: List[CfgFileExternalTaskOutboundToken] = Field(
         default_factory=list
@@ -275,9 +388,18 @@ def _extract_template_placeholders(template: str) -> List[str]:
 
 
 def get_external_task_callback_token_name(external_task: CfgFileExternalTask) -> str:
+    if external_task.task_type == TASK_TYPE_INLINE_QUESTIONNAIRE:
+        raise ValueError("Inline questionnaire tasks do not use callback tokens.")
     if external_task.callback_token_name and external_task.callback_token_name.strip():
         return external_task.callback_token_name.strip()
     return external_task.outbound_tokens[0].name
+
+
+def serialize_inline_sections(
+    sections: Sequence[CfgFileInlineQuestionSection],
+) -> List[Dict[str, Any]]:
+    """Plain-JSON representation stored in the task config."""
+    return [section.model_dump(exclude_none=True) for section in sections]
 
 
 def rewrite_external_task_token_keys(
@@ -292,6 +414,8 @@ def rewrite_external_task_token_keys(
     once before reading the tokens, so the token order matches the app-key
     order passed to :func:`get_external_task_callback_tokens`.
     """
+    if external_task.task_type == TASK_TYPE_INLINE_QUESTIONNAIRE:
+        return
     mapping = participant_id_by_supplied or {}
     for token_group in external_task.outbound_tokens:
         if token_group.by_participant:
@@ -304,6 +428,8 @@ def rewrite_external_task_token_keys(
 def get_external_task_callback_tokens(
     external_task: CfgFileExternalTask, study_participant_ids: List[str]
 ) -> List[str]:
+    if external_task.task_type == TASK_TYPE_INLINE_QUESTIONNAIRE:
+        return []
     callback_token_name = get_external_task_callback_token_name(external_task)
     callback_token_group = next(
         token_group
@@ -324,6 +450,14 @@ def get_external_task_effective_config(
     external_task: CfgFileExternalTask,
     participant_id_by_supplied: Optional[Dict[str, str]] = None,
 ) -> Dict[str, Any]:
+    if external_task.task_type == TASK_TYPE_INLINE_QUESTIONNAIRE:
+        return {
+            "task_type": TASK_TYPE_INLINE_QUESTIONNAIRE,
+            "name_i18n": dict(external_task.name),
+            "description": dict(external_task.description or {}),
+            "task_level": external_task.task_level,
+            "sections": serialize_inline_sections(external_task.sections),
+        }
     result: Dict[str, Any] = {
         "name_i18n": dict(external_task.name),
         "description": dict(external_task.description or {}),
@@ -355,6 +489,127 @@ def get_external_task_effective_config(
 
 
 _ALLOWED_EXTERNAL_TASK_CONFIRMATION_TYPES = {"none", "callback"}
+
+_INLINE_TASK_FORBIDDEN_FIELDS = (
+    "outbound_url",
+    "outbound_tokens",
+    "callback_token_name",
+    "hmac_secret_reference",
+    "confirmation_type",
+    "allow_self_confirmation",
+    "self_confirmation_delay_minutes",
+)
+
+
+def _validate_localized_map(value: Any, context: str) -> None:
+    if not isinstance(value, dict) or not value:
+        raise ValueError(f"{context} must define at least one language entry")
+    for language, text in value.items():
+        if (
+            not isinstance(language, str)
+            or not language.strip()
+            or not isinstance(text, str)
+            or not text.strip()
+        ):
+            raise ValueError(f"{context} has invalid localized text entries")
+
+
+def _validate_inline_task_sections(
+    *,
+    study_name_short: str,
+    task_key: str,
+    sections: Sequence[CfgFileInlineQuestionSection],
+) -> None:
+    prefix = f"Study '{study_name_short}': inline task '{task_key}'"
+    if not sections:
+        raise ValueError(f"{prefix} must define at least one section")
+
+    seen_question_keys: set[str] = set()
+    for section_index, section in enumerate(sections, start=1):
+        if section.title is not None:
+            _validate_localized_map(
+                section.title, f"{prefix} section {section_index} title"
+            )
+        if not section.questions:
+            raise ValueError(
+                f"{prefix} section {section_index} must define at least one question"
+            )
+        for question in section.questions:
+            if not isinstance(question.question_key, str) or not re.match(
+                r"^[a-z0-9_]+$", question.question_key
+            ):
+                raise ValueError(
+                    f"{prefix} has invalid question_key '{question.question_key}'. "
+                    "Use lowercase letters, numbers, and underscores only."
+                )
+            if question.question_key in seen_question_keys:
+                raise ValueError(
+                    f"{prefix} has duplicate question_key '{question.question_key}'"
+                )
+            seen_question_keys.add(question.question_key)
+            _validate_localized_map(
+                question.text,
+                f"{prefix} question '{question.question_key}' text",
+            )
+
+            if question.type == INLINE_QUESTION_TYPE_SCALE_5:
+                if question.labels is not None:
+                    if not isinstance(question.labels, dict) or not question.labels:
+                        raise ValueError(
+                            f"{prefix} question '{question.question_key}' labels must not be empty"
+                        )
+                    for label_key, label_map in question.labels.items():
+                        if label_key not in {"1", "2", "3", "4", "5"}:
+                            raise ValueError(
+                                f"{prefix} question '{question.question_key}' labels "
+                                "must use keys '1' to '5'"
+                            )
+                        _validate_localized_map(
+                            label_map,
+                            f"{prefix} question '{question.question_key}' label '{label_key}'",
+                        )
+            elif question.type == INLINE_QUESTION_TYPE_SINGLE_CHOICE:
+                if not question.options:
+                    raise ValueError(
+                        f"{prefix} question '{question.question_key}' must define at least one option"
+                    )
+                seen_option_keys: set[str] = set()
+                for option in question.options:
+                    if not isinstance(option.key, str) or not re.match(
+                        r"^[a-z0-9_]+$", option.key
+                    ):
+                        raise ValueError(
+                            f"{prefix} question '{question.question_key}' has invalid option key "
+                            f"'{option.key}'. Use lowercase letters, numbers, and underscores only."
+                        )
+                    if option.key in seen_option_keys:
+                        raise ValueError(
+                            f"{prefix} question '{question.question_key}' has duplicate option key "
+                            f"'{option.key}'"
+                        )
+                    seen_option_keys.add(option.key)
+                    _validate_localized_map(
+                        option.label,
+                        f"{prefix} question '{question.question_key}' option '{option.key}' label",
+                    )
+            elif question.type == INLINE_QUESTION_TYPE_NUMBER:
+                if (
+                    question.min is not None
+                    and question.max is not None
+                    and question.min > question.max
+                ):
+                    raise ValueError(
+                        f"{prefix} question '{question.question_key}' has min greater than max"
+                    )
+            elif question.type == INLINE_QUESTION_TYPE_TEXT:
+                if (
+                    question.max_length < 1
+                    or question.max_length > MAX_INLINE_TEXT_LENGTH
+                ):
+                    raise ValueError(
+                        f"{prefix} question '{question.question_key}' max_length must be "
+                        f"between 1 and {MAX_INLINE_TEXT_LENGTH}"
+                    )
 
 
 def _validate_hmac_secret_reference(
@@ -503,6 +758,50 @@ def validate_external_tasks_for_study(
                 f"Study '{study_name_short}': external task '{external_task.task_key}' has invalid localized description entries"
             )
 
+        if external_task.task_type not in EXTERNAL_TASK_TYPES:
+            raise ValueError(
+                f"Study '{study_name_short}': external task '{external_task.task_key}' "
+                f"has unsupported task_type '{external_task.task_type}'. "
+                f"Allowed values: {list(EXTERNAL_TASK_TYPES)}"
+            )
+
+        if (
+            not isinstance(external_task.task_level, int)
+            or isinstance(external_task.task_level, bool)
+            or external_task.task_level < 1
+        ):
+            raise ValueError(
+                f"Study '{study_name_short}': external task '{external_task.task_key}' task_level must be an integer >= 1"
+            )
+
+        supplied_fields = set(getattr(external_task, "model_fields_set", set()))
+        if external_task.task_type == TASK_TYPE_INLINE_QUESTIONNAIRE:
+            forbidden = sorted(
+                field
+                for field in _INLINE_TASK_FORBIDDEN_FIELDS
+                if field in supplied_fields
+            )
+            if forbidden:
+                raise ValueError(
+                    f"Study '{study_name_short}': inline questionnaire '{external_task.task_key}' "
+                    f"does not use {', '.join(forbidden)}; participants answer it inside TRAC. "
+                    "Remove those fields. If you intended to link to an external survey, "
+                    'use task_type "external_link".'
+                )
+            _validate_inline_task_sections(
+                study_name_short=study_name_short,
+                task_key=external_task.task_key,
+                sections=external_task.sections,
+            )
+            continue
+
+        if "sections" in supplied_fields:
+            raise ValueError(
+                f"Study '{study_name_short}': external task '{external_task.task_key}' "
+                "defines 'sections', which is only supported for "
+                'task_type "inline_questionnaire".'
+            )
+
         if (
             not isinstance(external_task.outbound_url, str)
             or not external_task.outbound_url.strip()
@@ -518,15 +817,6 @@ def validate_external_tasks_for_study(
             raise ValueError(
                 f"Study '{study_name_short}': external task '{external_task.task_key}' has unsupported confirmation_type "
                 f"'{external_task.confirmation_type}'. Allowed values: {sorted(_ALLOWED_EXTERNAL_TASK_CONFIRMATION_TYPES)}"
-            )
-
-        if (
-            not isinstance(external_task.task_level, int)
-            or isinstance(external_task.task_level, bool)
-            or external_task.task_level < 1
-        ):
-            raise ValueError(
-                f"Study '{study_name_short}': external task '{external_task.task_key}' task_level must be an integer >= 1"
             )
 
         if not isinstance(external_task.allow_self_confirmation, bool):

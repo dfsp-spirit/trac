@@ -124,9 +124,10 @@ function buildSelfConfirmation(task, t, onSelfConfirm) {
  *   t: (key: string, params?: Record<string, string | number>) => string,
  *   onRefresh: () => Promise<void>,
  *   onSelfConfirm?: (taskKey: string) => Promise<void>,
+ *   onOpenInlineTask?: (taskKey: string) => void,
  * }} view
  */
-export function renderTasks(host, { session, t, onRefresh, onSelfConfirm }) {
+export function renderTasks(host, { session, t, onRefresh, onSelfConfirm, onOpenInlineTask }) {
   const tasks = Array.isArray(session.external_tasks) ? session.external_tasks : [];
   const remaining = remainingTaskCount(tasks);
 
@@ -162,6 +163,17 @@ export function renderTasks(host, { session, t, onRefresh, onSelfConfirm }) {
       locked.append(icon(LOCK));
       locked.append(el('span', null, t(LOCKED_KEY[state.reason || 'task_level'])));
       item.append(locked);
+    } else if (task.task_type === 'inline_questionnaire') {
+      const answer = el(
+        'button',
+        't-btn t-btn--secondary t-btn--sm',
+        t('diary.stage.taskAnswer')
+      );
+      answer.type = 'button';
+      answer.addEventListener('click', () => {
+        if (typeof onOpenInlineTask === 'function') onOpenInlineTask(task.task_key);
+      });
+      item.append(answer);
     } else {
       // A pending task keeps its link: if the participant did not finish, this
       // is the only way back. The label says "again" so it does not read as the

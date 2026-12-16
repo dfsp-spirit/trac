@@ -33,6 +33,12 @@ ADMIN_AUTH_ACCOUNT_KNOWN = "known_account"
 ADMIN_AUTH_ACCOUNT_UNKNOWN = "unknown_account"
 ADMIN_AUTH_ACCOUNT_KINDS = (ADMIN_AUTH_ACCOUNT_KNOWN, ADMIN_AUTH_ACCOUNT_UNKNOWN)
 
+# What a follow-up task asks the participant to do. An external link sends the
+# browser to a provider site; an inline questionnaire is answered inside TRAC.
+TASK_TYPE_EXTERNAL_LINK = "external_link"
+TASK_TYPE_INLINE_QUESTIONNAIRE = "inline_questionnaire"
+TASK_TYPES = (TASK_TYPE_EXTERNAL_LINK, TASK_TYPE_INLINE_QUESTIONNAIRE)
+
 
 class Study(SQLModel, table=True):
     __tablename__ = "studies"
@@ -242,9 +248,14 @@ class StudyExternalTask(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     study_id: int = Field(foreign_key="studies.id", index=True)
     task_key: str = Field(index=True, sa_type=String(255))
+    task_type: str = Field(
+        default=TASK_TYPE_EXTERNAL_LINK, sa_type=String(32)
+    )
     name: str = Field(sa_type=String(512))
     description: Optional[str] = Field(default=None, sa_type=String(2048))
-    url: str = Field(sa_type=String(2048))
+    # Unused for inline questionnaires; kept non-null so the row shape stays one
+    # shape for both task kinds.
+    url: str = Field(default="", sa_type=String(2048))
     confirmation_type: str = Field(default="none", index=True, sa_type=String(64))
     task_level: int = Field(default=1, index=True)
     tokens: List[str] = Field(
@@ -313,6 +324,40 @@ class StudyExternalTaskAssignment(SQLModel, table=True):
     )
 
     external_task: StudyExternalTask = Relationship(back_populates="assignments")
+
+
+class StudyInlineTaskResponse(SQLModel, table=True):
+    """One submitted inline questionnaire for an assignment.
+
+    The answers are stored as a JSON map keyed by the stable ``question_key``
+    from the task's question definition. ``schema_revision`` and
+    ``questionnaire_snapshot`` capture the definition at submission time so a
+    later wording edit cannot silently reinterpret answers already given.
+    """
+
+    __tablename__ = "study_inline_task_responses"
+    __table_args__ = (
+        UniqueConstraint(
+            "assignment_id", name="uq_inline_task_response_assignment"
+        ),
+        Index("ix_inline_task_responses_study", "study_id"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    study_id: int = Field(foreign_key="studies.id")
+    assignment_id: int = Field(
+        foreign_key="study_external_task_assignments.id"
+    )
+    answers: Dict[str, Any] = Field(
+        default_factory=dict, sa_column=Column(JSON, nullable=False)
+    )
+    schema_revision: str = Field(sa_type=String(64))
+    questionnaire_snapshot: List[Dict[str, Any]] = Field(
+        default_factory=list, sa_column=Column(JSON, nullable=False)
+    )
+    submitted_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False)
+    )
 
 
 class StudyActivityConfigBlob(SQLModel, table=True):

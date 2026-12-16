@@ -165,12 +165,19 @@
                             <h3>
                                 {{ external_task.name }}
                                 <span class="badge badge-timeline">{{ external_task.task_key }}</span>
-                                {% if external_task.has_open_pool %}
+                                {% if external_task.is_inline %}
+                                <span class="badge badge-ok">Inline questionnaire</span>
+                                {% elif external_task.has_open_pool %}
                                 <span class="badge badge-ok">Open pool</span>
                                 {% else %}
                                 <span class="badge badge-warn">By participant</span>
                                 {% endif %}
                             </h3>
+                            {% if external_task.is_inline %}
+                            <p><strong>Questions:</strong> {{ external_task.question_count }} in {{ external_task.sections|length }} section(s)</p>
+                            <p><strong>Task level:</strong> {{ external_task.task_level }}</p>
+                            <p><strong>Submitted:</strong> {{ external_task.confirmed_count }} of {{ external_task.assignment_count }}</p>
+                            {% else %}
                             <p><strong>Confirmation:</strong> {{ external_task.confirmation_type }}{% if external_task.confirmation_type == 'none' %} (manual admin approval){% endif %}</p>
                             <p><strong>Task level:</strong> {{ external_task.task_level }}</p>
                             {% if external_task.confirmation_type == 'callback' %}
@@ -183,13 +190,16 @@
                             {% endif %}
                             <p><strong>URL:</strong> <a href="{{ external_task.url }}" target="_blank" rel="noopener noreferrer">{{ external_task.url }}</a></p>
                             <p><strong>Expected Return URL:</strong> <span class="activity-path">{{ external_task.expected_return_url }}</span></p>
+                            {% endif %}
                             {% if external_task.description %}
                             <p><strong>Description:</strong> {{ external_task.description }}</p>
                             {% endif %}
 
                             <div class="actions actions--flush mt-sm">
+                                {% if not external_task.is_inline %}
                                 <a href="{{ request.scope.root_path }}/admin/participant-management?study_name_short={{ study.name_short|urlencode }}#pm-tokens"
                                    class="btn-primary btn-sm">Manage tokens</a>
+                                {% endif %}
                                 <button type="button" class="btn-secondary btn-sm external-task-edit-btn"
                                         data-task-key="{{ external_task.task_key }}">Edit</button>
                                 <button type="button" class="btn-danger btn-sm external-task-delete-btn"
@@ -199,13 +209,19 @@
                             {% if external_task.assignments %}
                             <div class="table-container mt-sm">
                                 <table>
-                                    <thead><tr><th>Participant</th><th>Assigned Token</th><th>Confirmed</th></tr></thead>
+                                    <thead>
+                                        <tr>
+                                            <th>Participant</th>
+                                            {% if not external_task.is_inline %}<th>Assigned Token</th>{% endif %}
+                                            <th>Confirmed</th>
+                                        </tr>
+                                    </thead>
                                     <tbody>
                                         {% for assignment in external_task.assignments %}
                                         <tr>
                                             <td>{{ assignment.participant_id }}</td>
-                                            <td>{{ assignment.assigned_token }}</td>
-                                            <td>{% if assignment.is_confirmed %}{% if assignment.confirmation_source == 'admin' %}manual{% elif assignment.confirmation_source == 'self_reported' %}self-reported{% else %}yes{% endif %}{% if assignment.confirmed_at %} ({{ assignment.confirmed_at.strftime('%Y-%m-%d %H:%M') }}){% endif %}{% if assignment.confirmed_by %} by {{ assignment.confirmed_by }}{% endif %}{% else %}no{% endif %}</td>
+                                            {% if not external_task.is_inline %}<td>{{ assignment.assigned_token }}</td>{% endif %}
+                                            <td>{% if assignment.is_confirmed %}{% if assignment.confirmation_source == 'admin' %}manual{% elif assignment.confirmation_source == 'self_reported' %}self-reported{% elif assignment.confirmation_source == 'inline' %}inline{% else %}yes{% endif %}{% if assignment.confirmed_at %} ({{ assignment.confirmed_at.strftime('%Y-%m-%d %H:%M') }}){% endif %}{% if assignment.confirmed_by %} by {{ assignment.confirmed_by }}{% endif %}{% else %}no{% endif %}</td>
                                         </tr>
                                         {% endfor %}
                                     </tbody>
@@ -214,9 +230,9 @@
                             {% if external_task.assignments_truncated %}
                             <p class="hint">
                                 Showing the first {{ external_task.assignments|length }} of
-                                {{ external_task.assignment_count }} assigned tokens. The complete
-                                list, and everything you can do with it, is in
-                                <a href="{{ request.scope.root_path }}/admin/participant-management?study_name_short={{ study.name_short|urlencode }}#pm-tokens">Participant Management &rsaquo; Tokens</a>.
+                                {{ external_task.assignment_count }} {% if external_task.is_inline %}assignments{% else %}assigned tokens{% endif %}. The complete
+                                list{% if not external_task.is_inline %}, and everything you can do with it,{% endif %} is in
+                                <a href="{{ request.scope.root_path }}/admin/participant-management?study_name_short={{ study.name_short|urlencode }}#pm-tokens">Participant Management{% if not external_task.is_inline %} &rsaquo; Tokens{% endif %}</a>.
                             </p>
                             {% endif %}
                             {% endif %}
@@ -819,6 +835,14 @@
                     <p class="hint">Lowercase letters, numbers and underscores only. Cannot be changed later.</p>
                 </div>
                 <div class="field">
+                    <label for="etTaskType">Task type</label>
+                    <select id="etTaskType">
+                        <option value="external_link">External link</option>
+                        <option value="inline_questionnaire">Inline questionnaire (answered inside TRAC)</option>
+                    </select>
+                    <p class="hint">Inline questionnaires are short, linear questions answered after the diary. Use an external link for long surveys.</p>
+                </div>
+                <div class="field">
                     <label for="etName">Display name</label>
                     <input id="etName" type="text" autocomplete="off" placeholder="Payment survey">
                     <p class="hint">Shown in the study's default language ({{ study.default_language }}); other languages fall back to it.</p>
@@ -828,48 +852,62 @@
                     <textarea id="etDescription" rows="2"></textarea>
                 </div>
                 <div class="field">
-                    <label for="etUrl">Outbound URL</label>
-                    <input id="etUrl" type="text" autocomplete="off" spellcheck="false" placeholder="https://example.org/survey?pid={participant_id}&token={token}">
-                    <p class="hint">
-                        Allowed placeholders: <code>{participant_id}</code>, <code>{study_name}</code>,
-                        <code>{task_key}</code> and the token placeholder. The token placeholder is required.
-                    </p>
+                    <label for="etLevel">Task level</label>
+                    <input id="etLevel" type="number" min="1" step="1" value="1">
+                    <p class="hint">Higher levels unlock after lower ones are completed.</p>
                 </div>
-                <div class="external-task-form-row">
+                <div id="etInlineFields" hidden>
                     <div class="field">
-                        <label for="etTokenGroup">Token placeholder name</label>
-                        <input id="etTokenGroup" type="text" autocomplete="off" spellcheck="false" value="token">
-                        <p class="hint">For example <code>token</code> needs <code>{token}</code> in the URL.</p>
-                    </div>
-                    <div class="field">
-                        <label for="etLevel">Task level</label>
-                        <input id="etLevel" type="number" min="1" step="1" value="1">
-                        <p class="hint">Higher levels unlock after lower ones are completed.</p>
-                    </div>
-                    <div class="field">
-                        <label for="etConfirmation">Confirmation</label>
-                        <select id="etConfirmation">
-                            <option value="none">none (manual admin approval)</option>
-                            <option value="callback">callback (provider return)</option>
-                        </select>
-                        <p class="hint"><code>none</code> means only an admin can mark the task complete.</p>
+                        <label for="etSections">Question sections (JSON)</label>
+                        <textarea id="etSections" rows="10" spellcheck="false"
+                            placeholder='[{"title": {"en": "Demographics"}, "questions": [{"question_key": "age", "type": "number", "text": {"en": "Your age"}, "required": true}]}]'></textarea>
+                        <p class="hint">
+                            JSON array of sections. Question types: <code>scale_5</code>, <code>single_choice</code>,
+                            <code>number</code>, <code>text</code>. Each question needs a unique <code>question_key</code>.
+                            Tokens are generated automatically.
+                        </p>
                     </div>
                 </div>
-                <div class="external-task-form-row" id="etSelfConfirmRow">
+                <div id="etExternalFields">
                     <div class="field">
-                        <label for="etAllowSelfConfirm" class="external-task-checkbox-label">
-                            <input id="etAllowSelfConfirm" type="checkbox">
-                            Allow participant self-confirmation
-                        </label>
-                        <p class="hint">For callback tasks: after opening the task and waiting the delay, the participant may report completion if the provider callback never arrives.</p>
+                        <label for="etUrl">Outbound URL</label>
+                        <input id="etUrl" type="text" autocomplete="off" spellcheck="false" placeholder="https://example.org/survey?pid={participant_id}&token={token}">
+                        <p class="hint">
+                            Allowed placeholders: <code>{participant_id}</code>, <code>{study_name}</code>,
+                            <code>{task_key}</code> and the token placeholder. The token placeholder is required.
+                        </p>
                     </div>
-                    <div class="field">
-                        <label for="etSelfConfirmDelay">Self-confirmation delay (minutes)</label>
-                        <input id="etSelfConfirmDelay" type="number" min="0" max="1440" step="1" value="5">
-                        <p class="hint">Enforced by the server from the last launch time (0–1440 minutes).</p>
+                    <div class="external-task-form-row">
+                        <div class="field">
+                            <label for="etTokenGroup">Token placeholder name</label>
+                            <input id="etTokenGroup" type="text" autocomplete="off" spellcheck="false" value="token">
+                            <p class="hint">For example <code>token</code> needs <code>{token}</code> in the URL.</p>
+                        </div>
+                        <div class="field">
+                            <label for="etConfirmation">Confirmation</label>
+                            <select id="etConfirmation">
+                                <option value="none">none (manual admin approval)</option>
+                                <option value="callback">callback (provider return)</option>
+                            </select>
+                            <p class="hint"><code>none</code> means only an admin can mark the task complete.</p>
+                        </div>
                     </div>
+                    <div class="external-task-form-row" id="etSelfConfirmRow">
+                        <div class="field">
+                            <label for="etAllowSelfConfirm" class="external-task-checkbox-label">
+                                <input id="etAllowSelfConfirm" type="checkbox">
+                                Allow participant self-confirmation
+                            </label>
+                            <p class="hint">For callback tasks: after opening the task and waiting the delay, the participant may report completion if the provider callback never arrives.</p>
+                        </div>
+                        <div class="field">
+                            <label for="etSelfConfirmDelay">Self-confirmation delay (minutes)</label>
+                            <input id="etSelfConfirmDelay" type="number" min="0" max="1440" step="1" value="5">
+                            <p class="hint">Enforced by the server from the last launch time (0–1440 minutes).</p>
+                        </div>
+                    </div>
+                    <p class="hint" id="etTokenModeHint"></p>
                 </div>
-                <p class="hint" id="etTokenModeHint"></p>
             </div>
             <div class="modal-actions">
                 <button type="button" class="btn-secondary" id="etCancelBtn">Cancel</button>
@@ -1935,8 +1973,12 @@
         const externalTaskModalTitle = document.getElementById('externalTaskModalTitle');
         const externalTaskModalIntro = document.getElementById('externalTaskModalIntro');
         const etTaskKeyInput = document.getElementById('etTaskKey');
+        const etTaskTypeSelect = document.getElementById('etTaskType');
         const etNameInput = document.getElementById('etName');
         const etDescriptionInput = document.getElementById('etDescription');
+        const etExternalFields = document.getElementById('etExternalFields');
+        const etInlineFields = document.getElementById('etInlineFields');
+        const etSectionsInput = document.getElementById('etSections');
         const etUrlInput = document.getElementById('etUrl');
         const etTokenGroupInput = document.getElementById('etTokenGroup');
         const etLevelInput = document.getElementById('etLevel');
@@ -1993,13 +2035,18 @@
 
             externalTaskModalTitle.textContent = editing ? 'Edit external task' : 'Add external task';
             externalTaskModalIntro.textContent = editing
-                ? 'The task key and token placeholder name cannot be changed.'
-                : 'Define the task once. Tokens are assigned afterwards on the participant management page.';
+                ? 'The task key and task type cannot be changed.'
+                : 'Define the task once. External links need tokens assigned afterwards; inline questionnaires generate them automatically.';
 
             etTaskKeyInput.value = task ? task.task_key : '';
             etTaskKeyInput.disabled = editing;
+            etTaskTypeSelect.value = task ? (task.task_type || 'external_link') : 'external_link';
+            etTaskTypeSelect.disabled = editing;
             etNameInput.value = task ? task.name : '';
             etDescriptionInput.value = task ? task.description : '';
+            etSectionsInput.value = task && Array.isArray(task.sections)
+                ? JSON.stringify(task.sections, null, 2)
+                : '';
             etUrlInput.value = task ? task.outbound_url : '';
             etTokenGroupInput.value = task ? (task.token_group_name || 'token') : 'token';
             etTokenGroupInput.disabled = editing;
@@ -2007,6 +2054,7 @@
             etConfirmationSelect.value = task ? task.confirmation_type : 'none';
             etAllowSelfConfirmInput.checked = task ? Boolean(task.allow_self_confirmation) : false;
             etSelfConfirmDelayInput.value = task ? task.self_confirmation_delay_minutes : 5;
+            syncExternalTaskTypeFields();
             syncExternalTaskConfirmationFields();
             etTokenModeHint.textContent = STUDY_IS_OPEN
                 ? 'Open study: tokens come from a shared pool.'
@@ -2016,7 +2064,11 @@
             etSaveBtn.disabled = false;
             etSaveBtn.textContent = editing ? 'Save changes' : 'Save task';
             externalTaskModal.classList.add('active');
-            (editing ? etUrlInput : etTaskKeyInput).focus();
+            if (editing) {
+                (etTaskTypeSelect.value === 'inline_questionnaire' ? etSectionsInput : etUrlInput).focus();
+            } else {
+                etTaskKeyInput.focus();
+            }
         }
 
         function closeExternalTaskModal() {
@@ -2024,6 +2076,12 @@
             externalTaskModal.classList.remove('active');
             editingExternalTaskKey = null;
             setExternalTaskStatus('');
+        }
+
+        function syncExternalTaskTypeFields() {
+            const isInline = etTaskTypeSelect.value === 'inline_questionnaire';
+            if (etExternalFields) etExternalFields.hidden = isInline;
+            if (etInlineFields) etInlineFields.hidden = !isInline;
         }
 
         function syncExternalTaskConfirmationFields() {
@@ -2037,34 +2095,58 @@
 
         function collectExternalTaskForm() {
             const taskKey = (etTaskKeyInput.value || '').trim();
+            const taskType = etTaskTypeSelect.value;
             const name = (etNameInput.value || '').trim();
-            const outboundUrl = (etUrlInput.value || '').trim();
-            const tokenGroup = (etTokenGroupInput.value || '').trim();
             const description = (etDescriptionInput.value || '').trim();
             const taskLevel = Number(etLevelInput.value);
+
+            if (!editingExternalTaskKey && !/^[a-z0-9_]+$/.test(taskKey)) {
+                throw new Error('Task key must use lowercase letters, numbers and underscores only.');
+            }
+            if (!name) {
+                throw new Error('Display name is required.');
+            }
+            if (!Number.isInteger(taskLevel) || taskLevel < 1) {
+                throw new Error('Task level must be a whole number of at least 1.');
+            }
+
+            if (taskType === 'inline_questionnaire') {
+                let sections;
+                try {
+                    sections = JSON.parse(etSectionsInput.value || '[]');
+                } catch {
+                    throw new Error('Question sections must be valid JSON.');
+                }
+                if (!Array.isArray(sections) || sections.length === 0) {
+                    throw new Error('Define at least one question section as a JSON array.');
+                }
+                const payload = {
+                    name,
+                    description: description || null,
+                    task_level: taskLevel,
+                    sections,
+                };
+                if (!editingExternalTaskKey) {
+                    payload.task_key = taskKey;
+                    payload.task_type = 'inline_questionnaire';
+                }
+                return payload;
+            }
+
+            const outboundUrl = (etUrlInput.value || '').trim();
+            const tokenGroup = (etTokenGroupInput.value || '').trim();
             const confirmationType = etConfirmationSelect.value;
             const allowSelfConfirmation = confirmationType === 'callback' && etAllowSelfConfirmInput.checked;
             const selfConfirmationDelay = Number(etSelfConfirmDelayInput.value);
 
-            if (!editingExternalTaskKey) {
-                if (!/^[a-z0-9_]+$/.test(taskKey)) {
-                    throw new Error('Task key must use lowercase letters, numbers and underscores only.');
-                }
-                if (!/^[a-z0-9_]+$/.test(tokenGroup)) {
-                    throw new Error('Token placeholder name must use lowercase letters, numbers and underscores only.');
-                }
-            }
-            if (!name) {
-                throw new Error('Display name is required.');
+            if (!editingExternalTaskKey && !/^[a-z0-9_]+$/.test(tokenGroup)) {
+                throw new Error('Token placeholder name must use lowercase letters, numbers and underscores only.');
             }
             if (!outboundUrl) {
                 throw new Error('Outbound URL is required.');
             }
             if (!outboundUrl.includes(`{${tokenGroup}}`)) {
                 throw new Error(`Outbound URL must contain the token placeholder {${tokenGroup}}.`);
-            }
-            if (!Number.isInteger(taskLevel) || taskLevel < 1) {
-                throw new Error('Task level must be a whole number of at least 1.');
             }
             if (!Number.isInteger(selfConfirmationDelay) || selfConfirmationDelay < 0 || selfConfirmationDelay > 1440) {
                 throw new Error('Self-confirmation delay must be a whole number between 0 and 1440 minutes.');
@@ -2081,6 +2163,7 @@
             };
             if (!editingExternalTaskKey) {
                 payload.task_key = taskKey;
+                payload.task_type = 'external_link';
                 payload.token_group_name = tokenGroup;
             }
             return payload;
@@ -2122,9 +2205,11 @@
             if (!task) return;
             deleteExternalTaskKey = taskKey;
             deleteExternalTaskTarget.textContent = `Task: ${task.name} (${task.task_key})`;
-            const tokenSummary = task.has_open_pool
-                ? `Pool tokens: ${task.pool_total}.`
-                : `Assigned tokens: ${task.assignment_count} (confirmed: ${task.confirmed_count}).`;
+            const tokenSummary = task.task_type === 'inline_questionnaire'
+                ? `Inline questionnaire: ${task.assignment_count} assignments (submitted: ${task.confirmed_count}).`
+                : (task.has_open_pool
+                    ? `Pool tokens: ${task.pool_total}.`
+                    : `Assigned tokens: ${task.assignment_count} (confirmed: ${task.confirmed_count}).`);
             deleteExternalTaskImpact.textContent = tokenSummary;
             deleteExternalTaskKeyLabel.textContent = taskKey;
             deleteExternalTaskInput.value = '';
@@ -2188,6 +2273,7 @@
             button.addEventListener('click', () => openDeleteExternalTaskModal(button.dataset.taskKey));
         });
         etSaveBtn?.addEventListener('click', saveExternalTask);
+        etTaskTypeSelect?.addEventListener('change', syncExternalTaskTypeFields);
         etConfirmationSelect?.addEventListener('change', syncExternalTaskConfirmationFields);
         etAllowSelfConfirmInput?.addEventListener('change', syncExternalTaskConfirmationFields);
         document.getElementById('etCancelBtn')?.addEventListener('click', closeExternalTaskModal);

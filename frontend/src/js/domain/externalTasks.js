@@ -127,7 +127,7 @@ export function canSelfConfirm(task, nowMs = Date.now()) {
  * but still open, because reopening is the only way to resume if they did not
  * finish. A task that completes without a callback never becomes pending.
  *
- * @param {{ is_confirmed?: boolean, locked_reason?: string | null, continuation_url?: string, launched_at?: string | null, confirmation_type?: string }} task
+ * @param {{ is_confirmed?: boolean, task_type?: string, locked_reason?: string | null, continuation_url?: string, launched_at?: string | null, confirmation_type?: string }} task
  * @returns {TaskState}
  */
 export function taskState(task) {
@@ -135,6 +135,9 @@ export function taskState(task) {
   if (task?.locked_reason === 'diary') return { state: TASK_LOCKED, reason: 'diary' };
   if (task?.locked_reason === 'task_level') {
     return { state: TASK_LOCKED, reason: 'task_level' };
+  }
+  if (task?.task_type === 'inline_questionnaire') {
+    return { state: TASK_OPEN, reason: null };
   }
   if (!task?.continuation_url) return { state: TASK_LOCKED, reason: 'task_level' };
   if (task.launched_at && task.confirmation_type === 'callback') {

@@ -241,9 +241,9 @@
                         {% for task in external_tasks %}
                         <tr>
                             <td><code>{{ task.task_key }}</code></td>
-                            <td>{{ task.name }}</td>
+                            <td>{{ task.name }}{% if task.task_type == 'inline_questionnaire' %} <span class="badge badge-timeline">inline</span>{% endif %}</td>
                             <td>{{ task.task_level }}</td>
-                            <td><code>{{ task.token }}</code></td>
+                            <td>{% if task.task_type == 'inline_questionnaire' %}<span class="muted">internal</span>{% else %}<code>{{ task.token }}</code>{% endif %}</td>
                             <td>
                                 {% if task.is_confirmed %}
                                 <span class="text-ok">Confirmed</span>
@@ -251,6 +251,8 @@
                                 <span class="badge badge-participant">manual</span>
                                 {% elif task.confirmation_source == 'self_reported' %}
                                 <span class="badge badge-participant">self-reported</span>
+                                {% elif task.confirmation_source == 'inline' %}
+                                <span class="badge badge-participant">inline</span>
                                 {% endif %}
                                 {% elif task.launched_at %}
                                 <span class="text-warn">Not confirmed</span>
@@ -259,7 +261,7 @@
                                 </small>
                                 {% else %}
                                 <span class="text-warn">Not confirmed</span>
-                                <br><small class="muted">Not launched</small>
+                                <br><small class="muted">{% if task.task_type == 'inline_questionnaire' %}Not submitted{% else %}Not launched{% endif %}</small>
                                 {% endif %}
                             </td>
                             <td>{{ task.launched_at.strftime('%Y-%m-%d %H:%M') if task.launched_at else '-' }}</td>
@@ -288,6 +290,11 @@
                                             data-unconfirm-external-task="{{ task.task_key }}"
                                             data-task-name="{{ task.name }}"
                                             title="Reopen this task; manual and self-reported confirmations can be undone">Undo self-reported completion</button>
+                                    {% elif task.confirmation_source == 'inline' %}
+                                    <button type="button" class="btn-secondary btn-sm"
+                                            data-unconfirm-external-task="{{ task.task_key }}"
+                                            data-task-name="{{ task.name }}"
+                                            title="Reopen this questionnaire; this deletes the submitted answers">Undo submission (deletes answers)</button>
                                     {% else %}
                                     <span class="muted">-</span>
                                     {% endif %}

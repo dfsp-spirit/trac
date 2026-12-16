@@ -1571,6 +1571,24 @@
         }
       }
     },
+    "/api/studies/{study_name_short}/participants/{participant_id}/inline-tasks/{task_key}/submit": {
+      "post": {
+        "operation_id": "submit_inline_task_api_studies__study_name_short__participants__participant_id__inline_tasks__task_key__submit_post",
+        "request_body": {
+          "media_type": "application/json"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "media_type": "application/json"
+          },
+          "422": {
+            "description": "Validation Error",
+            "media_type": "application/json"
+          }
+        }
+      }
+    },
     "/api/studies/{study_name_short}/participants/{participant_id}/instructions/complete": {
       "post": {
         "operation_id": "complete_participant_instructions_api_studies__study_name_short__participants__participant_id__instructions_complete_post",
@@ -1897,14 +1915,15 @@
         "hmac_secret_reference": "null | string",
         "name": "object",
         "outbound_tokens": "array<CfgFileExternalTaskOutboundToken>",
-        "outbound_url": "string",
+        "outbound_url": "null | string",
+        "sections": "array<CfgFileInlineQuestionSection>",
         "self_confirmation_delay_minutes": "integer",
         "task_key": "string",
-        "task_level": "integer"
+        "task_level": "integer",
+        "task_type": "enum(external_link,inline_questionnaire)"
       },
       "required": [
         "name",
-        "outbound_url",
         "task_key"
       ]
     },
@@ -1916,6 +1935,83 @@
       },
       "required": [
         "name"
+      ]
+    },
+    "CfgFileInlineQuestionNumber": {
+      "properties": {
+        "max": "integer | null",
+        "min": "integer | null",
+        "question_key": "string",
+        "required": "boolean",
+        "text": "object",
+        "type": "\"number\""
+      },
+      "required": [
+        "question_key",
+        "text",
+        "type"
+      ]
+    },
+    "CfgFileInlineQuestionOption": {
+      "properties": {
+        "key": "string",
+        "label": "object"
+      },
+      "required": [
+        "key",
+        "label"
+      ]
+    },
+    "CfgFileInlineQuestionScale5": {
+      "properties": {
+        "labels": "null | object",
+        "question_key": "string",
+        "required": "boolean",
+        "text": "object",
+        "type": "\"scale_5\""
+      },
+      "required": [
+        "question_key",
+        "text",
+        "type"
+      ]
+    },
+    "CfgFileInlineQuestionSection": {
+      "properties": {
+        "questions": "array<CfgFileInlineQuestionNumber | CfgFileInlineQuestionScale5 | CfgFileInlineQuestionSingleChoice | CfgFileInlineQuestionText>",
+        "title": "null | object"
+      },
+      "required": [
+        "questions"
+      ]
+    },
+    "CfgFileInlineQuestionSingleChoice": {
+      "properties": {
+        "options": "array<CfgFileInlineQuestionOption>",
+        "question_key": "string",
+        "required": "boolean",
+        "text": "object",
+        "type": "\"single_choice\""
+      },
+      "required": [
+        "options",
+        "question_key",
+        "text",
+        "type"
+      ]
+    },
+    "CfgFileInlineQuestionText": {
+      "properties": {
+        "max_length": "integer",
+        "question_key": "string",
+        "required": "boolean",
+        "text": "object",
+        "type": "\"text\""
+      },
+      "required": [
+        "question_key",
+        "text",
+        "type"
       ]
     },
     "CfgFileProxyChild": {
@@ -1998,15 +2094,16 @@
         "description": "null | string",
         "hmac_secret_reference": "null | string",
         "name": "string",
-        "outbound_url": "string",
+        "outbound_url": "null | string",
+        "sections": "array<CfgFileInlineQuestionSection>",
         "self_confirmation_delay_minutes": "integer",
         "task_key": "string",
         "task_level": "integer",
+        "task_type": "enum(external_link,inline_questionnaire)",
         "token_group_name": "string"
       },
       "required": [
         "name",
-        "outbound_url",
         "task_key"
       ]
     },
@@ -2208,17 +2305,52 @@
         "launched_at": "null | string",
         "locked_reason": "null | string",
         "name": "string",
+        "sections": "array<ParticipantInlineSectionResponse>",
         "self_confirmation_available_at": "null | string",
         "self_confirmation_delay_minutes": "integer",
         "task_key": "string",
-        "task_level": "integer"
+        "task_level": "integer",
+        "task_type": "string"
       },
       "required": [
         "confirmation_type",
-        "continuation_url",
         "name",
         "task_key"
       ]
+    },
+    "ParticipantInlineQuestionOptionResponse": {
+      "properties": {
+        "key": "string",
+        "label": "string"
+      },
+      "required": [
+        "key",
+        "label"
+      ]
+    },
+    "ParticipantInlineQuestionResponse": {
+      "properties": {
+        "labels": "null | object",
+        "max": "integer | null",
+        "max_length": "integer | null",
+        "min": "integer | null",
+        "options": "array<ParticipantInlineQuestionOptionResponse>",
+        "question_key": "string",
+        "required": "boolean",
+        "text": "string",
+        "type": "string"
+      },
+      "required": [
+        "question_key",
+        "text",
+        "type"
+      ]
+    },
+    "ParticipantInlineSectionResponse": {
+      "properties": {
+        "questions": "array<ParticipantInlineQuestionResponse>",
+        "title": "null | string"
+      }
     },
     "ParticipantMessagesResponse": {
       "properties": {
@@ -2454,6 +2586,14 @@
         "values"
       ]
     },
+    "SubmitInlineTaskPayload": {
+      "properties": {
+        "answers": "object"
+      },
+      "required": [
+        "answers"
+      ]
+    },
     "TimelineConfigResponse": {
       "properties": {
         "description": "null | string",
@@ -2505,6 +2645,7 @@
         "description": "null | string",
         "name": "null | string",
         "outbound_url": "null | string",
+        "sections": "array<CfgFileInlineQuestionSection> | null",
         "self_confirmation_delay_minutes": "integer | null",
         "task_level": "integer | null"
       }

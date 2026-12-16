@@ -43,6 +43,7 @@ for installation and deployment instructions.
       - [Token Modes — Closed vs. Open Studies](#token-modes--closed-vs-open-studies)
       - [How External Tasks Work at Runtime](#how-external-tasks-work-at-runtime)
       - [Participant Self-Confirmation (Callback Fallback)](#participant-self-confirmation-callback-fallback)
+      - [Inline Questionnaires](#inline-questionnaires)
     - [HMAC-Signed Callbacks (Optional Per-Task)](#hmac-signed-callbacks-optional-per-task)
     - [Participant Invitation Links](#participant-invitation-links)
       - [Downloading invitation links for a whole study](#downloading-invitation-links-for-a-whole-study)
@@ -676,6 +677,7 @@ participants should visit (for example, external surveys or payment forms).
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `task_key` | string | **Yes** | Short machine identifier. Must use only lowercase letters, numbers, and underscores (`[a-z0-9_]+`). |
+| `task_type` | string | No | `"external_link"` (default) or `"inline_questionnaire"`. Inline questionnaires are answered inside TRAC; see [Inline Questionnaires](#inline-questionnaires) below. |
 | `task_level` | integer | No | Positive integer defining task hierarchy. A task can only be started after all tasks with a lower `task_level` have been completed. Set all to `1` if you don't need hierarchy. Default: `1`. |
 | `name` | `{lang: text}` | **Yes** | Localized display name for the task. |
 | `description` | `{lang: text}` | No | Localized longer description shown next to the task name. |
@@ -838,6 +840,112 @@ How it works:
 - `allow_self_confirmation: true` is rejected when `confirmation_type` is
   `"none"`; `"none"` continues to mean **manual admin approval only**.
 - Runtime exports include both new fields for backup/restore round trips.
+
+#### Inline Questionnaires
+
+An inline questionnaire is a follow-up task answered **inside TRAC**, with no
+external site or provider tokens. It is meant for short, linear questionnaires
+(feedback, simple demographics): one page, ordered sections, one submission per
+participant, after the diary like any other task. For long surveys, skip logic,
+randomisation, panels or other advanced features, use an external task pointing
+at a survey tool instead.
+
+Set `task_type` to `"inline_questionnaire"` and define the questions in
+`sections`. Each section may carry a localized `title` and must contain at least
+one question:
+
+```json
+{
+  "task_key": "short_feedback",
+  "task_type": "inline_questionnaire",
+  "name": { "de": "Kurze Rückfragen" },
+  "description": { "de": "Ein paar Fragen nach dem Tagebuch." },
+  "task_level": 1,
+  "sections": [
+    {
+      "title": { "de": "Zu Ihrer Person" },
+      "questions": [
+        {
+          "question_key": "age",
+          "type": "number",
+          "text": { "de": "Ihr Alter" },
+          "required": true,
+          "min": 18,
+          "max": 120
+        },
+        {
+          "question_key": "education",
+          "type": "single_choice",
+          "text": { "de": "Höchster Bildungsabschluss" },
+          "required": true,
+          "options": [
+            { "key": "school", "label": { "de": "Schule" } },
+            { "key": "university", "label": { "de": "Hochschule" } }
+          ]
+        }
+      ]
+    },
+    {
+      "title": { "de": "Rückmeldung" },
+      "questions": [
+        {
+          "question_key": "clarity",
+          "type": "scale_5",
+          "text": { "de": "Die Anleitung war verständlich" },
+          "required": true,
+          "labels": {
+            "1": { "de": "stimme gar nicht zu" },
+            "5": { "de": "stimme voll zu" }
+          }
+        },
+        {
+          "question_key": "improve",
+          "type": "text",
+          "text": { "de": "Was sollten wir verbessern?" },
+          "required": false,
+          "max_length": 500
+        }
+      ]
+    }
+  ]
+}
+```
+
+Supported question types:
+
+- `scale_5` — integer answer from 1 to 5, optional localized `labels` keyed `"1"`
+  to `"5"`.
+- `single_choice` — one option; `options` is a non-empty list of
+  `{ "key": "<lowercase_key>", "label": {lang: text} }`.
+- `number` — whole number, optional `min` / `max`.
+- `text` — free text, optional `max_length` (default `2000`, maximum `5000`).
+
+Every question needs a `question_key` (lowercase letters, numbers, underscores),
+unique across the whole task; it becomes the answer/export identifier. Sections
+are visual groups only — there is no branching, pagination or section-level
+validation.
+
+Rules and behaviour:
+
+- Inline tasks are ordered and gated with `task_level` and
+  `require_diary_before_external_tasks` exactly like external tasks. In a proxy
+  study the task belongs to the parent, like other tasks.
+- Inline tasks do **not** accept `outbound_url`, `outbound_tokens`,
+  `callback_token_name`, `hmac_secret_reference`, `confirmation_type`,
+  `allow_self_confirmation` or `self_confirmation_delay_minutes`. Each
+  participant gets an internal assignment token generated automatically and
+  never shown in the participant payload or admin token tools.
+- Answers are validated server-side on submit; unknown question keys, missing
+  required answers, wrong types and out-of-range values are rejected. A second
+  submission is refused. Administrators can undo an inline submission from the
+  participant detail page; this deletes the stored answers.
+- Each response stores the answers plus a snapshot/hash of the question
+  definition at submission time, so editing wording later does not silently
+  reinterpret old answers.
+- The participant export adds one column per answered question:
+  `participant_task_<task_key>_answer_<question_key>`. Completion timestamps and
+  `confirmation_source="inline"` appear in the existing task columns. Runtime
+  config exports include the inline definition and round-trip on import.
 
 ---
 
