@@ -1,8 +1,12 @@
 TRAC MPIAE Changes
 ===================
 
-Current WIP -- Minor improvements to logging, compatibilty, study contact visibility to participants
----------------------------------------------------------------------------------------------------
+Current WIP
+-------------
+
+
+v1.0.0rc2 -- Inline questionnaires and other improvements
+---------------------------------------------------------
 * NEW: **inline questionnaire follow-up tasks**. A follow-up task can now set `task_type: "inline_questionnaire"` and define short, linear questions in ordered `sections`; participants answer them inside TRAC instead of being sent to an external site. Supported question types are `scale_5` (1–5 with optional localized point labels), `single_choice`, `number` (optional min/max) and `text` (optional max_length, default 2000). Sections are visual groups only (no branching or pagination), one submission per participant, validated server-side and locked after submission; the runtime config export/import round-trips the definition and the admin study page can create/edit the JSON sections. Inline tasks reuse the existing task levels, diary-before-tasks gate and proxy parent ownership. Tokens are generated automatically per assignment, never shown in participant payloads or admin token tools; providing external-only fields (`outbound_url`, `outbound_tokens`, callback/HMAC/self-confirmation) on an inline task is rejected with a message pointing at the likely mistake. External-link endpoints (launch, callback, self-confirm) and admin token operations reject inline tasks. The participant export adds `participant_task_<task_key>_answer_<question_key>` columns; each response stores a snapshot and hash of the question definition so later wording edits do not reinterpret old answers. Admins can undo an inline submission on the participant detail page, which deletes the stored answers.
 * MIG: 0041 adds `study_external_tasks.task_type` (existing rows default to `external_link`) and the additive-only `study_inline_task_responses` table (answers JSON, schema revision, question snapshot, submitted_at; unique per assignment).
 * TST: unit coverage for inline config validation (types, sections, duplicate keys, option labels, forbidden external fields), answer validation/normalisation, schema revision, cleanup and OpenAPI contract; integration coverage for closed and open studies, participant payload, submission/validation/resubmission, export columns, runtime config round-trip, admin create/edit/delete and undo, plus rejection of external-only endpoints; frontend unit coverage for inline answer validation and task-state handling. Docs updated in `README_CREATE_STUDY.md`.
