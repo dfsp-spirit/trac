@@ -53,8 +53,9 @@ export function createAlsoOnField({
   const chips = dayChips(days, language);
   element.append(chips.element);
   // An edit changes one row. Repeating it on other days is a create decision,
-  // and it already has a place: the timeline's "copy this day".
-  if (mode === 'edit') element.hidden = true;
+  // and it already has a place: the timeline's "copy this day". A one-day study
+  // has no other days to offer.
+  if (mode === 'edit' || days.length <= 1) element.hidden = true;
 
   /** @returns {number[]} */
   function checkedDays() {
