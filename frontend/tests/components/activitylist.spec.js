@@ -3,8 +3,8 @@
  *
  * The catalogue's categories used to read as muted captions between rows that
  * each carried a strong colour swatch - participants could not see where a
- * group started. The header is now a section bar: ink text, a bar on the start
- * edge and a rule under the line, with the category's row count on the right.
+ * group started. The header is now a section heading: ink text and a rule
+ * under the line, with the category's row count on the right.
  * The tests pin that hierarchy and the space budget (the header is still the
  * line box the caption had).
  */
@@ -44,10 +44,10 @@ test('a category heading reads as a section, not as a caption', async ({ page })
   expect(style.color).toBe('rgb(17, 17, 17)');
   expect(style.weight).toBeGreaterThanOrEqual(700);
   expect(style.size).toBe('14px');
-  // The rule under the line and the bar on the start edge.
+  // The rule under the line; the start-edge accent bar was removed app-wide.
   expect(style.borderBottom).toBe('1px');
   expect(style.borderColor).toBe('rgb(115, 115, 115)');
-  expect(style.shadow).toContain('inset');
+  expect(style.shadow).toBe('none');
   // Sticky, so the current category stays visible while scrolling.
   expect(style.position).toBe('sticky');
 });
