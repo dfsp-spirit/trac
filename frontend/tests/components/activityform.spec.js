@@ -121,6 +121,24 @@ test.describe('a custom sub-activity', () => {
   });
 });
 
+test.describe('the "also on other days" fieldset', () => {
+  test('is offered on a multi-day study', async ({ page }) => {
+    await open(page);
+
+    await expect(page.locator('.t-days')).toBeVisible();
+  });
+
+  test('is hidden on a one-day study and saves only that day', async ({ page }) => {
+    await open(page, '?single_day=1');
+
+    await expect(page.locator('.t-days')).toBeHidden();
+    await childSelect(page).selectOption('1171');
+    const result = await read(page);
+    expect(result.ok).toBe(true);
+    expect(result.values.day_label_indexes).toEqual([0]);
+  });
+});
+
 test.describe('a custom activity without sub-activities', () => {
   test('keeps its text field, as before', async ({ page }) => {
     await open(page, '?custom_parent=1');
