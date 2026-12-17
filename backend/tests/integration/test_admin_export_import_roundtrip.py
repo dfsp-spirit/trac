@@ -591,6 +591,11 @@ def _kitchen_sink_study_payload(name_short: str, name: str) -> dict:
             }
         ],
         "hide_server_wide_links": True,
+        "study_contact_email": "study@example.org",
+        "study_contact_note": {
+            "en": "Mention your participant code (EN).",
+            "sv": "Ange din deltagarkod (SV).",
+        },
         "external_tasks": [
             {
                 "task_key": "payment",
@@ -716,6 +721,11 @@ async def test_runtime_export_is_lossless_for_every_backup_field():
                 "sv": "Studieinformation",
             }
             assert split_study["hide_server_wide_links"] is True
+            assert split_study["study_contact_email"] == "study@example.org"
+            assert split_study["study_contact_note"] == {
+                "en": "Mention your participant code (EN).",
+                "sv": "Ange din deltagarkod (SV).",
+            }
             # A restore that dropped the mode would silently reinterpret every
             # participant of a proxy study as a self-reporting diary owner.
             assert split_study["report_mode"] == "self"

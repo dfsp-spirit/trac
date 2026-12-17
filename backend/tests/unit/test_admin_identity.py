@@ -1,5 +1,6 @@
 """Tests for admin identity resolution and study-scope authorization."""
 
+import logging
 import os
 from types import SimpleNamespace
 
@@ -100,6 +101,22 @@ def test_resolve_admin_identity_rejects_invalid_credentials(
         resolve_admin_identity(_credentials(username, password))
 
     assert exc_info.value.status_code == 401
+
+
+def test_failed_admin_auth_log_never_contains_the_supplied_username(
+    monkeypatch, caplog
+):
+    _set_admin_env(monkeypatch)
+
+    with caplog.at_level(logging.INFO):
+        with pytest.raises(HTTPException) as exc_info:
+            resolve_admin_identity(
+                _credentials("attacker\nINFO | forged line", "wrong")
+            )
+
+    assert exc_info.value.status_code == 401
+    assert "forged line" not in caplog.text
+    assert "account=unknown" in caplog.text
 
 
 def test_super_admin_can_access_every_study():

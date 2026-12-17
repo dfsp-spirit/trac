@@ -8,6 +8,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  canSelfConfirm,
+  selfConfirmationAvailableAt,
   TASK_DONE,
   TASK_LOCKED,
   TASK_OPEN,
@@ -144,4 +146,39 @@ test('the title counts the tasks still owed', () => {
     ]),
     2
   );
+});
+
+test('self-confirmation availability follows the server delay', () => {
+  const launchedAt = '2026-12-07T10:00:00Z';
+  const task = {
+    allow_self_confirmation: true,
+    confirmation_type: 'callback',
+    launched_at: launchedAt,
+    self_confirmation_delay_minutes: 5,
+    self_confirmation_available_at: '2026-12-07T10:05:00Z',
+  };
+  assert.equal(
+    Date.parse(selfConfirmationAvailableAt(task) || ''),
+    Date.parse('2026-12-07T10:05:00Z')
+  );
+  assert.equal(canSelfConfirm(task, Date.parse('2026-12-07T10:04:59Z')), false);
+  assert.equal(canSelfConfirm(task, Date.parse('2026-12-07T10:05:00Z')), true);
+});
+
+test('self-confirmation without a launch or permission is unavailable', () => {
+  assert.equal(
+    selfConfirmationAvailableAt({ allow_self_confirmation: true, launched_at: null }),
+    null
+  );
+  assert.equal(
+    selfConfirmationAvailableAt({ allow_self_confirmation: false, launched_at: '2026-12-07T10:00:00Z' }),
+    null
+  );
+  const task = {
+    allow_self_confirmation: true,
+    launched_at: '2026-12-07T10:00:00Z',
+    self_confirmation_delay_minutes: 5,
+  };
+  assert.equal(canSelfConfirm(task, Date.parse('2026-12-07T10:04:59Z')), false);
+  assert.equal(canSelfConfirm(task, Date.parse('2026-12-07T10:05:00Z')), true);
 });

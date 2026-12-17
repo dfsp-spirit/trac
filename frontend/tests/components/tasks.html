@@ -15,10 +15,13 @@
                      "awaiting confirmation" status has to appear
         second       1 adds another open task, so the title counts two
         lock         level | diary renders a task the server closed, with the
-                     reason it gave, and no link at all
+                      reason it gave, and no link at all
+        selfconfirm  ready | waiting enables participant self-confirmation,
+                      either already available or still inside the delay
 
       `window.__refreshes` counts the calls: the button must disable itself while
       a refresh is in flight and enable itself again afterwards.
+      `window.__selfConfirms` records the task keys sent to self-confirmation.
     -->
     <script type="module">
       import { context, flag, param, session } from './fixture.js';
@@ -31,8 +34,13 @@
       const launched = flag('launched');
       const second = flag('second');
       const lock = param('lock');
+      const selfConfirm = param('selfconfirm');
+      const selfConfirmNow = Date.now();
 
       window.__refreshes = 0;
+      window.__selfConfirms = [];
+      window.__inlineOpens = [];
+      const inlineTask = flag('inline');
 
       const tasks = [
         {
@@ -45,7 +53,22 @@
             ? ''
             : '/tud_backend/api/studies/demo/external-tasks/launch?token=fixture-token',
           is_confirmed: confirmed,
-          launched_at: launched ? '2026-12-07T10:00:00Z' : null,
+          launched_at:
+            selfConfirm === 'ready'
+              ? new Date(selfConfirmNow - 10 * 60_000).toISOString()
+              : selfConfirm === 'waiting'
+                ? new Date(selfConfirmNow).toISOString()
+                : launched
+                  ? '2026-12-07T10:00:00Z'
+                  : null,
+          allow_self_confirmation: Boolean(selfConfirm),
+          self_confirmation_delay_minutes: selfConfirm === 'ready' ? 0 : 5,
+          self_confirmation_available_at:
+            selfConfirm === 'ready'
+              ? new Date(selfConfirmNow - 10 * 60_000).toISOString()
+              : selfConfirm === 'waiting'
+                ? new Date(selfConfirmNow + 5 * 60_000).toISOString()
+                : null,
           locked_reason: lock === 'diary' ? 'diary' : lock === 'level' ? 'task_level' : null,
         },
       ];
@@ -62,6 +85,21 @@
           locked_reason: null,
         });
       }
+      if (inlineTask) {
+        tasks.push({
+          task_key: 'fixture_inline',
+          task_type: 'inline_questionnaire',
+          name: 'Fixture: Kurze Rückfragen',
+          description: 'Direkt hier beantworten.',
+          confirmation_type: 'none',
+          assigned_token: null,
+          continuation_url: '',
+          sections: [{ title: 'Abschnitt', questions: [] }],
+          is_confirmed: false,
+          launched_at: null,
+          locked_reason: null,
+        });
+      }
 
       renderTasks(root, {
         t,
@@ -70,6 +108,12 @@
           window.__refreshes += 1;
           await new Promise((resolve) => setTimeout(resolve, 120));
           if (shouldFail) throw new Error('fixture: refresh failed');
+        },
+        onSelfConfirm: async (taskKey) => {
+          window.__selfConfirms.push(taskKey);
+        },
+        onOpenInlineTask: (taskKey) => {
+          window.__inlineOpens.push(taskKey);
         },
       });
     </script>

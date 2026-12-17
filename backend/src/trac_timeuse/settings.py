@@ -86,6 +86,19 @@ class TUDBackendSettings:
         return (os.getenv("TUD_PRIVACY_URL") or "").strip() or None
 
     @property
+    def support_contact(self) -> Optional[str]:
+        """Server-wide technical support contact for the participant app.
+
+        An email address or an absolute http(s) URL. Like the legal links this
+        is only the default: a super admin can store an override in the
+        ``server_settings`` table, which is then authoritative. The same
+        environment variable is also read by ``tud frontend-config`` for the
+        static ``supportContact`` in ``js/config.js`` (the boot-failure panel
+        cannot wait for an API response), so one setting feeds both.
+        """
+        return (os.getenv("TUD_SUPPORT_CONTACT") or "").strip() or None
+
+    @property
     def frontend_url(self) -> str:
         """Get the frontend base URL used for participant-facing links.
 
@@ -458,6 +471,31 @@ class TUDBackendSettings:
         """Number of rotated audit log backups to keep."""
         value = os.getenv("TUD_ADMIN_AUDIT_LOG_BACKUP_COUNT", "10")
         return int(value)
+
+    @property
+    def app_log_file(self) -> str:
+        """Path to TRAC's own application event log file.
+
+        Defaults to ``app.log`` next to the admin audit log, so a deployment
+        that already makes that directory writable gets the event log without
+        an extra setting. ``TUD_APP_LOG_FILE`` overrides the path.
+        """
+        configured = (os.getenv("TUD_APP_LOG_FILE") or "").strip()
+        if configured:
+            return configured
+        audit_path = os.path.expanduser(self.admin_audit_log_file)
+        audit_dir = os.path.dirname(audit_path)
+        return os.path.join(audit_dir, "app.log") if audit_dir else "app.log"
+
+    @property
+    def app_log_max_bytes(self) -> int:
+        """Maximum size (bytes) before rotating the application event log."""
+        return int(os.getenv("TUD_APP_LOG_MAX_BYTES", str(5 * 1024 * 1024)))
+
+    @property
+    def app_log_backup_count(self) -> int:
+        """Number of rotated application event log backups to keep."""
+        return int(os.getenv("TUD_APP_LOG_BACKUP_COUNT", "10"))
 
     @property
     def admin_auth_failure_known_threshold(self) -> int:

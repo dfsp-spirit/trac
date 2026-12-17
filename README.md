@@ -617,7 +617,7 @@ The core project team at MPIAE and Karolinska Insitutet responsible for TRAC con
 We received valuable input from a number of other people, including:
 
 * **Alexander Dominic Horré** ([Linkedin profile](https://se.linkedin.com/in/alexander-horr%C3%A9-9b959a6)) designed the prototype of the user interface and the user experience
-* Various people at Karolinska provided suggestions on features and improvements
+* Various people at MPIAE and Karolinska Institute provided feedback on the app
 
 
 TRAC is published under the very permissive [MIT License](./LICENSE).

@@ -963,7 +963,6 @@ textarea {
     padding: 1rem;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-left: 3px solid var(--border-strong);
     border-radius: var(--radius-lg);
 }
 
@@ -1125,7 +1124,6 @@ textarea {
     border: 1px solid var(--border);
     padding: 1rem;
     border-radius: var(--radius-md);
-    border-left: 3px solid var(--border-strong);
 }
 
 .pagination {
@@ -1292,6 +1290,18 @@ textarea {
 .external-task-form select,
 .external-task-form textarea {
     width: 100%;
+}
+
+.external-task-form input[type='checkbox'] {
+    width: auto;
+}
+
+.external-task-form .external-task-checkbox-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0;
+    font-weight: 400;
 }
 
 .external-task-form .hint {
@@ -1644,7 +1654,6 @@ textarea {
     margin: 1rem;
     padding: 0.9rem 1rem;
     border: 1px solid #e6c0bc;
-    border-left: 3px solid var(--danger-strong);
     border-radius: var(--radius-md);
     background: #fdf2f1;
     font-size: 0.875rem;
@@ -1794,7 +1803,6 @@ textarea {
     margin: 0.5rem 0;
     padding: 0.6rem 0.75rem;
     border: 1px solid var(--danger-strong);
-    border-left: 3px solid var(--danger-strong);
     border-radius: var(--radius-md);
     background: #fdf2f1;
     color: var(--danger-strong);
@@ -2342,4 +2350,24 @@ textarea {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     max-width: 52ch;
+}
+
+.status--error {
+    color: var(--error);
+}
+
+/* Super-admin application event and admin audit log tails on the Tools page. */
+.log-tail {
+    margin-top: 1rem;
+    padding: 1rem;
+    max-height: 32rem;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    background: var(--surface-100);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
 }

@@ -81,6 +81,40 @@ export function withoutCallbackParams(search) {
 }
 
 /**
+ * When the participant may self-report completion, if the task allows it.
+ *
+ * The server sends `self_confirmation_available_at`; the fallback computes it
+ * from `launched_at` + delay for older payloads. Returns an ISO string or null.
+ *
+ * @param {{ allow_self_confirmation?: boolean, is_confirmed?: boolean, launched_at?: string | null, self_confirmation_delay_minutes?: number, self_confirmation_available_at?: string | null }} task
+ * @returns {string | null}
+ */
+export function selfConfirmationAvailableAt(task) {
+  if (!task?.allow_self_confirmation || task?.is_confirmed || !task?.launched_at) {
+    return null;
+  }
+  const explicit = Date.parse(task.self_confirmation_available_at || '');
+  if (Number.isFinite(explicit)) return new Date(explicit).toISOString();
+  const launched = Date.parse(task.launched_at);
+  if (!Number.isFinite(launched)) return null;
+  const rawDelay = Number(task.self_confirmation_delay_minutes);
+  const minutes = Number.isFinite(rawDelay) && rawDelay >= 0 ? rawDelay : 0;
+  return new Date(launched + minutes * 60_000).toISOString();
+}
+
+/**
+ * Whether the delay has elapsed now. The server enforces the same rule.
+ *
+ * @param {{ allow_self_confirmation?: boolean, is_confirmed?: boolean, launched_at?: string | null, self_confirmation_delay_minutes?: number, self_confirmation_available_at?: string | null }} task
+ * @param {number} [nowMs]
+ * @returns {boolean}
+ */
+export function canSelfConfirm(task, nowMs = Date.now()) {
+  const availableAt = selfConfirmationAvailableAt(task);
+  return Boolean(availableAt && nowMs >= Date.parse(availableAt));
+}
+
+/**
  * What the participant should see for one task.
  *
  * `locked_reason` is authoritative when present. The `continuation_url` check is
@@ -93,7 +127,7 @@ export function withoutCallbackParams(search) {
  * but still open, because reopening is the only way to resume if they did not
  * finish. A task that completes without a callback never becomes pending.
  *
- * @param {{ is_confirmed?: boolean, locked_reason?: string | null, continuation_url?: string, launched_at?: string | null, confirmation_type?: string }} task
+ * @param {{ is_confirmed?: boolean, task_type?: string, locked_reason?: string | null, continuation_url?: string, launched_at?: string | null, confirmation_type?: string }} task
  * @returns {TaskState}
  */
 export function taskState(task) {
@@ -101,6 +135,9 @@ export function taskState(task) {
   if (task?.locked_reason === 'diary') return { state: TASK_LOCKED, reason: 'diary' };
   if (task?.locked_reason === 'task_level') {
     return { state: TASK_LOCKED, reason: 'task_level' };
+  }
+  if (task?.task_type === 'inline_questionnaire') {
+    return { state: TASK_OPEN, reason: null };
   }
   if (!task?.continuation_url) return { state: TASK_LOCKED, reason: 'task_level' };
   if (task.launched_at && task.confirmation_type === 'callback') {

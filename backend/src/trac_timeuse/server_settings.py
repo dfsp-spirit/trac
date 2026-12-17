@@ -3,7 +3,9 @@
 The imprint and data-protection links used to come only from
 ``TUD_IMPRINT_URL`` / ``TUD_PRIVACY_URL``, so changing them required a restart
 of every backend worker. They now live in the single-row ``server_settings``
-table and can be edited in the admin panel.
+table and can be edited in the admin panel, together with the technical
+support contact shown on the participant contact page (``TUD_SUPPORT_CONTACT``
+is its environment default).
 
 Resolution rule: while no row exists, the environment variables are the
 defaults, so existing deployments and development setups keep working without
@@ -20,6 +22,7 @@ from urllib.parse import urlsplit
 
 from sqlmodel import Session
 
+from .contacts import is_email_address
 from .models import ServerSettings
 from .settings import settings
 from .utils import utc_now
@@ -64,6 +67,29 @@ def normalize_legal_link(raw: Optional[str], field: str) -> Optional[str]:
     return value
 
 
+def normalize_support_contact(raw: Optional[str]) -> Optional[str]:
+    """Trim and validate the deployment's technical support contact.
+
+    An email address or an absolute http(s) URL: central IT helpdesks often use
+    a ticket page rather than a mailbox. Empty input means "not configured".
+    """
+    if raw is None:
+        return None
+    if not isinstance(raw, str):
+        raise ServerSettingsValidationError("support_contact must be a string")
+
+    value = raw.strip()
+    if not value:
+        return None
+    if value.lower().startswith(("http://", "https://")):
+        return normalize_legal_link(value, "support_contact")
+    if not is_email_address(value):
+        raise ServerSettingsValidationError(
+            "support_contact must be an email address or an absolute http(s) URL"
+        )
+    return value
+
+
 def resolve_legal_links(
     row: Optional[ServerSettings],
     *,
@@ -90,11 +116,29 @@ def effective_legal_links(session: Session) -> tuple[Optional[str], Optional[str
     )
 
 
+def resolve_support_contact(
+    row: Optional[ServerSettings],
+    *,
+    env_support: Optional[str],
+) -> Optional[str]:
+    """Effective technical support contact; see :func:`resolve_legal_links`."""
+    if row is None:
+        return env_support
+    return row.support_contact or None
+
+
+def effective_support_contact(session: Session) -> Optional[str]:
+    """Resolve the technical support contact served to participants."""
+    row = session.get(ServerSettings, SERVER_SETTINGS_ID)
+    return resolve_support_contact(row, env_support=settings.support_contact)
+
+
 def save_legal_links(
     session: Session,
     *,
     imprint_url: Optional[str],
     privacy_url: Optional[str],
+    support_contact: Optional[str],
     updated_by: str,
 ) -> ServerSettings:
     """Validate and stage an update of the single settings row.
@@ -103,12 +147,14 @@ def save_legal_links(
     """
     normalized_imprint = normalize_legal_link(imprint_url, "imprint_url")
     normalized_privacy = normalize_legal_link(privacy_url, "privacy_url")
+    normalized_support = normalize_support_contact(support_contact)
 
     row = session.get(ServerSettings, SERVER_SETTINGS_ID)
     if row is None:
         row = ServerSettings(id=SERVER_SETTINGS_ID)
     row.imprint_url = normalized_imprint
     row.privacy_url = normalized_privacy
+    row.support_contact = normalized_support
     row.updated_at = utc_now()
     row.updated_by = updated_by
     session.add(row)

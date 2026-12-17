@@ -66,6 +66,7 @@ def test_saved_links_reach_participants_immediately(legal_links_client):
         json={
             "imprint_url": "  https://example.org/imprint  ",
             "privacy_url": "https://example.org/privacy",
+            "support_contact": "support@example.org",
         },
         auth=ADMIN_AUTH,
     )
@@ -73,12 +74,52 @@ def test_saved_links_reach_participants_immediately(legal_links_client):
     assert saved.json() == {
         "imprint_url": "https://example.org/imprint",
         "privacy_url": "https://example.org/privacy",
+        "support_contact": "support@example.org",
     }
 
     config = client.get(STUDY_CONFIG_URL)
     assert config.status_code == 200, config.text
     assert config.json()["imprint_url"] == "https://example.org/imprint"
     assert config.json()["privacy_url"] == "https://example.org/privacy"
+    assert config.json()["support_contact"] == "support@example.org"
+
+
+def test_support_contact_accepts_a_helpdesk_url_and_can_be_cleared(legal_links_client):
+    client = legal_links_client
+
+    saved = client.put(
+        LEGAL_LINKS_URL,
+        json={
+            "imprint_url": "https://example.org/imprint",
+            "privacy_url": None,
+            "support_contact": "https://helpdesk.example.org/trac",
+        },
+        auth=ADMIN_AUTH,
+    )
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["support_contact"] == "https://helpdesk.example.org/trac"
+    assert client.get(STUDY_CONFIG_URL).json()["support_contact"] == (
+        "https://helpdesk.example.org/trac"
+    )
+
+    cleared = client.put(
+        LEGAL_LINKS_URL,
+        json={"imprint_url": "https://example.org/imprint", "support_contact": ""},
+        auth=ADMIN_AUTH,
+    )
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["support_contact"] is None
+    assert client.get(STUDY_CONFIG_URL).json()["support_contact"] is None
+
+
+@pytest.mark.parametrize("value", ["not-an-address", "ftp://example.org/help"])
+def test_invalid_support_contact_is_rejected(legal_links_client, value):
+    response = legal_links_client.put(
+        LEGAL_LINKS_URL,
+        json={"imprint_url": None, "support_contact": value},
+        auth=ADMIN_AUTH,
+    )
+    assert response.status_code == 400, response.text
 
 
 def test_empty_value_removes_a_link(legal_links_client):

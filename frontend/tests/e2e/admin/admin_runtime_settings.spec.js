@@ -67,13 +67,11 @@ test('consent activation is disabled when a supported language has no text', asy
   await page.locator('#edit-section-toggle-btn').click();
   const consent = page.locator('[id^="runtime-require-consent-"]');
   await expect(consent).toBeDisabled();
+  const missingWarning = page.locator('[id^="runtime-consent-missing-"]');
+  await expect(missingWarning).toContainText('Consent text missing for: de');
   await expect(
-    page.locator('[id^="runtime-consent-missing-"]')
-  ).toContainText('Consent text missing for: de');
-  await expect(page.getByRole('link', { name: /Texts page/ })).toHaveAttribute(
-    'href',
-    /\/admin\/study\/newui_16_no_recents\/texts/
-  );
+    missingWarning.getByRole('link', { name: /Texts page/ })
+  ).toHaveAttribute('href', /\/admin\/study\/newui_16_no_recents\/texts/);
 });
 
 test('time grid changes ask for confirmation and persist', async ({ page }) => {

@@ -99,12 +99,14 @@
       const byCode = (code) => entries.find((entry) => entry.code === code);
 
       const dayNames = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
-      const days = dayNames.map((name, index) => ({
-        index,
-        name: name.toLowerCase(),
-        display_name: name,
-        display_names: { de: name },
-      }));
+      const days = dayNames
+        .slice(0, params.get('single_day') === '1' ? 1 : dayNames.length)
+        .map((name, index) => ({
+          index,
+          name: name.toLowerCase(),
+          display_name: name,
+          display_names: { de: name },
+        }));
 
       const customParent = params.get('custom_parent') === '1';
       const childCode = Number(params.get('child') || 0);

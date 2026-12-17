@@ -539,7 +539,9 @@ async def test_admin_export_external_tasks_roundtrip(created_studies_for_cleanup
                         "name": {"en": "Payment Survey"},
                         "description": {"en": "Complete payment handoff."},
                         "outbound_url": "https://example.org/payment?pid={participant_id}&study={study_name}&task={task_key}&survey_token={survey_token}",
-                        "confirmation_type": "none",
+                        "confirmation_type": "callback",
+                        "allow_self_confirmation": True,
+                        "self_confirmation_delay_minutes": 15,
                         "outbound_tokens": [
                             {
                                 "name": "survey_token",
@@ -580,10 +582,11 @@ async def test_admin_export_external_tasks_roundtrip(created_studies_for_cleanup
         assert exported_study["external_tasks"] == [
             {
                 "task_key": "payment",
+                "task_type": "external_link",
                 "name": {"en": "Payment Survey"},
                 "description": {"en": "Complete payment handoff."},
                 "outbound_url": "https://example.org/payment?pid={participant_id}&study={study_name}&task={task_key}&survey_token={survey_token}",
-                "confirmation_type": "none",
+                "confirmation_type": "callback",
                 "task_level": 1,
                 # The task travels; its tokens are credentials and do not.
                 "outbound_tokens": [
@@ -593,6 +596,8 @@ async def test_admin_export_external_tasks_roundtrip(created_studies_for_cleanup
                     }
                 ],
                 "callback_token_name": "survey_token",
+                "allow_self_confirmation": True,
+                "self_confirmation_delay_minutes": 15,
             }
         ]
 
@@ -709,6 +714,8 @@ async def test_study_config_returns_participant_external_tasks_for_none_confirma
 
         assert external_tasks_by_key["payment"] == {
             "task_key": "payment",
+            "task_type": "external_link",
+            "sections": [],
             "name": "Payment Survey",
             "description": "Complete payment handoff.",
             "confirmation_type": "none",
@@ -719,10 +726,15 @@ async def test_study_config_returns_participant_external_tasks_for_none_confirma
             "launched_at": None,
             "task_level": 1,
             "locked_reason": None,
+            "allow_self_confirmation": False,
+            "self_confirmation_delay_minutes": 5,
+            "self_confirmation_available_at": None,
         }
 
         assert external_tasks_by_key["callback_only"] == {
             "task_key": "callback_only",
+            "task_type": "external_link",
+            "sections": [],
             "name": "Callback Task",
             "description": "Should not be shown yet.",
             "confirmation_type": "callback",
@@ -733,6 +745,9 @@ async def test_study_config_returns_participant_external_tasks_for_none_confirma
             "launched_at": None,
             "task_level": 1,
             "locked_reason": None,
+            "allow_self_confirmation": False,
+            "self_confirmation_delay_minutes": 5,
+            "self_confirmation_available_at": None,
         }
 
 

@@ -137,6 +137,7 @@ Set at least:
   deployed `js/config.js`.
 - `TUD_API_ADMIN_USERNAME` / `TUD_API_ADMIN_PASSWORD` — strong, unique.
 - `TUD_IMPRINT_URL` / `TUD_PRIVACY_URL` — initial defaults for the deployment's legal pages. Super admins can change the links in the admin overview without a restart.
+- `TUD_SUPPORT_CONTACT` — initial default for the deployment-wide technical support contact (email address or absolute http(s) URL) shown on the participant contact page; also written into `js/config.js` as `supportContact` by `tud frontend-config`. Super admins can change it in the admin overview without a restart.
 
 Optional, and only if the deployment uses them: `TUD_API_SCIENTISTS`,
 `TUD_API_BACKUP_USERS`, `TUD_FIELD_ENCRYPTION_KEYS` (required for proxy studies,
@@ -144,7 +145,10 @@ and unrecoverable if lost), `TUD_EXTERNAL_TASK_HMAC_SECRETS`,
 `TUD_UX_EVENT_RETENTION_DAYS` (default 90; used by `tud data purge` and the
 retention timer), `TUD_FEEDBACK_RATE_LIMIT` (default 5 participant feedback
 messages per credential, per worker, per hour - a runaway-client ceiling, not a
-participant quota).
+participant quota), `TUD_APP_LOG_FILE` (default `app.log` next to
+`TUD_ADMIN_AUDIT_LOG_FILE`, i.e. `/var/log/trac/app.log` in the shipped unit;
+super admins see the last 100 lines of TRAC's own application event logger on
+the Admin Tools page), `TUD_APP_LOG_MAX_BYTES`, `TUD_APP_LOG_BACKUP_COUNT`.
 
 Install the unit and start it:
 

@@ -20,7 +20,9 @@ from .models import (
     StudyAvailableActivityI18n,
     StudyExternalTask,
     StudyExternalTaskAssignment,
+    TASK_TYPE_INLINE_QUESTIONNAIRE,
 )
+from .inline_tasks import generate_assignment_token
 from .settings import settings
 from .parsers.studies_config import (
     load_studies_config,
@@ -156,6 +158,7 @@ _STUDY_TEXT_FIELDS = (
     "study_text_consent",
     "study_text_instructions",
     "study_text_instructions_title",
+    "study_contact_note",
 )
 
 
@@ -287,6 +290,7 @@ def _ensure_external_tasks_from_config(
         existing_task = existing_tasks_by_key.get(external_task.task_key)
         if existing_task:
             existing_task.task_level = external_task.task_level
+            existing_task.task_type = external_task.task_type
             continue
         rewrite_external_task_token_keys(
             external_task, participant_id_by_supplied
@@ -295,13 +299,14 @@ def _ensure_external_tasks_from_config(
             StudyExternalTask(
                 study_id=study.id,
                 task_key=external_task.task_key,
+                task_type=external_task.task_type,
                 name=external_task.name.get(study.default_language)
                 or next(iter(external_task.name.values())),
                 description=(
                     (external_task.description or {}).get(study.default_language)
                     or next(iter((external_task.description or {}).values()), None)
                 ),
-                url=external_task.outbound_url,
+                url=external_task.outbound_url or "",
                 confirmation_type=external_task.confirmation_type,
                 task_level=external_task.task_level,
                 tokens=get_external_task_callback_tokens(
@@ -351,6 +356,25 @@ def ensure_external_task_assignments(
             assignment.participant_id: assignment for assignment in existing_assignments
         }
 
+        if external_task.task_type == TASK_TYPE_INLINE_QUESTIONNAIRE:
+            # Inline tasks need no provider tokens. The internal token is
+            # generated here so the assignment table keeps its non-null unique
+            # column, and existing rows are left untouched.
+            for assignment_order, participant_id in enumerate(
+                normalized_participant_ids
+            ):
+                if participant_id in assignments_by_participant:
+                    continue
+                session.add(
+                    StudyExternalTaskAssignment(
+                        external_task_id=external_task.id,
+                        participant_id=participant_id,
+                        assigned_token=generate_assignment_token(),
+                        assignment_order=assignment_order,
+                    )
+                )
+            continue
+
         for assignment_order, (participant_id, assigned_token) in enumerate(
             zip(normalized_participant_ids, external_task.tokens)
         ):
@@ -369,6 +393,49 @@ def ensure_external_task_assignments(
                     external_task_id=external_task.id,
                     participant_id=participant_id,
                     assigned_token=assigned_token,
+                    assignment_order=assignment_order,
+                )
+            )
+
+
+def ensure_inline_task_assignments(
+    session: Session, study: Study, participant_ids_in_order: list[str]
+) -> None:
+    """Create missing inline-task assignments for the given task owners.
+
+    Closed studies need a row per participant before the task can appear in the
+    participant payload. Open studies skip this and create the assignment lazily
+    on submit, like the external-link pool flow. Existing assignments are left
+    untouched, so calling this repeatedly is safe.
+    """
+    if study.allow_unlisted_participants:
+        return
+    owner_ids = list(dict.fromkeys(participant_ids_in_order))
+    if not owner_ids:
+        return
+
+    tasks = session.exec(
+        select(StudyExternalTask).where(
+            StudyExternalTask.study_id == study.id,
+            StudyExternalTask.task_type == TASK_TYPE_INLINE_QUESTIONNAIRE,
+        )
+    ).all()
+    for task in tasks:
+        existing_ids = set(
+            session.exec(
+                select(StudyExternalTaskAssignment.participant_id).where(
+                    StudyExternalTaskAssignment.external_task_id == task.id
+                )
+            ).all()
+        )
+        for assignment_order, participant_id in enumerate(owner_ids):
+            if participant_id in existing_ids:
+                continue
+            session.add(
+                StudyExternalTaskAssignment(
+                    external_task_id=task.id,
+                    participant_id=participant_id,
+                    assigned_token=generate_assignment_token(),
                     assignment_order=assignment_order,
                 )
             )
@@ -1013,6 +1080,8 @@ def create_config_file_studies_in_database(config_path: str) -> list[dict[str, o
                     inactivity_page_custom_text=study_config.inactivity_page_custom_text,
                     footer_links=config_footer_links,
                     hide_server_wide_links=study_config.hide_server_wide_links,
+                    study_contact_email=study_config.study_contact_email,
+                    study_contact_note=study_config.study_contact_note,
                     save_browser_identification=study_config.save_browser_identification,
                     save_ux_events=study_config.save_ux_events,
                 )

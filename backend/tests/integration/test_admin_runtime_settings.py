@@ -452,3 +452,59 @@ async def test_runtime_settings_can_toggle_auxiliary_data_collection():
                 assert study.save_browser_identification is True
         finally:
             await _delete_study(client, name_short)
+
+
+@pytest.mark.asyncio
+async def test_study_contact_email_is_editable_at_runtime():
+    name_short = f"it_runtime_{uuid.uuid4().hex[:8]}"
+
+    async with httpx.AsyncClient() as client:
+        await _import_study(client, _study_payload(name_short))
+        url = f"{BASE_URL}/api/admin/studies/{name_short}/runtime-settings"
+        config_url = f"{BASE_URL}/api/studies/{name_short}/study-config?lang=en"
+
+        saved = await client.patch(
+            url,
+            json={"study_contact_email": "  study@example.org  "},
+            auth=ADMIN_AUTH,
+        )
+        assert saved.status_code == 200, saved.text
+        assert saved.json()["changed"] == ["study_contact_email"]
+        assert saved.json()["settings"]["study_contact_email"] == "study@example.org"
+
+        config = await client.get(config_url)
+        assert config.status_code == 200, config.text
+        assert config.json()["study_contact_email"] == "study@example.org"
+
+        # An empty string clears the address; the contact page then falls back
+        # to the deployment's technical support contact only.
+        cleared = await client.patch(
+            url,
+            json={"study_contact_email": ""},
+            auth=ADMIN_AUTH,
+        )
+        assert cleared.status_code == 200, cleared.text
+        assert cleared.json()["settings"]["study_contact_email"] is None
+        config_after = await client.get(config_url)
+        assert config_after.json()["study_contact_email"] is None
+
+        await _delete_study(client, name_short)
+
+
+@pytest.mark.asyncio
+async def test_study_contact_email_is_validated_at_runtime():
+    name_short = f"it_runtime_{uuid.uuid4().hex[:8]}"
+
+    async with httpx.AsyncClient() as client:
+        await _import_study(client, _study_payload(name_short))
+        url = f"{BASE_URL}/api/admin/studies/{name_short}/runtime-settings"
+
+        rejected = await client.patch(
+            url,
+            json={"study_contact_email": "not-an-address"},
+            auth=ADMIN_AUTH,
+        )
+        assert rejected.status_code == 400, rejected.text
+        assert "study_contact_email" in rejected.json()["detail"]
+
+        await _delete_study(client, name_short)

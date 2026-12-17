@@ -1,7 +1,7 @@
 // @ts-check
 /**
- * The stage page (D40): eyebrow, one `h1`, optional lead, body, an app-owned
- * note, actions.
+ * The stage page (D40): optional banner, eyebrow, one `h1`, optional lead,
+ * body, an app-owned note, actions.
  *
  * Every non-diary page is this page. Before it, each view carried its own
  * heading, padding and alignment, so the study name was the `h1` on two pages,
@@ -33,6 +33,7 @@ export function prose(markdown, { headingOffset = 1 } = {}) {
 
 /**
  * @param {{
+ *   banner?: HTMLElement | null,
  *   eyebrow?: string | null,
  *   title: string,
  *   lead?: string | null,
@@ -46,6 +47,7 @@ export function prose(markdown, { headingOffset = 1 } = {}) {
  */
 export function buildPage(view) {
   const {
+    banner = null,
     eyebrow = null,
     title,
     lead = null,
@@ -65,6 +67,7 @@ export function buildPage(view) {
     badge.append(icon(mark));
     page.append(badge);
   }
+  if (banner) page.append(banner);
   if (eyebrow) page.append(el('p', 't-page__eyebrow', eyebrow));
   page.append(el('h1', 't-page__title', title));
   if (lead) page.append(el('p', 't-page__lead', lead));

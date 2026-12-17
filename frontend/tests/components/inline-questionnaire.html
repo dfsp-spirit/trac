@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>mount: inline questionnaire</title>
+    <link rel="stylesheet" href="/src/styles/tokens.css" />
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/components.css" />
+    <link rel="stylesheet" href="/src/styles/page.css" />
+    <link rel="stylesheet" href="/src/styles/stage.css" />
+    <link rel="stylesheet" href="/src/styles/inlineQuestionnaire.css" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module">
+      import { context, flag, session } from './fixture.js';
+      import { renderInlineQuestionnaire } from '/src/js/ui/views/inlineQuestionnaire.js';
+
+      const { root, t } = await context();
+      const shouldFail = flag('fail');
+      window.__submitted = null;
+      window.__backs = 0;
+
+      const task = {
+        task_key: 'short_feedback',
+        task_type: 'inline_questionnaire',
+        name: 'Kurze Rückfragen',
+        description: 'Ein paar Fragen nach dem Tagebuch.',
+        sections: [
+          {
+            title: 'Zu Ihrer Person',
+            questions: [
+              {
+                question_key: 'age',
+                type: 'number',
+                text: 'Ihr Alter',
+                required: true,
+                min: 18,
+                max: 120,
+              },
+              {
+                question_key: 'education',
+                type: 'single_choice',
+                text: 'Höchster Bildungsabschluss',
+                required: true,
+                options: [
+                  { key: 'school', label: 'Schule' },
+                  { key: 'university', label: 'Hochschule' },
+                ],
+              },
+            ],
+          },
+          {
+            title: 'Rückmeldung',
+            questions: [
+              {
+                question_key: 'clarity',
+                type: 'scale_5',
+                text: 'Die Anleitung war verständlich',
+                required: true,
+                labels: { '1': 'Stimme gar nicht zu', '5': 'Stimme voll zu' },
+              },
+              {
+                question_key: 'improve',
+                type: 'text',
+                text: 'Was sollten wir verbessern?',
+                required: false,
+                max_length: 10,
+              },
+            ],
+          },
+        ],
+      };
+
+      renderInlineQuestionnaire(root, {
+        session: session({ stage: 'tasks' }),
+        task,
+        t,
+        onBack: () => {
+          window.__backs += 1;
+        },
+        onSubmit: async (answers) => {
+          if (shouldFail) throw new Error('fixture: submit failed');
+          window.__submitted = answers;
+        },
+      });
+    </script>
+  </body>
+</html>

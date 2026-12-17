@@ -283,6 +283,22 @@ def test_scientist_cannot_bulk_import_or_export_all_studies(scoped_studies):
 
 
 @requires_two_scientists
+def test_admin_tools_logs_are_super_admin_only(scoped_studies):
+    with httpx.Client(timeout=60.0) as client:
+        super_page = client.get(f"{BASE_URL}/admin/tools", auth=ADMIN_AUTH)
+        assert super_page.status_code == 200, super_page.text
+        assert "Application event log" in super_page.text
+        assert "Admin audit log" in super_page.text
+
+        scientist_page = client.get(f"{BASE_URL}/admin/tools", auth=SCIENTIST_A_AUTH)
+        _require_authenticated(scientist_page, SCIENTIST_A_AUTH)
+        assert scientist_page.status_code == 200, scientist_page.text
+        assert "Application event log" not in scientist_page.text
+        assert "Admin audit log" not in scientist_page.text
+        assert "log-tail" not in scientist_page.text
+
+
+@requires_two_scientists
 def test_participant_management_page_is_scoped(scoped_studies):
     study_a = scoped_studies["study_a"]
     study_b = scoped_studies["study_b"]

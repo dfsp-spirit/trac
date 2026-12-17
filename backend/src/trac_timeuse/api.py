@@ -28,6 +28,7 @@ from typing import (
     List,
     Literal,
     Mapping,
+    NoReturn,
     Optional,
     Sequence,
     Tuple,
@@ -50,9 +51,13 @@ from .parsers.studies_config import (
     CfgFileDayGroup,
     CfgFileExternalTask,
     CfgFileExternalTaskOutboundToken,
+    CfgFileInlineQuestionSection,
+    DEFAULT_SELF_CONFIRMATION_DELAY_MINUTES,
+    MAX_SELF_CONFIRMATION_DELAY_MINUTES,
     OLDEST_READABLE_STUDIES_CONFIG_SCHEMA_VERSION,
     get_external_task_callback_tokens,
     rewrite_external_task_token_keys,
+    serialize_inline_sections,
     get_external_task_effective_config,
     validate_day_group_definitions,
     validate_external_tasks_for_study,
@@ -69,7 +74,14 @@ from .formats import (
     ensure_supported_schema_version,
 )
 import secrets
-from .logging_config import setup_logging, get_admin_audit_logger
+from .logging_config import (
+    APP_LOG_TAIL_LINES,
+    get_admin_audit_log_path,
+    get_admin_audit_logger,
+    get_app_log_path,
+    read_log_tail,
+    setup_logging,
+)
 from .admin_auth_events import (
     failed_login_summary,
     purge_expired_admin_auth_failures,
@@ -98,9 +110,12 @@ from .models import (
     StudyExternalTask,
     StudyExternalTaskAssignment,
     StudyFeedback,
+    StudyInlineTaskResponse,
     UxEvent,
     REPORT_MODE_PROXY,
     REPORT_MODE_SELF,
+    TASK_TYPE_EXTERNAL_LINK,
+    TASK_TYPE_INLINE_QUESTIONNAIRE,
 )
 from .models import (
     StudyAvailableTimeline,
@@ -113,6 +128,15 @@ from .database import (
     database_schema_revision,
     get_session,
     ensure_external_task_assignments,
+    ensure_inline_task_assignments,
+)
+from .inline_tasks import (
+    InlineTaskValidationError,
+    generate_assignment_token,
+    inline_task_schema_revision,
+    question_keys_from_sections,
+    sections_from_config,
+    validate_inline_answers,
 )
 from .data_retention import AUXILIARY_DATASETS, purge_auxiliary_data
 from .study_cleanup import delete_study_data
@@ -140,6 +164,7 @@ from .api_session import router as session_router
 from .server_settings import (
     ServerSettingsValidationError,
     effective_legal_links,
+    effective_support_contact,
     save_legal_links,
 )
 from .messages import (
@@ -147,6 +172,7 @@ from .messages import (
     get_study_message,
     server_message_languages as list_server_message_languages,
 )
+from .contacts import normalize_email_address
 from .coverage import (
     TimedActivity,
     coverage_by_day_and_timeline,
@@ -450,6 +476,97 @@ def _get_external_task_level(external_task: StudyExternalTask) -> int:
     return 1
 
 
+def _external_task_is_inline(external_task: StudyExternalTask) -> bool:
+    return external_task.task_type == TASK_TYPE_INLINE_QUESTIONNAIRE
+
+
+def _require_external_link_task(external_task: StudyExternalTask) -> None:
+    """Refuse provider-only token/callback operations on inline tasks."""
+    if _external_task_is_inline(external_task):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Task '{external_task.task_key}' is an inline questionnaire answered "
+                "inside TRAC. It has no provider tokens, launch URL, or callback."
+            ),
+        )
+
+
+def _build_participant_inline_sections(
+    external_task: StudyExternalTask,
+    selected_language: Optional[str],
+    study: Study,
+) -> List["ParticipantInlineSectionResponse"]:
+    """Resolve an inline task's stored question definition for one language."""
+    sections: List[ParticipantInlineSectionResponse] = []
+    for raw_section in sections_from_config(external_task.config):
+        title = _get_localized_external_task_text(
+            raw_section.get("title"),
+            selected_language,
+            study.default_language,
+        )
+        questions: List[ParticipantInlineQuestionResponse] = []
+        for raw_question in raw_section.get("questions") or []:
+            if not isinstance(raw_question, dict):
+                continue
+            question_key = raw_question.get("question_key")
+            question_type = raw_question.get("type")
+            if not isinstance(question_key, str) or not isinstance(question_type, str):
+                continue
+            question = ParticipantInlineQuestionResponse(
+                question_key=question_key,
+                type=question_type,
+                text=_get_localized_external_task_text(
+                    raw_question.get("text"),
+                    selected_language,
+                    study.default_language,
+                )
+                or "",
+                required=bool(raw_question.get("required", False)),
+            )
+            if question_type == "scale_5":
+                raw_labels = raw_question.get("labels")
+                if isinstance(raw_labels, dict):
+                    resolved_labels = {}
+                    for value_key, label_map in raw_labels.items():
+                        resolved = _get_localized_external_task_text(
+                            label_map, selected_language, study.default_language
+                        )
+                        if resolved:
+                            resolved_labels[str(value_key)] = resolved
+                    if resolved_labels:
+                        question.labels = resolved_labels
+            elif question_type == "single_choice":
+                raw_options = raw_question.get("options")
+                if isinstance(raw_options, list):
+                    question.options = [
+                        ParticipantInlineQuestionOptionResponse(
+                            key=str(option.get("key")),
+                            label=_get_localized_external_task_text(
+                                option.get("label"),
+                                selected_language,
+                                study.default_language,
+                            )
+                            or str(option.get("key")),
+                        )
+                        for option in raw_options
+                        if isinstance(option, dict) and option.get("key")
+                    ]
+            elif question_type == "number":
+                if isinstance(raw_question.get("min"), int):
+                    question.min = raw_question["min"]
+                if isinstance(raw_question.get("max"), int):
+                    question.max = raw_question["max"]
+            elif question_type == "text":
+                if isinstance(raw_question.get("max_length"), int):
+                    question.max_length = raw_question["max_length"]
+            questions.append(question)
+        sections.append(
+            ParticipantInlineSectionResponse(title=title or None, questions=questions)
+        )
+    return sections
+
+
 def _external_task_locked_reason(
     *,
     is_confirmed: bool,
@@ -466,6 +583,45 @@ def _external_task_locked_reason(
     if is_confirmed or can_launch:
         return None
     return "diary" if locked_by_diary_requirement else "task_level"
+
+
+def _external_task_allow_self_confirmation(
+    external_task: StudyExternalTask,
+) -> bool:
+    """Whether a callback task allows participant self-reported completion."""
+    if _external_task_is_inline(external_task):
+        return False
+    if external_task.confirmation_type != "callback":
+        return False
+    config = external_task.config if isinstance(external_task.config, dict) else {}
+    return bool(config.get("allow_self_confirmation", False))
+
+
+def _external_task_self_confirmation_delay_minutes(
+    external_task: StudyExternalTask,
+) -> int:
+    config = external_task.config if isinstance(external_task.config, dict) else {}
+    value = config.get("self_confirmation_delay_minutes")
+    if (
+        isinstance(value, int)
+        and not isinstance(value, bool)
+        and 0 <= value <= MAX_SELF_CONFIRMATION_DELAY_MINUTES
+    ):
+        return value
+    return DEFAULT_SELF_CONFIRMATION_DELAY_MINUTES
+
+
+def _external_task_self_confirmation_available_at(
+    external_task: StudyExternalTask,
+    assignment: StudyExternalTaskAssignment,
+) -> Optional[datetime]:
+    if not _external_task_allow_self_confirmation(external_task):
+        return None
+    if assignment.is_confirmed or assignment.launched_at is None:
+        return None
+    return _coerce_utc_aware(assignment.launched_at) + timedelta(
+        minutes=_external_task_self_confirmation_delay_minutes(external_task)
+    )
 
 
 def _get_hmac_secret_reference_from_task(
@@ -766,31 +922,58 @@ def _get_participant_external_tasks(
             is_confirmed = (
                 existing_assignment.is_confirmed if existing_assignment else False
             )
+            is_inline = _external_task_is_inline(external_task)
+            allow_self_confirmation = (
+                False
+                if is_inline
+                else _external_task_allow_self_confirmation(external_task)
+            )
+            self_confirmation_delay_minutes = (
+                DEFAULT_SELF_CONFIRMATION_DELAY_MINUTES
+                if is_inline
+                else _external_task_self_confirmation_delay_minutes(external_task)
+            )
 
             tasks.append(
                 ParticipantExternalTaskResponse(
                     task_key=external_task.task_key,
+                    task_type=external_task.task_type,
                     name=localized_name or external_task.name,
                     description=localized_description
                     if localized_description is not None
                     else external_task.description,
                     confirmation_type=external_task.confirmation_type,
                     assigned_token=(
-                        existing_assignment.assigned_token
-                        if existing_assignment
-                        else None
-                    ),
-                    continuation_url=(
-                        _build_external_task_launch_url(
-                            study.name_short,
-                            participant_id,
-                            external_task.task_key,
+                        None
+                        if is_inline
+                        else (
                             existing_assignment.assigned_token
                             if existing_assignment
-                            else "",
+                            else None
                         )
-                        if can_launch
-                        else ""
+                    ),
+                    continuation_url=(
+                        ""
+                        if is_inline
+                        else (
+                            _build_external_task_launch_url(
+                                study.name_short,
+                                participant_id,
+                                external_task.task_key,
+                                existing_assignment.assigned_token
+                                if existing_assignment
+                                else "",
+                            )
+                            if can_launch
+                            else ""
+                        )
+                    ),
+                    sections=(
+                        _build_participant_inline_sections(
+                            external_task, selected_language, study
+                        )
+                        if is_inline
+                        else []
                     ),
                     is_confirmed=is_confirmed,
                     task_level=_get_external_task_level(external_task),
@@ -808,6 +991,19 @@ def _get_participant_external_tasks(
                         existing_assignment.launched_at
                         if existing_assignment
                         else None
+                    ),
+                    allow_self_confirmation=allow_self_confirmation,
+                    self_confirmation_delay_minutes=self_confirmation_delay_minutes,
+                    self_confirmation_available_at=(
+                        None
+                        if is_inline
+                        else (
+                            _external_task_self_confirmation_available_at(
+                                external_task, existing_assignment
+                            )
+                            if existing_assignment
+                            else None
+                        )
                     ),
                 )
             )
@@ -827,33 +1023,63 @@ def _get_participant_external_tasks(
             unlock_by_task_id.get(external_task.id, True)
             and not locked_by_diary_requirement
         )
+        is_inline = _external_task_is_inline(external_task)
         tasks.append(
             ParticipantExternalTaskResponse(
                 task_key=external_task.task_key,
+                task_type=external_task.task_type,
                 name=localized_name or external_task.name,
                 description=localized_description
                 if localized_description is not None
                 else external_task.description,
                 confirmation_type=external_task.confirmation_type,
-                assigned_token=assignment.assigned_token,
+                assigned_token=None if is_inline else assignment.assigned_token,
                 continuation_url=(
-                    _build_external_task_launch_url(
-                        study.name_short,
-                        participant_id,
-                        external_task.task_key,
-                        assignment.assigned_token,
+                    ""
+                    if is_inline
+                    else (
+                        _build_external_task_launch_url(
+                            study.name_short,
+                            participant_id,
+                            external_task.task_key,
+                            assignment.assigned_token,
+                        )
+                        if can_launch
+                        else ""
                     )
-                    if can_launch
-                    else ""
+                ),
+                sections=(
+                    _build_participant_inline_sections(
+                        external_task, selected_language, study
+                    )
+                    if is_inline
+                    else []
                 ),
                 is_confirmed=assignment.is_confirmed,
                 confirmed_at=assignment.confirmed_at,
-                launched_at=assignment.launched_at,
+                launched_at=None if is_inline else assignment.launched_at,
                 task_level=_get_external_task_level(external_task),
                 locked_reason=_external_task_locked_reason(
                     is_confirmed=assignment.is_confirmed,
                     can_launch=can_launch,
                     locked_by_diary_requirement=locked_by_diary_requirement,
+                ),
+                allow_self_confirmation=(
+                    False
+                    if is_inline
+                    else _external_task_allow_self_confirmation(external_task)
+                ),
+                self_confirmation_delay_minutes=(
+                    DEFAULT_SELF_CONFIRMATION_DELAY_MINUTES
+                    if is_inline
+                    else _external_task_self_confirmation_delay_minutes(external_task)
+                ),
+                self_confirmation_available_at=(
+                    None
+                    if is_inline
+                    else _external_task_self_confirmation_available_at(
+                        external_task, assignment
+                    )
                 ),
             )
         )
@@ -2729,6 +2955,7 @@ async def admin_overview(
     # DB-backed values that a super admin may change without a restart; the
     # environment variables are only the initial defaults.
     imprint_url, privacy_url = effective_legal_links(session)
+    support_contact = effective_support_contact(session)
 
     # Render template manually to avoid Starlette TemplateResponse caching issues with wheel-installed packages.
     # When templates are installed from a wheel, Starlette's TemplateResponse cache fails with "unhashable type: dict".
@@ -2751,6 +2978,7 @@ async def admin_overview(
         "legal_links": {
             "imprint_url": imprint_url,
             "privacy_url": privacy_url,
+            "support_contact": support_contact,
         },
         "admin_directory": admin_directory,
         "is_super_admin": identity.is_super_admin,
@@ -2765,23 +2993,25 @@ async def admin_overview(
 
 
 class LegalLinksState(BaseModel):
-    """The deployment's effective legal pages, after DB/env resolution."""
+    """The deployment's effective legal pages and support contact."""
 
     imprint_url: Optional[str] = None
     privacy_url: Optional[str] = None
+    support_contact: Optional[str] = None
 
 
 class LegalLinksUpdate(BaseModel):
-    """An update of the deployment's legal pages.
+    """An update of the deployment's legal pages and support contact.
 
-    ``None`` or an empty string clears a link; validation happens in
-    ``server_settings.normalize_legal_link`` so the rules live in one place.
+    ``None`` or an empty string clears a value; validation happens in
+    ``server_settings`` so the rules live in one place.
     """
 
     model_config = ConfigDict(extra="forbid")
 
     imprint_url: Optional[str] = None
     privacy_url: Optional[str] = None
+    support_contact: Optional[str] = None
 
 
 @app.get(
@@ -2795,7 +3025,11 @@ def get_legal_links(
 ):
     """Return the links participants currently see, including env defaults."""
     imprint_url, privacy_url = effective_legal_links(session)
-    return LegalLinksState(imprint_url=imprint_url, privacy_url=privacy_url)
+    return LegalLinksState(
+        imprint_url=imprint_url,
+        privacy_url=privacy_url,
+        support_contact=effective_support_contact(session),
+    )
 
 
 @app.put(
@@ -2818,6 +3052,7 @@ def update_legal_links(
             session,
             imprint_url=payload.imprint_url,
             privacy_url=payload.privacy_url,
+            support_contact=payload.support_contact,
             updated_by=identity.username,
         )
     except ServerSettingsValidationError as exc:
@@ -2826,15 +3061,19 @@ def update_legal_links(
     session.commit()
     session.refresh(row)
     logger.info(
-        "Admin '%s' updated the legal links (imprint=%s, privacy=%s).",
+        "Admin '%s' updated the legal links (imprint=%s, privacy=%s, support=%s).",
         identity.username,
         row.imprint_url,
         row.privacy_url,
+        row.support_contact,
     )
-    audit_admin_action(identity.username, "updated the server-wide legal links")
+    audit_admin_action(
+        identity.username, "updated the server-wide legal links and support contact"
+    )
     return LegalLinksState(
         imprint_url=row.imprint_url,
         privacy_url=row.privacy_url,
+        support_contact=row.support_contact,
     )
 
 
@@ -3233,8 +3472,12 @@ async def admin_study_detail(
 
         # Determine if this task uses an open pool (for open studies)
         task_config = external_task.config or {}
+        is_inline = _external_task_is_inline(external_task)
         outbound_tokens = task_config.get("outbound_tokens", [])
-        has_open_pool = bool(outbound_tokens and outbound_tokens[0].get("open_pool"))
+        has_open_pool = bool(
+            not is_inline and outbound_tokens and outbound_tokens[0].get("open_pool")
+        )
+        inline_sections = sections_from_config(task_config) if is_inline else []
 
         pool_total = len(external_task.tokens or [])
         pool_claimed = assignment_count
@@ -3243,22 +3486,40 @@ async def admin_study_detail(
         external_tasks.append(
             {
                 "task_key": external_task.task_key,
+                "task_type": external_task.task_type,
+                "is_inline": is_inline,
+                "sections": inline_sections,
+                "question_count": len(question_keys_from_sections(inline_sections)),
                 "name": external_task.name,
                 "description": external_task.description,
                 "url": external_task.url,
-                "expected_return_url": _build_external_task_expected_return_url_template(
-                    study.name_short,
-                    external_task.task_key,
-                    hmac_secret_reference=_get_hmac_secret_reference_from_task(
-                        external_task
-                    ),
+                "expected_return_url": (
+                    ""
+                    if is_inline
+                    else _build_external_task_expected_return_url_template(
+                        study.name_short,
+                        external_task.task_key,
+                        hmac_secret_reference=_get_hmac_secret_reference_from_task(
+                            external_task
+                        ),
+                    )
                 ),
                 "confirmation_type": external_task.confirmation_type,
                 "task_level": external_task.task_level,
+                "allow_self_confirmation": _external_task_allow_self_confirmation(
+                    external_task
+                ),
+                "self_confirmation_delay_minutes": (
+                    _external_task_self_confirmation_delay_minutes(external_task)
+                ),
                 "token_group_name": (
-                    outbound_tokens[0].get("name")
-                    if outbound_tokens and isinstance(outbound_tokens[0], dict)
-                    else "token"
+                    None
+                    if is_inline
+                    else (
+                        outbound_tokens[0].get("name")
+                        if outbound_tokens and isinstance(outbound_tokens[0], dict)
+                        else "token"
+                    )
                 ),
                 "assignment_count": assignment_count,
                 "confirmed_count": confirmed_count,
@@ -3272,7 +3533,9 @@ async def admin_study_detail(
                 "assignments": [
                     {
                         "participant_id": assignment.participant_id,
-                        "assigned_token": assignment.assigned_token,
+                        "assigned_token": (
+                            None if is_inline else assignment.assigned_token
+                        ),
                         "is_confirmed": assignment.is_confirmed,
                         "confirmed_at": assignment.confirmed_at,
                         "confirmation_source": assignment.confirmation_source,
@@ -3289,11 +3552,17 @@ async def admin_study_detail(
     external_tasks_client = [
         {
             "task_key": task["task_key"],
+            "task_type": task["task_type"],
+            "sections": task["sections"],
             "name": task["name"],
             "description": task["description"] or "",
-            "outbound_url": task["url"],
+            "outbound_url": "" if task["is_inline"] else task["url"],
             "confirmation_type": task["confirmation_type"],
             "task_level": task["task_level"],
+            "allow_self_confirmation": task["allow_self_confirmation"],
+            "self_confirmation_delay_minutes": task[
+                "self_confirmation_delay_minutes"
+            ],
             "token_group_name": task["token_group_name"],
             "has_open_pool": task["has_open_pool"],
             "assignment_count": task["assignment_count"],
@@ -4016,6 +4285,7 @@ STUDY_RUNTIME_SETTING_FIELDS = (
     "min_duration_minutes",
     "inactivity_timeout_minutes",
     "hide_server_wide_links",
+    "study_contact_email",
 )
 
 
@@ -4040,6 +4310,7 @@ class UpdateStudyRuntimeSettingsRequest(BaseModel):
     min_duration_minutes: Optional[int] = Field(default=None, ge=1)
     inactivity_timeout_minutes: Optional[int] = Field(default=None, ge=0)
     hide_server_wide_links: Optional[bool] = None
+    study_contact_email: Optional[str] = None
 
 
 class CreateStudyExternalTaskRequest(BaseModel):
@@ -4052,14 +4323,24 @@ class CreateStudyExternalTaskRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     task_key: str
+    task_type: Literal["external_link", "inline_questionnaire"] = "external_link"
     name: str
     description: Optional[str] = None
-    outbound_url: str
+    # External links only; inline questionnaires reject it.
+    outbound_url: Optional[str] = None
     confirmation_type: Literal["none", "callback"] = "none"
     task_level: int = Field(default=1, ge=1)
     token_group_name: str = "token"
     callback_token_name: Optional[str] = None
     hmac_secret_reference: Optional[str] = None
+    allow_self_confirmation: bool = False
+    self_confirmation_delay_minutes: int = Field(
+        default=DEFAULT_SELF_CONFIRMATION_DELAY_MINUTES,
+        ge=0,
+        le=MAX_SELF_CONFIRMATION_DELAY_MINUTES,
+    )
+    # Inline questionnaires only: ordered question sections.
+    sections: List[CfgFileInlineQuestionSection] = Field(default_factory=list)
 
 
 class UpdateStudyExternalTaskRequest(BaseModel):
@@ -4076,6 +4357,13 @@ class UpdateStudyExternalTaskRequest(BaseModel):
     outbound_url: Optional[str] = None
     confirmation_type: Optional[Literal["none", "callback"]] = None
     task_level: Optional[int] = Field(default=None, ge=1)
+    allow_self_confirmation: Optional[bool] = None
+    self_confirmation_delay_minutes: Optional[int] = Field(
+        default=None,
+        ge=0,
+        le=MAX_SELF_CONFIRMATION_DELAY_MINUTES,
+    )
+    sections: Optional[List[CfgFileInlineQuestionSection]] = None
 
 
 class RenameStudyRequest(BaseModel):
@@ -4192,8 +4480,18 @@ class ImportStudiesConfigStudy(BaseModel):
     inactivity_page_custom_text: Optional[Dict[str, str]] = None
     footer_links: Optional[List[Dict[str, Any]]] = None
     hide_server_wide_links: bool = False
+    study_contact_email: Optional[str] = None
+    study_contact_note: Optional[Dict[str, str]] = None
     save_browser_identification: bool = False
     save_ux_events: bool = False
+
+    @field_validator("study_contact_email")
+    @classmethod
+    def validate_study_contact_email(cls, v: Optional[str]) -> Optional[str]:
+        try:
+            return normalize_email_address(v)
+        except ValueError as error:
+            raise ValueError(f"study_contact_email {error}") from error
 
     @field_validator("day_start_minutes")
     @classmethod
@@ -5418,11 +5716,12 @@ def _add_external_task_row(
     row = StudyExternalTask(
         study_id=study_id,
         task_key=external_task_payload.task_key,
+        task_type=external_task_payload.task_type,
         name=external_task_payload.name.get(default_language)
         or next(iter(external_task_payload.name.values())),
         description=(external_task_payload.description or {}).get(default_language)
         or next(iter((external_task_payload.description or {}).values()), None),
-        url=external_task_payload.outbound_url,
+        url=external_task_payload.outbound_url or "",
         confirmation_type=external_task_payload.confirmation_type,
         task_level=external_task_payload.task_level,
         tokens=get_external_task_callback_tokens(
@@ -5461,6 +5760,22 @@ def _external_task_payload_for_validation(
             else None
         )
 
+    if external_task.task_type == TASK_TYPE_INLINE_QUESTIONNAIRE:
+        raw_sections = config.get("sections")
+        sections = [
+            CfgFileInlineQuestionSection.model_validate(section)
+            for section in (raw_sections if isinstance(raw_sections, list) else [])
+            if isinstance(section, dict)
+        ]
+        return CfgFileExternalTask(
+            task_key=external_task.task_key,
+            task_type=TASK_TYPE_INLINE_QUESTIONNAIRE,
+            name=dict(name_i18n),
+            description=dict(description_i18n) if description_i18n else None,
+            task_level=external_task.task_level,
+            sections=sections,
+        )
+
     empty_token_group = (
         CfgFileExternalTaskOutboundToken(name="token", open_pool=[])
         if study.allow_unlisted_participants
@@ -5496,6 +5811,19 @@ def _external_task_payload_for_validation(
     if not isinstance(hmac_secret_reference, str) or not hmac_secret_reference:
         hmac_secret_reference = None
 
+    allow_self_confirmation = bool(config.get("allow_self_confirmation", False))
+    delay_from_config = config.get(
+        "self_confirmation_delay_minutes",
+        DEFAULT_SELF_CONFIRMATION_DELAY_MINUTES,
+    )
+    self_confirmation_delay_minutes = (
+        delay_from_config
+        if isinstance(delay_from_config, int)
+        and not isinstance(delay_from_config, bool)
+        and 0 <= delay_from_config <= MAX_SELF_CONFIRMATION_DELAY_MINUTES
+        else DEFAULT_SELF_CONFIRMATION_DELAY_MINUTES
+    )
+
     return CfgFileExternalTask(
         task_key=external_task.task_key,
         name=dict(name_i18n),
@@ -5506,6 +5834,8 @@ def _external_task_payload_for_validation(
         callback_token_name=callback_token_name,
         task_level=task_level,
         hmac_secret_reference=hmac_secret_reference,
+        allow_self_confirmation=allow_self_confirmation,
+        self_confirmation_delay_minutes=self_confirmation_delay_minutes,
     )
 
 
@@ -5535,6 +5865,18 @@ def _ordered_study_participant_ids(session: Session, study: Study) -> List[str]:
             .order_by(StudyParticipant.id)
         ).all()
     )
+
+
+def _ordered_external_task_owner_ids(session: Session, study: Study) -> List[str]:
+    """Participants that hold task assignments (parents in a proxy study)."""
+    query = (
+        select(StudyParticipant.participant_id)
+        .where(StudyParticipant.study_id == study.id)
+        .order_by(StudyParticipant.id)
+    )
+    if is_proxy_study(study):
+        query = query.where(StudyParticipant.proxy_participant_id.is_(None))
+    return list(session.exec(query).all())
 
 
 def _create_study_from_import_payload(
@@ -5611,6 +5953,8 @@ def _create_study_from_import_payload(
         inactivity_page_custom_text=study_payload.inactivity_page_custom_text,
         footer_links=study_payload.footer_links,
         hide_server_wide_links=study_payload.hide_server_wide_links,
+        study_contact_email=study_payload.study_contact_email,
+        study_contact_note=study_payload.study_contact_note,
         save_browser_identification=study_payload.save_browser_identification,
         save_ux_events=study_payload.save_ux_events,
         owner_usernames=(list(owner_usernames) if owner_usernames else None),
@@ -6180,6 +6524,18 @@ async def update_study_runtime_settings(
             status_code=400,
             detail="At least one runtime setting must be provided",
         )
+    if "study_contact_email" in changes:
+        # Validated here rather than in the request model so that an empty
+        # string can clear the address (it normalizes to None).
+        try:
+            changes["study_contact_email"] = normalize_email_address(
+                changes["study_contact_email"]
+            )
+        except ValueError as error:
+            raise HTTPException(
+                status_code=400,
+                detail=f"study_contact_email {error}",
+            ) from error
 
     previous = {field: getattr(study, field) for field in field_names}
     effective = {**previous, **changes}
@@ -6883,50 +7239,96 @@ async def export_runtime_studies_config(
                 "inactivity_page_custom_text": study.inactivity_page_custom_text,
                 "footer_links": study.footer_links,
                 "hide_server_wide_links": study.hide_server_wide_links,
+                "study_contact_email": study.study_contact_email,
+                "study_contact_note": study.study_contact_note,
                 "external_tasks": [
-                    {
-                        "task_key": external_task.task_key,
-                        "name": (
-                            external_task.config.get("name_i18n")
-                            if isinstance(external_task.config, dict)
-                            and isinstance(external_task.config.get("name_i18n"), dict)
-                            else {study.default_language: external_task.name}
-                        ),
-                        "description": (
-                            external_task.config.get("description")
-                            if isinstance(external_task.config, dict)
-                            and isinstance(
-                                external_task.config.get("description"), dict
-                            )
-                            else (
-                                {study.default_language: external_task.description}
-                                if external_task.description
-                                else None
-                            )
-                        ),
-                        "outbound_url": external_task.url,
-                        "confirmation_type": external_task.confirmation_type,
-                        "task_level": external_task.task_level,
-                        "outbound_tokens": _export_outbound_token_groups(
-                            external_task,
-                            open_study=study.allow_unlisted_participants,
-                        ),
-                        "callback_token_name": (
-                            external_task.config.get("callback_token_name")
-                            if isinstance(external_task.config, dict)
-                            else None
-                        ),
-                        **(
-                            {
-                                "hmac_secret_reference": external_task.config.get(
-                                    "hmac_secret_reference"
+                    (
+                        {
+                            "task_key": external_task.task_key,
+                            "task_type": TASK_TYPE_INLINE_QUESTIONNAIRE,
+                            "name": (
+                                external_task.config.get("name_i18n")
+                                if isinstance(external_task.config, dict)
+                                and isinstance(
+                                    external_task.config.get("name_i18n"), dict
                                 )
-                            }
-                            if isinstance(external_task.config, dict)
-                            and external_task.config.get("hmac_secret_reference")
-                            else {}
-                        ),
-                    }
+                                else {study.default_language: external_task.name}
+                            ),
+                            "description": (
+                                external_task.config.get("description")
+                                if isinstance(external_task.config, dict)
+                                and isinstance(
+                                    external_task.config.get("description"), dict
+                                )
+                                else (
+                                    {
+                                        study.default_language: external_task.description
+                                    }
+                                    if external_task.description
+                                    else None
+                                )
+                            ),
+                            "task_level": external_task.task_level,
+                            "sections": sections_from_config(external_task.config),
+                        }
+                        if _external_task_is_inline(external_task)
+                        else {
+                            "task_key": external_task.task_key,
+                            "task_type": TASK_TYPE_EXTERNAL_LINK,
+                            "name": (
+                                external_task.config.get("name_i18n")
+                                if isinstance(external_task.config, dict)
+                                and isinstance(
+                                    external_task.config.get("name_i18n"), dict
+                                )
+                                else {study.default_language: external_task.name}
+                            ),
+                            "description": (
+                                external_task.config.get("description")
+                                if isinstance(external_task.config, dict)
+                                and isinstance(
+                                    external_task.config.get("description"), dict
+                                )
+                                else (
+                                    {
+                                        study.default_language: external_task.description
+                                    }
+                                    if external_task.description
+                                    else None
+                                )
+                            ),
+                            "outbound_url": external_task.url,
+                            "confirmation_type": external_task.confirmation_type,
+                            "task_level": external_task.task_level,
+                            "allow_self_confirmation": (
+                                _external_task_allow_self_confirmation(external_task)
+                            ),
+                            "self_confirmation_delay_minutes": (
+                                _external_task_self_confirmation_delay_minutes(
+                                    external_task
+                                )
+                            ),
+                            "outbound_tokens": _export_outbound_token_groups(
+                                external_task,
+                                open_study=study.allow_unlisted_participants,
+                            ),
+                            "callback_token_name": (
+                                external_task.config.get("callback_token_name")
+                                if isinstance(external_task.config, dict)
+                                else None
+                            ),
+                            **(
+                                {
+                                    "hmac_secret_reference": external_task.config.get(
+                                        "hmac_secret_reference"
+                                    )
+                                }
+                                if isinstance(external_task.config, dict)
+                                and external_task.config.get("hmac_secret_reference")
+                                else {}
+                            ),
+                        }
+                    )
                     for external_task in external_tasks
                 ],
                 "default_language": study.default_language,
@@ -7305,10 +7707,15 @@ async def admin_participant_detail(
     external_tasks = [
         {
             "task_key": external_task.task_key,
+            "task_type": external_task.task_type,
             "name": external_task.name,
             "task_level": external_task.task_level,
             "confirmation_type": external_task.confirmation_type,
-            "token": assignment.assigned_token,
+            "token": (
+                None
+                if _external_task_is_inline(external_task)
+                else assignment.assigned_token
+            ),
             "is_confirmed": assignment.is_confirmed,
             "confirmed_at": assignment.confirmed_at,
             "launched_at": assignment.launched_at,
@@ -7732,10 +8139,15 @@ async def admin_participant_management(
             first_row = (page_number - 1) * per_page + 1
             last_row = min(page_number * per_page, total_participants)
 
-        # Load external tasks and assignments for this study to include tokens in the UI
+        # Load external link tasks and assignments for this study to include
+        # tokens in the UI. Inline questionnaires have internal tokens that are
+        # deliberately not shown or managed here.
         external_tasks = session.exec(
             select(StudyExternalTask)
-            .where(StudyExternalTask.study_id == selected_study.id)
+            .where(
+                StudyExternalTask.study_id == selected_study.id,
+                StudyExternalTask.task_type == TASK_TYPE_EXTERNAL_LINK,
+            )
             .order_by(StudyExternalTask.task_key)
         ).all()
         external_task_ids = [t.id for t in external_tasks]
@@ -7910,7 +8322,10 @@ async def admin_participant_management(
     if selected_study:
         external_tasks = session.exec(
             select(StudyExternalTask)
-            .where(StudyExternalTask.study_id == selected_study.id)
+            .where(
+                StudyExternalTask.study_id == selected_study.id,
+                StudyExternalTask.task_type == TASK_TYPE_EXTERNAL_LINK,
+            )
             .order_by(StudyExternalTask.task_key)
         ).all()
         context_dict["selected_study_external_task_keys"] = [
@@ -7994,28 +8409,65 @@ async def create_study_external_task(
             ),
         )
 
-    token_group_name = (payload.token_group_name or "token").strip()
-    token_group = (
-        CfgFileExternalTaskOutboundToken(name=token_group_name, open_pool=[])
-        if study.allow_unlisted_participants
-        else CfgFileExternalTaskOutboundToken(name=token_group_name, by_participant={})
-    )
     description = (payload.description or "").strip()
-    external_task_payload = CfgFileExternalTask(
-        task_key=task_key,
-        name={study.default_language: (payload.name or "").strip()},
-        description=({study.default_language: description} if description else None),
-        outbound_url=(payload.outbound_url or "").strip(),
-        confirmation_type=payload.confirmation_type,
-        outbound_tokens=[token_group],
-        callback_token_name=(payload.callback_token_name or token_group_name).strip(),
-        task_level=payload.task_level,
-        hmac_secret_reference=(
-            payload.hmac_secret_reference.strip()
-            if payload.hmac_secret_reference
-            else None
-        ),
-    )
+    token_group_name: Optional[str] = None
+    if payload.task_type == TASK_TYPE_INLINE_QUESTIONNAIRE:
+        forbidden_supplied = sorted(
+            field
+            for field in (
+                "outbound_url",
+                "token_group_name",
+                "callback_token_name",
+                "hmac_secret_reference",
+                "confirmation_type",
+                "allow_self_confirmation",
+                "self_confirmation_delay_minutes",
+            )
+            if field in payload.model_fields_set
+        )
+        if forbidden_supplied:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Inline questionnaire '{task_key}' does not use "
+                    f"{', '.join(forbidden_supplied)}; tokens are generated "
+                    "automatically per participant. Remove those fields."
+                ),
+            )
+        external_task_payload = CfgFileExternalTask(
+            task_key=task_key,
+            task_type=TASK_TYPE_INLINE_QUESTIONNAIRE,
+            name={study.default_language: (payload.name or "").strip()},
+            description=({study.default_language: description} if description else None),
+            task_level=payload.task_level,
+            sections=payload.sections,
+        )
+    else:
+        token_group_name = (payload.token_group_name or "token").strip()
+        token_group = (
+            CfgFileExternalTaskOutboundToken(name=token_group_name, open_pool=[])
+            if study.allow_unlisted_participants
+            else CfgFileExternalTaskOutboundToken(
+                name=token_group_name, by_participant={}
+            )
+        )
+        external_task_payload = CfgFileExternalTask(
+            task_key=task_key,
+            name={study.default_language: (payload.name or "").strip()},
+            description=({study.default_language: description} if description else None),
+            outbound_url=(payload.outbound_url or "").strip(),
+            confirmation_type=payload.confirmation_type,
+            outbound_tokens=[token_group],
+            callback_token_name=(payload.callback_token_name or token_group_name).strip(),
+            task_level=payload.task_level,
+            hmac_secret_reference=(
+                payload.hmac_secret_reference.strip()
+                if payload.hmac_secret_reference
+                else None
+            ),
+            allow_self_confirmation=payload.allow_self_confirmation,
+            self_confirmation_delay_minutes=payload.self_confirmation_delay_minutes,
+        )
 
     participant_ids_in_order = _ordered_study_participant_ids(session, study)
     _require_valid_external_task(study, external_task_payload, participant_ids_in_order)
@@ -8027,6 +8479,11 @@ async def create_study_external_task(
         study.default_language,
         participant_ids_in_order,
     )
+    if external_task_payload.task_type == TASK_TYPE_INLINE_QUESTIONNAIRE:
+        session.flush()
+        ensure_inline_task_assignments(
+            session, study, _ordered_external_task_owner_ids(session, study)
+        )
     session.commit()
     session.refresh(row)
 
@@ -8043,14 +8500,21 @@ async def create_study_external_task(
 
     return {
         "task_key": row.task_key,
+        "task_type": row.task_type,
         "name": row.name,
         "description": row.description,
-        "outbound_url": row.url,
+        "outbound_url": row.url if row.task_type == TASK_TYPE_EXTERNAL_LINK else None,
         "confirmation_type": row.confirmation_type,
         "task_level": row.task_level,
+        "allow_self_confirmation": _external_task_allow_self_confirmation(row),
+        "self_confirmation_delay_minutes": (
+            _external_task_self_confirmation_delay_minutes(row)
+        ),
         "token_group_name": token_group_name,
         "token_mode": (
-            "open_pool" if study.allow_unlisted_participants else "by_participant"
+            "internal"
+            if row.task_type == TASK_TYPE_INLINE_QUESTIONNAIRE
+            else ("open_pool" if study.allow_unlisted_participants else "by_participant")
         ),
     }
 
@@ -8093,6 +8557,36 @@ async def update_study_external_task(
             status_code=400, detail="At least one field must be provided"
         )
 
+    is_inline = row.task_type == TASK_TYPE_INLINE_QUESTIONNAIRE
+    if is_inline:
+        forbidden_changed = sorted(
+            field
+            for field in (
+                "outbound_url",
+                "confirmation_type",
+                "allow_self_confirmation",
+                "self_confirmation_delay_minutes",
+            )
+            if field in changes
+        )
+        if forbidden_changed:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Inline questionnaire '{task_key}' does not use "
+                    f"{', '.join(forbidden_changed)}; those fields apply to "
+                    "external link tasks only."
+                ),
+            )
+    elif "sections" in changes:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"External task '{task_key}' does not support 'sections'; "
+                "the field applies to inline questionnaires only."
+            ),
+        )
+
     external_task_payload = _external_task_payload_for_validation(row, study)
 
     if "name" in changes:
@@ -8121,6 +8615,20 @@ async def update_study_external_task(
         external_task_payload.confirmation_type = changes["confirmation_type"]
     if "task_level" in changes:
         external_task_payload.task_level = changes["task_level"]
+    if "allow_self_confirmation" in changes:
+        external_task_payload.allow_self_confirmation = changes[
+            "allow_self_confirmation"
+        ]
+    if "self_confirmation_delay_minutes" in changes:
+        external_task_payload.self_confirmation_delay_minutes = changes[
+            "self_confirmation_delay_minutes"
+        ]
+    if "sections" in changes:
+        external_task_payload.sections = [
+            CfgFileInlineQuestionSection.model_validate(section)
+            for section in (changes["sections"] or [])
+            if isinstance(section, dict)
+        ]
 
     participant_ids_in_order = _ordered_study_participant_ids(session, study)
     _require_valid_external_task(study, external_task_payload, participant_ids_in_order)
@@ -8132,6 +8640,16 @@ async def update_study_external_task(
     else:
         config.pop("description", None)
     config["task_level"] = external_task_payload.task_level
+    if is_inline:
+        config["task_type"] = TASK_TYPE_INLINE_QUESTIONNAIRE
+        config["sections"] = serialize_inline_sections(external_task_payload.sections)
+    else:
+        config["allow_self_confirmation"] = (
+            external_task_payload.allow_self_confirmation
+        )
+        config["self_confirmation_delay_minutes"] = (
+            external_task_payload.self_confirmation_delay_minutes
+        )
 
     row.name = external_task_payload.name.get(study.default_language) or next(
         iter(external_task_payload.name.values())
@@ -8139,8 +8657,13 @@ async def update_study_external_task(
     row.description = (external_task_payload.description or {}).get(
         study.default_language
     ) or next(iter((external_task_payload.description or {}).values()), None)
-    row.url = external_task_payload.outbound_url
-    row.confirmation_type = external_task_payload.confirmation_type
+    row.url = (
+        external_task_payload.outbound_url or ""
+        if not is_inline
+        else ""
+    )
+    if not is_inline:
+        row.confirmation_type = external_task_payload.confirmation_type
     row.task_level = external_task_payload.task_level
     row.config = config
     row.updated_at = utc_now()
@@ -8164,11 +8687,16 @@ async def update_study_external_task(
 
     return {
         "task_key": row.task_key,
+        "task_type": row.task_type,
         "name": row.name,
         "description": row.description,
-        "outbound_url": row.url,
+        "outbound_url": row.url if not is_inline else None,
         "confirmation_type": row.confirmation_type,
         "task_level": row.task_level,
+        "allow_self_confirmation": _external_task_allow_self_confirmation(row),
+        "self_confirmation_delay_minutes": (
+            _external_task_self_confirmation_delay_minutes(row)
+        ),
     }
 
 
@@ -8212,7 +8740,14 @@ async def delete_study_external_task(
     deleted_assignments = len(assignment_rows)
     deleted_confirmed_assignments = sum(1 for a in assignment_rows if a.is_confirmed)
     deleted_pool_tokens = len(row.tokens or [])
+    assignment_ids = [assignment.id for assignment in assignment_rows]
 
+    if assignment_ids:
+        session.exec(
+            delete(StudyInlineTaskResponse).where(
+                StudyInlineTaskResponse.assignment_id.in_(assignment_ids)
+            )
+        )
     session.exec(
         delete(StudyExternalTaskAssignment).where(
             StudyExternalTaskAssignment.external_task_id == row.id
@@ -8275,7 +8810,10 @@ async def import_external_task_tokens(
 
     external_tasks = session.exec(
         select(StudyExternalTask)
-        .where(StudyExternalTask.study_id == study.id)
+        .where(
+            StudyExternalTask.study_id == study.id,
+            StudyExternalTask.task_type == TASK_TYPE_EXTERNAL_LINK,
+        )
         .order_by(StudyExternalTask.task_key)
     ).all()
     task_keys = [t.task_key for t in external_tasks]
@@ -8408,6 +8946,9 @@ async def import_external_task_tokens(
                 )
                 assignments_created += 1
 
+    ensure_inline_task_assignments(
+        session, study, _ordered_external_task_owner_ids(session, study)
+    )
     try:
         session.commit()
     except Exception as e:
@@ -8458,7 +8999,10 @@ async def import_pool_tokens(
 
     external_tasks = session.exec(
         select(StudyExternalTask)
-        .where(StudyExternalTask.study_id == study.id)
+        .where(
+            StudyExternalTask.study_id == study.id,
+            StudyExternalTask.task_type == TASK_TYPE_EXTERNAL_LINK,
+        )
         .order_by(StudyExternalTask.task_key)
     ).all()
     task_keys = [t.task_key for t in external_tasks]
@@ -8573,7 +9117,10 @@ async def generate_external_task_tokens(
 
     external_tasks = session.exec(
         select(StudyExternalTask)
-        .where(StudyExternalTask.study_id == study.id)
+        .where(
+            StudyExternalTask.study_id == study.id,
+            StudyExternalTask.task_type == TASK_TYPE_EXTERNAL_LINK,
+        )
         .order_by(StudyExternalTask.task_key)
     ).all()
     if not external_tasks:
@@ -8734,6 +9281,7 @@ async def add_pool_tokens(
             status_code=404,
             detail=f"External task '{task_key}' not found in study '{study_name_short}'",
         )
+    _require_external_link_task(external_task)
 
     # Validate tokens: non-empty strings, no duplicates within the new batch
     new_tokens = [t.strip() for t in payload.tokens if t and t.strip()]
@@ -8808,6 +9356,7 @@ async def generate_pool_tokens_for_task(
             status_code=404,
             detail=f"External task '{task_key}' not found in study '{study_name_short}'",
         )
+    _require_external_link_task(external_task)
 
     existing_set = set(external_task.tokens or [])
     generated: list[str] = []
@@ -8874,6 +9423,7 @@ async def get_pool_status(
             status_code=404,
             detail=f"External task '{task_key}' not found in study '{study_name_short}'",
         )
+    _require_external_link_task(external_task)
 
     total_pool = len(external_task.tokens or [])
     claimed = session.exec(
@@ -8932,7 +9482,10 @@ async def export_tokens(
 
     external_tasks = session.exec(
         select(StudyExternalTask)
-        .where(StudyExternalTask.study_id == study.id)
+        .where(
+            StudyExternalTask.study_id == study.id,
+            StudyExternalTask.task_type == TASK_TYPE_EXTERNAL_LINK,
+        )
         .order_by(StudyExternalTask.task_key)
     ).all()
     task_keys = [t.task_key for t in external_tasks]
@@ -9092,7 +9645,10 @@ async def generate_pool_tokens_for_study(
 
     external_tasks = session.exec(
         select(StudyExternalTask)
-        .where(StudyExternalTask.study_id == study.id)
+        .where(
+            StudyExternalTask.study_id == study.id,
+            StudyExternalTask.task_type == TASK_TYPE_EXTERNAL_LINK,
+        )
         .order_by(StudyExternalTask.task_key)
     ).all()
     if not external_tasks:
@@ -9176,7 +9732,10 @@ async def export_pool_tokens(
 
     external_tasks = session.exec(
         select(StudyExternalTask)
-        .where(StudyExternalTask.study_id == study.id)
+        .where(
+            StudyExternalTask.study_id == study.id,
+            StudyExternalTask.task_type == TASK_TYPE_EXTERNAL_LINK,
+        )
         .order_by(StudyExternalTask.task_key)
     ).all()
 
@@ -9211,15 +9770,51 @@ async def export_pool_tokens(
 @app.get("/admin/tools", name="Admin Tools Page", response_class=HTMLResponse)
 async def admin_tools(
     request: Request,
+    identity: AdminIdentity = Depends(require_admin_identity),
     current_admin: str = Depends(verify_admin),
 ):
     """Render a small admin tools page with utilities for integration tasks.
 
     Uses direct Jinja rendering to avoid TemplateResponse caching issues when the package is
-    installed from a wheel (Starlette/Jinja template cache bug).
+    installed from a wheel (Starlette/Jinja template cache bug). Super admins also get the
+    tail of TRAC's own application event log; scientists never receive its content.
     """
     logger.info("Admin '%s' accessed the admin tools page.", current_admin)
     audit_admin_action(current_admin, "opened admin tools page")
+
+    is_super_admin = identity.is_super_admin
+    app_log_path = None
+    app_log_lines: List[str] = []
+    app_log_error = None
+    audit_log_path = None
+    audit_log_lines: List[str] = []
+    audit_log_error = None
+    if is_super_admin:
+        app_log_path_obj = get_app_log_path()
+        app_log_path = str(app_log_path_obj)
+        try:
+            app_log_lines = read_log_tail(
+                app_log_path_obj, max_lines=APP_LOG_TAIL_LINES
+            )
+        except FileNotFoundError:
+            app_log_error = "The application event log file does not exist yet."
+        except OSError as error:
+            app_log_error = (
+                f"Could not read the application event log: {error.strerror or error}."
+            )
+
+        audit_log_path_obj = get_admin_audit_log_path()
+        audit_log_path = str(audit_log_path_obj)
+        try:
+            audit_log_lines = read_log_tail(
+                audit_log_path_obj, max_lines=APP_LOG_TAIL_LINES
+            )
+        except FileNotFoundError:
+            audit_log_error = "The admin audit log file does not exist yet."
+        except OSError as error:
+            audit_log_error = (
+                f"Could not read the admin audit log: {error.strerror or error}."
+            )
 
     context_dict = {
         "request": request,
@@ -9227,6 +9822,14 @@ async def admin_tools(
         "current_time": utc_now(),
         "frontend_url": settings.frontend_url,
         "frontend_check": peek_frontend_check(settings.frontend_url),
+        "is_super_admin": is_super_admin,
+        "app_log_path": app_log_path,
+        "app_log_lines": app_log_lines,
+        "app_log_error": app_log_error,
+        "audit_log_path": audit_log_path,
+        "audit_log_lines": audit_log_lines,
+        "audit_log_error": audit_log_error,
+        "log_tail_lines": APP_LOG_TAIL_LINES,
     }
     template = templates.get_template("admin_tools.html")
     html_content = template.render(context_dict)
@@ -9917,6 +10520,9 @@ async def assign_participants_to_study(
     summary = apply_participant_assignment(
         session, study, normalized_ids, dry_run=False
     )
+    ensure_inline_task_assignments(
+        session, study, _ordered_external_task_owner_ids(session, study)
+    )
 
     session.commit()
 
@@ -9997,6 +10603,9 @@ async def _import_proxy_roster(
 
     summary = apply_proxy_roster(session, study, families, dry_run=dry_run)
     if not dry_run:
+        ensure_inline_task_assignments(
+            session, study, _ordered_external_task_owner_ids(session, study)
+        )
         session.commit()
         audit_admin_action(
             current_admin,
@@ -10157,6 +10766,9 @@ async def import_participants_from_file(
         display_names=display_names,
     )
     if not dry_run:
+        ensure_inline_task_assignments(
+            session, study, _ordered_external_task_owner_ids(session, study)
+        )
         session.commit()
 
     if not dry_run:
@@ -10317,6 +10929,18 @@ async def remove_participant_from_study(
 
     deleted_assignments = 0
     if external_task_ids:
+        assignment_ids = session.exec(
+            select(StudyExternalTaskAssignment.id).where(
+                StudyExternalTaskAssignment.participant_id == participant_id,
+                StudyExternalTaskAssignment.external_task_id.in_(external_task_ids),
+            )
+        ).all()
+        if assignment_ids:
+            session.exec(
+                delete(StudyInlineTaskResponse).where(
+                    StudyInlineTaskResponse.assignment_id.in_(assignment_ids)
+                )
+            )
         deleted_assignments = (
             session.exec(
                 delete(StudyExternalTaskAssignment).where(
@@ -10451,6 +11075,18 @@ async def delete_multiple_participants_from_study(
         ).all()
 
         if external_task_ids:
+            assignment_ids = session.exec(
+                select(StudyExternalTaskAssignment.id).where(
+                    StudyExternalTaskAssignment.participant_id.in_(found_pids),
+                    StudyExternalTaskAssignment.external_task_id.in_(external_task_ids),
+                )
+            ).all()
+            if assignment_ids:
+                session.exec(
+                    delete(StudyInlineTaskResponse).where(
+                        StudyInlineTaskResponse.assignment_id.in_(assignment_ids)
+                    )
+                )
             deleted_assignments = (
                 session.exec(
                     delete(StudyExternalTaskAssignment).where(
@@ -10559,6 +11195,14 @@ async def reset_participant_study_data(
                 StudyExternalTaskAssignment.external_task_id.in_(external_task_ids),
             )
         ).all()
+
+        assignment_ids = [assignment.id for assignment in participant_assignments]
+        if assignment_ids:
+            session.exec(
+                delete(StudyInlineTaskResponse).where(
+                    StudyInlineTaskResponse.assignment_id.in_(assignment_ids)
+                )
+            )
 
         for assignment in participant_assignments:
             assignment.is_confirmed = False
@@ -10674,6 +11318,25 @@ def _ensure_external_task_assignments_for_participant(
             )
         ).first()
         if existing:
+            continue
+        if task.task_type == TASK_TYPE_INLINE_QUESTIONNAIRE:
+            assignment_count = (
+                session.exec(
+                    select(func.count(StudyExternalTaskAssignment.id)).where(
+                        StudyExternalTaskAssignment.external_task_id == task.id
+                    )
+                ).one()
+                or 0
+            )
+            session.add(
+                StudyExternalTaskAssignment(
+                    external_task_id=task.id,
+                    participant_id=participant_id,
+                    assigned_token=generate_assignment_token(),
+                    assignment_order=assignment_count,
+                )
+            )
+            created += 1
             continue
         claimed_tokens = set(
             session.exec(
@@ -11046,7 +11709,7 @@ async def admin_unconfirm_external_task(
     current_admin: str = Depends(verify_admin),
     session: Session = Depends(get_session),
 ):
-    """Undo a manual confirmation, never a provider callback.
+    """Undo a manual or self-reported confirmation, never a provider callback.
 
     A callback-confirmed task reflects something that happened at the provider;
     clearing it from the admin portal would silently rewrite that record. Use
@@ -11072,15 +11735,24 @@ async def admin_unconfirm_external_task(
             "task_key": external_task.task_key,
             "is_confirmed": False,
         }
-    if assignment.confirmation_source != "admin":
+    if assignment.confirmation_source not in {"admin", "self_reported", "inline"}:
         raise HTTPException(
             status_code=409,
             detail=(
-                "Only manual confirmations can be undone; this task was "
-                "confirmed by the provider."
+                "Only manual, self-reported or inline confirmations can be undone; "
+                "this task was confirmed by the provider."
             ),
         )
 
+    previous_source = assignment.confirmation_source
+    if _external_task_is_inline(external_task):
+        # Undoing an inline submission removes the stored answers as well; a
+        # confirmed row without an answer would look like missing data.
+        session.exec(
+            delete(StudyInlineTaskResponse).where(
+                StudyInlineTaskResponse.assignment_id == assignment.id
+            )
+        )
     assignment.is_confirmed = False
     assignment.confirmed_at = None
     assignment.confirmation_source = None
@@ -11091,8 +11763,9 @@ async def admin_unconfirm_external_task(
     session.refresh(assignment)
 
     logger.info(
-        "Admin '%s' undid manual confirmation of external task '%s' for participant '%s' in study '%s'.",
+        "Admin '%s' undid %s confirmation of external task '%s' for participant '%s' in study '%s'.",
         current_admin,
+        previous_source,
         external_task.task_key,
         participant_id,
         study_name_short,
@@ -11100,13 +11773,13 @@ async def admin_unconfirm_external_task(
     audit_admin_action(
         current_admin,
         (
-            f"undid manual confirmation of external task '{external_task.task_key}' "
+            f"undid {previous_source} confirmation of external task '{external_task.task_key}' "
             f"for participant '{participant_id}' in study '{study_name_short}'"
         ),
     )
 
     return {
-        "message": "Manual external task confirmation undone",
+        "message": "External task confirmation undone",
         "study_name_short": study_name_short,
         "participant_id": participant_id,
         "task_key": external_task.task_key,
@@ -11141,6 +11814,7 @@ async def preview_delete_tokens_by_pid(
             status_code=404,
             detail=f"Task '{payload.task_key}' not found in study '{study_name_short}'",
         )
+    _require_external_link_task(task)
 
     normalized = [p.strip() for p in payload.participant_ids if (p or "").strip()]
     items: List[DeletePreviewItem] = []
@@ -11205,6 +11879,7 @@ async def preview_delete_tokens_by_token(
             status_code=404,
             detail=f"Task '{payload.task_key}' not found in study '{study_name_short}'",
         )
+    _require_external_link_task(task)
 
     normalized = [t.strip() for t in payload.tokens if (t or "").strip()]
     pool_token_set = set(task.tokens or [])
@@ -11277,6 +11952,7 @@ async def commit_delete_tokens_by_pid(
             status_code=404,
             detail=f"Task '{payload.task_key}' not found in study '{study_name_short}'",
         )
+    _require_external_link_task(task)
 
     normalized = [p.strip() for p in payload.participant_ids if (p or "").strip()]
     deleted = 0
@@ -11343,6 +12019,7 @@ async def commit_delete_tokens_by_token(
             status_code=404,
             detail=f"Task '{payload.task_key}' not found in study '{study_name_short}'",
         )
+    _require_external_link_task(task)
 
     normalized = [t.strip() for t in payload.tokens if (t or "").strip()]
     deleted = 0
@@ -11405,7 +12082,10 @@ async def delete_all_assigned_tokens(
         )
 
     external_tasks = session.exec(
-        select(StudyExternalTask).where(StudyExternalTask.study_id == study.id)
+        select(StudyExternalTask).where(
+            StudyExternalTask.study_id == study.id,
+            StudyExternalTask.task_type == TASK_TYPE_EXTERNAL_LINK,
+        )
     ).all()
     ext_task_ids = [t.id for t in external_tasks]
 
@@ -11510,6 +12190,11 @@ async def delete_study_participant_data(
 
     deleted_assignments = 0
     if external_task_ids:
+        session.exec(
+            delete(StudyInlineTaskResponse).where(
+                StudyInlineTaskResponse.study_id == study.id
+            )
+        )
         deleted_assignments = (
             session.exec(
                 delete(StudyExternalTaskAssignment).where(
@@ -11941,6 +12626,46 @@ def build_study_participant_export_rows(
         family_state_owner(study_participants) if is_proxy_study(study) else {}
     )
 
+    inline_tasks = session.exec(
+        select(StudyExternalTask)
+        .where(
+            StudyExternalTask.study_id == study.id,
+            StudyExternalTask.task_type == TASK_TYPE_INLINE_QUESTIONNAIRE,
+        )
+        .order_by(StudyExternalTask.task_key)
+    ).all()
+    inline_task_by_id = {task.id: task for task in inline_tasks}
+    inline_question_keys_by_task_key: Dict[str, List[str]] = {
+        task.task_key: question_keys_from_sections(sections_from_config(task.config))
+        for task in inline_tasks
+    }
+    inline_answers_by_participant_task: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    if inline_tasks:
+        response_rows = session.exec(
+            select(StudyInlineTaskResponse, StudyExternalTaskAssignment)
+            .join(
+                StudyExternalTaskAssignment,
+                StudyExternalTaskAssignment.id
+                == StudyInlineTaskResponse.assignment_id,
+            )
+            .where(StudyInlineTaskResponse.study_id == study.id)
+        ).all()
+        for response, assignment in response_rows:
+            task = inline_task_by_id.get(assignment.external_task_id)
+            if not task:
+                continue
+            question_keys = inline_question_keys_by_task_key.setdefault(
+                task.task_key, []
+            )
+            for question_key in question_keys_from_sections(
+                response.questionnaire_snapshot or []
+            ):
+                if question_key not in question_keys:
+                    question_keys.append(question_key)
+            inline_answers_by_participant_task[
+                (assignment.participant_id, task.task_key)
+            ] = response.answers if isinstance(response.answers, dict) else {}
+
     export_data = []
     for study_participant in study_participants:
         state_owner = family_owner_by_child.get(
@@ -12072,6 +12797,15 @@ def build_study_participant_export_rows(
             record[f"participant_task_{task_key}_confirmed_by"] = comp.get(
                 "task_confirmed_by", {}
             ).get(task_key)
+
+        for task_key, question_keys in inline_question_keys_by_task_key.items():
+            task_answers = inline_answers_by_participant_task.get(
+                (study_participant.participant_id, task_key), {}
+            )
+            for question_key in question_keys:
+                record[f"participant_task_{task_key}_answer_{question_key}"] = (
+                    task_answers.get(question_key)
+                )
 
         # One row per participant, so the full stored blob is safe to include.
         # A study that does not collect this data contributes no columns.
@@ -13497,13 +14231,37 @@ class DayLabelConfigResponse(BaseModel):
     display_names: Optional[Dict[str, str]] = None
 
 
+class ParticipantInlineQuestionOptionResponse(BaseModel):
+    key: str
+    label: str
+
+
+class ParticipantInlineQuestionResponse(BaseModel):
+    question_key: str
+    type: str
+    text: str
+    required: bool = False
+    labels: Optional[Dict[str, str]] = None
+    options: List[ParticipantInlineQuestionOptionResponse] = []
+    min: Optional[int] = None
+    max: Optional[int] = None
+    max_length: Optional[int] = None
+
+
+class ParticipantInlineSectionResponse(BaseModel):
+    title: Optional[str] = None
+    questions: List[ParticipantInlineQuestionResponse] = []
+
+
 class ParticipantExternalTaskResponse(BaseModel):
     task_key: str
+    task_type: str = TASK_TYPE_EXTERNAL_LINK
     name: str
     description: Optional[str] = None
     confirmation_type: str
     assigned_token: Optional[str] = None
-    continuation_url: str
+    continuation_url: str = ""
+    sections: List[ParticipantInlineSectionResponse] = []
     is_confirmed: bool = False
     confirmed_at: Optional[datetime] = None
     #: When the participant last followed this task's launch link. A hint that
@@ -13515,6 +14273,11 @@ class ParticipantExternalTaskResponse(BaseModel):
     #: unconfirmed lower-level task holds it closed, "diary" while the study
     #: requires a submitted diary first (D37, D41).
     locked_reason: Optional[str] = None
+    #: Callback tasks may optionally let the participant self-report completion
+    #: after a delay when the provider callback never arrives.
+    allow_self_confirmation: bool = False
+    self_confirmation_delay_minutes: int = DEFAULT_SELF_CONFIRMATION_DELAY_MINUTES
+    self_confirmation_available_at: Optional[datetime] = None
 
 
 class ProxyCopySourceResponse(BaseModel):
@@ -13603,6 +14366,11 @@ class StudyConfigResponse(BaseModel):
     study_text_instructions: Optional[str] = None
     study_text_instructions_title: Optional[str] = None
     study_text_proxy_handoff: Optional[str] = None
+    # Contact page (issue #193): the study team's address and optional note,
+    # plus the deployment's technical support contact.
+    study_contact_email: Optional[str] = None
+    study_contact_note: Optional[str] = None
+    support_contact: Optional[str] = None
     consent_given: Optional[bool] = None
     consent_decided_at: Optional[datetime] = None
     instructions_completed: bool = False
@@ -13818,6 +14586,9 @@ def get_study_config(
     study_text_proxy_handoff = _get_localized_study_text(
         study, "study_text_proxy_handoff", selected_language
     )
+    study_contact_note = _get_localized_study_text(
+        study, "study_contact_note", selected_language
+    )
     require_consent = bool(study.require_consent)
 
     # Consent and instructions are family-level in a proxy study (decision 14),
@@ -13871,6 +14642,9 @@ def get_study_config(
     )
     study_text_proxy_handoff = substitute_study_text_placeholders(
         study_text_proxy_handoff, text_values
+    )
+    study_contact_note = substitute_study_text_placeholders(
+        study_contact_note, text_values
     )
 
     participant_external_tasks = _get_participant_external_tasks(
@@ -14011,6 +14785,7 @@ def get_study_config(
     )
 
     imprint_url, privacy_url = effective_legal_links(session)
+    support_contact = effective_support_contact(session)
 
     return StudyConfigResponse(
         study_name=study.name,
@@ -14057,6 +14832,9 @@ def get_study_config(
         inactivity_page_custom_text=study.inactivity_page_custom_text,
         footer_links=study.footer_links,
         hide_server_wide_links=study.hide_server_wide_links,
+        study_contact_email=study.study_contact_email,
+        study_contact_note=study_contact_note,
+        support_contact=support_contact,
         imprint_url=imprint_url,
         privacy_url=privacy_url,
         save_browser_identification=study.save_browser_identification,
@@ -14068,6 +14846,16 @@ class ConfirmExternalTaskCallbackPayload(BaseModel):
     task_key: str
     assigned_token: str
     hmac: Optional[str] = None
+
+
+class ConfirmExternalTaskSelfPayload(BaseModel):
+    confirmed: bool
+
+
+class SubmitInlineTaskPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    answers: Dict[str, Any]
 
 
 class CompleteInstructionsPayload(BaseModel):
@@ -14204,6 +14992,7 @@ def record_stage_entered(
     "/api/studies/{study_name_short}/participants/{participant_id}/external-tasks/confirm"
 )
 def confirm_external_task_callback(
+    request: Request,
     study_name_short: str,
     participant_id: str,
     payload: ConfirmExternalTaskCallbackPayload,
@@ -14213,23 +15002,61 @@ def confirm_external_task_callback(
         require_participant_session
     ),
 ):
+    event_at = utc_now().isoformat()
+    request_id = request.headers.get("x-request-id") or str(uuid.uuid4())
+    x_forwarded_for = request.headers.get("x-forwarded-for", "")
+    source_ip = (
+        x_forwarded_for.split(",")[0].strip()
+        if x_forwarded_for
+        else (request.client.host if request.client else "unknown")
+    )
+    user_agent = request.headers.get("user-agent", "")
+    referer = request.headers.get("referer", "")
+    token_hash = (
+        hashlib.sha256(payload.assigned_token.encode("utf-8")).hexdigest()
+        if payload.assigned_token
+        else "none"
+    )
+
+    def log_callback(success: bool, reason: str, status_code: int) -> None:
+        logger.info(
+            "external_task_callback event_type=%s event_at=%s study=%s task_key=%s participant_id=%s token_hash=%s hmac_present=%s success=%s reason=%s status=%s request_id=%s source_ip=%s user_agent=%s referer=%s",
+            "confirm",
+            event_at,
+            study_name_short,
+            payload.task_key,
+            participant_id,
+            token_hash,
+            bool(payload.hmac),
+            success,
+            reason,
+            status_code,
+            request_id,
+            source_ip,
+            user_agent,
+            referer,
+        )
+
+    def reject(status_code: int, reason: str, detail: str) -> NoReturn:
+        log_callback(False, reason, status_code)
+        raise HTTPException(status_code=status_code, detail=detail)
+
     require_valid_participant_id(participant_id)
     study = session.exec(
         select(Study).where(Study.name_short == study_name_short)
     ).first()
     if not study:
-        raise HTTPException(
-            status_code=404, detail=f"Study '{study_name_short}' not found"
-        )
+        reject(404, "study_not_found", f"Study '{study_name_short}' not found")
 
     if not study.allow_unlisted_participants:
         study_participant = _get_study_participant_association(
             session, study, participant_id
         )
         if not study_participant:
-            raise HTTPException(
-                status_code=403,
-                detail=f"Participant '{participant_id}' not authorized for this study",
+            reject(
+                403,
+                "participant_not_authorized",
+                f"Participant '{participant_id}' not authorized for this study",
             )
 
     day_labels = session.exec(
@@ -14242,9 +15069,10 @@ def confirm_external_task_callback(
         study_days_count=len(day_labels),
         family=context.family,
     ):
-        raise HTTPException(
-            status_code=409,
-            detail="External tasks are locked until the diary is completed",
+        reject(
+            409,
+            "diary_not_completed",
+            "External tasks are locked until the diary is completed",
         )
 
     assignment_row = session.exec(
@@ -14256,6 +15084,7 @@ def confirm_external_task_callback(
         .where(
             StudyExternalTask.study_id == study.id,
             StudyExternalTask.task_key == payload.task_key,
+            StudyExternalTask.task_type == TASK_TYPE_EXTERNAL_LINK,
             StudyExternalTask.confirmation_type == "callback",
             StudyExternalTaskAssignment.participant_id == participant_id,
             StudyExternalTaskAssignment.assigned_token == payload.assigned_token,
@@ -14263,22 +15092,32 @@ def confirm_external_task_callback(
     ).first()
 
     if not assignment_row:
-        raise HTTPException(
-            status_code=404,
-            detail="No matching callback external task assignment found",
+        reject(
+            404,
+            "assignment_not_found",
+            "No matching callback external task assignment found",
         )
 
     assignment, external_task = assignment_row
 
     # --- HMAC validation (optional, per-task) ---
-    _validate_callback_hmac(
-        external_task=external_task,
-        hmac_from_client=payload.hmac,
-        study_name_short=study_name_short,
-        participant_id=participant_id,
-        task_key=payload.task_key,
-        assigned_token=payload.assigned_token,
-    )
+    try:
+        _validate_callback_hmac(
+            external_task=external_task,
+            hmac_from_client=payload.hmac,
+            study_name_short=study_name_short,
+            participant_id=participant_id,
+            task_key=payload.task_key,
+            assigned_token=payload.assigned_token,
+        )
+    except HTTPException as error:
+        reason = {
+            400: "hmac_missing",
+            403: "hmac_invalid",
+            500: "hmac_secret_missing",
+        }.get(error.status_code, "hmac_rejected")
+        log_callback(False, reason, error.status_code)
+        raise
 
     participant_rows = session.exec(
         select(StudyExternalTaskAssignment, StudyExternalTask)
@@ -14293,9 +15132,10 @@ def confirm_external_task_callback(
     ).all()
     unlock_by_task_id = _build_participant_external_task_unlock_map(participant_rows)
     if not unlock_by_task_id.get(external_task.id, True):
-        raise HTTPException(
-            status_code=409,
-            detail="External task is locked until lower-level tasks are completed",
+        reject(
+            409,
+            "task_locked",
+            "External task is locked until lower-level tasks are completed",
         )
 
     if not assignment.is_confirmed:
@@ -14307,15 +15147,24 @@ def confirm_external_task_callback(
         session.add(assignment)
         session.commit()
         session.refresh(assignment)
-    elif assignment.confirmation_source == "admin":
-        # A provider callback that arrives after a manual recovery is the
-        # authoritative confirmation. Keep confirmed_at (the first completion)
-        # and confirmed_by (who recovered it) as the audit trail, but record
-        # that the provider ultimately confirmed.
+        log_callback(True, "confirmed", 200)
+    elif assignment.confirmation_source in {"admin", "self_reported"}:
+        # A provider callback that arrives after a manual recovery or a
+        # participant self-report is the authoritative confirmation. Keep
+        # confirmed_at (the first completion) and confirmed_by as the audit
+        # trail, but record that the provider ultimately confirmed.
+        reason = (
+            "confirmed_after_manual"
+            if assignment.confirmation_source == "admin"
+            else "confirmed_after_self_report"
+        )
         assignment.confirmation_source = "callback"
         session.add(assignment)
         session.commit()
         session.refresh(assignment)
+        log_callback(True, reason, 200)
+    else:
+        log_callback(True, "already_confirmed", 200)
 
     return {
         "study_name_short": study_name_short,
@@ -14324,6 +15173,357 @@ def confirm_external_task_callback(
         "confirmation_type": external_task.confirmation_type,
         "is_confirmed": assignment.is_confirmed,
         "confirmed_at": assignment.confirmed_at,
+    }
+
+
+@app.post(
+    "/api/studies/{study_name_short}/participants/{participant_id}/external-tasks/{task_key}/self-confirm"
+)
+def confirm_external_task_self(
+    request: Request,
+    study_name_short: str,
+    participant_id: str,
+    task_key: str,
+    payload: ConfirmExternalTaskSelfPayload,
+    session: Session = Depends(get_session),
+    context: ParticipantContext = Depends(get_participant_context),
+    participant_session: Optional[ParticipantSessionContext] = Depends(
+        require_participant_session
+    ),
+):
+    event_at = utc_now().isoformat()
+    request_id = request.headers.get("x-request-id") or str(uuid.uuid4())
+    x_forwarded_for = request.headers.get("x-forwarded-for", "")
+    source_ip = (
+        x_forwarded_for.split(",")[0].strip()
+        if x_forwarded_for
+        else (request.client.host if request.client else "unknown")
+    )
+    user_agent = request.headers.get("user-agent", "")
+    referer = request.headers.get("referer", "")
+
+    def log_self_confirm(success: bool, reason: str, status_code: int) -> None:
+        logger.info(
+            "external_task_self_confirm event_type=%s event_at=%s study=%s task_key=%s participant_id=%s success=%s reason=%s status=%s request_id=%s source_ip=%s user_agent=%s referer=%s",
+            "self_confirm",
+            event_at,
+            study_name_short,
+            task_key,
+            participant_id,
+            success,
+            reason,
+            status_code,
+            request_id,
+            source_ip,
+            user_agent,
+            referer,
+        )
+
+    def reject(status_code: int, reason: str, detail: str) -> NoReturn:
+        log_self_confirm(False, reason, status_code)
+        raise HTTPException(status_code=status_code, detail=detail)
+
+    require_valid_participant_id(participant_id)
+    study = session.exec(
+        select(Study).where(Study.name_short == study_name_short)
+    ).first()
+    if not study:
+        reject(404, "study_not_found", f"Study '{study_name_short}' not found")
+
+    if not study.allow_unlisted_participants:
+        study_participant = _get_study_participant_association(
+            session, study, participant_id
+        )
+        if not study_participant:
+            reject(
+                403,
+                "participant_not_authorized",
+                f"Participant '{participant_id}' not authorized for this study",
+            )
+
+    if not payload.confirmed:
+        reject(
+            400,
+            "confirmation_required",
+            "Explicit confirmation is required to self-confirm this task.",
+        )
+
+    day_labels = session.exec(
+        select(DayLabel).where(DayLabel.study_id == study.id)
+    ).all()
+    if _external_tasks_are_locked(
+        session=session,
+        study=study,
+        participant_id=participant_id,
+        study_days_count=len(day_labels),
+        family=context.family,
+    ):
+        reject(
+            409,
+            "diary_not_completed",
+            "External tasks are locked until the diary is completed",
+        )
+
+    external_task = session.exec(
+        select(StudyExternalTask).where(
+            StudyExternalTask.study_id == study.id,
+            StudyExternalTask.task_key == task_key,
+        )
+    ).first()
+    if not external_task:
+        reject(404, "task_not_found", f"External task '{task_key}' not found")
+
+    if _external_task_is_inline(external_task):
+        reject(
+            400,
+            "inline_task",
+            "Inline questionnaires are submitted through the inline-task endpoint.",
+        )
+
+    if not _external_task_allow_self_confirmation(external_task):
+        reject(
+            409,
+            "self_confirmation_not_allowed",
+            "Self-confirmation is not enabled for this task.",
+        )
+
+    assignment = session.exec(
+        select(StudyExternalTaskAssignment).where(
+            StudyExternalTaskAssignment.external_task_id == external_task.id,
+            StudyExternalTaskAssignment.participant_id == participant_id,
+        )
+    ).first()
+    if not assignment:
+        reject(
+            404,
+            "assignment_not_found",
+            "No matching external task assignment found",
+        )
+
+    participant_rows = session.exec(
+        select(StudyExternalTaskAssignment, StudyExternalTask)
+        .join(
+            StudyExternalTask,
+            StudyExternalTask.id == StudyExternalTaskAssignment.external_task_id,
+        )
+        .where(
+            StudyExternalTask.study_id == study.id,
+            StudyExternalTaskAssignment.participant_id == participant_id,
+        )
+    ).all()
+    unlock_by_task_id = _build_participant_external_task_unlock_map(participant_rows)
+    if not unlock_by_task_id.get(external_task.id, True):
+        reject(
+            409,
+            "task_locked",
+            "External task is locked until lower-level tasks are completed",
+        )
+
+    if assignment.is_confirmed:
+        log_self_confirm(True, "already_confirmed", 200)
+    else:
+        if assignment.launched_at is None:
+            reject(
+                409,
+                "not_launched",
+                "This task must be opened before it can be confirmed.",
+            )
+        delay_minutes = _external_task_self_confirmation_delay_minutes(
+            external_task
+        )
+        available_at = _coerce_utc_aware(assignment.launched_at) + timedelta(
+            minutes=delay_minutes
+        )
+        if _coerce_utc_aware(utc_now()) < available_at:
+            reject(
+                409,
+                "self_confirmation_too_early",
+                "Self-confirmation is not available yet.",
+            )
+
+        assignment.is_confirmed = True
+        assignment.confirmed_at = utc_now()
+        assignment.confirmation_source = "self_reported"
+        assignment.confirmed_by = None
+        assignment.confirmation_note = None
+        session.add(assignment)
+        session.commit()
+        session.refresh(assignment)
+        log_self_confirm(True, "self_confirmed", 200)
+
+    return {
+        "study_name_short": study_name_short,
+        "participant_id": participant_id,
+        "task_key": external_task.task_key,
+        "confirmation_type": external_task.confirmation_type,
+        "is_confirmed": assignment.is_confirmed,
+        "confirmed_at": assignment.confirmed_at,
+        "confirmation_source": assignment.confirmation_source,
+        "launched_at": assignment.launched_at,
+    }
+
+
+@app.post(
+    "/api/studies/{study_name_short}/participants/{participant_id}/inline-tasks/{task_key}/submit"
+)
+def submit_inline_task(
+    study_name_short: str,
+    participant_id: str,
+    task_key: str,
+    payload: SubmitInlineTaskPayload,
+    session: Session = Depends(get_session),
+    context: ParticipantContext = Depends(get_participant_context),
+    participant_session: Optional[ParticipantSessionContext] = Depends(
+        require_participant_session
+    ),
+):
+    """Validate and store an inline questionnaire submission.
+
+    One submission per participant and task: the response marks the assignment
+    confirmed with ``confirmation_source="inline"``. Resubmission is refused so
+    an answer cannot silently change after the diary has been handed in.
+    """
+    study = context.study
+    ensure_study_is_currently_available(study, family=context.family)
+    task_owner_id = context.credential
+
+    external_task = session.exec(
+        select(StudyExternalTask).where(
+            StudyExternalTask.study_id == study.id,
+            StudyExternalTask.task_key == task_key,
+        )
+    ).first()
+    if not external_task:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Task '{task_key}' not found in study '{study.name_short}'",
+        )
+    if not _external_task_is_inline(external_task):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Task '{task_key}' is an external link task; open it through its "
+                "launch link instead."
+            ),
+        )
+
+    day_labels = session.exec(
+        select(DayLabel).where(DayLabel.study_id == study.id)
+    ).all()
+    if _external_tasks_are_locked(
+        session=session,
+        study=study,
+        participant_id=task_owner_id,
+        study_days_count=len(day_labels),
+        family=context.family,
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="Additional tasks are locked until the diary is completed",
+        )
+
+    assignment = session.exec(
+        select(StudyExternalTaskAssignment).where(
+            StudyExternalTaskAssignment.external_task_id == external_task.id,
+            StudyExternalTaskAssignment.participant_id == task_owner_id,
+        )
+    ).first()
+    if assignment is not None and assignment.is_confirmed:
+        raise HTTPException(
+            status_code=409,
+            detail="This questionnaire has already been submitted.",
+        )
+
+    all_tasks = session.exec(
+        select(StudyExternalTask).where(StudyExternalTask.study_id == study.id)
+    ).all()
+    participant_assignments = session.exec(
+        select(
+            StudyExternalTaskAssignment.external_task_id,
+            StudyExternalTaskAssignment.is_confirmed,
+        ).where(StudyExternalTaskAssignment.participant_id == task_owner_id)
+    ).all()
+    confirmed_by_task_id = {
+        task_id: bool(is_confirmed)
+        for task_id, is_confirmed in participant_assignments
+    }
+    this_level = _get_external_task_level(external_task)
+    for other_task in all_tasks:
+        if other_task.id == external_task.id:
+            continue
+        if _get_external_task_level(other_task) < this_level and not (
+            confirmed_by_task_id.get(other_task.id, False)
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="This task is locked until lower-level tasks are completed.",
+            )
+
+    sections = sections_from_config(external_task.config)
+    try:
+        normalized_answers = validate_inline_answers(sections, payload.answers)
+    except InlineTaskValidationError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+    now = utc_now()
+    if assignment is None:
+        assignment_count = (
+            session.exec(
+                select(func.count(StudyExternalTaskAssignment.id)).where(
+                    StudyExternalTaskAssignment.external_task_id
+                    == external_task.id
+                )
+            ).one()
+            or 0
+        )
+        assignment = StudyExternalTaskAssignment(
+            external_task_id=external_task.id,
+            participant_id=task_owner_id,
+            assigned_token=generate_assignment_token(),
+            assignment_order=assignment_count,
+        )
+        session.add(assignment)
+        session.flush()
+
+    response_row = StudyInlineTaskResponse(
+        study_id=study.id,
+        assignment_id=assignment.id,
+        answers=normalized_answers,
+        schema_revision=inline_task_schema_revision(sections),
+        questionnaire_snapshot=sections,
+        submitted_at=now,
+    )
+    assignment.is_confirmed = True
+    assignment.confirmed_at = now
+    assignment.confirmation_source = "inline"
+    assignment.confirmed_by = None
+    assignment.confirmation_note = None
+    session.add(response_row)
+    session.add(assignment)
+    try:
+        session.commit()
+    except sa_exc.IntegrityError as error:
+        session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="This questionnaire has already been submitted.",
+        ) from error
+    session.refresh(assignment)
+
+    logger.info(
+        "Participant '%s' submitted inline task '%s' in study '%s'.",
+        task_owner_id,
+        external_task.task_key,
+        study.name_short,
+    )
+    return {
+        "study_name_short": study_name_short,
+        "participant_id": participant_id,
+        "task_key": external_task.task_key,
+        "task_type": external_task.task_type,
+        "is_confirmed": assignment.is_confirmed,
+        "confirmed_at": assignment.confirmed_at,
+        "confirmation_source": assignment.confirmation_source,
     }
 
 
@@ -14423,6 +15623,14 @@ def launch_external_task(
         log_launch(False, "task_not_found")
         raise HTTPException(
             status_code=404, detail=f"External task '{task_key}' not found"
+        )
+    if _external_task_is_inline(external_task):
+        log_launch(False, "inline_task")
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Task '{task_key}' is an inline questionnaire answered inside TRAC."
+            ),
         )
 
     # Try to find an existing assignment for this participant+task.

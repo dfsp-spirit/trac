@@ -21,6 +21,7 @@ from trac_timeuse.models import (
     StudyExternalTask,
     StudyExternalTaskAssignment,
     StudyFeedback,
+    StudyInlineTaskResponse,
     StudyMessage,
     StudyParticipant,
     Timeline,
@@ -42,6 +43,7 @@ STUDY_TABLES = (
     StudyAvailableTimeline,
     StudyExternalTask,
     StudyFeedback,
+    StudyInlineTaskResponse,
     StudyMessage,
     StudyParticipant,
     Timeline,
@@ -197,6 +199,17 @@ def _populate_study(session: Session, study: Study) -> dict[str, int]:
     session.add(assignment)
     session.commit()
     session.refresh(assignment)
+    session.add(
+        StudyInlineTaskResponse(
+            study_id=study.id,
+            assignment_id=assignment.id,
+            answers={"age": 30},
+            schema_revision="rev",
+            questionnaire_snapshot=[],
+            submitted_at=datetime(2024, 1, 2, 12, 0, tzinfo=UTC),
+        )
+    )
+    session.commit()
 
     i18n_row = session.exec(
         select(StudyAvailableActivityI18n).where(

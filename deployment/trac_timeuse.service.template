@@ -21,8 +21,10 @@ WorkingDirectory=/opt/tud-backend/backend
 # settings. The leading `-` keeps the unit startable while the file is still
 # being prepared.
 EnvironmentFile=-/etc/trac/trac.env
-# The admin audit log is written here (TUD_ADMIN_AUDIT_LOG_FILE).
+# Persistent logs are written here: the admin audit log and TRAC's own
+# application event log (super admins can see its tail on the Admin Tools page).
 Environment=TUD_ADMIN_AUDIT_LOG_FILE=/var/log/trac/admin_actions.log
+Environment=TUD_APP_LOG_FILE=/var/log/trac/app.log
 
 ExecStart=/opt/tud-backend/backend/.venv/bin/gunicorn -c /opt/tud-backend/deployment/gunicorn_conf.py trac_timeuse.api:app
 

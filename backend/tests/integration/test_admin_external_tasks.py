@@ -278,3 +278,76 @@ def test_open_study_task_uses_pool_and_is_linked_from_tokens_tab(
             "participant management should link to the single task editor"
         )
         assert "Manage external task definitions" in tokens_page.text
+
+
+def test_external_task_self_confirmation_config_and_validation(external_task_studies):
+    study = external_task_studies["closed"]
+    tasks_url = f"{BASE_URL}/api/admin/studies/{study}/external-tasks"
+    task_url = f"{tasks_url}/survey"
+
+    with httpx.Client(timeout=60.0) as client:
+        created = client.post(
+            tasks_url,
+            json={
+                "task_key": "survey",
+                "name": "Survey",
+                "outbound_url": "https://example.org/s?token={token}",
+                "task_level": 1,
+                "confirmation_type": "callback",
+                "allow_self_confirmation": True,
+                "self_confirmation_delay_minutes": 12,
+            },
+            auth=ADMIN_AUTH,
+        )
+        assert created.status_code == 201, created.text
+        assert created.json()["allow_self_confirmation"] is True
+        assert created.json()["self_confirmation_delay_minutes"] == 12
+
+        page = client.get(f"{BASE_URL}/admin/study/{study}", auth=ADMIN_AUTH)
+        assert page.status_code == 200, page.text
+        assert "Self-confirmation:</strong> allowed after 12 min" in page.text
+
+        updated = client.patch(
+            task_url,
+            json={
+                "allow_self_confirmation": True,
+                "self_confirmation_delay_minutes": 0,
+            },
+            auth=ADMIN_AUTH,
+        )
+        assert updated.status_code == 200, updated.text
+        assert updated.json()["allow_self_confirmation"] is True
+        assert updated.json()["self_confirmation_delay_minutes"] == 0
+
+        # Switching to "none" while self-confirmation is still enabled is refused.
+        inconsistent = client.patch(
+            task_url,
+            json={"confirmation_type": "none"},
+            auth=ADMIN_AUTH,
+        )
+        assert inconsistent.status_code == 400, inconsistent.text
+
+        switched = client.patch(
+            task_url,
+            json={
+                "confirmation_type": "none",
+                "allow_self_confirmation": False,
+            },
+            auth=ADMIN_AUTH,
+        )
+        assert switched.status_code == 200, switched.text
+        assert switched.json()["confirmation_type"] == "none"
+        assert switched.json()["allow_self_confirmation"] is False
+
+        invalid_create = client.post(
+            tasks_url,
+            json={
+                "task_key": "manual_only",
+                "name": "Manual only",
+                "outbound_url": "https://example.org/m?token={token}",
+                "confirmation_type": "none",
+                "allow_self_confirmation": True,
+            },
+            auth=ADMIN_AUTH,
+        )
+        assert invalid_create.status_code == 400, invalid_create.text

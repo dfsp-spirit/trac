@@ -16,6 +16,7 @@ Group=tuduser
 WorkingDirectory=/opt/tud-backend/backend
 EnvironmentFile=-/etc/trac/trac.env
 Environment=TUD_ADMIN_AUDIT_LOG_FILE=/var/log/trac/admin_actions.log
+Environment=TUD_APP_LOG_FILE=/var/log/trac/app.log
 
 ExecStart=/opt/tud-backend/backend/.venv/bin/tud data purge
 
