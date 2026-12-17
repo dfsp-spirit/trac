@@ -66,6 +66,15 @@ test.describe('instructions view', () => {
     await expect(page.locator('.t-page__app-note')).toHaveCount(0);
   });
 
+  test('renders the intro before the main instructions text', async ({ page }) => {
+    await page.goto('instructions.html');
+
+    const prose = page.locator('.t-prose');
+    await expect(prose).toHaveCount(2);
+    await expect(prose.nth(0)).toContainText('Fixture: Einleitung zum Ausfüllen.');
+    await expect(prose.nth(1)).toContainText('Aktivität wählen');
+  });
+
   test('names the timeout above the actions', async ({ page }) => {
     await page.goto('instructions.html?timeout=20');
 

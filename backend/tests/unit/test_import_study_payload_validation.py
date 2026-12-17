@@ -710,6 +710,36 @@ def test_validate_import_payload_accepts_a_closed_proxy_study():
     _validate_import_study_payload(study_payload)  # does not raise
 
 
+def _validate_text_warnings(payload):
+    payload["activities_json_data"] = {"en": _minimal_activities_payload([100])}
+    study_payload = ImportStudiesConfigStudy(**payload)
+    return _validate_import_study_payload(study_payload)["text_warnings"]
+
+
+def test_validate_import_payload_warns_when_no_instructions_page_text_is_set():
+    warnings = _validate_text_warnings(_base_payload())
+
+    assert any("no instructions page texts are set" in warning for warning in warnings)
+
+
+def test_validate_import_payload_warns_when_only_the_intro_is_set():
+    payload = _base_payload()
+    payload["study_text_intro"] = {"en": "Welcome"}
+    warnings = _validate_text_warnings(payload)
+
+    assert any(
+        "study_text_instructions is not set" in warning for warning in warnings
+    )
+
+
+def test_validate_import_payload_does_not_warn_when_instructions_text_is_set():
+    payload = _base_payload()
+    payload["study_text_instructions"] = {"en": "Please fill in your diary."}
+    warnings = _validate_text_warnings(payload)
+
+    assert not any("instructions" in warning for warning in warnings)
+
+
 def test_validate_import_payload_rejects_an_unknown_report_mode():
     with pytest.raises(ValueError, match="report_mode must be one of"):
         study_payload = ImportStudiesConfigStudy(

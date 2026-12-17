@@ -21,6 +21,7 @@ test('shows the study title and its Markdown, with no completion control', async
   const dialog = page.locator('#instructions-dialog');
   await expect(dialog).toHaveAttribute('open', '');
   await expect(dialog.locator('.t-modal__head h2')).toHaveText('Fixture: Anleitung');
+  await expect(dialog.locator('.t-prose').nth(0)).toContainText('Fixture: Einleitung');
   await expect(dialog.locator('.t-prose ol li')).toHaveCount(2);
   // Offset 2: the dialog title is the h2, so a study `#` becomes an h3 and the
   // deeper `####` cannot jump a level.

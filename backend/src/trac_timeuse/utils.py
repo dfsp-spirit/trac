@@ -80,6 +80,30 @@ def localized_study_text(
     )
 
 
+#: The three texts that make up the instructions page. The page exists as soon as
+#: any one of them is configured, so a study that only sets an introduction or a
+#: title still gets its instructions page.
+INSTRUCTIONS_PAGE_TEXT_FIELDS = (
+    "study_text_instructions_title",
+    "study_text_intro",
+    "study_text_instructions",
+)
+
+
+def study_has_instructions(study: object, language: Optional[str] = None) -> bool:
+    """Whether a study shows an instructions page to its participants.
+
+    The fields are resolved with the same language fallback as the page, so text
+    that exists only in an unrelated language does not produce an empty page.
+    Blank values do not count.
+    """
+    for field_name in INSTRUCTIONS_PAGE_TEXT_FIELDS:
+        text = localized_study_text(study, field_name, language)
+        if isinstance(text, str) and text.strip():
+            return True
+    return False
+
+
 #: The participant value study texts may reference. Kept in one place so the
 #: payload builder, the docs and the tests cannot disagree about the spelling.
 DISPLAY_NAME_PLACEHOLDER = "{display_name}"

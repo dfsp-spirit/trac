@@ -44,7 +44,7 @@ from .models import (
     StudyExternalTaskAssignment,
     StudyParticipant,
 )
-from .utils import localized_study_text
+from .utils import study_has_instructions
 
 STAGE_UNAVAILABLE = "unavailable"
 STAGE_WELCOME = "welcome"
@@ -202,9 +202,7 @@ def stage_for_participant(
         started=participant_has_started(link),
         require_consent=bool(study.require_consent),
         consent_given=link.consent_given if link else None,
-        require_instructions=bool(
-            localized_study_text(study, "study_text_instructions", language)
-        ),
+        require_instructions=study_has_instructions(study, language),
         instructions_completed=bool(link.instructions_completed) if link else False,
         submitted=bool(link and link.study_submitted_at is not None),
         pending_external_tasks=pending_external_task_count(
@@ -250,9 +248,7 @@ def stage_for_family(
         started=participant_has_started(family.parent),
         require_consent=bool(study.require_consent),
         consent_given=family.parent.consent_given,
-        require_instructions=bool(
-            localized_study_text(study, "study_text_instructions", language)
-        ),
+        require_instructions=study_has_instructions(study, language),
         instructions_completed=bool(family.parent.instructions_completed),
         submitted=finished,
         # External tasks are per participant; the parent holds the login and is

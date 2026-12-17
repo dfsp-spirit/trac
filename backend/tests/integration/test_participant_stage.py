@@ -57,6 +57,8 @@ async def _create_study(
     min_coverage: int = 0,
     require_consent: bool = False,
     instructions: str | None = None,
+    intro: str | None = None,
+    instructions_title: str | None = None,
     require_diary_before_external_tasks: bool = False,
     external_tasks: list[dict] | None = None,
     participant_ids: list[str] | None = None,
@@ -89,6 +91,10 @@ async def _create_study(
     }
     if instructions is not None:
         study["study_text_instructions"] = {"en": instructions}
+    if intro is not None:
+        study["study_text_intro"] = {"en": intro}
+    if instructions_title is not None:
+        study["study_text_instructions_title"] = {"en": instructions_title}
     if external_tasks is not None:
         study["external_tasks"] = external_tasks
 
@@ -180,6 +186,21 @@ async def test_consent_then_instructions_then_diary_in_one_walk():
         assert instructions.status_code == 200, instructions.text
         assert instructions.json()["stage"] == "diary"
         assert (await _stage(client, study, participant))["stage"] == "diary"
+
+
+@pytest.mark.asyncio
+async def test_an_instructions_title_or_intro_alone_opens_the_instructions_stage():
+    for text_kwargs in (
+        {"intro": "Please fill in last week."},
+        {"instructions_title": "Welcome to your diary!"},
+    ):
+        participant = f"p_{uuid.uuid4().hex[:6]}"
+        async with httpx.AsyncClient() as client:
+            study = await _create_study(client, **text_kwargs)
+
+            started = await _start(client, study, participant)
+            assert started["stage"] == "instructions"
+            assert (await _stage(client, study, participant))["stage"] == "instructions"
 
 
 @pytest.mark.asyncio

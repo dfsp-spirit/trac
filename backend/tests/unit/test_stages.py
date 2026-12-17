@@ -202,7 +202,7 @@ def _patch_family_db(monkeypatch, *, pending: int):
         "study_availability",
         lambda *_, **__: SimpleNamespace(available=True, reason=None),
     )
-    monkeypatch.setattr(stages, "localized_study_text", lambda *_, **__: None)
+    monkeypatch.setattr(stages, "study_has_instructions", lambda *_, **__: False)
     seen: list[str] = []
 
     def fake_pending(session, study, participant_id):

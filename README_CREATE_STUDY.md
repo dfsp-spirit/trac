@@ -449,14 +449,16 @@ its own title scale; this table is about the instructions page.)
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `study_text_intro` | `{lang: text}` | No | Introduction text at the top of the instructions page. Markdown. Falls back to a built-in default text. |
+| `study_text_intro` | `{lang: text}` | No | Introduction text at the top of the instructions page. Markdown. |
 | `study_text_instructions_title` | `{lang: text}` | No | Title at the very top of the instructions page. Inline Markdown only (bold, italic, links) because it *is* the page heading. Falls back to a built-in localized title. |
-| `study_text_instructions` | `{lang: text}` | No | Second text block on the instructions page, below the intro (e.g. how to fill out the diary). Markdown. Falls back to a built-in default text. |
+| `study_text_instructions` | `{lang: text}` | No | Main instructions text on the instructions page, below the intro (e.g. how to fill out the diary). Markdown. |
 | `study_text_end_completed` | `{lang: text}` | No | Text shown after the participant completes all days. Raw HTML. |
 | `study_text_end_skipped` | `{lang: text}` | No | Text shown if the participant skipped the time-use part. Raw HTML. |
 | `study_text_consent` | `{lang: text}` | No | Consent text shown on the consent page. Markdown. |
 | `study_text_end_noconsent` | `{lang: text}` | No | Text shown if the participant did not give consent. Raw HTML. |
 | `study_text_proxy_handoff` | `{lang: text}` | No | Page shown between two children's questionnaires in a proxy study. Markdown. Placeholders: `{previous_child}`, `{next_child}`. Falls back to a built-in localized default. |
+
+The instructions page appears as soon as at least one of `study_text_instructions_title`, `study_text_intro` and `study_text_instructions` is set.
 
 #### Participant names in study texts
 

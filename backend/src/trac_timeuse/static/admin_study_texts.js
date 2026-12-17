@@ -197,7 +197,9 @@
 
         const help = document.createElement('p');
         help.className = 'hint text-editor-help';
-        help.textContent = field.help_text || '';
+        const fieldName = document.createElement('em');
+        fieldName.textContent = field.key;
+        help.append(fieldName, `: ${field.help_text || ''}`);
         wrapper.appendChild(help);
 
         const textarea = document.createElement('textarea');

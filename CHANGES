@@ -3,6 +3,8 @@ TRAC MPIAE Changes
 
 Current WIP
 -------------
+* FIX: Display instructions page as soon as ANY of the three instruction page text fields is filled.
+* NEW: Show name of text field in studies_config.json above the text displayed in admin interface to make it easier for users to tell where goes what.
 
 
 v1.0.0rc2 -- Inline questionnaires and other improvements

@@ -2,6 +2,7 @@ from datetime import time
 from trac_timeuse.utils import (
     get_time_for_minutes_from_midnight,
     localized_study_text,
+    study_has_instructions,
 )
 
 
@@ -150,3 +151,36 @@ class TestLocalizedStudyText:
         )
         assert localized_study_text(self._Study(), "study_text_empty", "en") is None
         assert localized_study_text(self._Study(), "study_text_none", "en") is None
+
+
+class TestStudyHasInstructions:
+    """Any of the three instructions-page texts makes the page exist."""
+
+    class _Study:
+        default_language = "sv"
+        study_text_instructions_title = None
+        study_text_intro = None
+        study_text_instructions = None
+
+    def test_no_text_means_no_instructions_page(self):
+        assert study_has_instructions(self._Study(), "sv") is False
+
+    def test_any_single_text_is_enough(self):
+        for field_name in (
+            "study_text_instructions_title",
+            "study_text_intro",
+            "study_text_instructions",
+        ):
+            study = self._Study()
+            setattr(study, field_name, {"sv": "Text"})
+            assert study_has_instructions(study, "sv") is True, field_name
+
+    def test_blank_text_does_not_count(self):
+        study = self._Study()
+        study.study_text_instructions = {"sv": "   "}
+        assert study_has_instructions(study, "sv") is False
+
+    def test_language_fallback_applies(self):
+        study = self._Study()
+        study.study_text_intro = {"sv": "Introduktion"}
+        assert study_has_instructions(study, "en") is True

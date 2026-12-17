@@ -35,3 +35,14 @@ test('steps already behind the participant are not listed as upcoming', () => {
 
   assert.deepEqual(welcomeSteps(session, t), ['welcomeStepDiary']);
 });
+
+test('an intro or title alone still schedules the instructions step', () => {
+  assert.deepEqual(
+    welcomeSteps({ study_text_intro: 'Please fill in last week.' }, t),
+    ['welcomeStepInstructions', 'welcomeStepDiary']
+  );
+  assert.deepEqual(
+    welcomeSteps({ study_text_instructions_title: 'Welcome!' }, t),
+    ['welcomeStepInstructions', 'welcomeStepDiary']
+  );
+});

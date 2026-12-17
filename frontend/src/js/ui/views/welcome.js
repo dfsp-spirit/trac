@@ -14,6 +14,7 @@
 import { el, button } from '../dom.js';
 import { renderPage } from '../page.js';
 import { notice } from '../notice.js';
+import { hasInstructionsPage } from '../../domain/instructions.js';
 
 /**
  * The real steps this participant will meet, in order, using the same
@@ -29,11 +30,7 @@ export function welcomeSteps(session, t) {
   if (session.require_consent === true && session.consent_given !== true) {
     steps.push(t('diary.stage.welcomeStepConsent'));
   }
-  const instructions =
-    typeof session.study_text_instructions === 'string'
-      ? session.study_text_instructions.trim()
-      : '';
-  if (instructions && session.instructions_completed !== true) {
+  if (hasInstructionsPage(session) && session.instructions_completed !== true) {
     steps.push(t('diary.stage.welcomeStepInstructions'));
   }
   steps.push(t('diary.stage.welcomeStepDiary'));

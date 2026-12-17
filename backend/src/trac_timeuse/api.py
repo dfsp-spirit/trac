@@ -203,6 +203,7 @@ from .api_deps.admin_auth import (
 )
 from .utils import (
     localized_study_text,
+    study_has_instructions,
     substitute_study_text_placeholders,
     utc_now,
 )
@@ -4962,6 +4963,26 @@ def _validate_import_study_payload(
         study_name_short=study_payload.name_short,
         require_complete_translations=require_complete_translations,
     )
+
+    instructions_text = localized_study_text(
+        study_payload, "study_text_instructions", default_language
+    )
+    if not (isinstance(instructions_text, str) and instructions_text.strip()):
+        if study_has_instructions(study_payload, default_language):
+            missing_instructions_warning = (
+                f"Study '{study_payload.name_short}': study_text_instructions is "
+                "not set; the instructions page will show only its title or "
+                "introduction, without the main instructions text."
+            )
+        else:
+            missing_instructions_warning = (
+                f"Study '{study_payload.name_short}': no instructions page texts "
+                "are set (study_text_instructions, study_text_intro, "
+                "study_text_instructions_title); participants will skip the "
+                "instructions page."
+            )
+        logger.warning(missing_instructions_warning)
+        text_warnings.append(missing_instructions_warning)
 
     validate_external_tasks_for_study(
         study_name_short=study_payload.name_short,
@@ -14684,7 +14705,14 @@ def get_study_config(
             started=stages.participant_has_started(state),
             require_consent=require_consent,
             consent_given=consent_given,
-            require_instructions=bool(study_text_instructions),
+            require_instructions=any(
+                isinstance(text, str) and text.strip()
+                for text in (
+                    study_text_intro,
+                    study_text_instructions_title,
+                    study_text_instructions,
+                )
+            ),
             instructions_completed=instructions_completed,
             submitted=participant_has_completed_study,
             pending_external_tasks=sum(
