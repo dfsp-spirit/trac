@@ -11,7 +11,7 @@
  * the dialog's own title is the `h2`, so a study's `#` becomes an `h3` and the
  * heading order stays valid.
  */
-import { canShowInstructions } from '../domain/instructions.js';
+import { canShowInstructions, instructionsTexts } from '../domain/instructions.js';
 import { el, icon } from './dom.js';
 import { prose } from './page.js';
 
@@ -59,9 +59,14 @@ export function createInstructionsDialog({ root, t, getSession }) {
     open() {
       const session = getSession();
       if (!canShowInstructions(session)) return false;
-      title.textContent =
-        session.study_text_instructions_title || t('diary.stage.instructionsTitle');
-      body.replaceChildren(prose(session.study_text_instructions, { headingOffset: 2 }));
+      const texts = instructionsTexts(session);
+      title.textContent = texts.title || t('diary.stage.instructionsTitle');
+      const blocks = [];
+      if (texts.intro) blocks.push(prose(texts.intro, { headingOffset: 2 }));
+      if (texts.instructions) {
+        blocks.push(prose(texts.instructions, { headingOffset: 2 }));
+      }
+      body.replaceChildren(...blocks);
       body.scrollTop = 0;
       if (!dialog.open) dialog.showModal();
       return true;

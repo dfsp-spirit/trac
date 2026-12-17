@@ -10,6 +10,7 @@ import { el, button } from '../dom.js';
 import { renderPage, prose } from '../page.js';
 import { inactivityNote } from '../inactivityNote.js';
 import { notice } from '../notice.js';
+import { instructionsTexts } from '../../domain/instructions.js';
 
 /**
  * @param {HTMLElement} host
@@ -23,11 +24,16 @@ import { notice } from '../notice.js';
 export function renderInstructions(host, { session, t, tCount, onComplete }) {
   const failureSlot = el('div');
   const done = button('primary', t('diary.stage.instructionsDone'), () => void complete());
+  const texts = instructionsTexts(session);
+  const body = [];
+  if (texts.intro) body.push(prose(texts.intro));
+  if (texts.instructions) body.push(prose(texts.instructions));
+  body.push(failureSlot);
 
   renderPage(host, {
     eyebrow: session.study_name,
-    title: session.study_text_instructions_title || t('diary.stage.instructionsTitle'),
-    body: [prose(session.study_text_instructions), failureSlot],
+    title: texts.title || t('diary.stage.instructionsTitle'),
+    body,
     appNote: inactivityNote(session, tCount),
     actions: [done],
   });
