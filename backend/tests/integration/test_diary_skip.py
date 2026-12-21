@@ -124,6 +124,16 @@ async def _start(
     )
 
 
+async def _complete_instructions(
+    client: httpx.AsyncClient, study_name_short: str, participant_id: str
+) -> httpx.Response:
+    return await client.post(
+        f"{BASE_URL}/api/studies/{study_name_short}/participants/{participant_id}"
+        "/instructions/complete",
+        json={"completed": True},
+    )
+
+
 async def _skip(
     client: httpx.AsyncClient,
     study_name_short: str,
@@ -165,6 +175,12 @@ async def test_skipping_closes_the_diary_and_moves_to_done(
         )["stage"] == "welcome"
         started = await _start(client, study_name_short, participant_id)
         assert started.status_code == 200, started.text
+        # The fixture sets study_text_intro, so the instructions stage exists and
+        # must be completed before the participant reaches the diary.
+        completed = await _complete_instructions(
+            client, study_name_short, participant_id
+        )
+        assert completed.status_code == 200, completed.text
         before = await _study_config(client, study_name_short, participant_id)
         assert before["stage"] == "diary"
         assert before["allow_skip_timeuse"] is True
