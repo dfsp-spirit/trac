@@ -16,6 +16,7 @@
  * is translated too.
  */
 import { config } from '../config.js';
+import { hasContact } from '../domain/contact.js';
 import { helpSkipTextKey } from '../domain/help.js';
 import { el, icon } from './dom.js';
 
@@ -146,13 +147,14 @@ export function createHelpDialog({ root, t, getLanguage, getSession = () => null
   }
 
   const note = el('p', 't-help__note');
+  const contact = el('p', 't-help__contact');
 
   const foot = el('div', 't-modal__foot');
   const done = el('button', 't-btn t-btn--primary t-btn--block');
   done.type = 'button';
   foot.append(done);
 
-  body.append(lead, layout, steps, figure, note);
+  body.append(lead, layout, steps, figure, note, contact);
   dialog.append(head, body, foot);
   dialog.setAttribute('aria-labelledby', title.id);
   root.append(dialog);
@@ -179,7 +181,9 @@ export function createHelpDialog({ root, t, getLanguage, getSession = () => null
     else shot.removeAttribute('src');
     shot.alt = t('diary.help.imageAlt');
     figure.hidden = mobileUrl === null;
-    const skipKey = helpSkipTextKey(getSession());
+    const session = getSession();
+    const skipKey = helpSkipTextKey(session);
+    const showContact = hasContact(session);
     for (const [index, { heading, text, textMobile, extra, skip }] of stepNodes.entries()) {
       const step = STEPS[index];
       heading.textContent = t(step.title);
@@ -192,6 +196,8 @@ export function createHelpDialog({ root, t, getLanguage, getSession = () => null
       }
     }
     note.textContent = t('diary.help.note');
+    contact.hidden = !showContact;
+    contact.textContent = showContact ? t('diary.help.contact') : '';
     done.textContent = t('diary.help.close');
   }
 

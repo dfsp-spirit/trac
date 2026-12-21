@@ -283,13 +283,14 @@
         "editTitle": "Change or remove",
         "editText": "Tap an entry to change its time or activity, or to delete it.",
         "daysTitle": "Check each day",
-        "daysText": "The day overview shows how much each day still needs. Studies usually set a minimum number of minutes per day; the app shows it. Days that look alike can be copied.",
+        "daysText": "The day overview shows how much each day still needs. Studies usually set a minimum number of minutes per day; the app shows it. Days that look alike can be copied — use “Copy this day” in a day’s heading, or “Copy days…” in the menu.",
         "submitTitle": "Review and submit",
         "submitText": "“Check your diary” shows what is missing on each day. When all days are complete, submit; afterwards the diary can be read but not changed.",
         "submitSkipMenu": "If you do not want to continue, you can skip the diary from the menu.",
         "submitSkipReview": "If you do not want to continue, you can skip the diary from the menu — or, when you try to submit an incomplete diary, directly from the review."
       },
-      "note": "You can close the page and come back later. Entries you saved are kept.",
+      "note": "Your entries are saved automatically while you edit. You can close the page and come back later through the same invitation link.",
+      "contact": "Still stuck? Use “Contact” in the menu to find the right contact address.",
       "close": "Got it"
     },
     "feedback": {

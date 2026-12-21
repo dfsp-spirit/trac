@@ -48,6 +48,17 @@ test('shows the app help text in four steps', async ({ page }) => {
   await expect(steps.first().locator('.t-help__parallel')).toHaveText(help.steps.addParallel);
   await expect(dialog.locator('.t-help__parallel')).toHaveCount(1);
   await expect(steps.nth(1).locator('.t-help__parallel')).toHaveCount(0);
+  await expect(dialog.locator('.t-help__note')).toHaveText(help.note);
+});
+
+test('the contact sentence appears only when a contact address is configured', async ({ page }) => {
+  await open(page, '?contact=1');
+  const help = (await messages(page)).diary.help;
+  await expect(page.locator('.t-help__contact')).toBeVisible();
+  await expect(page.locator('.t-help__contact')).toHaveText(help.contact);
+
+  await open(page);
+  await expect(page.locator('.t-help__contact')).toBeHidden();
 });
 
 test('the skip sentence follows the study settings', async ({ page }) => {

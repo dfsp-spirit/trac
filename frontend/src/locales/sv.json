@@ -283,13 +283,14 @@
         "editTitle": "Ändra eller ta bort",
         "editText": "Tryck på en post för att ändra tid eller aktivitet, eller för att ta bort den.",
         "daysTitle": "Kontrollera varje dag",
-        "daysText": "Dagsöversikten visar hur mycket som återstår varje dag. Studier brukar kräva ett minsta antal minuter per dag; appen visar det. Dagar som liknar varandra kan kopieras.",
+        "daysText": "Dagsöversikten visar hur mycket som återstår varje dag. Studier brukar kräva ett minsta antal minuter per dag; appen visar det. Dagar som liknar varandra kan kopieras – använd ”Kopiera dagen” i dagens rubrik eller ”Kopiera dagar…” i menyn.",
         "submitTitle": "Kontrollera och skicka in",
         "submitText": "”Kontrollera din dagbok” visar vad som saknas varje dag. När alla dagar är klara skickar du in; efteråt går dagboken att läsa men inte ändra.",
         "submitSkipMenu": "Om du inte vill fortsätta kan du hoppa över dagboken från menyn.",
         "submitSkipReview": "Om du inte vill fortsätta kan du hoppa över dagboken från menyn – eller direkt i granskningen när du försöker skicka in en ofullständig dagbok."
       },
-      "note": "Du kan stänga sidan och komma tillbaka senare. Det du har sparat finns kvar.",
+      "note": "Dina poster sparas automatiskt medan du redigerar. Du kan stänga sidan och komma tillbaka senare via samma inbjudningslänk.",
+      "contact": "Fastnar du? Öppna ”Kontakt” i menyn för att hitta rätt kontaktadress.",
       "close": "Uppfattat"
     },
     "feedback": {

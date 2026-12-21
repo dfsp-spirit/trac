@@ -14,8 +14,9 @@
     <div id="root"></div>
     <!--
       Query parameters:
-        lang  de (default) | en | sv - picks the locale and the screenshot.
-        skip  '' (default) | menu | review - the study's skip settings.
+        lang     de (default) | en | sv - picks the locale and the screenshot.
+        skip     '' (default) | menu | review - the study's skip settings.
+        contact  1 adds a study contact address (default: none).
     -->
     <script type="module">
       import { context, param } from './fixture.js';
@@ -27,6 +28,7 @@
         stage: 'diary',
         allow_skip_timeuse: skipMode !== '',
         show_skip_option_in_review_screen: skipMode !== 'menu',
+        ...(param('contact') === '1' ? { study_contact_email: 'study@example.org' } : {}),
       };
       const { root, t } = await context(language);
       const dialog = createHelpDialog({

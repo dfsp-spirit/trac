@@ -105,6 +105,13 @@ test('the day heading takes the whole day and gives it back', async ({ page }) =
   await page.locator(ENTRY).click();
   const control = page.locator('.t-timeline-day').first().locator('.t-timeline-day__selected');
 
+  // Hovering the count explains what clicking it does: the hint is the
+  // button's own accessible name, so it stays in step with the state.
+  await control.hover();
+  await expect
+    .poll(() => control.evaluate((node) => getComputedStyle(node, '::after').content))
+    .toContain('alle 3 Aktivitäten am Montag auswählen');
+
   await control.click();
   await expect(control).toHaveText('3/3');
   await expect(control).toHaveAttribute('aria-pressed', 'true');

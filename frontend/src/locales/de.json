@@ -283,13 +283,14 @@
         "editTitle": "Ändern oder löschen",
         "editText": "Tippen Sie auf einen Eintrag, um Uhrzeit oder Aktivität zu ändern oder ihn zu löschen.",
         "daysTitle": "Jeden Tag prüfen",
-        "daysText": "Die Tagesübersicht zeigt, wie viel an jedem Tag noch fehlt. Studien legen meist eine Mindestzahl an Minuten pro Tag fest; die App zeigt sie. Ähnliche Tage lassen sich kopieren.",
+        "daysText": "Die Tagesübersicht zeigt, wie viel an jedem Tag noch fehlt. Studien legen meist eine Mindestzahl an Minuten pro Tag fest; die App zeigt sie. Ähnliche Tage lassen sich kopieren – über „Tag kopieren“ in der Kopfzeile eines Tages oder über „Tage kopieren…“ im Menü.",
         "submitTitle": "Prüfen und absenden",
         "submitText": "„Tagebuch prüfen“ zeigt, was an jedem Tag fehlt. Sind alle Tage vollständig, senden Sie ab; danach ist das Tagebuch nur noch lesbar.",
         "submitSkipMenu": "Wenn Sie nicht weitermachen möchten, können Sie das Tagebuch über das Menü überspringen.",
         "submitSkipReview": "Wenn Sie nicht weitermachen möchten, können Sie das Tagebuch über das Menü überspringen – oder direkt in der Prüfung, wenn Sie ein unvollständiges Tagebuch absenden möchten."
       },
-      "note": "Sie können die Seite schließen und später zurückkehren. Was Sie gespeichert haben, bleibt erhalten.",
+      "note": "Ihre Einträge werden beim Bearbeiten automatisch gespeichert. Sie können die Seite schließen und später über denselben Einladungslink zurückkehren.",
+      "contact": "Sie kommen nicht weiter? Unter „Kontakt“ im Menü finden Sie die passende Kontaktadresse.",
       "close": "Verstanden"
     },
     "feedback": {

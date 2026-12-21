@@ -706,7 +706,9 @@
 - Three ways in beyond a plain click: **Shift-click** adds the range between the
   last click and the new one (additive, in timeline order), the pill in each day
   heading is a **button** that takes the whole day or gives it back (`3/5`,
-  `aria-pressed` when the day is complete), and a chip whose activity repeats
+  `aria-pressed` when the day is complete, and a desktop hover/focus hint showing
+  its own `aria-label` action - "select all N activities on Monday" / "clear the
+  selection on Monday"), and a chip whose activity repeats
   shows **+N**, which adds the other instances of the same code *and* name (a
   custom row keeps its own words, so it is its own activity).
 - The tray's count line is count **and** total duration ("3 ausgewählt · 4 Std."):
@@ -895,7 +897,8 @@
   reports `help.opened` (`source: menu|topbar`) as an unlinked UX signal.
 - Four short steps (add, change/remove, check the days, review and submit) and
   one annotated screenshot. Wording stays study-agnostic: it says studies
-  *usually* set a minimum per day, never a number.
+  *usually* set a minimum per day, never a number. Step 3 names where copying
+  lives ("Copy this day" in a day heading, or "Copy days…" in the menu).
 - **Parallel activities are a second line of step 1**, not a fifth step, so the
   four markers in the picture keep matching the list (`steps.addParallel`). The
   sentence names the three routes - "At the same time…" in an entry, the
@@ -908,6 +911,10 @@
   `submitSkipReview` when `showSkipInReview` is true and `submitSkipMenu` when
   the review route is switched off; `helpEntry.js` passes the session through
   `getSession` so a study without skipping never advertises the option.
+- The footer note says entries are saved automatically and names the invitation
+  link as the way back. A second note (`diary.help.contact`) appears only when
+  `hasContact(session)` is true, pointing at the Contact entry in the menu
+  without opening an empty dialog or advertising a contact that does not exist.
 - The picture follows the layout (`<picture>` at the 1200px breakpoint) and ships
   per language, because the interface in it is translated too:
   `src/assets/help/diary-{desktop,mobile}-{en,de,sv}.webp`. They are generated,
