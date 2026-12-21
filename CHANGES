@@ -5,6 +5,7 @@ Current WIP
 -------------
 * FIX: Display instructions page as soon as ANY of the three instruction page text fields is filled.
 * NEW: Show name of text field in studies_config.json above the text displayed in admin interface to make it easier for users to tell where goes what.
+* FIX: Add possible CSS fix for issue reported during DE pilot that when trying to save an activity, the Save button for activities is covered by (underneath the) browser's own bottom tool bar, with buttons like back etc (webview or in-app browsers on mobile)
 
 
 v1.0.0rc2 -- Inline questionnaires and other improvements
