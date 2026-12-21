@@ -285,7 +285,9 @@
         "daysTitle": "Check each day",
         "daysText": "The day overview shows how much each day still needs. Studies usually set a minimum number of minutes per day; the app shows it. Days that look alike can be copied.",
         "submitTitle": "Review and submit",
-        "submitText": "“Check your diary” shows what is missing on each day. When all days are complete, submit; afterwards the diary can be read but not changed."
+        "submitText": "“Check your diary” shows what is missing on each day. When all days are complete, submit; afterwards the diary can be read but not changed.",
+        "submitSkipMenu": "If you do not want to continue, you can skip the diary from the menu.",
+        "submitSkipReview": "If you do not want to continue, you can skip the diary from the menu — or, when you try to submit an incomplete diary, directly from the review."
       },
       "note": "You can close the page and come back later. Entries you saved are kept.",
       "close": "Got it"
@@ -358,6 +360,8 @@
       "rejectedTitle": "Some days are not complete yet",
       "rejected": "These days still need minutes: {{days}}. Use Edit to add them.",
       "rejectedServer": "These days still need minutes. Use Edit to add them.",
+      "skipHint": "If you do not want to continue, you can skip the diary. Your entries so far are kept, and the research team will see that you skipped.",
+      "skipAction": "Skip the diary…",
       "confirmTitle": "Submit your diary?",
       "confirmText": "This sends all {{total}} days to the research team.",
       "confirmLocked": "After that you can look at it, but not change it.",

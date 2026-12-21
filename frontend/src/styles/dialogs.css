@@ -27,6 +27,12 @@
   padding: 0;
 }
 
+/* The incomplete-submit notice's skip route is a quiet secondary exit, not the
+   next step; keep the ghost button start-aligned under the hint. */
+.t-review__skip {
+  justify-self: start;
+}
+
 /* The shortcut list: key on the left, what it does on the right. */
 .t-facts dt {
   margin-top: var(--space-3);

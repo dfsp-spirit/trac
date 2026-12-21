@@ -604,6 +604,16 @@
   detailed day lists; with one strip per day a single column keeps all seven
   aligned, which is what makes the week scannable. The modal is the screen below
   1200 px and a centred card above it, but never a spread.
+- **The skip route in the incomplete notice** follows the study settings:
+  `showSkipInReview()` in `domain/skip.js` requires `allow_skip_timeuse` (and
+  the diary stage), with `show_skip_option_in_review_screen` defaulting to true.
+  Pressing the white/`--secondary` submit with open days shows the notice, and
+  when the route is enabled it adds a short explanation plus a quiet ghost
+  button (`t-review__skip`, `diary.review.skipHint`/`skipAction`) below the
+  "Use Edit..." line. The button opens the existing skip dialog; cancelling
+  returns to the review notice, and a successful skip closes the review before
+  the stage refreshes. `shellChrome.canShowSkipInReview`/`openSkipDialog` own
+  the wiring so the review modal never talks to the skip dialog directly.
 - **The foot button follows readiness.** White (`--secondary`) while `canSubmit`
   is false - pressing it then is how a participant learns *what* is missing, so it
   stays enabled and the hint under it says "Noch nicht alle Tage sind
@@ -891,7 +901,13 @@
   sentence names the three routes - "At the same time…" in an entry, the
   `+ Parallel` chip on a desktop block, and a new entry with overlapping times -
   and states the study's permission as a condition ("if the study allows it"),
-  because the dialog reads no payload and stays valid for every study.
+  because that sentence does not read the payload and stays valid for every
+  study.
+- **The skip sentence is study-aware.** `domain/help.js#helpSkipTextKey` returns
+  the locale key for step 4 only when `canSkipDiary` is true, choosing
+  `submitSkipReview` when `showSkipInReview` is true and `submitSkipMenu` when
+  the review route is switched off; `helpEntry.js` passes the session through
+  `getSession` so a study without skipping never advertises the option.
 - The picture follows the layout (`<picture>` at the 1200px breakpoint) and ships
   per language, because the interface in it is translated too:
   `src/assets/help/diary-{desktop,mobile}-{en,de,sv}.webp`. They are generated,

@@ -4277,6 +4277,7 @@ class AuxiliaryDataPurgeRequest(BaseModel):
 STUDY_RUNTIME_SETTING_FIELDS = (
     "require_consent",
     "allow_skip_timeuse",
+    "show_skip_option_in_review_screen",
     "allow_diary_feedback",
     "allow_template_copy",
     "save_ux_events",
@@ -4302,6 +4303,7 @@ class UpdateStudyRuntimeSettingsRequest(BaseModel):
 
     require_consent: Optional[bool] = None
     allow_skip_timeuse: Optional[bool] = None
+    show_skip_option_in_review_screen: Optional[bool] = None
     allow_diary_feedback: Optional[bool] = None
     allow_template_copy: Optional[bool] = None
     save_ux_events: Optional[bool] = None
@@ -4446,6 +4448,7 @@ class ImportStudiesConfigStudy(BaseModel):
     activities_json_files: Optional[Dict[str, str]] = None
     require_consent: bool = False
     allow_skip_timeuse: bool = True
+    show_skip_option_in_review_screen: bool = True
     allow_diary_feedback: bool = False
     allow_template_copy: bool = True
     is_paused: bool = False
@@ -5947,6 +5950,7 @@ def _create_study_from_import_payload(
         is_listed_publicly=study_payload.is_listed_publicly,
         require_consent=study_payload.require_consent,
         allow_skip_timeuse=study_payload.allow_skip_timeuse,
+        show_skip_option_in_review_screen=study_payload.show_skip_option_in_review_screen,
         allow_diary_feedback=study_payload.allow_diary_feedback,
         allow_template_copy=study_payload.allow_template_copy,
         is_paused=study_payload.is_paused,
@@ -7243,6 +7247,7 @@ async def export_runtime_studies_config(
                 "is_listed_publicly": study.is_listed_publicly,
                 "require_consent": study.require_consent,
                 "allow_skip_timeuse": study.allow_skip_timeuse,
+                "show_skip_option_in_review_screen": study.show_skip_option_in_review_screen,
                 "allow_diary_feedback": study.allow_diary_feedback,
                 "allow_template_copy": study.allow_template_copy,
                 "is_paused": study.is_paused,
@@ -13287,6 +13292,7 @@ async def admin_extract_studies(
                 "require_consent": current_study.require_consent,
                 "is_paused": current_study.is_paused,
                 "allow_skip_timeuse": current_study.allow_skip_timeuse,
+                "show_skip_option_in_review_screen": current_study.show_skip_option_in_review_screen,
                 "allow_diary_feedback": current_study.allow_diary_feedback,
                 "allow_template_copy": current_study.allow_template_copy,
                 "require_diary_before_external_tasks": (
@@ -14370,6 +14376,7 @@ class StudyConfigResponse(BaseModel):
     allow_unlisted_participants: bool
     require_consent: bool = False
     allow_skip_timeuse: bool = True
+    show_skip_option_in_review_screen: bool = True
     allow_diary_feedback: bool = False
     allow_template_copy: bool = True
     require_diary_before_external_tasks: bool = False
@@ -14824,6 +14831,7 @@ def get_study_config(
         allow_unlisted_participants=study.allow_unlisted_participants,
         require_consent=require_consent,
         allow_skip_timeuse=study.allow_skip_timeuse,
+        show_skip_option_in_review_screen=study.show_skip_option_in_review_screen,
         allow_diary_feedback=study.allow_diary_feedback,
         allow_template_copy=study.allow_template_copy,
         require_diary_before_external_tasks=study.require_diary_before_external_tasks,

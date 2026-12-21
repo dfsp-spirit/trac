@@ -56,9 +56,19 @@ function icon(path) {
  *   t: Translator,
  *   onEdit: (dayIndex: number) => void,
  *   onSubmit: () => Promise<unknown>,
- * }} deps
+ *   canSkip?: () => boolean,
+ *   onSkip?: () => void,
+ * }} deps `canSkip`/`onSkip` wire the optional skip route in the
+ *   incomplete-submit notice to the study settings and skip dialog.
  */
-export function createReviewModal({ root, t, onEdit, onSubmit }) {
+export function createReviewModal({
+  root,
+  t,
+  onEdit,
+  onSubmit,
+  canSkip = () => false,
+  onSkip = () => {},
+}) {
   // Below 1200px the modal is the screen; above it, this is the centred card.
   const dialog = el('dialog', 't-modal t-modal--centred');
   dialog.id = 'review-dialog';
@@ -101,10 +111,7 @@ export function createReviewModal({ root, t, onEdit, onSubmit }) {
     onConfirm: () => renderConfirm(),
     onBlocked: () => {
       if (!model) return;
-      showNotice(
-        t('diary.review.rejectedTitle'),
-        t('diary.review.rejected', { days: model.incompleteLabels.join(', ') })
-      );
+      showIncompleteNotice(t('diary.review.rejected', { days: model.incompleteLabels.join(', ') }));
     },
   });
 
@@ -121,11 +128,26 @@ export function createReviewModal({ root, t, onEdit, onSubmit }) {
   /**
    * @param {string} heading
    * @param {string} [text]
+   * @param {Node[]} [extra]
    */
-  function showNotice(heading, text) {
+  function showNotice(heading, text, extra = []) {
     // A retry replaces the box; a repeat of the same sentence is flashed, since
     // it would otherwise look like the press was never received.
-    showAlert(noticeHost, { title: heading, text }).focus();
+    showAlert(noticeHost, { title: heading, text, extra }).focus();
+  }
+
+  /** @param {string} text */
+  function showIncompleteNotice(text) {
+    const extra = [];
+    if (canSkip()) {
+      extra.push(el('p', null, t('diary.review.skipHint')));
+      const skip = el('button', 't-btn t-btn--ghost t-btn--sm t-review__skip');
+      skip.type = 'button';
+      skip.textContent = t('diary.review.skipAction');
+      skip.addEventListener('click', () => onSkip());
+      extra.push(skip);
+    }
+    showNotice(t('diary.review.rejectedTitle'), text, extra);
   }
 
   function clearNotice() {
@@ -228,7 +250,7 @@ export function createReviewModal({ root, t, onEdit, onSubmit }) {
       const code = /** @type {{ code?: string | null }} */ (error).code;
       if (code === 'days.incomplete') {
         renderReview();
-        showNotice(t('diary.review.rejectedTitle'), t('diary.review.rejectedServer'));
+        showIncompleteNotice(t('diary.review.rejectedServer'));
       } else {
         renderConfirm();
         const described = describeError(t, code);

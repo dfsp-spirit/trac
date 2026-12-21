@@ -15,14 +15,26 @@
     <!--
       Query parameters:
         lang  de (default) | en | sv - picks the locale and the screenshot.
+        skip  '' (default) | menu | review - the study's skip settings.
     -->
     <script type="module">
       import { context, param } from './fixture.js';
       import { createHelpDialog } from '/src/js/ui/helpDialog.js';
 
       const language = param('lang', 'de');
+      const skipMode = param('skip', '');
+      const session = {
+        stage: 'diary',
+        allow_skip_timeuse: skipMode !== '',
+        show_skip_option_in_review_screen: skipMode !== 'menu',
+      };
       const { root, t } = await context(language);
-      const dialog = createHelpDialog({ root, t, getLanguage: () => language });
+      const dialog = createHelpDialog({
+        root,
+        t,
+        getLanguage: () => language,
+        getSession: () => session,
+      });
 
       document.getElementById('opener')?.addEventListener('click', () => {
         dialog.open();

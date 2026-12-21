@@ -171,6 +171,46 @@ async def test_runtime_settings_partial_update_keeps_other_fields():
 
 
 @pytest.mark.asyncio
+async def test_runtime_settings_can_disable_the_review_skip_option():
+    name_short = f"it_runtime_{uuid.uuid4().hex[:8]}"
+
+    async with httpx.AsyncClient() as client:
+        await _import_study(client, _study_payload(name_short))
+        url = f"{BASE_URL}/api/admin/studies/{name_short}/runtime-settings"
+
+        exported = await client.get(
+            f"{BASE_URL}/api/admin/export/studies-runtime-config",
+            params={"study_name": name_short},
+            auth=ADMIN_AUTH,
+        )
+        assert exported.status_code == 200, exported.text
+        assert (
+            exported.json()["studies_config"]["studies"][0][
+                "show_skip_option_in_review_screen"
+            ]
+            is True
+        )
+
+        response = await client.patch(
+            url,
+            json={
+                "allow_skip_timeuse": True,
+                "show_skip_option_in_review_screen": False,
+            },
+            auth=ADMIN_AUTH,
+        )
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["changed"] == [
+            "allow_skip_timeuse",
+            "show_skip_option_in_review_screen",
+        ]
+        assert body["settings"]["show_skip_option_in_review_screen"] is False
+
+        await _delete_study(client, name_short)
+
+
+@pytest.mark.asyncio
 async def test_runtime_settings_validates_the_merged_timing_pair():
     name_short = f"it_runtime_{uuid.uuid4().hex[:8]}"
 

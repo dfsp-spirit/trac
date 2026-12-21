@@ -50,6 +50,20 @@ test('shows the app help text in four steps', async ({ page }) => {
   await expect(steps.nth(1).locator('.t-help__parallel')).toHaveCount(0);
 });
 
+test('the skip sentence follows the study settings', async ({ page }) => {
+  await open(page);
+  const help = (await messages(page)).diary.help;
+  await expect(page.locator('.t-help__skip')).toBeHidden();
+
+  await open(page, '?skip=menu');
+  await expect(page.locator('.t-help__skip')).toHaveText(help.steps.submitSkipMenu);
+  await expect(page.locator('.t-help__skip')).toBeVisible();
+
+  await open(page, '?skip=review');
+  await expect(page.locator('.t-help__skip')).toHaveText(help.steps.submitSkipReview);
+  await expect(page.locator('.t-help__skip')).toContainText('Prüfung');
+});
+
 test('the parallel tip is translated, not hard-coded', async ({ page }) => {
   await open(page, '?lang=sv');
   const help = (await messages(page, 'sv')).diary.help;

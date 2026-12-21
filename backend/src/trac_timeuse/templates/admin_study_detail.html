@@ -569,6 +569,17 @@
                         </div>
 
                         <div class="window-control-field">
+                            <label class="settings-check" for="runtime-show-skip-review-{{ study.id }}">
+                                <input type="checkbox" id="runtime-show-skip-review-{{ study.id }}"{% if study.show_skip_option_in_review_screen %} checked{% endif %} disabled>
+                                <strong>Show skip option in review screen</strong>
+                            </label>
+                            <p class="hint">
+                                When the diary is incomplete, offers skipping in the review notice after pressing
+                                “Submit diary”. Only has an effect when “Allow skipping the diary” is enabled.
+                            </p>
+                        </div>
+
+                        <div class="window-control-field">
                             <label class="settings-check" for="runtime-allow-feedback-{{ study.id }}">
                                 <input type="checkbox" id="runtime-allow-feedback-{{ study.id }}"{% if study.allow_diary_feedback %} checked{% endif %} disabled>
                                 <strong>Allow participant feedback</strong>
@@ -1661,6 +1672,7 @@
             // The controls below carry no inline handler, so this page can run
             // under a strict Content-Security-Policy (see api.add_csp_nonce).
             document.getElementById('edit-section-toggle-btn')?.addEventListener('click', toggleEditSection);
+            runtimeSettingsElement(STUDY_ID, 'allow-skip')?.addEventListener('change', applyRuntimeSettingsAvailability);
             document.getElementById('study-name-save-btn')?.addEventListener('click', () =>
                 saveStudyName(STUDY_NAME_SHORT, STUDY_ID)
             );
@@ -1759,7 +1771,9 @@
             const body = document.getElementById('edit-section-body');
             const studyId = STUDY_ID;
             const consent = document.getElementById(`runtime-require-consent-${studyId}`);
-            if (!body || !consent) return;
+            const allowSkip = runtimeSettingsElement(studyId, 'allow-skip');
+            const showSkipReview = runtimeSettingsElement(studyId, 'show-skip-review');
+            if (!body || !consent || !allowSkip || !showSkipReview) return;
             const locked = body.classList.contains('edit-section-body-locked');
             const blocked = !INITIAL_RUNTIME_SETTINGS.require_consent
                 && MISSING_CONSENT_LANGUAGES.length > 0;
@@ -1768,6 +1782,12 @@
                 consent.title = `Add consent text for ${MISSING_CONSENT_LANGUAGES.join(', ')} on the Texts page first.`;
             } else {
                 consent.removeAttribute('title');
+            }
+            showSkipReview.disabled = locked || !allowSkip.checked;
+            if (!allowSkip.checked) {
+                showSkipReview.title = 'Enable “Allow skipping the diary” first.';
+            } else {
+                showSkipReview.removeAttribute('title');
             }
         }
 
@@ -1784,18 +1804,20 @@
             const timeout = runtimeSettingsElement(studyId, 'inactivity-timeout');
             const requireConsent = runtimeSettingsElement(studyId, 'require-consent');
             const allowSkip = runtimeSettingsElement(studyId, 'allow-skip');
+            const showSkipReview = runtimeSettingsElement(studyId, 'show-skip-review');
             const allowFeedback = runtimeSettingsElement(studyId, 'allow-feedback');
             const allowTemplateCopy = runtimeSettingsElement(studyId, 'allow-template-copy');
             const saveUx = runtimeSettingsElement(studyId, 'save-ux');
             const saveClientInfo = runtimeSettingsElement(studyId, 'save-client-info');
             const hideLinks = runtimeSettingsElement(studyId, 'hide-links');
             const contactEmail = runtimeSettingsElement(studyId, 'study-contact');
-            if (!recent || !step || !minDuration || !timeout || !requireConsent || !allowSkip || !allowFeedback || !saveUx || !saveClientInfo || !hideLinks || !contactEmail) {
+            if (!recent || !step || !minDuration || !timeout || !requireConsent || !allowSkip || !showSkipReview || !allowFeedback || !saveUx || !saveClientInfo || !hideLinks || !contactEmail) {
                 return null;
             }
             return {
                 require_consent: requireConsent.checked,
                 allow_skip_timeuse: allowSkip.checked,
+                show_skip_option_in_review_screen: showSkipReview.checked,
                 allow_diary_feedback: allowFeedback.checked,
                 allow_template_copy: allowTemplateCopy
                     ? allowTemplateCopy.checked

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   SKIP_REASON_CODES,
   canSkipDiary,
+  showSkipInReview,
   skipConsequences,
 } from '../../src/js/domain/skip.js';
 
@@ -32,6 +33,29 @@ test('the option exists only on the diary stage', () => {
 
 test('a locked diary cannot be skipped', () => {
   assert.equal(canSkipDiary(SESSION, { locked: true }), false);
+});
+
+test('the review route is shown by default and can be switched off', () => {
+  assert.equal(showSkipInReview(SESSION), true);
+  assert.equal(
+    showSkipInReview({ ...SESSION, show_skip_option_in_review_screen: true }),
+    true
+  );
+  assert.equal(
+    showSkipInReview({ ...SESSION, show_skip_option_in_review_screen: false }),
+    false
+  );
+  // Without the general permission, the UI setting changes nothing.
+  assert.equal(
+    showSkipInReview({
+      ...SESSION,
+      allow_skip_timeuse: false,
+      show_skip_option_in_review_screen: true,
+    }),
+    false
+  );
+  assert.equal(showSkipInReview({ ...SESSION, stage: 'done' }), false);
+  assert.equal(showSkipInReview(SESSION, { locked: true }), false);
 });
 
 test('with nothing left to do the dialog promises nothing about tasks', () => {

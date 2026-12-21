@@ -285,7 +285,9 @@
         "daysTitle": "Kontrollera varje dag",
         "daysText": "Dagsöversikten visar hur mycket som återstår varje dag. Studier brukar kräva ett minsta antal minuter per dag; appen visar det. Dagar som liknar varandra kan kopieras.",
         "submitTitle": "Kontrollera och skicka in",
-        "submitText": "”Kontrollera din dagbok” visar vad som saknas varje dag. När alla dagar är klara skickar du in; efteråt går dagboken att läsa men inte ändra."
+        "submitText": "”Kontrollera din dagbok” visar vad som saknas varje dag. När alla dagar är klara skickar du in; efteråt går dagboken att läsa men inte ändra.",
+        "submitSkipMenu": "Om du inte vill fortsätta kan du hoppa över dagboken från menyn.",
+        "submitSkipReview": "Om du inte vill fortsätta kan du hoppa över dagboken från menyn – eller direkt i granskningen när du försöker skicka in en ofullständig dagbok."
       },
       "note": "Du kan stänga sidan och komma tillbaka senare. Det du har sparat finns kvar.",
       "close": "Uppfattat"
@@ -358,6 +360,8 @@
       "rejectedTitle": "Några dagar är inte kompletta än",
       "rejected": "De här dagarna saknar fortfarande minuter: {{days}}. Använd Ändra för att fylla i dem.",
       "rejectedServer": "De här dagarna saknar fortfarande minuter. Använd Ändra för att fylla i dem.",
+      "skipHint": "Om du inte vill fortsätta kan du hoppa över dagboken. Det du har fyllt i hittills sparas, och forskarteamet ser att du hoppade över.",
+      "skipAction": "Hoppa över dagboken…",
       "confirmTitle": "Skicka in din dagbok?",
       "confirmText": "Det här skickar alla {{total}} dagar till forskargruppen.",
       "confirmLocked": "Efter det kan du läsa den men inte ändra den.",

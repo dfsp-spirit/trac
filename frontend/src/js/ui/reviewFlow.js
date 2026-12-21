@@ -18,15 +18,30 @@ import { createReviewModal } from './reviewModal.js';
  *   getState: () => { diary: any, language: string, seededFromCopy?: boolean },
  *   isLocked: () => boolean,
  *   onEdit: (dayIndex: number) => void,
+ *   canSkip?: () => boolean,
+ *   onSkip?: () => void,
  * }} deps `stageMachine.subjectName()` names the child in the title (proxy
  *   studies only) and, together with an untouched copied diary, turns on the
- *   acknowledgement that unlocks submitting.
+ *   acknowledgement that unlocks submitting. `canSkip`/`onSkip` wire the skip
+ *   route in the incomplete-submit notice to the study settings and dialog.
  */
-export function createReviewFlow({ root, t, actions, stageMachine, getState, isLocked, onEdit }) {
+export function createReviewFlow({
+  root,
+  t,
+  actions,
+  stageMachine,
+  getState,
+  isLocked,
+  onEdit,
+  canSkip,
+  onSkip,
+}) {
   const modal = createReviewModal({
     root,
     t,
     onEdit,
+    canSkip,
+    onSkip,
     onSubmit: async () => {
       if (!actions) throw new Error('no participant');
       await actions.submit();
@@ -47,5 +62,9 @@ export function createReviewFlow({ root, t, actions, stageMachine, getState, isL
     });
   }
 
-  return { open, destroy: () => modal.destroy() };
+  return {
+    open,
+    close: () => modal.close(),
+    destroy: () => modal.destroy(),
+  };
 }

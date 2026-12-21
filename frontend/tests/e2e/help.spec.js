@@ -28,6 +28,19 @@ test.describe('app help', () => {
     await expect(page.locator('#days .t-timeline-day')).toHaveCount(7);
   });
 
+  test('the skip sentence appears only for a study that allows skipping', async ({ page }) => {
+    await openDiary(page, 'skip_02_fm6h8y1m', 'newui_11_skip');
+    await page.locator('#menu-open').click();
+    await page.locator('#menu-help').click();
+    await expect(page.locator('#help-dialog .t-help__skip')).toBeVisible();
+    await expect(page.locator('#help-dialog .t-help__skip')).toContainText('überspringen');
+
+    await openDiary(page, 'diary_02');
+    await page.locator('#menu-open').click();
+    await page.locator('#menu-help').click();
+    await expect(page.locator('#help-dialog .t-help__skip')).toBeHidden();
+  });
+
   test('the topbar button is a desktop shortcut, and phones use the drawer', async (
     { page },
     testInfo

@@ -50,6 +50,7 @@ COLUMNS_ADDED_AFTER_0003 = (
     ("studies", "save_browser_identification"),
     ("studies", "save_ux_events"),
     ("studies", "allow_diary_feedback"),
+    ("studies", "show_skip_option_in_review_screen"),
     ("studies", "is_listed_publicly"),
     ("studies", "day_start_minutes"),
     ("studies", "day_groups"),

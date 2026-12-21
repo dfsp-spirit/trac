@@ -41,6 +41,20 @@ export function canSkipDiary(session, { locked = false } = {}) {
 }
 
 /**
+ * Whether the review screen may offer the skip route in its incomplete-submit
+ * notice. The setting only controls that UI affordance and never replaces
+ * `allow_skip_timeuse`; absent means the server default (true).
+ *
+ * @param {any} session The study-config payload.
+ * @param {{ locked?: boolean }} [options]
+ * @returns {boolean}
+ */
+export function showSkipInReview(session, { locked = false } = {}) {
+  if (!canSkipDiary(session, { locked })) return false;
+  return session.show_skip_option_in_review_screen !== false;
+}
+
+/**
  * What the confirmation must state, derived from the same config the server
  * enforces. Returning both flags (instead of one) keeps the "tasks stay closed"
  * case explicit - it is the one a participant would otherwise be surprised by.

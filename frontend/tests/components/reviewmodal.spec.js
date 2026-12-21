@@ -12,13 +12,18 @@ test.use({ viewport: { width: 400, height: 800 } });
 
 /**
  * @param {import('@playwright/test').Page} page
- * @param {{min?: number, max?: number, subject?: string, seeded?: boolean, boot?: boolean}} [options]
+ * @param {{min?: number, max?: number, subject?: string, seeded?: boolean, boot?: boolean, incomplete?: boolean, skip?: boolean}} [options]
  */
-async function open(page, { min = 600, max = 2, subject = '', seeded = false, boot = false } = {}) {
+async function open(
+  page,
+  { min = 600, max = 2, subject = '', seeded = false, boot = false, incomplete = false, skip = false } = {}
+) {
   const query = new URLSearchParams({ min: String(min), max: String(max) });
   if (subject) query.set('subject', subject);
   if (seeded) query.set('seeded', '1');
   if (boot) query.set('boot', '1');
+  if (incomplete) query.set('incomplete', '1');
+  if (skip) query.set('skip', '1');
   await page.goto(`reviewmodal.html?${query}`);
   await page.waitForFunction(() => window.__done === true);
 }
@@ -129,4 +134,29 @@ test('a seeded diary without a child name cannot ask for the acknowledgement', a
   await open(page, { seeded: true });
 
   await expect(page.locator('.t-review__ack')).toHaveCount(0);
+});
+
+test('an incomplete submit offers the skip route only when the study allows it', async ({
+  page,
+}) => {
+  await open(page, { incomplete: true, skip: true });
+  await page.locator('.t-modal__foot .t-btn').click();
+
+  const notice = page.locator('#review-dialog .t-notice');
+  await expect(notice.locator('.t-notice__title')).toHaveText(
+    'Einige Tage sind noch nicht vollständig'
+  );
+  await expect(notice).toContainText('Bei diesen Tagen fehlen noch Minuten: Montag, Dienstag.');
+  await expect(notice).toContainText('Wenn du nicht weitermachen möchtest');
+
+  const skip = notice.locator('.t-review__skip');
+  await expect(skip).toHaveText('Tagebuch überspringen…');
+  await expect(skip).toHaveClass(/t-btn--ghost/);
+  await skip.click();
+  expect(await page.evaluate(() => window.__skipClicks)).toBe(1);
+
+  await open(page, { incomplete: true, skip: false });
+  await page.locator('.t-modal__foot .t-btn').click();
+  await expect(page.locator('#review-dialog .t-notice')).toBeVisible();
+  await expect(page.locator('#review-dialog .t-review__skip')).toHaveCount(0);
 });

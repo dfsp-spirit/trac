@@ -104,6 +104,10 @@ class Study(SQLModel, table=True):
     # longer protocol. A diary-only study does not need it, and a button that
     # ends the study must never appear by accident.
     allow_skip_timeuse: bool = Field(default=False)
+    # UI-only companion to allow_skip_timeuse: whether the review screen's
+    # incomplete-submit notice offers the skip route. Default true; skipping
+    # itself remains gated by allow_skip_timeuse.
+    show_skip_option_in_review_screen: bool = Field(default=True)
     # Opt-in: show a "Send feedback" entry on the diary page and accept its
     # submissions (issue #186). Off by default; a study that turns it on should
     # mention it in its consent text when consent is required.

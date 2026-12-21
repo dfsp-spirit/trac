@@ -107,13 +107,12 @@ export function mount({ root, params }) {
     api,
     getLanguage: () => store.get().language,
     onLanguageChange: (next) => void languageSwitch.setLanguage(next),
-    onSkip: (body) => actions?.skip(body).then(() => stageMachine.refresh()),
+    onSkip: (body) => actions?.skip(body).then(() => { review.close(); return stageMachine.refresh(); }),
     onCopy: () => copy?.open(),
     onReview: () => review.open(),
     getDiary: () => store.get().diary,
     toastRegion, signals,
   });
-
   const actions = api
     ? createDiaryActions({
         store,
@@ -215,6 +214,7 @@ export function mount({ root, params }) {
     getState: () => store.get(),
     isLocked,
     onEdit: (dayIndex) => screen.goToDay(dayIndex),
+    canSkip: () => chrome.canShowSkipInReview(), onSkip: () => chrome.openSkipDialog(),
   });
 
   const screen = createDiaryScreen({

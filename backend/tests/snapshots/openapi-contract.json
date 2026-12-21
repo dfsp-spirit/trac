@@ -2221,6 +2221,7 @@
         "require_diary_before_external_tasks": "boolean",
         "save_browser_identification": "boolean",
         "save_ux_events": "boolean",
+        "show_skip_option_in_review_screen": "boolean",
         "study_contact_email": "null | string",
         "study_contact_note": "null | object",
         "study_participant_ids": "array<string>",
@@ -2522,6 +2523,7 @@
         "save_browser_identification": "boolean",
         "save_ux_events": "boolean",
         "selected_language": "string",
+        "show_skip_option_in_review_screen": "boolean",
         "stage": "string",
         "study_contact_email": "null | string",
         "study_contact_note": "null | string",
@@ -2670,6 +2672,7 @@
         "require_consent": "boolean | null",
         "save_browser_identification": "boolean | null",
         "save_ux_events": "boolean | null",
+        "show_skip_option_in_review_screen": "boolean | null",
         "study_contact_email": "null | string",
         "time_step_minutes": "integer | null"
       }

@@ -528,6 +528,7 @@ def _kitchen_sink_study_payload(name_short: str, name: str) -> dict:
         "is_listed_publicly": False,
         "require_consent": True,
         "allow_skip_timeuse": True,
+        "show_skip_option_in_review_screen": False,
         "allow_template_copy": False,
         "is_paused": True,
         "require_diary_before_external_tasks": True,

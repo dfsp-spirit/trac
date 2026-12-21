@@ -76,6 +76,32 @@ test.describe('skipping the diary', () => {
     await expect(page.locator(`${DIALOG} .t-btn--secondary`)).toBeFocused();
   });
 
+  test('the review offers the skip route and cancelling returns to it', async ({ page }) => {
+    await page.goto(`${BASE_URL}?study=${STUDY}&pid=${READ_PID}`);
+    await passWelcome(page);
+    await expect.poll(() => currentHash(page)).toBe('#/diary');
+
+    await page.locator('#submit-btn').click();
+    await expect(page.locator('#review-dialog[open]')).toBeVisible();
+    await page.locator('#review-dialog .t-modal__foot .t-btn').click();
+
+    const skip = page.locator('#review-dialog .t-review__skip');
+    await expect(skip).toBeVisible();
+    await expect(page.locator('#review-dialog .t-notice')).toContainText(
+      'Wenn du nicht weitermachen möchtest'
+    );
+
+    await skip.click();
+    await expect(page.locator(`${DIALOG}[open]`)).toBeVisible();
+
+    // The skip dialog opened above the review: cancel returns to the notice,
+    // not to the timeline.
+    await page.locator(`${DIALOG} .t-btn--secondary`).click();
+    await expect(page.locator(`${DIALOG}[open]`)).toHaveCount(0);
+    await expect(page.locator('#review-dialog[open]')).toBeVisible();
+    await expect(skip).toBeVisible();
+  });
+
   test('the note field follows the reason, and cancelling changes nothing', async ({
     page,
     request,

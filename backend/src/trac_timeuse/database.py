@@ -727,6 +727,14 @@ def create_config_file_studies_in_database(config_path: str) -> list[dict[str, o
                         )
                         study_updated = True
                     if (
+                        existing_study.show_skip_option_in_review_screen
+                        != study_config.show_skip_option_in_review_screen
+                    ):
+                        existing_study.show_skip_option_in_review_screen = (
+                            study_config.show_skip_option_in_review_screen
+                        )
+                        study_updated = True
+                    if (
                         existing_study.allow_diary_feedback
                         != study_config.allow_diary_feedback
                     ):
@@ -1051,6 +1059,7 @@ def create_config_file_studies_in_database(config_path: str) -> list[dict[str, o
                     require_consent=study_config.require_consent,
                     is_paused=study_config.is_paused,
                     allow_skip_timeuse=study_config.allow_skip_timeuse,
+                    show_skip_option_in_review_screen=study_config.show_skip_option_in_review_screen,
                     allow_diary_feedback=study_config.allow_diary_feedback,
                     allow_template_copy=study_config.allow_template_copy,
                     require_diary_before_external_tasks=study_config.require_diary_before_external_tasks,

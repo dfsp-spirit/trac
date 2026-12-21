@@ -674,6 +674,7 @@ def get_diary(
                 else None
             ),
             "allow_skip_timeuse": study.allow_skip_timeuse,
+            "show_skip_option_in_review_screen": study.show_skip_option_in_review_screen,
             "num_recent_activities_shown": study.num_recent_activities_shown,
             "time_step_minutes": study.time_step_minutes,
             "min_duration_minutes": study.min_duration_minutes,

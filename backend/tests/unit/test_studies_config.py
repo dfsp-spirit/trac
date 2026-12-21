@@ -249,6 +249,31 @@ def test_load_studies_config_accepts_allow_skip_timeuse_setting(tmp_path):
     assert config.studies[0].allow_skip_timeuse is True
 
 
+def test_load_studies_config_review_skip_option_defaults_true(tmp_path):
+    _write_default_multilingual_activities(tmp_path)
+    payload = _valid_studies_payload()
+
+    config_file = tmp_path / "studies_config.json"
+    config_file.write_text(json.dumps(payload), encoding="utf-8")
+
+    config = load_studies_config(str(config_file))
+
+    assert config.studies[0].show_skip_option_in_review_screen is True
+
+
+def test_load_studies_config_accepts_review_skip_option_setting(tmp_path):
+    _write_default_multilingual_activities(tmp_path)
+    payload = _valid_studies_payload()
+    payload["studies"][0]["show_skip_option_in_review_screen"] = False
+
+    config_file = tmp_path / "studies_config.json"
+    config_file.write_text(json.dumps(payload), encoding="utf-8")
+
+    config = load_studies_config(str(config_file))
+
+    assert config.studies[0].show_skip_option_in_review_screen is False
+
+
 def test_load_studies_config_num_recent_activities_shown_defaults_to_five(tmp_path):
     """Existing studies keep the "Used recently" row the client used to hard-code."""
     _write_default_multilingual_activities(tmp_path)

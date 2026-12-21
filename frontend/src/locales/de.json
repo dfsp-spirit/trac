@@ -285,7 +285,9 @@
         "daysTitle": "Jeden Tag prüfen",
         "daysText": "Die Tagesübersicht zeigt, wie viel an jedem Tag noch fehlt. Studien legen meist eine Mindestzahl an Minuten pro Tag fest; die App zeigt sie. Ähnliche Tage lassen sich kopieren.",
         "submitTitle": "Prüfen und absenden",
-        "submitText": "„Tagebuch prüfen“ zeigt, was an jedem Tag fehlt. Sind alle Tage vollständig, senden Sie ab; danach ist das Tagebuch nur noch lesbar."
+        "submitText": "„Tagebuch prüfen“ zeigt, was an jedem Tag fehlt. Sind alle Tage vollständig, senden Sie ab; danach ist das Tagebuch nur noch lesbar.",
+        "submitSkipMenu": "Wenn Sie nicht weitermachen möchten, können Sie das Tagebuch über das Menü überspringen.",
+        "submitSkipReview": "Wenn Sie nicht weitermachen möchten, können Sie das Tagebuch über das Menü überspringen – oder direkt in der Prüfung, wenn Sie ein unvollständiges Tagebuch absenden möchten."
       },
       "note": "Sie können die Seite schließen und später zurückkehren. Was Sie gespeichert haben, bleibt erhalten.",
       "close": "Verstanden"
@@ -358,6 +360,8 @@
       "rejectedTitle": "Einige Tage sind noch nicht vollständig",
       "rejected": "Bei diesen Tagen fehlen noch Minuten: {{days}}. Mit „Ändern“ kannst du sie ergänzen.",
       "rejectedServer": "Bei diesen Tagen fehlen noch Minuten. Mit „Ändern“ kannst du sie ergänzen.",
+      "skipHint": "Wenn du nicht weitermachen möchtest, kannst du das Tagebuch überspringen. Deine bisherigen Einträge bleiben erhalten und das Forschungsteam sieht, dass du übersprungen hast.",
+      "skipAction": "Tagebuch überspringen…",
       "confirmTitle": "Tagebuch absenden?",
       "confirmText": "Damit gehen alle {{total}} Tage an das Forschungsteam.",
       "confirmLocked": "Danach kannst du es ansehen, aber nicht mehr ändern.",

@@ -249,7 +249,8 @@ session; with the default 0 they behave exactly as before.
 `PATCH /api/admin/studies/{study_name_short}/runtime-settings` changes the
 participant-facing behaviour without re-importing the study:
 
-`require_consent`, `allow_skip_timeuse`, `num_recent_activities_shown`,
+`require_consent`, `allow_skip_timeuse`, `show_skip_option_in_review_screen`,
+`num_recent_activities_shown`,
 `time_step_minutes`, `min_duration_minutes`, `inactivity_timeout_minutes`,
 `hide_server_wide_links`, `save_ux_events`, `save_browser_identification`.
 
@@ -375,6 +376,11 @@ Opt-in per study (**off by default**: a diary-only study never offers it).
 Participants who cannot fill the diary - typically because it is one part of a
 longer protocol - can close it from the menu:
 
+- **Review route:** `show_skip_option_in_review_screen` (default `true`) is a
+  UI-only companion (migration 0042) that also offers skipping in the review
+  screen's incomplete-submit notice. It has no effect unless
+  `allow_skip_timeuse` is true; the endpoint below still checks
+  `allow_skip_timeuse` alone and is the only authorisation gate.
 - **Endpoint:** `POST /api/studies/{s}/participants/{pid}/diary/skip`, body
   `{reason_code?, reason_note?}` (both optional). 400 when the study does not
   allow it (`diary.skip_not_allowed`) or the code is unknown
