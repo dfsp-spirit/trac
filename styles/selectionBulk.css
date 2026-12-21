@@ -13,6 +13,33 @@ button.t-timeline-day__selected {
   font-weight: 600;
 }
 button.t-timeline-day__selected:hover { background: var(--ink-muted); }
+
+/* The count is a control, not a label: hovering or focusing it shows what a
+   click does. Same pattern as the topbar icon hints, and the text is the
+   button's accessible name so the two cannot disagree after a translation. */
+@media (hover: hover) and (pointer: fine) {
+  button.t-timeline-day__selected {
+    position: relative;
+  }
+  button.t-timeline-day__selected:hover::after,
+  button.t-timeline-day__selected:focus-visible::after {
+    content: attr(aria-label);
+    position: absolute;
+    inset-block-start: calc(100% + var(--space-1));
+    inset-inline-start: 50%;
+    translate: -50% 0;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+    background: var(--ink);
+    color: var(--bg);
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 2;
+  }
+}
 button.t-timeline-day__selected.is-complete {
   background: var(--bg);
   color: var(--ink);

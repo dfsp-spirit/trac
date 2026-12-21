@@ -100,7 +100,8 @@
   color: var(--ink-muted);
 }
 
-.t-help__note {
+.t-help__note,
+.t-help__contact {
   margin: 0;
   max-width: 62ch;
   color: var(--ink-muted);
