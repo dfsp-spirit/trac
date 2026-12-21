@@ -836,6 +836,12 @@
 - Never put `aria-label` on an element without a role. Dialogs use a real
   `<dialog>`; `ui/panelHost.js` is the one place that decides between the
   desktop column and the modal dialog.
+- Full-screen modals size to the visible viewport (`100dvh` in
+  `components.css`), never the large one: `100vh` extends behind mobile browser
+  toolbars and puts the footer's save button under the back/menu controls. The
+  phone activity dialog is also a flex column (`.t-modal`), so its head and
+  footer stay pinned and only the body scrolls -
+  `tests/components/activitydialog.spec.js` pins both halves.
 - Do not disable zoom in the viewport meta (`user-scalable=no`,
   `maximum-scale=1.0`).
 - Interactive targets need 24x24 CSS px (WCAG 2.2 SC 2.5.8). Inline links in a

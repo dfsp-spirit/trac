@@ -169,7 +169,10 @@
 .t-day-chip--current.t-day-chip--checked { border-style: solid; }
 
 /* ---------- Modal (full-screen dialog) ---------- */
-.t-modal { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg); color: var(--ink); display: flex; flex-direction: column; }
+/* Height follows the visible viewport so the footer's save buttons stay above
+   mobile browser chrome; `100%` is the fallback for engines without dynamic
+   viewport units. */
+.t-modal { width: 100%; max-width: none; height: 100%; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg); color: var(--ink); display: flex; flex-direction: column; }
 .t-modal:not([open]) { display: none; }
 .t-modal::backdrop { background: var(--overlay); }
 .t-modal__head { display: flex; align-items: center; gap: var(--space-2); min-height: 64px; padding: max(var(--space-2), env(safe-area-inset-top)) var(--space-1) var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); }
