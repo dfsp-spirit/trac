@@ -494,7 +494,8 @@ Rules worth knowing:
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `require_consent` | boolean | No | If `true`, the participant must accept the consent text before proceeding. Default: `false`. |
-| `allow_skip_timeuse` | boolean | No | If `true`, the participant can skip the time-use reporting via a button and still reach the end page. If `false`, the skip button is not displayed and they must fill out the diary to reach the end page. Default: `true`. |
+| `allow_skip_timeuse` | boolean | No | If `true`, the participant can skip the time-use reporting via the menu (and, when `show_skip_option_in_review_screen` is also `true`, from the review screen) and still reach the end page. If `false`, the skip option is not displayed and they must fill out the diary to reach the end page. Default: `true`. |
+| `show_skip_option_in_review_screen` | boolean | No | UI-only companion to `allow_skip_timeuse`; has no effect when that setting is `false`. When the diary is incomplete, the review notice after pressing *Submit diary* also offers the skip route (opening the normal confirmation dialog). Default: `true`. |
 | `allow_diary_feedback` | boolean | No | Opt-in, default `false`. When `true`, the diary page offers a **Send feedback** entry (menu, plus a top-bar button on desktop). Messages are stored without a participant id and need at least 10 characters; the form asks a topic-specific question to get useful details. The admin **Feedback** page of the study lists them and exports them as CSV. When the study also enables `save_browser_identification`, each message carries the parsed browser, OS and device class (never the raw user agent) so technical problems can be reproduced. A submission never creates a participant row and never closes the diary. On an empty diary, a small toast offers help after a few minutes and links to the same form. Feedback rows are removed when the study is deleted. Mention the channel in the consent text when consent is required. |
 | `is_paused` | boolean | No | If `true`, the study is paused and participants cannot submit new data. Default: `false`. |
 
@@ -655,6 +656,7 @@ Admins and study owners can change these participant-facing settings without re-
 
 - `require_consent`
 - `allow_skip_timeuse`
+- `show_skip_option_in_review_screen`
 - `allow_diary_feedback`
 - `num_recent_activities_shown`
 - `time_step_minutes`

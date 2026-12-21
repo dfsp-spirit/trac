@@ -24,7 +24,9 @@ import { createHelpDialog } from './helpDialog.js';
  * }} deps
  */
 export function createHelpEntry({ root, shell, t, getLanguage, closeMenu, signals }) {
-  const dialog = createHelpDialog({ root, t, getLanguage });
+  /** @type {any} */
+  let session = null;
+  const dialog = createHelpDialog({ root, t, getLanguage, getSession: () => session });
 
   /** @param {string} source */
   const trackHelp = (source) => signals?.track('help.opened', { source });
@@ -43,6 +45,7 @@ export function createHelpEntry({ root, shell, t, getLanguage, closeMenu, signal
   return {
     /** @param {any} studySession */
     apply(studySession) {
+      session = studySession;
       const available = canShowAppHelp(studySession);
       if (shell.menuHelpItem) shell.menuHelpItem.hidden = !available;
       shell.helpOpen?.classList.toggle('is-available', available);

@@ -12,7 +12,7 @@ import { config } from '../config.js';
 import { documentTitle, forWhomLabel } from '../domain/displayName.js';
 import { canShowInstructions } from '../domain/instructions.js';
 import { offersLanguageChoice, studyLanguageOptions } from '../domain/language.js';
-import { canSkipDiary } from '../domain/skip.js';
+import { canSkipDiary, showSkipInReview } from '../domain/skip.js';
 import { createContactEntry } from './contactEntry.js';
 import { createDrawer } from './drawer.js';
 import { createFeedbackEntry } from './feedbackEntry.js';
@@ -267,6 +267,10 @@ export function createShellChrome({
     },
 
     closeMenu,
+
+    /** The review screen's skip route: open the dialog, when the study allows it. */
+    openSkipDialog: () => skipDialog.open(),
+    canShowSkipInReview: () => showSkipInReview(session),
 
     /** The API hook calls this when the server rejects an expired session. */
     expireSession() {

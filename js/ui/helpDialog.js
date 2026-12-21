@@ -16,6 +16,7 @@
  * is translated too.
  */
 import { config } from '../config.js';
+import { helpSkipTextKey } from '../domain/help.js';
 import { el, icon } from './dom.js';
 
 /** Layouts and languages the screenshots exist in. */
@@ -59,7 +60,7 @@ const STEPS = [
   },
   { title: 'diary.help.steps.editTitle', text: 'diary.help.steps.editText' },
   { title: 'diary.help.steps.daysTitle', text: 'diary.help.steps.daysText' },
-  { title: 'diary.help.steps.submitTitle', text: 'diary.help.steps.submitText' },
+  { title: 'diary.help.steps.submitTitle', text: 'diary.help.steps.submitText', sub: 'skip' },
 ];
 
 /**
@@ -67,9 +68,11 @@ const STEPS = [
  *   root: HTMLElement,
  *   t: Translator,
  *   getLanguage: () => string,
- * }} deps
+ *   getSession?: () => any,
+ * }} deps `getSession` makes the skip sentence follow the study's skip
+ *   settings instead of advertising a route the participant does not have.
  */
-export function createHelpDialog({ root, t, getLanguage }) {
+export function createHelpDialog({ root, t, getLanguage, getSession = () => null }) {
   if (IMAGE_BASE === null) {
     console.warn(
       '[help] config.assetsUrl is missing from the deployment config.js; the help dialog is shown without screenshots.'
@@ -111,7 +114,7 @@ export function createHelpDialog({ root, t, getLanguage }) {
   figure.append(picture);
 
   const steps = el('ol', 't-help__steps');
-  /** @type {Array<{ heading: HTMLElement, text: HTMLElement, textMobile: HTMLElement | null, extra: HTMLElement | null }>} */
+  /** @type {Array<{ heading: HTMLElement, text: HTMLElement, textMobile: HTMLElement | null, extra: HTMLElement | null, skip: HTMLElement | null }>} */
   const stepNodes = [];
   for (let index = 0; index < STEPS.length; index += 1) {
     const step = STEPS[index];
@@ -131,11 +134,15 @@ export function createHelpDialog({ root, t, getLanguage }) {
     // A second, shorter line under the step (the parallel tip): kept out of the
     // step's main paragraph so the desktop/mobile wording stays one sentence.
     const extra = step.extra ? el('p', 't-help__parallel') : null;
+    // The skip sentence is study-dependent: filled in render(), hidden when the
+    // study does not allow skipping.
+    const skip = step.sub === 'skip' ? el('p', 't-help__skip') : null;
     box.append(heading, text);
     if (extra) box.append(extra);
+    if (skip) box.append(skip);
     item.append(box);
     steps.append(item);
-    stepNodes.push({ heading, text: main, textMobile, extra });
+    stepNodes.push({ heading, text: main, textMobile, extra, skip });
   }
 
   const note = el('p', 't-help__note');
@@ -172,12 +179,17 @@ export function createHelpDialog({ root, t, getLanguage }) {
     else shot.removeAttribute('src');
     shot.alt = t('diary.help.imageAlt');
     figure.hidden = mobileUrl === null;
-    for (const [index, { heading, text, textMobile, extra }] of stepNodes.entries()) {
+    const skipKey = helpSkipTextKey(getSession());
+    for (const [index, { heading, text, textMobile, extra, skip }] of stepNodes.entries()) {
       const step = STEPS[index];
       heading.textContent = t(step.title);
       text.textContent = t(step.text);
       if (textMobile && step.textMobile) textMobile.textContent = t(step.textMobile);
       if (extra && step.extra) extra.textContent = t(step.extra);
+      if (skip) {
+        skip.hidden = skipKey === null;
+        if (skipKey) skip.textContent = t(skipKey);
+      }
     }
     note.textContent = t('diary.help.note');
     done.textContent = t('diary.help.close');
