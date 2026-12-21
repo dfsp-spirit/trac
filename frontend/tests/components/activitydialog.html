@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>mount: activity panel in the phone dialog</title>
+    <!-- The phone host is a full-screen <dialog> holding the same panel frame as
+         the desktop column. The stylesheets are loaded in the app's order so the
+         dialog's layout and cascade are the ones a phone gets. -->
+    <link rel="stylesheet" href="/src/styles/tokens.css" />
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/components.css" />
+    <link rel="stylesheet" href="/src/styles/panel.css" />
+    <link rel="stylesheet" href="/src/styles/layout.css" />
+  </head>
+  <body>
+    <section class="t-activity-panel" id="panel-host"></section>
+    <dialog class="t-modal t-activity-dialog" id="dialog-host"></dialog>
+    <template id="panel-tpl">
+      <div class="t-activity-panel__head" data-slot="head">
+        <div class="t-activity-panel__titlebar">
+          <button class="t-icon-btn" type="button" data-slot="back" hidden aria-label="Zurück">
+            <svg class="t-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+          </button>
+          <h2 data-slot="title">Aktivität hinzufügen</h2>
+          <button class="t-icon-btn" type="button" data-slot="close" aria-label="Schließen">
+            <svg class="t-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="t-activity-panel__body" data-slot="content"></div>
+      <div class="t-activity-panel__foot" data-slot="actions">
+        <button class="t-btn t-btn--primary t-btn--block" type="button">
+          Zum Zeitplan hinzufügen
+        </button>
+        <button class="t-btn t-btn--secondary t-btn--block" type="button">
+          Speichern und weitere hinzufügen
+        </button>
+      </div>
+    </template>
+    <script type="module">
+      import { createPanelHost } from '/src/js/ui/panelHost.js';
+
+      const dialog = document.getElementById('dialog-host');
+      const host = createPanelHost({
+        section: document.getElementById('panel-host'),
+        dialog,
+        template: document.getElementById('panel-tpl'),
+        isWide: () => false,
+        translate: () => {},
+      });
+      const mounted = host.hostPanel();
+      const filler = document.createElement('div');
+      filler.style.height = '2000px';
+      filler.textContent = 'Formular';
+      mounted.querySelector('[data-slot="content"]').append(filler);
+      dialog.showModal();
+      window.__done = true;
+    </script>
+  </body>
+</html>

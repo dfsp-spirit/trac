@@ -25,7 +25,6 @@
 .t-rail,
 .t-activity-panel,
 .t-topbar__note { display: none; }
-.t-activity-dialog[open] { display: block; }
 
 .t-timeline { padding-bottom: calc(var(--fab) + var(--space-8)); }
 .t-timeline-day { scroll-margin-top: var(--topbar-h); }
