@@ -240,11 +240,9 @@ export function createShellChrome({
         config.supportedLanguages
       );
       restrictLanguageOptions(select, languages);
-      // A single language is not a choice: hide the entry (and its separator)
-      // instead of showing a select with one option.
-      if (shell.menuLanguageBlock) {
-        shell.menuLanguageBlock.hidden = !offersLanguageChoice(languages);
-      }
+      // A single language is not a choice: hide the entry instead of showing a
+      // select with one option.
+      if (shell.menuLanguageBlock) shell.menuLanguageBlock.hidden = !offersLanguageChoice(languages);
       legal.render(session);
       contact.apply(session);
       if (shell.menuSkipItem) shell.menuSkipItem.hidden = !canSkipDiary(session);
@@ -255,6 +253,7 @@ export function createShellChrome({
       help.apply(session);
       if (shell.menuCopyItem) shell.menuCopyItem.hidden = !inDiary;
       if (shell.menuReviewItem) shell.menuReviewItem.hidden = !inDiary;
+      drawer?.syncSections();
     },
 
     /**

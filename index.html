@@ -196,87 +196,104 @@
           <svg class="t-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
       </div>
-      <ul class="t-drawer__section" aria-label="Actions" data-i18n-aria-label="diary.shell.menuActions">
-        <!-- Reading the instructions again opens a read-only modal over the
-             diary (ui/instructionsDialog.js): it never marks them completed and
-             never leaves this page. Only offered while the diary is the stage
-             and the study has instructions text (shellChrome.apply). -->
-        <li id="menu-instructions-item" hidden>
-          <button class="t-drawer__item" type="button" id="menu-instructions"
-                  data-i18n="diary.shell.studyInstructions">Study instructions</button>
-        </li>
-        <!-- The app's own help, not the study's text: it explains the diary page
-             itself and is available whenever the diary is (shellChrome.apply).
-             The topbar also opens it on desktop. -->
-        <li id="menu-help-item" hidden>
-          <button class="t-drawer__item" type="button" id="menu-help"
-                  data-i18n="diary.help.menuEntry">How to use the diary</button>
-        </li>
-        <!-- Optional participant feedback (issue #186). It never closes the
-             diary, unlike skipping, so it is offered whenever the diary is. -->
-        <li id="menu-feedback-item" hidden>
-          <button class="t-drawer__item" type="button" id="menu-feedback"
-                  data-i18n="diary.feedback.menuEntry">Send feedback about the app</button>
-        </li>
-        <!-- The contact page (issue #193): the study team and the deployment's
-             technical support, whichever are configured. Hidden when neither is
-             (shellChrome.apply), so the entry never opens an empty dialog. -->
-        <li id="menu-contact-item" hidden>
-          <button class="t-drawer__item" type="button" id="menu-contact"
-                  data-i18n="diary.shell.contact">Contact</button>
-        </li>
-        <li><button class="t-drawer__item" type="button" id="menu-shortcuts" aria-keyshortcuts="?"
-                    data-i18n="diary.shell.keyboardShortcuts">Keyboard shortcuts</button></li>
-        <!-- Reviewing needs the diary, which is why both of these are hidden
-             outside that stage (shellChrome.apply). -->
-        <li id="menu-review-item" hidden><button class="t-drawer__item" type="button" id="menu-review"
-                    data-i18n="diary.review.open">Review the week</button></li>
-        <!-- Copying needs a filled day, which only the diary has. -->
-        <li id="menu-copy-item" hidden><button class="t-drawer__item" type="button" id="menu-copy"
-                    data-i18n="diary.copy.open">Copy days…</button></li>
-        <!-- Rare fallback for broken native time pickers: switches the start/end
-             fields from type="time" to plain HH:MM text inputs. Per-device
-             preference, offered only while the diary is the current stage. -->
-        <li id="menu-typed-time-item" hidden>
-          <button class="t-drawer__item" type="button" id="menu-typed-time" aria-pressed="false">
-            <span data-i18n="diary.shell.typedTimeEntry">Enter times by typing</span>
-            <span class="t-drawer__item-check" aria-hidden="true" hidden>✓</span>
-          </button>
-        </li>
-        <!-- Skipping ends the study's diary part, so it is only offered when the
-             study asks for it (`allow_skip_timeuse`) and never on the phone-only
-             surface: the menu is the one place that needs it (D41). -->
-        <li id="menu-skip-item" hidden>
-          <button class="t-drawer__item" type="button" id="menu-skip"
-                  data-i18n="diary.skip.menuEntry">Skip the diary…</button>
-        </li>
-      </ul>
-      <!-- Pages the deployment and the study link to (imprint, data protection,
-           study information, contact). Filled by ui/legalLinks.js from the study
-           config; the whole block stays hidden when nothing is configured, and no
-           entry is rendered without a URL (D28: an entry that does nothing is
-           worse than no entry). Phones get these only here, never in a footer. -->
-      <div id="menu-pages-block" hidden>
-        <div class="t-drawer__section" data-i18n="diary.shell.menuPages">Pages</div>
-        <ul id="menu-pages"></ul>
+      <!-- Help: explaining the study, the app and the keyboard. The section is
+           always present because the shortcut list is always available. -->
+      <div class="t-drawer__group" id="menu-help-group">
+        <h3 class="t-drawer__section" id="menu-help-title" data-i18n="diary.shell.menuHelp">Help</h3>
+        <ul aria-labelledby="menu-help-title">
+          <!-- Reading the instructions again opens a read-only modal over the
+               diary (ui/instructionsDialog.js): it never marks them completed and
+               never leaves this page. Only offered while the diary is the stage
+               and the study has instructions text (shellChrome.apply). -->
+          <li id="menu-instructions-item" hidden>
+            <button class="t-drawer__item" type="button" id="menu-instructions"
+                    data-i18n="diary.shell.studyInstructions">Study instructions</button>
+          </li>
+          <!-- The app's own help, not the study's text: it explains the diary page
+               itself and is available whenever the diary is (shellChrome.apply).
+               The topbar also opens it on desktop. -->
+          <li id="menu-help-item" hidden>
+            <button class="t-drawer__item" type="button" id="menu-help"
+                    data-i18n="diary.help.menuEntry">How to use the diary</button>
+          </li>
+          <li><button class="t-drawer__item" type="button" id="menu-shortcuts" aria-keyshortcuts="?"
+                      data-i18n="diary.shell.keyboardShortcuts">Keyboard shortcuts</button></li>
+          <!-- The contact page (issue #193): the study team and the deployment's
+               technical support, whichever are configured. Hidden when neither is
+               (shellChrome.apply), so the entry never opens an empty dialog. -->
+          <li id="menu-contact-item" hidden>
+            <button class="t-drawer__item" type="button" id="menu-contact"
+                    data-i18n="diary.shell.contact">Contact</button>
+          </li>
+          <!-- Optional participant feedback (issue #186). It never closes the
+               diary, unlike skipping, so it is offered whenever the diary is. -->
+          <li id="menu-feedback-item" hidden>
+            <button class="t-drawer__item" type="button" id="menu-feedback"
+                    data-i18n="diary.feedback.menuEntry">Send feedback about the app</button>
+          </li>
+        </ul>
+        <!-- Pages the deployment and the study link to (imprint, data protection,
+             study information, contact). Filled by ui/legalLinks.js from the study
+             config; the whole block stays hidden when nothing is configured, and no
+             entry is rendered without a URL (D28: an entry that does nothing is
+             worse than no entry). Phones get these only here, never in a footer. -->
+        <div id="menu-pages-block" hidden>
+          <ul id="menu-pages" aria-label="Pages" data-i18n-aria-label="diary.shell.menuPages"></ul>
+        </div>
+      </div>
+      <!-- Tools: actions on the diary itself. Without the diary stage there is
+           nothing to check, copy or skip, so the whole section is hidden
+           (ui/drawer.js#syncSections). -->
+      <div class="t-drawer__group" id="menu-tools-group" hidden>
+        <hr>
+        <h3 class="t-drawer__section" id="menu-tools-title" data-i18n="diary.shell.menuTools">Tools</h3>
+        <ul aria-labelledby="menu-tools-title">
+          <!-- Reviewing needs the diary, which is why both of these are hidden
+               outside that stage (shellChrome.apply). -->
+          <li id="menu-review-item" hidden><button class="t-drawer__item" type="button" id="menu-review"
+                      data-i18n="diary.review.open">Review the week</button></li>
+          <!-- Copying needs a filled day, which only the diary has. -->
+          <li id="menu-copy-item" hidden><button class="t-drawer__item" type="button" id="menu-copy"
+                      data-i18n="diary.copy.open">Copy days…</button></li>
+          <!-- Skipping ends the study's diary part, so it is only offered when the
+               study asks for it (`allow_skip_timeuse`) and never on the phone-only
+               surface: the menu is the one place that needs it (D41). -->
+          <li id="menu-skip-item" hidden>
+            <button class="t-drawer__item" type="button" id="menu-skip"
+                    data-i18n="diary.skip.menuEntry">Skip the diary…</button>
+          </li>
+        </ul>
+      </div>
+      <!-- Settings: per-device preferences and the study language. A study that
+           ships one language has nothing to choose: that entry (and the section
+           when typed time entry is unavailable too) is hidden (D40). Filled and
+           unhidden by ui/shellChrome.js. -->
+      <div class="t-drawer__group" id="menu-settings-group" hidden>
+        <hr>
+        <h3 class="t-drawer__section" id="menu-settings-title" data-i18n="diary.shell.menuSettings">Settings</h3>
+        <ul aria-labelledby="menu-settings-title">
+          <li id="menu-language-block" class="t-drawer__field" hidden>
+            <label class="t-label" for="language-select" data-i18n="diary.shell.language">Language</label>
+            <select class="t-select t-select--text" id="language-select">
+              <option value="de" lang="de">Deutsch</option>
+              <option value="en" lang="en">English</option>
+              <option value="sv" lang="sv">Svenska</option>
+            </select>
+          </li>
+          <!-- Rare fallback for broken native time pickers: switches the start/end
+               fields from type="time" to plain HH:MM text inputs. Per-device
+               preference, offered only while the diary is the current stage. -->
+          <li id="menu-typed-time-item" hidden>
+            <button class="t-drawer__item" type="button" id="menu-typed-time" aria-pressed="false">
+              <span data-i18n="diary.shell.typedTimeEntry">Enter times by typing</span>
+              <span class="t-drawer__item-check" aria-hidden="true" hidden>✓</span>
+            </button>
+          </li>
+        </ul>
       </div>
       <!-- Static privacy note for studies with an inactivity timeout. It never
            ticks and disappears when the timeout is off (shellChrome.apply). -->
       <p class="t-drawer__note" id="session-note" hidden></p>
-      <!-- A study that ships one language has nothing to choose: the whole block
-           (separator included) appears only when the study offers more than one
-           (D40). Filled and unhidden by ui/shellChrome.js. -->
-      <div id="menu-language-block" hidden>
-        <hr>
-        <div class="t-drawer__section">
-          <label class="t-label" for="language-select" data-i18n="diary.shell.language">Language</label>
-          <select class="t-select t-select--text" id="language-select">
-            <option value="de" lang="de">Deutsch</option>
-            <option value="en" lang="en">English</option>
-            <option value="sv" lang="sv">Svenska</option>
-          </select>
-        </div>
-      </div>
     </nav>
   </dialog>
 

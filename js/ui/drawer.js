@@ -91,10 +91,26 @@ export function createDrawer({ element, openButton, closeButton }) {
   openButton?.addEventListener('click', open);
   closeButton?.addEventListener('click', close);
 
+  // A section without entries (outside the diary stage, or a single-language
+  // study with no other setting) would leave a heading and a rule pointing at
+  // nothing, so the whole section follows its entries.
+  function syncSections() {
+    for (const group of element.querySelectorAll('.t-drawer__group')) {
+      if (!(group instanceof HTMLElement)) continue;
+      const visible = Array.from(group.querySelectorAll('li')).some((item) => {
+        if (!(item instanceof HTMLElement) || item.hidden) return false;
+        const hiddenAncestor = item.closest('[hidden]');
+        return !hiddenAncestor || hiddenAncestor === group;
+      });
+      group.hidden = !visible;
+    }
+  }
+
   return {
     open,
     close,
     isOpen,
+    syncSections,
     destroy() {
       element.removeEventListener('click', onBackdropClick);
       element.removeEventListener('keydown', onKeydown);

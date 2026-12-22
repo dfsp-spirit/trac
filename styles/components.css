@@ -223,7 +223,8 @@ html:has(dialog[open]) { overflow: hidden; }
 .t-drawer__item[aria-current="page"] { font-weight: 700; }
 .t-drawer__item-check { margin-inline-start: auto; font-weight: 700; }
 .t-drawer hr { margin: var(--space-1) var(--space-4); border: 0; border-top: 1px solid var(--line); }
-.t-drawer__section { margin: var(--space-3) var(--space-4) 0; font-size: 0.75rem; line-height: 1rem; font-weight: 500; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.t-drawer__section { margin: var(--space-3) var(--space-4) 0; font-size: 0.75rem; line-height: 1rem; font-weight: 600; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.t-drawer__field { display: grid; gap: var(--space-2); padding: var(--space-2) var(--space-4); }
 
 /* ---------- Timeline ---------- */
 .t-timeline { position: relative; z-index: 0; padding-bottom: calc(var(--fab) + var(--space-8)); }
