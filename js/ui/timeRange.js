@@ -18,10 +18,12 @@ import {
   STEP_MINUTES,
   formatClock,
   parseClock,
+  parseTypedClock,
   resolveRangeEnd,
   snapMinutes,
   toDayRelative,
 } from '../domain/time.js';
+import { getTypedTimeEntry } from './devicePreferences.js';
 import { el } from './dom.js';
 import { durationText, field, timeInput } from './formFields.js';
 
@@ -38,6 +40,7 @@ import { durationText, field, timeInput } from './formFields.js';
  *   minDurationMinutes?: number,
  *   defaultDurationMinutes?: number,
  *   preserveInitialRange?: boolean,
+ *   typedTimeEntry?: boolean,
  * }} deps `onCommit` runs after every committed start/end/day change, so the
  *   form can refresh what is derived from the selection (chips, hints).
  *   `step`, `minDurationMinutes` and `defaultDurationMinutes` are the study's
@@ -55,17 +58,25 @@ export function createTimeRange({
   minDurationMinutes = step,
   defaultDurationMinutes = DEFAULT_DURATION_MINUTES,
   preserveInitialRange = false,
+  typedTimeEntry = getTypedTimeEntry(),
 }) {
-  const startInput = timeInput(step);
+  const typed = typedTimeEntry === true;
+  const parse = typed ? parseTypedClock : parseClock;
+  const startInput = timeInput(step, { typed });
   startInput.value = formatClock(startMinutes, dayStartMinutes);
 
-  const endInput = timeInput(step);
+  const endInput = timeInput(step, { typed });
+  const hint = el('p', 't-hint t-time-range__hint', typed ? t('diary.form.typedTimeHint') : null);
+  hint.id = 'form-typed-time-hint';
+  hint.hidden = !typed;
 
   const row = el('div', 't-time-range__row');
   row.append(
     field(t('diary.form.start'), 'form-start', startInput),
-    field(t('diary.form.end'), 'form-end', endInput)
+    field(t('diary.form.end'), 'form-end', endInput),
+    hint
   );
+  if (typed) startInput.setAttribute('aria-describedby', hint.id);
 
   // One line for everything the two values mean: the range in 24-hour form (the
   // native picker may show AM/PM on a 12-hour device), the day it ends on, and
@@ -76,7 +87,7 @@ export function createTimeRange({
   summaryOut.id = 'form-time-summary';
   summaryOut.setAttribute('for', 'form-start form-end');
   summary.append(summaryOut);
-  endInput.setAttribute('aria-describedby', summaryOut.id);
+  endInput.setAttribute('aria-describedby', typed ? `${hint.id} ${summaryOut.id}` : summaryOut.id);
 
   /** Shown only on the last day, where an entry cannot run past midnight. */
   const endHint = el('p', 't-hint');
@@ -136,7 +147,7 @@ export function createTimeRange({
    */
   function commit(keep) {
     state.preserve = false;
-    const clock = parseClock(startInput.value);
+    const clock = parse(startInput.value);
     const start = clock === null
       ? state.start
       : snapMinutes(toDayRelative(clock, dayStartMinutes), {
@@ -167,8 +178,8 @@ export function createTimeRange({
   // While a segmented field is being edited its value can be incomplete; update
   // the derived text only, never rewrite the field under the participant.
   function preview() {
-    const clock = parseClock(startInput.value);
-    const endClock = parseClock(endInput.value);
+    const clock = parse(startInput.value);
+    const endClock = parse(endInput.value);
     if (clock === null || endClock === null) return;
     const start = toDayRelative(clock, dayStartMinutes);
     const end = resolveRangeEnd(start, endClock, {
@@ -179,9 +190,13 @@ export function createTimeRange({
     renderSummary(start, end);
   }
 
-  startInput.addEventListener('change', () => commit(state.end));
+  startInput.addEventListener('change', () => {
+    if (typed && parse(startInput.value) === null) return;
+    commit(state.end);
+  });
   endInput.addEventListener('change', () => {
-    const endClock = parseClock(endInput.value);
+    const endClock = parse(endInput.value);
+    if (typed && endClock === null) return;
     commit(
       endClock === null
         ? null
@@ -234,8 +249,8 @@ export function createTimeRange({
     /** @returns {{ start: number, end: number } | null} null for an incomplete field. */
     read() {
       if (state.preserve) return { start: state.start, end: state.end };
-      const startClock = parseClock(startInput.value);
-      const endClock = parseClock(endInput.value);
+      const startClock = parse(startInput.value);
+      const endClock = parse(endInput.value);
       if (startClock === null || endClock === null) return null;
       const start = snapMinutes(toDayRelative(startClock, dayStartMinutes), {
         step,

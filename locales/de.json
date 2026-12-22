@@ -254,7 +254,8 @@
       "contact": "Kontakt",
       "language": "Sprache",
       "noScript": "Diese Seite benötigt JavaScript, um Ihr Tagebuch anzuzeigen.",
-      "studyInstructions": "Studienanleitung"
+      "studyInstructions": "Studienanleitung",
+      "typedTimeEntry": "Zeiten eintippen"
     },
     "contact": {
       "title": "Kontakt",
@@ -290,6 +291,7 @@
         "submitSkipReview": "Wenn Sie nicht weitermachen möchten, können Sie das Tagebuch über das Menü überspringen – oder direkt in der Prüfung, wenn Sie ein unvollständiges Tagebuch absenden möchten."
       },
       "note": "Ihre Einträge werden beim Bearbeiten automatisch gespeichert. Sie können die Seite schließen und später über denselben Einladungslink zurückkehren.",
+      "browser": "Wenn auf dem Smartphone etwas nicht funktioniert, öffnen Sie Ihren Einladungslink im Browser Ihres Smartphones (z. B. Chrome oder Safari) statt in einer E-Mail- oder Messenger-App. Bereits eingetragene Aktivitäten bleiben gespeichert – Sie können dort weitermachen, wo Sie aufgehört haben.",
       "contact": "Sie kommen nicht weiter? Unter „Kontakt“ im Menü finden Sie die passende Kontaktadresse.",
       "close": "Verstanden"
     },
@@ -549,6 +551,7 @@
       "frequency": "Wie oft?",
       "frequencyUnset": "Jede Woche (Standard)",
       "when": "Wann?",
+      "typedTimeHint": "Zeiten im 24-Stunden-Format eintippen, z. B. 08:30 oder 0830. Im Menü können Sie wieder umstellen.",
       "day": "Tag",
       "start": "Beginn",
       "end": "Ende",
@@ -581,7 +584,9 @@
       "changed": "Geändert: {{name}}, {{range}}",
       "deleted": "Gelöscht: {{name}}",
       "undo": "Rückgängig",
-      "dismiss": "Schließen"
+      "dismiss": "Schließen",
+      "typedTimeOn": "Neue Aktivitäten verwenden jetzt eingegebene Zeiten (z. B. 08:30).",
+      "typedTimeOff": "Neue Aktivitäten verwenden wieder die Zeitauswahl."
     },
     "error": {
       "noParticipant": "Keine Studie oder Teilnehmer-ID in der Adresse.",
@@ -612,6 +617,10 @@
       "endBeforeStart": {
         "title": "Zeiten prüfen",
         "text": "Das Ende muss nach dem Beginn liegen."
+      },
+      "invalidTime": {
+        "title": "Zeit prüfen",
+        "text": "Bitte geben Sie eine Uhrzeit wie 08:30 ein (24-Stunden-Format)."
       },
       "tooLong": {
         "title": "Zu lang",

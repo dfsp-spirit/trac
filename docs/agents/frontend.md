@@ -6,7 +6,8 @@
 - Static HTML/CSS/JS served by the deployment stack from `frontend/src/`.
 - Architecture is enforced by `frontend/tools/check-architecture.mjs` (D33): only
   `js/data` may call `fetch`, imports point downwards, files stay under the line
-  caps, and only `ui/dismissedMessages.js` may touch device storage.
+  caps, and only the allow-listed modules `ui/dismissedMessages.js` and
+  `ui/devicePreferences.js` may touch device storage.
 - The diary shows one timeline over 24h; the time grid is per study
   (`time_step_minutes`, default 10) instead of a fixed 10-minute step.
 
@@ -182,6 +183,14 @@
   segmented, typeable field on desktop and the OS picker (Android dial, iOS
   wheel) on phones. Do not replace them with a `<select>` of times again - a
   144-entry list was the old shape and is the one pattern no calendar app uses.
+- **Rare fallback:** the menu toggle `Enter times by typing` (`ui/typedTimeEntry.js`)
+  switches the two fields to plain text inputs (`inputmode="numeric"`, accepts
+  `08:30`, `8:30`, `0830` via `domain/time.js#parseTypedClock`), with a visible
+  format hint and `time.invalid_format` refusal. The preference lives in
+  `ui/devicePreferences.js` (`localStorage`, survives reload), is read when the
+  form opens, and never adds a control to the form itself. The native picker is
+  the default; support can point a participant to the menu when a picker is
+  broken.
 - The control shows a time of day, so `domain/time.js#resolveRangeEnd` decides
   which day the end belongs to: a clock that is not after the start is the next
   day. Equality is a deliberate 24-hour entry (a whole day), which the duration
@@ -451,7 +460,7 @@
   activity panel is the only place to start. `ui/firstActivityHint.js` shows one
   short line above the catalogue while the diary is empty, hides it after the
   first saved activity, and remembers a dismissal through
-  `ui/dismissedMessages.js` (the one module that touches device storage). It is
+  `ui/dismissedMessages.js` (a device-storage module). It is
   desktop-only: on a phone the FAB already is the call to action.
 
 ## The compact day strip
@@ -912,7 +921,10 @@
   the review route is switched off; `helpEntry.js` passes the session through
   `getSession` so a study without skipping never advertises the option.
 - The footer note says entries are saved automatically and names the invitation
-  link as the way back. A second note (`diary.help.contact`) appears only when
+  link as the way back. `diary.help.browser` recommends opening the invitation
+  link in the phone's browser (Chrome/Safari) instead of an in-app browser when
+  something does not work, and reassures that saved entries are kept. A second
+  note (`diary.help.contact`) appears only when
   `hasContact(session)` is true, pointing at the Contact entry in the menu
   without opening an empty dialog or advertising a contact that does not exist.
 - The picture follows the layout (`<picture>` at the 1200px breakpoint) and ships
@@ -938,12 +950,14 @@
   flow, so **no sticky offset has to know about the banner** - it scrolls away
   with the page. Text is plain text with `white-space: pre-line`; the close
   button only removes the element.
-- `ui/dismissedMessages.js` is the **one allow-listed `localStorage` module**
-  (`DEVICE_STORAGE_ALLOWLIST` in `tools/check-architecture.mjs`, asserted by
-  `architecture.test.js`). It stores opaque message keys only - no pid, no study
-  name, no text. The key covers the text and `revision`, so an edit or a fresh
-  activation re-shows the banner to someone who dismissed the previous version.
-  Broken/blocked storage means "nothing dismissed", never an exception.
+- `ui/dismissedMessages.js` and `ui/devicePreferences.js` are the allow-listed
+  `localStorage` modules (`DEVICE_STORAGE_ALLOWLIST` in
+  `tools/check-architecture.mjs`, asserted by `architecture.test.js`). The first
+  stores opaque message keys only; the second stores small boolean UI
+  preferences (currently the typed-time-entry toggle). Neither stores a pid,
+  study name or diary text. The dismissal key covers the text and `revision`, so
+  an edit or a fresh activation re-shows the banner to someone who dismissed the
+  previous version. Broken/blocked storage means "defaults", never an exception.
 - Wiring: `main.js` creates the controller and `ui/startup.js` triggers the first
   load through the language switch (`onLanguageChanged`), so the server resolves
   the text in the language that is actually on screen. `main.js` is at its size

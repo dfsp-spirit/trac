@@ -3,8 +3,8 @@
  * Which small, non-critical UI notices this browser has dismissed: the message
  * banners and the desktop starter hint.
  *
- * This is the one module in the app that touches device storage, and it
- * stores nothing but the opaque keys the server sends with each message. A
+ * This allow-listed device-storage module stores nothing but the opaque keys
+ * the server sends with each message. A
  * dismissal is a preference of the browser, not a fact about a participant:
  * there is no pid, no study name and no message text in here, so a shared
  * family tablet tells the server nothing about who read what.

@@ -10,6 +10,7 @@
 import { MAX_DURATION_MINUTES, MINUTES_PER_DAY, STEP_MINUTES } from './time.js';
 
 export const Codes = Object.freeze({
+  INVALID_TIME: 'time.invalid_format',
   END_NOT_AFTER_START: 'time.end_not_after_start',
   START_OUT_OF_RANGE: 'time.start_out_of_range',
   TOO_LONG: 'time.too_long',

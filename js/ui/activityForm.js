@@ -7,7 +7,7 @@
  * accepts is not refused by the server for a different reason.
  */
 import { timingFor } from '../domain/timing.js';
-import { validateActivity } from '../domain/validation.js';
+import { Codes, validateActivity } from '../domain/validation.js';
 import { dayLabel } from '../domain/diary.js';
 import { el } from './dom.js';
 import { buildDayStrip } from './dayStrip.js';
@@ -235,7 +235,7 @@ export function renderActivityForm(host, view) {
 
     const dayIndex = Number(daySelect.value);
     const range = timeRange.read();
-    if (range === null) return { ok: false, code: 'time.end_not_after_start' };
+    if (range === null) return { ok: false, code: Codes.INVALID_TIME };
     const { start, end } = range;
 
     const result = validateActivity({
