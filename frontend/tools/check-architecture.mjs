@@ -41,15 +41,18 @@ export const ALLOWED_IMPORTS = {
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build']);
 
 /**
- * The one module allowed to touch device storage.
+ * Modules allowed to touch device storage for small browser preferences.
  *
- * A banner has to remember that this browser dismissed it, and there is no
- * server-side place for that: participants have no accounts and dismissing a
- * notice must work on the entry page too. The module stores opaque message keys
- * only - no participant, no study, no text - so the exception does not open a
+ * A banner has to remember that this browser dismissed it, and a rare UI
+ * preference (typed time entry) should survive a reload; neither belongs on the
+ * server. These modules store opaque message keys or boolean preferences only -
+ * no participant, no study, no diary content - so the exception does not open a
  * path for participant data. Everything else stays under the D33 rule.
  */
-export const DEVICE_STORAGE_ALLOWLIST = new Set(['src/js/ui/dismissedMessages.js']);
+export const DEVICE_STORAGE_ALLOWLIST = new Set([
+  'src/js/ui/dismissedMessages.js',
+  'src/js/ui/devicePreferences.js',
+]);
 
 /**
  * @typedef {Object} Violation

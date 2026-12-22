@@ -22,6 +22,7 @@ import { createInstructionsDialog } from './instructionsDialog.js';
 import { createLegalLinks } from './legalLinks.js';
 import { createSessionLifecycle, isTimedStage } from './sessionLifecycle.js';
 import { createSkipDialog } from './skipDialog.js';
+import { createTypedTimeEntry } from './typedTimeEntry.js';
 
 /**
  * @param {{
@@ -43,6 +44,7 @@ import { createSkipDialog } from './skipDialog.js';
  *     menuInstructionsItem: HTMLElement | null,
  *     menuHelp: HTMLElement | null,
  *     menuHelpItem: HTMLElement | null,
+ *     menuTypedTime: HTMLElement | null, menuTypedTimeItem: HTMLElement | null,
  *     menuPagesBlock: HTMLElement | null,
  *     menuPages: HTMLElement | null,
  *     footer: HTMLElement | null,
@@ -143,6 +145,7 @@ export function createShellChrome({
     signals,
   });
   const contact = createContactEntry({ root: shell.root, shell, t, closeMenu });
+  const typedTimeEntry = createTypedTimeEntry({ shell, t, toastRegion, closeMenu });
 
   // Optional participant feedback (issue #186): opt-in per study, and the only
   // entry that stays available while the diary is empty.
@@ -230,7 +233,7 @@ export function createShellChrome({
       session = studySession;
       renderForWhom();
       renderSessionNote();
-      feedback?.apply(studySession);
+      feedback?.apply(studySession); typedTimeEntry.apply(studySession);
       sessionLifecycle.sync(studySession);
       const languages = studyLanguageOptions(
         studySession?.supported_languages ?? [],
@@ -288,7 +291,7 @@ export function createShellChrome({
       skipDialog.destroy();
       instructionsDialog.destroy();
       help.destroy();
-      contact.destroy();
+      contact.destroy(); typedTimeEntry.destroy();
       feedback?.destroy();
       legal.destroy();
     },

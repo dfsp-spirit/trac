@@ -25,16 +25,19 @@
         step / min     the study's time grid (default 10 / =step)
         stored_start / stored_end  the stored row's times in edit mode
         freq           the parent offers a frequency option set
+        typed          render with the alternative typed time entry
     -->
     <script type="module">
       import { createTranslator } from '/src/js/data/i18n.js';
       import { renderActivityForm } from '/src/js/ui/activityForm.js';
       import { flattenCatalogue } from '/src/js/ui/activitySearch.js';
+      import { setTypedTimeEntry } from '/src/js/ui/devicePreferences.js';
 
       const messages = await (await fetch('/src/locales/de.json')).json();
       const { t } = createTranslator(messages);
 
       const params = new URLSearchParams(window.location.search);
+      setTypedTimeEntry(params.get('typed') === '1');
 
       const catalogue = {
         general: { version: '1' },

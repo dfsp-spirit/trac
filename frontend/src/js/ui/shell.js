@@ -80,6 +80,8 @@ export function readShell(root) {
     menuSkipItem: maybe('#menu-skip-item'),
     menuCopy: maybe('#menu-copy'),
     menuCopyItem: maybe('#menu-copy-item'),
+    menuTypedTime: maybe('#menu-typed-time'),
+    menuTypedTimeItem: maybe('#menu-typed-time-item'),
     menuReview: maybe('#menu-review'),
     menuReviewItem: maybe('#menu-review-item'),
     footer: maybe('#footer'),

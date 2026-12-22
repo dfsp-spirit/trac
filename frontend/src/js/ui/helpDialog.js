@@ -147,6 +147,7 @@ export function createHelpDialog({ root, t, getLanguage, getSession = () => null
   }
 
   const note = el('p', 't-help__note');
+  const browser = el('p', 't-help__browser');
   const contact = el('p', 't-help__contact');
 
   const foot = el('div', 't-modal__foot');
@@ -154,7 +155,7 @@ export function createHelpDialog({ root, t, getLanguage, getSession = () => null
   done.type = 'button';
   foot.append(done);
 
-  body.append(lead, layout, steps, figure, note, contact);
+  body.append(lead, layout, steps, figure, note, browser, contact);
   dialog.append(head, body, foot);
   dialog.setAttribute('aria-labelledby', title.id);
   root.append(dialog);
@@ -196,6 +197,7 @@ export function createHelpDialog({ root, t, getLanguage, getSession = () => null
       }
     }
     note.textContent = t('diary.help.note');
+    browser.textContent = t('diary.help.browser');
     contact.hidden = !showContact;
     contact.textContent = showContact ? t('diary.help.contact') : '';
     done.textContent = t('diary.help.close');

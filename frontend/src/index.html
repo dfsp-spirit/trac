@@ -234,6 +234,15 @@
         <!-- Copying needs a filled day, which only the diary has. -->
         <li id="menu-copy-item" hidden><button class="t-drawer__item" type="button" id="menu-copy"
                     data-i18n="diary.copy.open">Copy days…</button></li>
+        <!-- Rare fallback for broken native time pickers: switches the start/end
+             fields from type="time" to plain HH:MM text inputs. Per-device
+             preference, offered only while the diary is the current stage. -->
+        <li id="menu-typed-time-item" hidden>
+          <button class="t-drawer__item" type="button" id="menu-typed-time" aria-pressed="false">
+            <span data-i18n="diary.shell.typedTimeEntry">Enter times by typing</span>
+            <span class="t-drawer__item-check" aria-hidden="true" hidden>✓</span>
+          </button>
+        </li>
         <!-- Skipping ends the study's diary part, so it is only offered when the
              study asks for it (`allow_skip_timeuse`) and never on the phone-only
              surface: the menu is the one place that needs it (D41). -->

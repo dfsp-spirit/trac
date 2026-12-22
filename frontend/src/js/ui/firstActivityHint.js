@@ -6,8 +6,8 @@
  * button is hidden and the activity panel is the place to start. The hint shows
  * only while the diary is empty, disappears after the first saved activity, and
  * can be dismissed. Dismissal is the same opaque-key browser preference as the
- * message banners, so it reuses `ui/dismissedMessages.js` - the one module that
- * touches device storage - and never reaches the server.
+ * message banners, so it reuses the allow-listed device-storage module
+ * `ui/dismissedMessages.js` and never reaches the server.
  */
 import { createDismissedMessages } from './dismissedMessages.js';
 

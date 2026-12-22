@@ -254,7 +254,8 @@
       "contact": "Contact",
       "language": "Language",
       "noScript": "This page needs JavaScript to show your diary.",
-      "studyInstructions": "Study instructions"
+      "studyInstructions": "Study instructions",
+      "typedTimeEntry": "Enter times by typing"
     },
     "contact": {
       "title": "Contact",
@@ -290,6 +291,7 @@
         "submitSkipReview": "If you do not want to continue, you can skip the diary from the menu — or, when you try to submit an incomplete diary, directly from the review."
       },
       "note": "Your entries are saved automatically while you edit. You can close the page and come back later through the same invitation link.",
+      "browser": "On a phone, if something does not work, open your invitation link in your phone’s browser (Chrome or Safari) instead of inside an email or messaging app. Entries you have already added are saved, so you can continue where you left off.",
       "contact": "Still stuck? Use “Contact” in the menu to find the right contact address.",
       "close": "Got it"
     },
@@ -549,6 +551,7 @@
       "frequency": "How often?",
       "frequencyUnset": "Every week (default)",
       "when": "When?",
+      "typedTimeHint": "Type times in 24-hour format, e.g. 08:30 or 0830. You can switch back in the menu.",
       "day": "Day",
       "start": "Start",
       "end": "End",
@@ -581,7 +584,9 @@
       "changed": "Changed: {{name}}, {{range}}",
       "deleted": "Deleted: {{name}}",
       "undo": "Undo",
-      "dismiss": "Dismiss"
+      "dismiss": "Dismiss",
+      "typedTimeOn": "New activity forms will use typed times (e.g. 08:30).",
+      "typedTimeOff": "New activity forms will use the time picker again."
     },
     "error": {
       "noParticipant": "No study or participant in the address.",
@@ -612,6 +617,10 @@
       "endBeforeStart": {
         "title": "Check the times",
         "text": "The end must be after the start."
+      },
+      "invalidTime": {
+        "title": "Check the time",
+        "text": "Please enter a time like 08:30 (24-hour format)."
       },
       "tooLong": {
         "title": "Too long",

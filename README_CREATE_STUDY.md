@@ -508,6 +508,15 @@ Rules worth knowing:
 | `time_step_minutes` | integer | No | The smallest time step participants can enter: `5`, `10`, `15`, `20`, `30` or `60`. It is what the native time picker offers, so `5` lets people type `06:15` without it snapping to `06:10`; `10` is the historical grid. The step must divide the day, otherwise midnight would be off the grid. Default: `10`. Do not raise it after data collection has started: entries stored on the old, finer grid can still be opened and saved, but not moved. |
 | `min_duration_minutes` | integer | No | The shortest activity, in minutes. Must be a multiple of `time_step_minutes` and at least as large as it. This is what keeps blocks large enough to see and tap when the step is fine: a study on a 5-minute grid with a 10-minute minimum behaves exactly like the old 10-minute grid, but accepts 06:15. Default: `10`. |
 
+> **Mobile time picker problems.** The activity form uses the phone's native
+> time picker by default. If a participant's picker is broken or covered, they
+> can open the menu and switch on **Enter times by typing**, which replaces the
+> pickers with plain text fields (`08:30`, `8:30` or `0830`). The choice is
+> stored only on that device and survives reloads. The in-app help also
+> recommends opening the invitation link in a standalone browser (Chrome or
+> Safari) instead of an in-app browser if something does not work; saved entries
+> are kept and the same link continues the diary.
+
 #### Data Collection Window
 
 | Field | Type | Required | Description |

@@ -66,13 +66,26 @@ export function inlineField(text, id, control) {
  * snaps a value that lands between steps before it is used, and the attribute
  * makes Chromium/Firefox offer exactly those values.
  *
+ * `typed` is the rare fallback from the menu (`ui/devicePreferences.js`): a
+ * plain text field for HH:MM, with a numeric keypad on phones so no OS picker
+ * overlay is needed. The form still normalises and snaps its value on commit.
+ *
  * @param {number} [step]
+ * @param {{ typed?: boolean }} [options]
  * @returns {HTMLInputElement}
  */
-export function timeInput(step = STEP_MINUTES) {
+export function timeInput(step = STEP_MINUTES, { typed = false } = {}) {
   const input = el('input', 't-input t-time');
-  input.type = 'time';
-  input.step = String(step * 60);
+  if (typed) {
+    input.type = 'text';
+    input.setAttribute('inputmode', 'numeric');
+    input.autocomplete = 'off';
+    input.placeholder = '08:30';
+    input.maxLength = 5;
+  } else {
+    input.type = 'time';
+    input.step = String(step * 60);
+  }
   return input;
 }
 

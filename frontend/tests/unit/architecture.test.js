@@ -124,11 +124,17 @@ test('device storage is reported anywhere in js', () => {
   );
 });
 
-test('only the dismissal module may touch device storage', () => {
-  assert.deepEqual([...DEVICE_STORAGE_ALLOWLIST], ['src/js/ui/dismissedMessages.js']);
+test('only the allow-listed preference modules may touch device storage', () => {
+  assert.deepEqual([...DEVICE_STORAGE_ALLOWLIST].sort(), [
+    'src/js/ui/devicePreferences.js',
+    'src/js/ui/dismissedMessages.js',
+  ]);
 
   withTree(
-    { 'src/js/ui/dismissedMessages.js': "const store = window.localStorage;\n" },
+    {
+      'src/js/ui/dismissedMessages.js': "const store = window.localStorage;\n",
+      'src/js/ui/devicePreferences.js': "const prefs = window.localStorage;\n",
+    },
     (violations) => assert.deepEqual(rules(violations), [])
   );
   withTree(

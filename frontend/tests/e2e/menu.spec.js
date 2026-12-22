@@ -74,6 +74,22 @@ test.describe('drawer menu', () => {
     await expect(page.locator('#menu-instructions-item')).toBeHidden();
     await expect(page.locator('#menu-instructions')).toBeHidden();
   });
+
+  test('the typed time entry setting toggles and survives a reload', async ({ page }) => {
+    await openDiary(page, 'diary_02');
+    await page.locator('#menu-open').click();
+    const button = page.locator('#menu-typed-time');
+    await expect(page.locator('#menu-typed-time-item')).toBeVisible();
+    await expect(button).toHaveAttribute('aria-pressed', 'false');
+
+    await button.click();
+    await expect(page.locator('.t-toast')).toContainText('eingegebene Zeiten');
+
+    await openDiary(page, 'diary_02');
+    await page.locator('#menu-open').click();
+    await expect(page.locator('#menu-typed-time')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#menu-typed-time .t-drawer__item-check')).toBeVisible();
+  });
 });
 
 // The three icon buttons in the top-left corner have no visible text, so a

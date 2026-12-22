@@ -94,6 +94,23 @@ export function parseClock(value) {
 }
 
 /**
+ * Parse a typed 24-hour time for the alternative text entry mode. Accepts
+ * "HH:MM", "H:MM", "HHMM", "HMM", with an optional colon, dot or space between
+ * hours and minutes; returns null while the value is invalid or incomplete.
+ *
+ * @param {string} value
+ * @returns {number | null}
+ */
+export function parseTypedClock(value) {
+  const match = /^(\d{1,2})[:.\s]?(\d{2})$/.exec(String(value ?? '').trim());
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours > 23 || minutes > 59) return null;
+  return hours * 60 + minutes;
+}
+
+/**
  * The end that belongs to a wall-clock choice: the same day when it is later
  * than the start, the next one otherwise, clamped into what the day allows.
  *

@@ -49,6 +49,7 @@ test('shows the app help text in four steps', async ({ page }) => {
   await expect(dialog.locator('.t-help__parallel')).toHaveCount(1);
   await expect(steps.nth(1).locator('.t-help__parallel')).toHaveCount(0);
   await expect(dialog.locator('.t-help__note')).toHaveText(help.note);
+  await expect(dialog.locator('.t-help__browser')).toHaveText(help.browser);
 });
 
 test('the contact sentence appears only when a contact address is configured', async ({ page }) => {

@@ -8,6 +8,7 @@ import {
   dayOffset,
   formatClock,
   parseClock,
+  parseTypedClock,
   resolveRangeEnd,
   snapMinutes,
 } from '../../src/js/domain/time.js';
@@ -60,6 +61,21 @@ test('parseClock reads a <input type="time"> value and refuses partial ones', ()
   assert.equal(parseClock('24:00'), null);
   assert.equal(parseClock('10:60'), null);
   assert.equal(parseClock(undefined), null);
+});
+
+test('parseTypedClock accepts simple 24-hour typing', () => {
+  assert.equal(parseTypedClock('08:30'), 510);
+  assert.equal(parseTypedClock('8:30'), 510);
+  assert.equal(parseTypedClock('0830'), 510);
+  assert.equal(parseTypedClock('830'), 510);
+  assert.equal(parseTypedClock('8.30'), 510);
+  assert.equal(parseTypedClock(' 23:59 '), 1439);
+  assert.equal(parseTypedClock('0000'), 0);
+  assert.equal(parseTypedClock(''), null);
+  assert.equal(parseTypedClock('8'), null);
+  assert.equal(parseTypedClock('2460'), null);
+  assert.equal(parseTypedClock('12:60'), null);
+  assert.equal(parseTypedClock('abc'), null);
 });
 
 test('resolveRangeEnd keeps the end on the same day when it is later', () => {

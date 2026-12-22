@@ -254,7 +254,8 @@
       "contact": "Kontakt",
       "language": "Språk",
       "noScript": "Den här sidan behöver JavaScript för att visa din dagbok.",
-      "studyInstructions": "Studieinstruktioner"
+      "studyInstructions": "Studieinstruktioner",
+      "typedTimeEntry": "Ange tider genom att skriva"
     },
     "contact": {
       "title": "Kontakt",
@@ -290,6 +291,7 @@
         "submitSkipReview": "Om du inte vill fortsätta kan du hoppa över dagboken från menyn – eller direkt i granskningen när du försöker skicka in en ofullständig dagbok."
       },
       "note": "Dina poster sparas automatiskt medan du redigerar. Du kan stänga sidan och komma tillbaka senare via samma inbjudningslänk.",
+      "browser": "Om något inte fungerar på telefonen, öppna din inbjudningslänk i telefonens webbläsare (t.ex. Chrome eller Safari) i stället för i en e-post- eller meddelandeapp. Det du redan har lagt till sparas, så du kan fortsätta där du slutade.",
       "contact": "Fastnar du? Öppna ”Kontakt” i menyn för att hitta rätt kontaktadress.",
       "close": "Uppfattat"
     },
@@ -549,6 +551,7 @@
       "frequency": "Hur ofta?",
       "frequencyUnset": "Varje vecka (standard)",
       "when": "När?",
+      "typedTimeHint": "Skriv tider i 24-timmarsformat, t.ex. 08:30 eller 0830. Du kan byta tillbaka i menyn.",
       "day": "Dag",
       "start": "Start",
       "end": "Slut",
@@ -581,7 +584,9 @@
       "changed": "Ändrat: {{name}}, {{range}}",
       "deleted": "Borttaget: {{name}}",
       "undo": "Ångra",
-      "dismiss": "Stäng"
+      "dismiss": "Stäng",
+      "typedTimeOn": "Nya aktiviteter använder nu inskrivna tider (t.ex. 08:30).",
+      "typedTimeOff": "Nya aktiviteter använder tidsväljaren igen."
     },
     "error": {
       "noParticipant": "Ingen studie eller deltagare i adressen.",
@@ -612,6 +617,10 @@
       "endBeforeStart": {
         "title": "Kontrollera tiderna",
         "text": "Slutet måste vara efter starten."
+      },
+      "invalidTime": {
+        "title": "Kontrollera tiden",
+        "text": "Ange en tid som 08:30 (24-timmarsformat)."
       },
       "tooLong": {
         "title": "För lång",

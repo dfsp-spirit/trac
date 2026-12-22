@@ -101,6 +101,7 @@
 }
 
 .t-help__note,
+.t-help__browser,
 .t-help__contact {
   margin: 0;
   max-width: 62ch;

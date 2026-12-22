@@ -10,6 +10,7 @@ import { dayLabelList } from '../domain/diary.js';
 
 /** @type {Record<string, string>} */
 export const codes = {
+  'time.invalid_format': 'diary.error.invalidTime',
   'time.end_not_after_start': 'diary.error.endBeforeStart',
   'time.too_long': 'diary.error.tooLong',
   'time.not_on_step': 'diary.error.notOnStepGrid',

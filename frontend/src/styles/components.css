@@ -115,6 +115,7 @@
 .t-time-range { border: 0; margin: 0; padding: 0; display: grid; gap: var(--space-2); min-width: 0; }
 .t-time-range > legend { padding: 0; margin-bottom: var(--space-3); font-size: 1.125rem; line-height: 1.5rem; font-weight: 600; }
 .t-time-range__row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); margin-top: var(--space-1); }
+.t-time-range__hint { grid-column: 1 / -1; margin: 0; }
 .t-duration { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; font-family: var(--font-mono); font-size: 0.875rem; color: var(--ink); }
 /* The dot marks the first line, also when a cross-midnight entry wraps. */
 .t-duration::before { content: ""; width: 8px; height: 8px; margin-top: 0.4em; border-radius: 50%; background: var(--ink); flex: none; }
@@ -220,6 +221,7 @@ html:has(dialog[open]) { overflow: hidden; }
 .t-drawer__item { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--tap-min); padding: 0 var(--space-4); border: 0; background: transparent; color: var(--ink); font-size: 1rem; line-height: 1.375rem; text-align: start; text-decoration: none; cursor: pointer; }
 .t-drawer__item:active { background: var(--surface-300); }
 .t-drawer__item[aria-current="page"] { font-weight: 700; }
+.t-drawer__item-check { margin-inline-start: auto; font-weight: 700; }
 .t-drawer hr { margin: var(--space-1) var(--space-4); border: 0; border-top: 1px solid var(--line); }
 .t-drawer__section { margin: var(--space-3) var(--space-4) 0; font-size: 0.75rem; line-height: 1rem; font-weight: 500; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.04em; }
 

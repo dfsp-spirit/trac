@@ -320,3 +320,46 @@ test.describe('a refused save', () => {
     await expect(page.locator('.t-field--invalid')).toHaveCount(0);
   });
 });
+
+test.describe('alternative typed time entry', () => {
+  test('replaces the native picker with a plain HH:MM text field', async ({ page }) => {
+    await open(page, '?typed=1&child=1171');
+
+    const start = page.locator('#form-start');
+    const end = page.locator('#form-end');
+    await expect(start).toHaveAttribute('inputmode', 'numeric');
+    await expect(start).toHaveValue('08:00');
+    await expect(page.locator('.t-time-range__hint')).toBeVisible();
+    await expect(page.locator('.t-time-range__hint')).toContainText('08:30');
+
+    await start.fill('0830');
+    await start.blur();
+    await expect(start).toHaveValue('08:30');
+    await end.fill('1100');
+    await end.blur();
+    await expect(end).toHaveValue('11:00');
+
+    const result = await read(page);
+    expect(result.ok).toBe(true);
+    expect(result.values).toMatchObject({ start_minutes: 510, end_minutes: 660 });
+  });
+
+  test('an invalid typed time is refused with its own message', async ({ page }) => {
+    await open(page, '?typed=1&child=1171');
+
+    const start = page.locator('#form-start');
+    await start.fill('abc');
+    const result = await read(page);
+
+    expect(result).toEqual({ ok: false, code: 'time.invalid_format' });
+    await start.blur();
+    await expect(start).toHaveValue('abc');
+  });
+
+  test('the native picker stays the default', async ({ page }) => {
+    await open(page, '?child=1171');
+
+    await expect(page.locator('#form-start')).toHaveJSProperty('type', 'time');
+    await expect(page.locator('.t-time-range__hint')).toBeHidden();
+  });
+});

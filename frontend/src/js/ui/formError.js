@@ -56,6 +56,7 @@ function fieldFor(code, fields) {
       return fields.day || null;
     case 'time.start_out_of_range':
       return fields.start || null;
+    case 'time.invalid_format':
     case 'time.end_not_after_start':
     case 'time.too_long':
     case 'time.too_short':
