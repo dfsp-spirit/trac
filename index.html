@@ -232,11 +232,11 @@
                     data-i18n="diary.feedback.menuEntry">Send feedback about the app</button>
           </li>
         </ul>
-        <!-- Pages the deployment and the study link to (imprint, data protection,
-             study information, contact). Filled by ui/legalLinks.js from the study
-             config; the whole block stays hidden when nothing is configured, and no
-             entry is rendered without a URL (D28: an entry that does nothing is
-             worse than no entry). Phones get these only here, never in a footer. -->
+        <!-- Pages the study itself links to (e.g. study information, contact).
+             Filled by ui/legalLinks.js from the study config; the whole block
+             stays hidden when nothing is configured, and no entry is rendered
+             without a URL (D28: an entry that does nothing is worse than no
+             entry). Phones get these only here, never in a footer. -->
         <div id="menu-pages-block" hidden>
           <ul id="menu-pages" aria-label="Pages" data-i18n-aria-label="diary.shell.menuPages"></ul>
         </div>
@@ -294,6 +294,14 @@
       <!-- Static privacy note for studies with an inactivity timeout. It never
            ticks and disappears when the timeout is off (shellChrome.apply). -->
       <p class="t-drawer__note" id="session-note" hidden></p>
+      <!-- The deployment's legal pages, kept at the very bottom. Hidden when
+           neither URL is configured or the study hides the server-wide links.
+           Filled by ui/legalLinks.js. -->
+      <div class="t-drawer__group" id="menu-legal-group" hidden>
+        <hr>
+        <h3 class="t-drawer__section" id="menu-legal-title" data-i18n="diary.shell.menuLegal">Legal</h3>
+        <ul id="menu-legal" aria-labelledby="menu-legal-title"></ul>
+      </div>
     </nav>
   </dialog>
 

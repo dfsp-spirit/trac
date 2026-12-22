@@ -872,12 +872,13 @@
   without the stack.
 
 ## Drawer menu
-- `#menu` (`ui/drawer.js`) groups entries into **Help**, **Tools** and
-  **Settings**. Each `.t-drawer__group` carries its own small uppercase heading
-  and, after the first group, an `<hr>`. A group whose `li` entries are all
-  hidden is hidden too (`drawer.syncSections()`, called at the end of
-  `shellChrome.apply`), so no heading or rule is left dangling for the current
-  study or stage.
+- `#menu` (`ui/drawer.js`) groups entries into **Help**, **Tools**, **Settings**
+  and a final **Legal** section for the deployment's imprint and data
+  protection (the study's own `footer_links` stay under Help). Each
+  `.t-drawer__group` carries its own small uppercase heading and, after the
+  first group, an `<hr>`. A group whose `li` entries are all hidden is hidden
+  too (`drawer.syncSections()`, called at the end of `shellChrome.apply`), so no
+  heading or rule is left dangling for the current study or stage.
 
 ## Localization
 - Locale resources are in `frontend/src/locales/` and ship inside the app.

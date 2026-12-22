@@ -76,6 +76,8 @@ export function readShell(root) {
     menuHelpItem: maybe('#menu-help-item'),
     menuPagesBlock: maybe('#menu-pages-block'),
     menuPages: maybe('#menu-pages'),
+    menuLegalBlock: maybe('#menu-legal-group'),
+    menuLegal: maybe('#menu-legal'),
     menuSkip: maybe('#menu-skip'),
     menuSkipItem: maybe('#menu-skip-item'),
     menuCopy: maybe('#menu-copy'),
