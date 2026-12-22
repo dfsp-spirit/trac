@@ -4,11 +4,12 @@
  * protection, plus whatever the study itself links (`footer_links`, e.g. study
  * information and contact).
  *
- * Two hosts, one list. The menu carries all of them on every device; the footer
- * repeats only the deployment's legal pair, and only from 1200px up (layout.css),
- * because on a phone anything below a week-long timeline is a misclick target
- * rather than a service. Entries without a URL are dropped instead of rendered
- * dead (D28: an entry that does nothing is worse than no entry).
+ * The deployment's legal pair lives in the drawer's own Legal section on every
+ * device and in the footer from 1200px up (layout.css); the study's links live
+ * under Help in the drawer. The footer stays desktop-only because on a phone
+ * anything below a week-long timeline is a misclick target rather than a
+ * service. Entries without a URL are dropped instead of rendered dead (D28: an
+ * entry that does nothing is worse than no entry).
  */
 
 /** @typedef {{ href: string, label: string, external: boolean }} LegalLink */
@@ -78,10 +79,10 @@ export function resolveLinkTitle(title, language, href) {
  *
  * @param {any} session The study-config payload.
  * @param {{ language: string, t: (key: string) => string }} options
- * @returns {{ footer: LegalLink[], menu: LegalLink[] }}
+ * @returns {{ legal: LegalLink[], study: LegalLink[] }}
  */
 export function legalLinks(session, { language, t }) {
-  if (!session) return { footer: [], menu: [] };
+  if (!session) return { legal: [], study: [] };
 
   /** @type {LegalLink[]} */
   const legal = [];
@@ -116,7 +117,7 @@ export function legalLinks(session, { language, t }) {
     });
   }
 
-  return { footer: legal, menu: [...legal, ...study] };
+  return { legal, study };
 }
 
 /**
@@ -146,14 +147,17 @@ function listItem(link, t, className) {
 }
 
 /**
- * Render into the two hosts of the markup. Both are hidden when they would be
- * empty, so a study without any link shows no footer and no "Pages" heading.
+ * Render into the footer, the drawer's study-pages list and its Legal section.
+ * Each host is hidden when it would be empty, so a study without any link shows
+ * no footer, no empty list and no empty Legal section.
  *
  * @param {{
  *   footer: HTMLElement | null,
  *   footerList: HTMLElement | null,
- *   menuBlock: HTMLElement | null,
- *   menuList: HTMLElement | null,
+ *   studyBlock: HTMLElement | null,
+ *   studyList: HTMLElement | null,
+ *   legalBlock: HTMLElement | null,
+ *   legalList: HTMLElement | null,
  *   closeMenu: () => void,
  *   t: (key: string) => string,
  *   getLanguage: () => string,
@@ -162,8 +166,10 @@ function listItem(link, t, className) {
 export function createLegalLinks({
   footer,
   footerList,
-  menuBlock,
-  menuList,
+  studyBlock,
+  studyList,
+  legalBlock,
+  legalList,
   closeMenu,
   t,
   getLanguage,
@@ -174,16 +180,23 @@ export function createLegalLinks({
 
     if (footerList && footer) {
       footerList.replaceChildren(
-        ...links.footer.map((link) => listItem(link, t, 't-footer__link'))
+        ...links.legal.map((link) => listItem(link, t, 't-footer__link'))
       );
-      footer.hidden = links.footer.length === 0;
+      footer.hidden = links.legal.length === 0;
     }
 
-    if (menuList && menuBlock) {
-      menuList.replaceChildren(
-        ...links.menu.map((link) => listItem(link, t, 't-drawer__item'))
+    if (legalList && legalBlock) {
+      legalList.replaceChildren(
+        ...links.legal.map((link) => listItem(link, t, 't-drawer__item'))
       );
-      menuBlock.hidden = links.menu.length === 0;
+      legalBlock.hidden = links.legal.length === 0;
+    }
+
+    if (studyList && studyBlock) {
+      studyList.replaceChildren(
+        ...links.study.map((link) => listItem(link, t, 't-drawer__item'))
+      );
+      studyBlock.hidden = links.study.length === 0;
     }
   }
 
@@ -197,10 +210,12 @@ export function createLegalLinks({
   return {
     render,
     connect() {
-      menuList?.addEventListener('click', onMenuClick);
+      studyList?.addEventListener('click', onMenuClick);
+      legalList?.addEventListener('click', onMenuClick);
     },
     destroy() {
-      menuList?.removeEventListener('click', onMenuClick);
+      studyList?.removeEventListener('click', onMenuClick);
+      legalList?.removeEventListener('click', onMenuClick);
     },
   };
 }

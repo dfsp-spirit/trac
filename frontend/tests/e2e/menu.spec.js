@@ -31,8 +31,9 @@ test.describe('drawer menu', () => {
     await expect(page.locator('#menu-help-title')).toHaveText('Hilfe');
     await expect(page.locator('#menu-tools-title')).toHaveText('Werkzeuge');
     await expect(page.locator('#menu-settings-title')).toHaveText('Einstellungen');
-    // A rule separates each section from the one before it.
-    await expect(page.locator('.t-drawer__group + .t-drawer__group hr')).toHaveCount(2);
+    // A rule separates each visible section from the one before it.
+    await expect(page.locator('#menu-tools-group hr')).toBeVisible();
+    await expect(page.locator('#menu-settings-group hr')).toBeVisible();
     await expect(page.locator('#menu-help-group #menu-shortcuts')).toBeVisible();
     await expect(page.locator('#menu-tools-group #menu-review')).toBeVisible();
     await expect(page.locator('#menu-settings-group #menu-typed-time')).toBeVisible();

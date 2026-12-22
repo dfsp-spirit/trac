@@ -7,8 +7,8 @@ import {
 } from '../../src/js/ui/legalLinks.js';
 
 // The pages a participant can reach (imprint, data protection, study info,
-// contact). The rules worth pinning: no dead entries, the deployment's pair in
-// the footer, everything in the menu, and per-study hiding still respected.
+// contact). The rules worth pinning: no dead entries, the deployment's pair
+// separate from the study's own links, and per-study hiding still respected.
 
 /** @param {string} key */
 const t = (key) =>
@@ -27,10 +27,10 @@ const SESSION = {
   ],
 };
 
-test('the footer holds the deployment legal pages and nothing else', () => {
-  const { footer } = legalLinks(SESSION, { language: 'en', t });
+test('the deployment legal pages are collected separately', () => {
+  const { legal } = legalLinks(SESSION, { language: 'en', t });
   assert.deepEqual(
-    footer.map((link) => [link.label, link.href]),
+    legal.map((link) => [link.label, link.href]),
     [
       ['Imprint', 'https://example.org/imprint'],
       ['Data protection', 'https://example.org/privacy'],
@@ -38,28 +38,28 @@ test('the footer holds the deployment legal pages and nothing else', () => {
   );
 });
 
-test('the menu holds the legal pages plus the study links', () => {
-  const { menu } = legalLinks(SESSION, { language: 'en', t });
+test('the study links are kept apart from the deployment legal pages', () => {
+  const { study } = legalLinks(SESSION, { language: 'en', t });
   assert.deepEqual(
-    menu.map((link) => link.label),
-    ['Imprint', 'Data protection', 'Study information', 'Contact']
+    study.map((link) => link.label),
+    ['Study information', 'Contact']
   );
 });
 
 test('a study can hide the deployment links; its own links stay', () => {
-  const { footer, menu } = legalLinks(
+  const { legal, study } = legalLinks(
     { ...SESSION, hide_server_wide_links: true },
     { language: 'en', t }
   );
-  assert.deepEqual(footer, []);
+  assert.deepEqual(legal, []);
   assert.deepEqual(
-    menu.map((link) => link.label),
+    study.map((link) => link.label),
     ['Study information', 'Contact']
   );
 });
 
 test('links without a URL are dropped instead of rendered dead', () => {
-  const { footer, menu } = legalLinks(
+  const { legal, study } = legalLinks(
     {
       imprint_url: '   ',
       privacy_url: null,
@@ -71,16 +71,16 @@ test('links without a URL are dropped instead of rendered dead', () => {
     },
     { language: 'en', t }
   );
-  assert.deepEqual(footer, []);
+  assert.deepEqual(legal, []);
   assert.deepEqual(
-    menu.map((link) => link.label),
+    study.map((link) => link.label),
     ['Contact']
   );
 });
 
 test('a study without any link renders nothing at all', () => {
   for (const session of [null, {}, { footer_links: [] }]) {
-    assert.deepEqual(legalLinks(session, { language: 'de', t }), { footer: [], menu: [] });
+    assert.deepEqual(legalLinks(session, { language: 'de', t }), { legal: [], study: [] });
   }
 });
 
