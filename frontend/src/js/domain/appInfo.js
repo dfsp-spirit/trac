@@ -7,4 +7,4 @@
  * Lives in `domain/` because that is the one layer every other layer may import,
  * which keeps the option of showing it in the UI open.
  */
-export const APP_VERSION = '1.0.0rc2';
+export const APP_VERSION = '1.0.0rc3';
