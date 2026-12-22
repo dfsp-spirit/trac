@@ -20,9 +20,22 @@ test.describe('drawer menu', () => {
     await expect(page.locator('#menu-language-block')).toBeHidden();
     await expect(page.locator('#language-select')).toBeHidden();
 
-    // Nothing is left dangling either: the separator above the language entry
-    // lives inside the hidden block, so no visible rule ends the menu.
-    await expect(page.locator('#menu hr')).toBeHidden();
+    // The Settings section stays because typed time entry lives there too.
+    await expect(page.locator('#menu-settings-group')).toBeVisible();
+  });
+
+  test('entries are grouped under Help, Tools and Settings', async ({ page }) => {
+    await openDiary(page, 'diary_02');
+    await page.locator('#menu-open').click();
+
+    await expect(page.locator('#menu-help-title')).toHaveText('Hilfe');
+    await expect(page.locator('#menu-tools-title')).toHaveText('Werkzeuge');
+    await expect(page.locator('#menu-settings-title')).toHaveText('Einstellungen');
+    // A rule separates each section from the one before it.
+    await expect(page.locator('.t-drawer__group + .t-drawer__group hr')).toHaveCount(2);
+    await expect(page.locator('#menu-help-group #menu-shortcuts')).toBeVisible();
+    await expect(page.locator('#menu-tools-group #menu-review')).toBeVisible();
+    await expect(page.locator('#menu-settings-group #menu-typed-time')).toBeVisible();
   });
 
   // The drawer used to be a native popover, which older engines render as a
