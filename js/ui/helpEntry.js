@@ -20,13 +20,19 @@ import { createHelpDialog } from './helpDialog.js';
  *   t: Translator,
  *   getLanguage: () => string,
  *   closeMenu: () => void,
- *   signals?: { track: (name: string, props?: Record<string, any>) => void },
+ *   signals?: { track: (name: string, props?: Record<string, any>) => void, enabled?: boolean },
  * }} deps
  */
 export function createHelpEntry({ root, shell, t, getLanguage, closeMenu, signals }) {
   /** @type {any} */
   let session = null;
-  const dialog = createHelpDialog({ root, t, getLanguage, getSession: () => session });
+  const dialog = createHelpDialog({
+    root,
+    t,
+    getLanguage,
+    getSession: () => session,
+    signals,
+  });
 
   /** @param {string} source */
   const trackHelp = (source) => signals?.track('help.opened', { source });

@@ -936,6 +936,21 @@
   note (`diary.help.contact`) appears only when
   `hasContact(session)` is true, pointing at the Contact entry in the menu
   without opening an empty dialog or advertising a contact that does not exist.
+- **FAQ and search.** Below the steps the dialog shows a small study-agnostic
+  FAQ (`diary.help.faq.items.*`; topic order in `domain/helpFaq.js`): time
+  entry and the typed fallback, refused saves, the next-day/midnight rule,
+  parallel activities (as a study-permitting condition, with the overlap limit),
+  desktop selection, copying days, continuing later, reviewing/submitting,
+  skipping, and contact. A search box at the top (`ui/helpFaq.js`,
+  `domain/helpSearch.js`) runs entirely client-side over the four steps and the
+  FAQ in the current interface language, folding accents/`ß` like the catalogue
+  search and ranking title above keywords above body. While a query is present
+  the matching answers replace the default content; Escape clears the query
+  first and closes the dialog only on the next press. Search works whether or
+  not signal collection is on; when `save_ux_events` and consent allow it,
+  `help.searched` is reported once per settled term with the folded, capped
+  `query` and a boolean `matched`; which help entry matched is not recorded.
+  Study instructions are not indexed yet - the search covers the app's own help.
 - The picture follows the layout (`<picture>` at the 1200px breakpoint) and ships
   per language, because the interface in it is translated too:
   `src/assets/help/diary-{desktop,mobile}-{en,de,sv}.webp`. They are generated,

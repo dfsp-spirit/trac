@@ -296,7 +296,68 @@
       "note": "Ihre Einträge werden beim Bearbeiten automatisch gespeichert. Sie können die Seite schließen und später über denselben Einladungslink zurückkehren.",
       "browser": "Wenn auf dem Smartphone etwas nicht funktioniert, öffnen Sie Ihren Einladungslink im Browser Ihres Smartphones (z. B. Chrome oder Safari) statt in einer E-Mail- oder Messenger-App. Bereits eingetragene Aktivitäten bleiben gespeichert – Sie können dort weitermachen, wo Sie aufgehört haben.",
       "contact": "Sie kommen nicht weiter? Unter „Kontakt“ im Menü finden Sie die passende Kontaktadresse.",
-      "close": "Verstanden"
+      "close": "Verstanden",
+      "faq": {
+        "title": "Häufige Fragen",
+        "items": {
+          "timeEntry": {
+            "question": "Ich habe Probleme beim Eingeben der Uhrzeit für eine Aktivität. Was kann ich tun?",
+            "answer": "Manche Smartphones zeigen einen eigenen Zeit-Picker, der Bedienelemente verdecken oder unhandlich sein kann. Sie können stattdessen die Zeiten eintippen: Öffnen Sie das Menü und wählen Sie Einstellungen → Zeiten eintippen. Neue Aktivitätsformulare zeigen dann einfache Textfelder; tippen Sie eine Uhrzeit im 24-Stunden-Format ein, z. B. 08:30 oder 0830, mit der Zifferntastatur. Die Einstellung gilt für dieses Gerät und für Formulare, die Sie danach öffnen – ein bereits geöffnetes Formular schließen und neu öffnen. Über denselben Menüpunkt können Sie jederzeit wieder zum Picker zurückwechseln.",
+            "keywords": "uhrzeit, zeit, picker, rad, uhr, eintippen, tippen, handy, smartphone, verdeckt, beginn, ende, 24 stunden"
+          },
+          "cannotSave": {
+            "question": "Ich kann eine Aktivität nicht speichern – das Formular zeigt eine Meldung. Was bedeutet das?",
+            "answer": "Das Formular prüft Ihren Eintrag beim Speichern, und die Meldung nennt, was geändert werden muss: Das Ende muss nach dem Beginn liegen; Zeiten müssen zu den Zeitschritten und der Mindestdauer Ihrer Studie passen; die Zeit kann bereits belegt sein, weil die Studie nur eine begrenzte Zahl gleichzeitiger Aktivitäten erlaubt; am letzten Tag kann eine Aktivität nicht über Mitternacht hinausgehen; die Aktivität kann bereits im Zeitplan stehen; oder eine Auswahl bzw. die freie Antwort fehlt. Korrigieren Sie das Feld, auf das die Meldung hinweist, und speichern Sie erneut. Wenn Sie Zeiten eintippen, verwenden Sie das 24-Stunden-Format, z. B. 08:30 oder 0830.",
+            "keywords": "speichern, kann nicht, fehler, meldung, problem, überschneidung, belegt, zu kurz, schritt, minute, mitternacht, auswahl, text"
+          },
+          "nextDay": {
+            "question": "Die Endzeit ist auf den nächsten Tag gesprungen, oder meine Aktivität geht über Mitternacht hinaus. Warum?",
+            "answer": "Eine Uhrzeit allein sagt nicht, zu welchem Tag sie gehört. Ist das Ende früher als der Beginn, behandelt die App es deshalb als den nächsten Tag – das Formular zeigt neben der Dauer „(nächster Tag)“. Am letzten Tag Ihres Tagebuchs kann eine Aktivität nicht über Mitternacht hinausgehen: Das Ende stoppt bei 00:00 und das Formular fordert Sie auf, den Rest im nächsten Tagebuch einzutragen. Eine einzelne Aktivität kann nicht länger als 24 Stunden dauern.",
+            "keywords": "mitternacht, nächster tag, ende, beginn, dauer, länger, 24 stunden, über nacht, letzter tag"
+          },
+          "parallel": {
+            "question": "Wie erfasse ich etwas, das ich gleichzeitig mit einer anderen Aktivität gemacht habe?",
+            "answer": "Wenn Ihre Studie es erlaubt, können Sie zwei Dinge gleichzeitig erfassen: Öffnen Sie einen Eintrag und wählen Sie „Gleichzeitig…“, klicken Sie auf dem Desktop auf „+ Gleichzeitig“ an einem Block, oder legen Sie eine neue Aktivität mit einer Zeit an, die sich mit einem vorhandenen Eintrag überschneidet. Ihre Studie legt fest, wie viele Aktivitäten gleichzeitig laufen dürfen; ist diese Grenze erreicht, meldet das Formular „Diese Zeit ist belegt“ – ändern Sie die Zeit oder entfernen Sie einen Eintrag. Beide Aktivitäten erscheinen dann zu dieser Zeit in der Zeitleiste.",
+            "keywords": "gleichzeitig, parallel, gleiche zeit, überschneidung, zusammen, doppelt, grenze"
+          },
+          "selection": {
+            "question": "Nur am Desktop: Wozu dient die Auswahl?",
+            "answer": "Auf einem breiten Bildschirm finden Sie in der Seitenleiste „Aktivitäten auswählen…“. Klicken Sie im Auswahlmodus auf Aktivitäten, um sie auszuwählen; Umschalt-Klick wählt einen Bereich, und die Zahl in einer Tagesüberschrift wählt den ganzen Tag. Anschließend können Sie alle ausgewählten Aktivitäten auf einmal löschen, kopieren, verschieben oder ändern, statt sie einzeln zu bearbeiten. Esc oder „Fertig“ beendet den Auswahlmodus. Auf Smartphones gibt es den Auswahlmodus nicht.",
+            "keywords": "auswahl, auswählen, mehrere, alle, löschen, kopieren, verschieben, ändern, desktop, umschalt, bereich"
+          },
+          "copyDay": {
+            "question": "Muss ich dieselben Aktivitäten noch einmal eingeben? Kann ich einen Tag kopieren?",
+            "answer": "Sie können Einträge kopieren, statt sie erneut einzutippen: Nutzen Sie „Tag kopieren“ in der Kopfzeile eines Tages oder „Tage kopieren…“ im Menü unter Werkzeuge, um von einem Tag auf einen oder mehrere andere Tage zu kopieren. Sie wählen den Quelltag und die Zieltagen; Tage, die schon Einträge haben, werden erst nach einer Bestätigung überschrieben, die sie auflistet, und nicht kopierbare Einträge werden genannt. Kopierte Einträge sind normale Einträge – prüfen und ändern Sie sie danach. Das Kopieren sendet nichts ab. Für einen einzelnen Eintrag bietet das Aktivitätsformular außerdem „Auch an anderen Tagen?“ an.",
+            "keywords": "kopieren, duplizieren, wiederholen, gestern, gleich, nochmal, schneller, andere tage"
+          },
+          "continueLater": {
+            "question": "Ich habe die Seite geschlossen – ist mein Tagebuch noch da? Wie mache ich weiter?",
+            "answer": "Ja. Ihre Einträge werden beim Bearbeiten automatisch gespeichert; Sie müssen nicht absenden, um sie zu behalten. Um weiterzumachen, öffnen Sie Ihren Einladungslink erneut (denselben Link, den Sie zuvor verwendet haben). Wurde die Seite wegen Inaktivität beendet, bleibt alles bereits Gespeicherte erhalten – mit dem erneuten Öffnen des Einladungslinks geht es weiter. Wenn in einer E-Mail- oder Messenger-App etwas nicht funktioniert, öffnen Sie den Einladungslink stattdessen im Browser Ihres Smartphones (Chrome oder Safari).",
+            "keywords": "gespeichert, verloren, geschlossen, weitermachen, später, link, einladung, browser, sitzung, zeitüberschreitung, zurück"
+          },
+          "checkSubmit": {
+            "question": "Woran erkenne ich, ob meine Tage vollständig sind, und wie sende ich das Tagebuch ab?",
+            "answer": "Die Tagesübersicht zeigt bei jedem Tag, wie viel noch fehlt, sofern Ihre Studie ein Minimum festlegt. „Tagebuch prüfen“ (auch unter Werkzeuge im Menü) listet den Status jedes Tages und was fehlt; nutzen Sie „Bearbeiten“, um Fehlendes zu ergänzen. Sind alle Tage vollständig, können Sie absenden – vor dem Absenden bestätigen Sie noch einmal. Danach können Sie das Tagebuch lesen, aber nicht mehr ändern.",
+            "keywords": "absenden, senden, fertig, vollständig, prüfen, kontrollieren, minimum, fehlt, minuten, gesperrt, ändern"
+          },
+          "skip": {
+            "question": "Ich möchte nicht weitermachen. Kann ich das Tagebuch überspringen?",
+            "answer": "Wenn Ihre Studie diese Option bietet, zeigt das Menü unter Werkzeuge „Tagebuch überspringen…“. Ihre Einträge bleiben erhalten und werden an das Forschungsteam gesendet, und das Team sieht, dass Sie übersprungen haben; Sie können einen Grund angeben. Das Überspringen schließt das Tagebuch, sodass es danach nicht mehr bearbeitet werden kann. Fehlt der Eintrag zum Überspringen in Ihrem Menü, bietet Ihre Studie das Überspringen nicht an.",
+            "keywords": "überspringen, aufhören, stoppen, abbrechen, beenden, nicht mehr, schließen"
+          },
+          "contact": {
+            "question": "Etwas funktioniert immer noch nicht, oder ich habe eine Frage zur Studie. An wen kann ich mich wenden?",
+            "answer": "Öffnen Sie „Kontakt“ im Menü, sofern Ihre Studie Kontaktadressen bereitstellt: Dort finden Sie die Adresse des Studienteams und, sofern eingerichtet, technischen Support für Probleme mit der App selbst. Wenn Ihre Studie eine Anleitung bereitstellt, enthält „Studienanleitung“ im Menü außerdem Ihre studienspezifischen Regeln – schauen Sie dort zuerst nach, wenn die Frage das Eintragen betrifft. Wenn Ihre Studie Feedback zur App sammelt, können Sie mit „Feedback zur App geben“ beschreiben, was passiert ist; das Feedback wird ohne Ihre Teilnehmer-ID gespeichert und ist nicht Teil Ihres Tagebuchs, bitte nennen Sie daher keine Namen oder andere persönliche Angaben.",
+            "keywords": "kontakt, support, hilfe, problem, fehler, kaputt, e-mail, feedback, stecke fest, anleitung, frage"
+          }
+        }
+      },
+      "search": {
+        "label": "Hilfe durchsuchen",
+        "placeholder": "Wort eingeben, z. B. Zeit, kopieren, absenden",
+        "results": "Suchergebnisse",
+        "noResults": "Nichts gefunden für „{{query}}“. Versuchen Sie ein anderes Wort, sehen Sie im Menü unter „Hilfe“ nach oder nutzen Sie „Kontakt“, falls dieser in Ihrem Menü erscheint."
+      }
     },
     "feedback": {
       "menuEntry": "Feedback zur App geben",

@@ -26,6 +26,7 @@ export const SIGNAL_PROPS = Object.freeze({
   ]),
   'diary.blocked': Object.freeze(['stage', 'codes']),
   'search.no_result': Object.freeze(['query']),
+  'help.searched': Object.freeze(['query', 'matched']),
   'help.opened': Object.freeze(['source']),
   'instructions.opened': Object.freeze(['source']),
   'api.error': Object.freeze(['method', 'route', 'status', 'code']),
@@ -63,6 +64,9 @@ export const SIGNAL_ENUMS = Object.freeze({
   method: Object.freeze(['GET', 'POST', 'PATCH', 'PUT', 'DELETE']),
 });
 
+/** Properties that must be booleans, never free text. */
+const BOOLEAN_PROPS = Object.freeze(['is_custom_input', 'had_child_choice', 'matched']);
+
 /** One batch is what the server accepts per request. */
 export const MAX_EVENTS_PER_BATCH = 20;
 
@@ -74,6 +78,9 @@ export const MAX_BUFFERED_EVENTS = 50;
 
 /** Shortest query worth reporting: one or two letters say nothing about intent. */
 export const MIN_REPORTED_QUERY = 3;
+
+/** A typed search settles after this long, so one attempt is one event. */
+export const SEARCH_DEBOUNCE_MS = 800;
 
 export const MAX_QUERY_CHARS = 48;
 
@@ -187,6 +194,7 @@ export function normaliseProps(name, props) {
     if (value === undefined || value === null || value === '') continue;
     const allowedValues = /** @type {Record<string, readonly string[]>} */ (SIGNAL_ENUMS)[key];
     if (allowedValues && !allowedValues.includes(String(value))) continue;
+    if (BOOLEAN_PROPS.includes(key) && typeof value !== 'boolean') continue;
     clean[key] = value;
   }
   return Object.keys(clean).length ? clean : null;

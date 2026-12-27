@@ -6,13 +6,13 @@
  * can be tested on its own. It never sends anything; `report` is the only path
  * out, and only while `isCollecting()` says the participant has consented.
  */
-import { MIN_REPORTED_QUERY, foldQuery } from '../domain/uxEvents.js';
+import {
+  MIN_REPORTED_QUERY,
+  SEARCH_DEBOUNCE_MS,
+  foldQuery,
+} from '../domain/uxEvents.js';
 
-/**
- * A typed search settles after this long. Reporting only the settled term makes
- * one search attempt one event, instead of one per prefix ("azu", "azub", ...).
- */
-export const SEARCH_DEBOUNCE_MS = 800;
+export { SEARCH_DEBOUNCE_MS };
 
 /**
  * @param {{

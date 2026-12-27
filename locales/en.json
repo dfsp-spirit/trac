@@ -296,7 +296,68 @@
       "note": "Your entries are saved automatically while you edit. You can close the page and come back later through the same invitation link.",
       "browser": "On a phone, if something does not work, open your invitation link in your phone’s browser (Chrome or Safari) instead of inside an email or messaging app. Entries you have already added are saved, so you can continue where you left off.",
       "contact": "Still stuck? Use “Contact” in the menu to find the right contact address.",
-      "close": "Got it"
+      "close": "Got it",
+      "faq": {
+        "title": "Frequently asked questions",
+        "items": {
+          "timeEntry": {
+            "question": "I have problems entering the time for an activity. What can I do?",
+            "answer": "Some phones show their own time picker, which can cover buttons or be awkward to use. You can switch to typing times instead: open the menu and choose Settings → Enter times by typing. New activity forms then show plain text fields; type a time in 24-hour format, e.g. 08:30 or 0830, using the number keypad. The setting applies to this device and to forms you open afterwards — close and reopen a form that is already open. You can switch back to the picker through the same menu entry at any time.",
+            "keywords": "time, picker, wheel, clock, typing, type, phone, cover, overlap, start, end, 24-hour, hh:mm"
+          },
+          "cannotSave": {
+            "question": "I cannot save an activity — the form shows a message. What does it mean?",
+            "answer": "The form checks your entry when you press save, and the message names what to change: the end must be after the start; times must fit the study’s time steps and minimum duration; the time may already be full because the study allows only a limited number of activities at the same time; on the last day an activity cannot run past midnight; the activity may already be on the timeline; or a sub-activity choice or the free-text answer may be missing. Correct the field the message points to and save again. If you are typing times, use the 24-hour format, e.g. 08:30 or 0830.",
+            "keywords": "save, cannot, error, message, problem, overlap, full, too short, step, minute, midnight, option, text"
+          },
+          "nextDay": {
+            "question": "The end time jumped to the next day, or my activity runs past midnight. Why?",
+            "answer": "A time of day alone does not say which day it belongs to, so if the end is earlier than the start the app treats it as the next day — the form shows “(next day)” next to the duration. On the last day of your diary an activity cannot run past midnight: the end stops at 00:00 and the form says to add the rest in your next diary. A single activity cannot last longer than 24 hours.",
+            "keywords": "midnight, next day, end, start, duration, longer, 24 hours, overnight, last day"
+          },
+          "parallel": {
+            "question": "How do I record something I did at the same time as another activity?",
+            "answer": "If your study allows it, you can record two things at once: open an entry and choose “At the same time…”, click “+ Parallel” on a block on desktop, or add a new activity whose times overlap an existing entry. Your study sets how many activities may run at the same time; if that limit is reached, the form says “This time is full” — change the time or remove an entry. Both activities are then shown on the timeline for that time.",
+            "keywords": "parallel, same time, simultaneous, overlap, together, twice, at once, limit"
+          },
+          "selection": {
+            "question": "Desktop only: what is the purpose of selections?",
+            "answer": "On a wide screen, the sidebar has “Select activities…”. In selection mode, click activities to select them; Shift-click adds a range, and the number in a day heading selects the whole day. You can then delete, copy, move or change all selected activities at once instead of editing them one by one. Esc or Done ends selection mode. Selection mode is only available on wide screens.",
+            "keywords": "selection, select, multiple, several, bulk, delete, copy, move, change, desktop, shift, range"
+          },
+          "copyDay": {
+            "question": "Do I have to enter the same activities again? Can I copy a day?",
+            "answer": "You can copy entries instead of typing them again: use “Copy this day” in a day’s heading, or “Copy days…” in the menu under Tools to copy from one day to one or more other days. You pick the source day and the target days; days that already have entries are only overwritten after a confirmation lists them, and entries that cannot be copied are named. Copied entries are normal entries, so check and adjust them afterwards. Copying does not submit anything. For a single entry, the activity form also offers “Also on other days?”.",
+            "keywords": "copy, duplicate, repeat, yesterday, same, again, faster, other days"
+          },
+          "continueLater": {
+            "question": "I closed the page — is my diary still there? How do I continue?",
+            "answer": "Yes. Your entries are saved automatically while you edit; you do not need to submit to keep them. To continue, open your invitation link again (the same link you used before). If the page ended because of inactivity, everything you had already saved is kept — reopening the invitation link brings you back. If something does not work inside an email or messaging app, open the invitation link in your phone’s browser (Chrome or Safari) instead.",
+            "keywords": "saved, lost, closed, continue, later, link, invitation, browser, timeout, session, gone, back"
+          },
+          "checkSubmit": {
+            "question": "How do I know whether my days are complete, and how do I submit?",
+            "answer": "The day overview shows how much each day still needs, if your study sets a minimum. “Check your diary” (also under Tools in the menu) lists each day’s status and what is missing; use Edit to add what is missing. When all days are complete you can submit, and you confirm once more before anything is sent. After submitting you can still read the diary, but it can no longer be changed.",
+            "keywords": "submit, send, finish, complete, review, check, minimum, missing, minutes, locked, change"
+          },
+          "skip": {
+            "question": "I do not want to continue. Can I skip the diary?",
+            "answer": "If your study offers this option, the menu under Tools shows “Skip the diary…”. Your entries are kept and sent to the research team, and the team will see that you skipped; you can give an optional reason. Skipping closes the diary, so it can no longer be edited. If there is no Skip entry in your menu, your study does not offer skipping.",
+            "keywords": "skip, stop, quit, exit, cancel, withdraw, do not want, close"
+          },
+          "contact": {
+            "question": "Something still does not work, or I have a question about the study. Who can I contact?",
+            "answer": "Open “Contact” in the menu if your study provides contact addresses: it shows the study team’s address and, where set up, technical support for problems with the app itself. If your study provides instructions, “Study instructions” in the menu also has your study’s own rules — check there first if your question is about what to enter. If your study collects app feedback, “Send feedback about the app” lets you describe what happened; feedback is stored without your participant ID and is not part of your diary, so please do not include names or other personal details.",
+            "keywords": "contact, support, help, problem, bug, broken, email, feedback, stuck, instructions, question"
+          }
+        }
+      },
+      "search": {
+        "label": "Search help",
+        "placeholder": "Type a word, e.g. time, copy, submit",
+        "results": "Search results",
+        "noResults": "Nothing found for “{{query}}”. Try a different word, look in the menu under Help, or use Contact if it appears in your menu."
+      }
     },
     "feedback": {
       "menuEntry": "Send feedback about the app",

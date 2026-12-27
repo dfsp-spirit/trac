@@ -54,7 +54,8 @@
 ## Participant-observation flags in the study config
 - `save_browser_identification` (device snapshot, per participant) and
   `save_ux_events` (unlinked usability signals: refused saves, dead-end
-  searches, client errors) are both **opt-in and off by default**. A study that
+  searches, app-help searches with whether anything matched, client errors) are
+  both **opt-in and off by default**. A study that
   wants them sets them in its entry in `studies_config.json`; re-importing the
   config applies the flag to an existing study (`create_config_file_studies_in_database`
   syncs it).

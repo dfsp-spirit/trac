@@ -341,17 +341,19 @@ answer "where do participants get stuck?" without observing *who* got stuck.
   view renders it. There is no participant id, IP, user agent, referrer or
   cookie in the table.
 - **Vocabulary:** `ux_events.py` holds the complete catalogue (`EVENT_PROPS`)
-  and the closed value sets (`ENUM_PROPS`). Nine events cover what the database
+  and the closed value sets (`ENUM_PROPS`). Ten events cover what the database
   cannot see: `session.started`, `activity.form.opened`/`.closed`,
   `diary.blocked` (validation refusals with their machine code),
-  `search.no_result`, `help.opened` and `instructions.opened` (read-only reopens,
-  with their entry point), `api.error` (5xx and unmapped failures) and
-  `client.error`. A coded 4xx is reported as a refusal, not as an error, so the
-  two tables stay disjoint.
+  `search.no_result`, `help.searched` (the folded, capped search term inside the
+  app help plus whether anything matched), `help.opened` and
+  `instructions.opened` (read-only reopens, with their entry point), `api.error`
+  (5xx and unmapped failures) and `client.error`. A coded 4xx is reported as a
+  refusal, not as an error, so the two tables stay disjoint.
 - **Filtering:** unknown event names are dropped, properties are filtered to the
-  event's allow-list, enumerated properties refuse free text, `api.error` routes
-  are rewritten so `/participants/<pid>/` becomes `/participants/:pid`, and the
-  search term is folded and capped at 48 characters. Caps: 20 events per batch,
+  event's allow-list, enumerated properties refuse free text, boolean slots
+  (`is_custom_input`, `had_child_choice`, `matched`) refuse strings, `api.error`
+  routes are rewritten so `/participants/<pid>/` becomes `/participants/:pid`,
+  and the search term is folded and capped at 48 characters. Caps: 20 events per batch,
   32 KB body, 512 B of properties per event, 200 events per load per hour
   (in-memory, per worker).
 - **Consent:** the client only reports when the study flag is on *and* — for a
@@ -366,7 +368,11 @@ answer "where do participants get stuck?" without observing *who* got stuck.
   `activities_*.json`. Its headline KPI is the bounded share of instrumented
   loads with at least one failed search; the per-100-load figure counts events,
   so one load can contribute several and the number may exceed 100. Current
-  clients debounce the search and report one settled term per attempt.
+  clients debounce the search and report one settled term per attempt. The
+  **Help searches** table (export dataset `help_searches`) groups what
+  participants typed into the app help search, with search/load counts and a
+  split into matched and no-match rows; the no-match rows are the backlog for
+  new FAQ entries or clearer instructions.
 - **Retention:** `TUD_UX_EVENT_RETENTION_DAYS` (default 90). Per study:
   `POST /api/admin/studies/{s}/auxiliary-data/purge` (the study detail page has
   a "Delete optional data" action with a preview); server-wide:

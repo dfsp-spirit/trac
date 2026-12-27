@@ -1,0 +1,66 @@
+/* FAQ and search of the app help (ui/helpFaq.js). Tokens only, no id selectors. */
+
+.t-help__search-field {
+  margin: 0;
+}
+
+.t-help__default {
+  display: grid;
+  gap: var(--space-4);
+}
+@media (min-width: 1200px) {
+  .t-help__default {
+    gap: var(--space-5);
+  }
+}
+
+.t-help__faq,
+.t-help__results {
+  display: grid;
+  gap: var(--space-3);
+}
+.t-help__faq-title,
+.t-help__results-title {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.25rem;
+}
+.t-help__faq-list {
+  display: grid;
+  gap: var(--space-2);
+}
+.t-help__faq-item {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-100);
+}
+.t-help__faq-item summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.t-help__faq-item p {
+  margin: var(--space-2) 0 0;
+  max-width: 62ch;
+}
+.t-help__results-list {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.t-help__result h3 {
+  margin: 0 0 var(--space-1);
+  font-size: 1rem;
+  line-height: 1.25rem;
+}
+.t-help__result p {
+  margin: 0;
+  max-width: 62ch;
+}
+.t-help__no-results {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--ink-muted);
+}
