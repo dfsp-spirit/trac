@@ -82,8 +82,83 @@ def device_class(
     return UNKNOWN
 
 
-def parse_snapshot(user_agent: Optional[str]) -> Dict[str, str]:
-    """Parse one stored UA into browser, version, OS and device class."""
+def _has_touch_points(value: Any) -> bool:
+    return (
+        isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0
+    )
+
+
+def _device_model_label(
+    os_family: Optional[str],
+    device_family: Optional[str],
+    brand: Optional[str],
+    model: Optional[str],
+    device: str,
+    *,
+    ipad_in_desktop_mode: bool = False,
+) -> str:
+    """A human-readable device label: model/brand for phones, OS family for desktops.
+
+    Phones and tablets get the brand and model the user agent reports (for
+    example "Apple iPhone", "Samsung SM-A525F"). Chrome on Android reduces the
+    user agent to ``Android 10; K``, which carries no model; those are labelled
+    by class ("Android phone"/"Android tablet") instead of a bogus "K".
+    Desktops have no model in the user agent, so the OS family is the label.
+    """
+    os_name = (os_family or "").strip()
+    family = (device_family or "").strip()
+    brand_name = (brand or "").strip()
+    model_name = (model or "").strip()
+    text = " ".join(
+        value for value in (os_name, family, brand_name, model_name) if value
+    ).lower()
+
+    if ipad_in_desktop_mode or "ipad" in text:
+        return "Apple iPad"
+    if "iphone" in text:
+        return "Apple iPhone"
+
+    if device == "Desktop":
+        if os_name == "Mac OS X" or family.lower() == "mac":
+            return "Mac"
+        if os_name == "Windows":
+            return "Windows PC"
+        if os_name in ("Chrome OS", "Chromium OS"):
+            return "Chrome OS"
+        if os_name in _DESKTOP_OS:
+            return "Linux PC"
+        return family or UNKNOWN
+
+    generic_brand = brand_name.lower().startswith("generic")
+    reduced_model = (
+        not model_name
+        or model_name.upper() == "K"
+        or model_name.lower().startswith("generic")
+    )
+    if reduced_model:
+        if os_name == "Android":
+            return "Android tablet" if device == "Tablet" else "Android phone"
+        return device if device != UNKNOWN else UNKNOWN
+    if (
+        brand_name
+        and not generic_brand
+        and brand_name.lower() not in model_name.lower()
+    ):
+        return f"{brand_name} {model_name}"
+    return model_name
+
+
+def parse_device_detail(
+    user_agent: Optional[str],
+    client_info: Optional[Dict[str, Any]] = None,
+) -> Dict[str, str]:
+    """Parse one stored UA into browser, OS, device class and a device model label.
+
+    ``client_info`` is optional; its ``max_touch_points`` distinguishes an iPad
+    that presents a desktop Macintosh user agent (iPadOS 13+), because Macs
+    report no touch points. Returns the four ``parse_snapshot`` keys plus
+    ``model``.
+    """
     raw = user_agent.strip() if isinstance(user_agent, str) else ""
     if not raw:
         return {
@@ -91,6 +166,7 @@ def parse_snapshot(user_agent: Optional[str]) -> Dict[str, str]:
             "version": UNKNOWN,
             "os": UNKNOWN,
             "device": UNKNOWN,
+            "model": UNKNOWN,
         }
 
     try:
@@ -105,19 +181,46 @@ def parse_snapshot(user_agent: Optional[str]) -> Dict[str, str]:
     family = _attr(ua, "family")
     major = _attr(ua, "major")
     os_family = _attr(os_info, "family")
+    device_family = _attr(device, "family")
+    brand = _attr(device, "brand")
+    model = _attr(device, "model")
 
-    browser = _BROWSER_ALIASES.get(family or "", family or UNKNOWN)
+    browser = _BROWSER_ALIASES.get(family or "", family or UNKNOWN) or UNKNOWN
+    device_label = device_class(os_family, device_family, brand, model)
+    touch_points = (
+        client_info.get("max_touch_points")
+        if isinstance(client_info, dict)
+        else None
+    )
+    ipad_in_desktop_mode = False
+    if (
+        device_label == "Desktop"
+        and os_family == "Mac OS X"
+        and _has_touch_points(touch_points)
+    ):
+        device_label = "Tablet"
+        ipad_in_desktop_mode = True
+
     return {
-        "browser": browser or UNKNOWN,
+        "browser": browser,
         "version": str(major) if major else UNKNOWN,
         "os": os_family or UNKNOWN,
-        "device": device_class(
+        "device": device_label,
+        "model": _device_model_label(
             os_family,
-            _attr(device, "family"),
-            _attr(device, "brand"),
-            _attr(device, "model"),
+            device_family,
+            brand,
+            model,
+            device_label,
+            ipad_in_desktop_mode=ipad_in_desktop_mode,
         ),
     }
+
+
+def parse_snapshot(user_agent: Optional[str]) -> Dict[str, str]:
+    """Parse one stored UA into browser, version, OS and device class."""
+    detail = parse_device_detail(user_agent)
+    return {key: detail[key] for key in ("browser", "version", "os", "device")}
 
 
 def _snapshot_user_agent(row: Dict[str, Any]) -> Optional[str]:
@@ -152,7 +255,11 @@ def build_report(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
     devices: Counter = Counter()
 
     for row in rows:
-        parsed = parse_snapshot(_snapshot_user_agent(row))
+        client_info = row.get("client_info")
+        parsed = parse_device_detail(
+            _snapshot_user_agent(row),
+            client_info if isinstance(client_info, dict) else None,
+        )
         browsers[(parsed["browser"], parsed["version"])] += 1
         families[parsed["browser"]] += 1
         systems[parsed["os"]] += 1

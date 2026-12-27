@@ -2333,40 +2333,106 @@ def _build_study_statistics(session: Session, study: Study) -> Dict[str, Any]:
             StudyParticipant.created_at,
         ).where(StudyParticipant.study_id == study.id)
     ).all()
-    participants = [
-        {
-            "participant_id": pid,
-            "consent_given": consent_given,
-            "consent_decided_at": _naive(consent_at),
-            "instructions_completed": bool(instructions_completed),
-            "instructions_completed_at": _naive(instructions_at),
-            "study_first_seen_at": _naive(first_seen_at),
-            "study_started_at": _naive(started_at),
-            "consent_entered_at": _naive(consent_entered_at),
-            "instructions_entered_at": _naive(instructions_entered_at),
-            "diary_entered_at": _naive(diary_entered_at),
-            "study_submitted_at": _naive(submitted_at),
-            "skipped_at": _naive(skipped_at),
-            "skip_reason_code": skip_reason_code,
-            "created_at": _naive(created_at),
-        }
-        for (
-            pid,
-            consent_given,
-            consent_at,
-            instructions_completed,
-            instructions_at,
-            first_seen_at,
-            started_at,
-            consent_entered_at,
-            instructions_entered_at,
-            diary_entered_at,
-            submitted_at,
-            skipped_at,
-            skip_reason_code,
-            created_at,
-        ) in participant_rows
-    ]
+    # Device snapshot per participant, resolved to the family owner in a proxy
+    # study (the snapshot is stored on the parent row). Only the parsed device
+    # leaves this function; the raw user agent never enters the report.
+    client_info_rows = session.exec(
+        select(
+            StudyParticipant.participant_id,
+            StudyParticipant.client_info,
+            StudyParticipant.proxy_participant_id,
+        ).where(StudyParticipant.study_id == study.id)
+    ).all()
+    snapshot_by_pid = {
+        str(pid): blob
+        for pid, blob, _proxy_pid in client_info_rows
+        if isinstance(blob, dict) and blob
+    }
+    family_owner_by_pid = {
+        str(pid): str(proxy_pid)
+        for pid, _blob, proxy_pid in client_info_rows
+        if proxy_pid
+    }
+
+    # External tasks are the second "finished" definition: the diary is done and
+    # every external-task assignment of the owner is confirmed. In a proxy study
+    # assignments belong to the parent, so a child reads the parent's state.
+    external_task_ids = list(
+        session.exec(
+            select(StudyExternalTask.id).where(StudyExternalTask.study_id == study.id)
+        ).all()
+    )
+    has_external_tasks = bool(external_task_ids)
+    tasks_total_by_pid: Dict[str, int] = {}
+    tasks_confirmed_by_pid: Dict[str, int] = {}
+    if has_external_tasks:
+        for assignment_pid, is_confirmed in session.exec(
+            select(
+                StudyExternalTaskAssignment.participant_id,
+                StudyExternalTaskAssignment.is_confirmed,
+            ).where(
+                StudyExternalTaskAssignment.external_task_id.in_(external_task_ids)
+            )
+        ).all():
+            key = str(assignment_pid)
+            tasks_total_by_pid[key] = tasks_total_by_pid.get(key, 0) + 1
+            if is_confirmed:
+                tasks_confirmed_by_pid[key] = tasks_confirmed_by_pid.get(key, 0) + 1
+
+    participants = []
+    for (
+        pid,
+        consent_given,
+        consent_at,
+        instructions_completed,
+        instructions_at,
+        first_seen_at,
+        started_at,
+        consent_entered_at,
+        instructions_entered_at,
+        diary_entered_at,
+        submitted_at,
+        skipped_at,
+        skip_reason_code,
+        created_at,
+    ) in participant_rows:
+        pid = str(pid)
+        owner_pid = family_owner_by_pid.get(pid, pid)
+        blob = snapshot_by_pid.get(pid) or snapshot_by_pid.get(owner_pid)
+        device = (
+            browser_insights.parse_device_detail(
+                blob.get("user_agent") if isinstance(blob, dict) else None,
+                blob,
+            )
+            if blob
+            else None
+        )
+        total_tasks = tasks_total_by_pid.get(owner_pid, 0)
+        confirmed_tasks = tasks_confirmed_by_pid.get(owner_pid, 0)
+        participants.append(
+            {
+                "participant_id": pid,
+                "consent_given": consent_given,
+                "consent_decided_at": _naive(consent_at),
+                "instructions_completed": bool(instructions_completed),
+                "instructions_completed_at": _naive(instructions_at),
+                "study_first_seen_at": _naive(first_seen_at),
+                "study_started_at": _naive(started_at),
+                "consent_entered_at": _naive(consent_entered_at),
+                "instructions_entered_at": _naive(instructions_entered_at),
+                "diary_entered_at": _naive(diary_entered_at),
+                "study_submitted_at": _naive(submitted_at),
+                "skipped_at": _naive(skipped_at),
+                "skip_reason_code": skip_reason_code,
+                "created_at": _naive(created_at),
+                "device": device,
+                "all_tasks_confirmed": bool(
+                    has_external_tasks
+                    and total_tasks
+                    and confirmed_tasks == total_tasks
+                ),
+            }
+        )
 
     activity_rows = session.exec(
         select(
@@ -2450,14 +2516,16 @@ def _build_study_statistics(session: Session, study: Study) -> Dict[str, Any]:
         for code, name, entries, participant_total in code_rows
     ]
 
-    distinct_used_codes = (
-        session.exec(
-            select(func.count(distinct(Activity.activity_code))).where(
-                Activity.study_id == study.id
-            )
-        ).first()
-        or 0
-    )
+    used_codes = [
+        int(code)
+        for code in session.exec(
+            select(Activity.activity_code)
+            .where(Activity.study_id == study.id)
+            .distinct()
+        ).all()
+        if code is not None
+    ]
+    distinct_used_codes = len(set(used_codes))
 
     start_minute_rows = session.exec(
         select(Activity.start_minutes, func.count(Activity.id))
@@ -2475,14 +2543,72 @@ def _build_study_statistics(session: Session, study: Study) -> Dict[str, Any]:
         .order_by(DayLabel.display_order)
     ).all()
 
-    configured_codes = (
-        session.exec(
-            select(func.count(StudyAvailableActivity.id)).where(
-                StudyAvailableActivity.study_id == study.id
-            )
-        ).first()
-        or 0
-    )
+    # The configured catalogue with names in the study's default language, in
+    # catalogue order, so the statistics page can list the activities nobody
+    # logged. Collapsing by activity_code tolerates a missing translation.
+    catalogue_rows = session.exec(
+        select(
+            StudyAvailableActivity.activity_code,
+            StudyAvailableActivity.is_custom_input,
+            StudyAvailableCategory.category_name,
+            StudyAvailableTimeline.display_name,
+            StudyAvailableActivityI18n.language,
+            StudyAvailableActivityI18n.name,
+        )
+        .join(
+            StudyAvailableCategory,
+            StudyAvailableCategory.id == StudyAvailableActivity.category_id,
+        )
+        .join(
+            StudyAvailableTimeline,
+            StudyAvailableTimeline.id == StudyAvailableActivity.timeline_id,
+        )
+        .outerjoin(
+            StudyAvailableActivityI18n,
+            StudyAvailableActivityI18n.activity_id == StudyAvailableActivity.id,
+        )
+        .where(StudyAvailableActivity.study_id == study.id)
+        .order_by(
+            StudyAvailableTimeline.sort_order,
+            StudyAvailableCategory.sort_order,
+            StudyAvailableActivity.sort_order,
+            StudyAvailableActivity.activity_code,
+            StudyAvailableActivityI18n.language,
+        )
+    ).all()
+    catalogue_order: List[int] = []
+    catalogue_entries: Dict[int, Dict[str, Any]] = {}
+    names_by_code: Dict[int, Dict[str, str]] = {}
+    for (
+        code,
+        is_custom_input,
+        category_name,
+        timeline_name,
+        language,
+        name,
+    ) in catalogue_rows:
+        code = int(code)
+        if code not in catalogue_entries:
+            catalogue_order.append(code)
+            catalogue_entries[code] = {
+                "code": code,
+                "name": "",
+                "category": category_name or "",
+                "timeline": timeline_name or "",
+                "is_custom_input": bool(is_custom_input),
+            }
+            names_by_code[code] = {}
+        if language and name:
+            names_by_code[code][str(language)] = str(name)
+    for code in catalogue_order:
+        names = names_by_code[code]
+        catalogue_entries[code]["name"] = (
+            names.get(study.default_language)
+            or next(iter(names.values()), "")
+            or f"Activity {code}"
+        )
+    configured_activities = [catalogue_entries[code] for code in catalogue_order]
+    configured_codes = len(configured_activities)
 
     return study_stats.build_participation_report(
         participants,
@@ -2503,6 +2629,9 @@ def _build_study_statistics(session: Session, study: Study) -> Dict[str, Any]:
         study_start=study_start,
         study_end=study_end,
         today=today,
+        configured_activities=configured_activities,
+        used_codes=used_codes,
+        has_external_tasks=has_external_tasks,
     )
 
 

@@ -593,3 +593,280 @@ def test_explicit_start_signal_wins_over_the_older_fallbacks():
     bounds = {"a": (datetime(2026, 1, 3, 8), datetime(2026, 1, 4, 9))}
 
     assert ss.participant_started_at(row, bounds) == datetime(2026, 1, 2, 8)
+
+
+IPHONE = {
+    "browser": "Safari",
+    "version": "18",
+    "os": "iOS",
+    "device": "Phone",
+    "model": "Apple iPhone",
+}
+ANDROID_PHONE = {
+    "browser": "Chrome",
+    "version": "131",
+    "os": "Android",
+    "device": "Phone",
+    "model": "Android phone",
+}
+WINDOWS_PC = {
+    "browser": "Chrome",
+    "version": "131",
+    "os": "Windows",
+    "device": "Desktop",
+    "model": "Windows PC",
+}
+
+
+def _group(participant_id: str, day_index: int = 0, entries: int = 1):
+    return {
+        "day_index": day_index,
+        "day_name": f"day_{day_index + 1}",
+        "day_display_name": f"Day {day_index + 1}",
+        "participant_id": participant_id,
+        "entries": entries,
+        "distinct_codes": 1,
+        "minutes": 30,
+        "first_at": datetime(2026, 1, 2, 9),
+        "last_at": datetime(2026, 1, 2, 10),
+    }
+
+
+def test_device_report_splits_outcomes_classes_models_and_never_logged_stages():
+    started = datetime(2026, 1, 2, 8)
+    participants = [
+        participant(
+            "done_all",
+            study_started_at=started,
+            study_submitted_at=datetime(2026, 1, 4, 12),
+            device=IPHONE,
+            all_tasks_confirmed=True,
+        ),
+        participant(
+            "done_pending",
+            study_started_at=started,
+            study_submitted_at=datetime(2026, 1, 4, 12),
+            device=ANDROID_PHONE,
+            all_tasks_confirmed=False,
+        ),
+        participant(
+            "skip_logged",
+            study_started_at=started,
+            skipped_at=datetime(2026, 1, 3, 12),
+            device=IPHONE,
+        ),
+        participant(
+            "skip_none",
+            study_started_at=started,
+            skipped_at=datetime(2026, 1, 3, 12),
+            diary_entered_at=datetime(2026, 1, 3, 11),
+            device=ANDROID_PHONE,
+        ),
+        participant("inc_logged", study_started_at=started, device=WINDOWS_PC),
+        participant(
+            "inc_none_diary",
+            study_started_at=started,
+            diary_entered_at=datetime(2026, 1, 3, 11),
+            device=IPHONE,
+        ),
+        participant(
+            "inc_none_consent",
+            study_started_at=started,
+            consent_entered_at=datetime(2026, 1, 3, 10),
+            device=ANDROID_PHONE,
+        ),
+        participant(
+            "inc_none_no_snapshot",
+            study_started_at=started,
+            instructions_entered_at=datetime(2026, 1, 3, 10),
+        ),
+        participant("never_started", device=WINDOWS_PC),
+    ]
+    groups = [
+        _group("done_all", entries=4),
+        _group("done_pending", entries=4),
+        _group("skip_logged", entries=2),
+        _group("inc_logged", entries=2),
+    ]
+    configured = [
+        {"code": 1, "name": "Sleep", "category": "Personal", "timeline": "Main"},
+        {"code": 2, "name": "Work", "category": "Office", "timeline": "Main"},
+        {"code": 3, "name": "Gardening", "category": "Leisure", "timeline": "Main"},
+    ]
+
+    report = ss.build_participation_report(
+        participants,
+        groups,
+        {0: 4},
+        [],
+        [],
+        day_labels=labels(),
+        configured_codes=3,
+        distinct_used_codes=2,
+        study_start=STUDY_START,
+        study_end=STUDY_END,
+        today=TODAY,
+        configured_activities=configured,
+        used_codes=[1, 2, 9],
+        has_external_tasks=True,
+    )
+
+    devices = report["devices"]
+    assert devices["has_external_tasks"] is True
+    assert devices["snapshots"] == 8
+    assert [row["key"] for row in devices["outcomes"]] == [
+        "completed_all",
+        "completed_tasks_pending",
+        "skipped_logged",
+        "skipped_never_logged",
+        "incomplete_logged",
+        "incomplete_never_logged",
+        "not_started",
+    ]
+    outcomes = {row["key"]: row for row in devices["outcomes"]}
+    assert outcomes["completed_all"]["participants"] == 1
+    assert outcomes["completed_all"]["with_snapshot"] == 1
+    assert outcomes["completed_all"]["label"] == "Completed (diary and tasks)"
+    assert outcomes["completed_tasks_pending"]["participants"] == 1
+    assert outcomes["skipped_logged"]["participants"] == 1
+    assert outcomes["skipped_never_logged"]["participants"] == 1
+    assert outcomes["incomplete_logged"]["participants"] == 1
+
+    never = outcomes["incomplete_never_logged"]
+    assert never["participants"] == 3
+    assert never["with_snapshot"] == 2
+    assert never["no_snapshot"] == 1
+    classes = {entry["device"]: entry for entry in never["classes"]}
+    assert classes["Phone"]["count"] == 2
+    assert classes["Phone"]["share"] == 100.0
+    assert classes["Desktop"]["count"] == 0
+    # A roster row that opened the link without starting still has a snapshot.
+    assert outcomes["not_started"]["with_snapshot"] == 1
+
+    models = {row["model"]: row for row in devices["models"]}
+    assert models["Apple iPhone"]["total"] == 3
+    assert models["Apple iPhone"]["counts"]["incomplete_never_logged"] == 1
+    assert models["Android phone"]["total"] == 3
+    assert models["Windows PC"]["total"] == 2
+
+    assert devices["never_logged"]["participants"] == 4
+    never_rows = {row["model"]: row for row in devices["never_logged"]["rows"]}
+    assert [
+        stage["count"] for stage in never_rows["Apple iPhone"]["stages"]
+    ] == [0, 0, 0, 1]
+    android_stages = {
+        stage["key"]: stage["count"] for stage in never_rows["Android phone"]["stages"]
+    }
+    assert android_stages["diary"] == 1
+    assert android_stages["consent"] == 1
+    assert never_rows["No snapshot"]["participants"] == 1
+    assert {
+        stage["key"]: stage["count"]
+        for stage in never_rows["No snapshot"]["stages"]
+    }["instructions"] == 1
+
+    assert report["unused_activities"] == [
+        {
+            "code": 3,
+            "name": "Gardening",
+            "category": "Leisure",
+            "timeline": "Main",
+            "is_custom_input": False,
+        }
+    ]
+    assert report["unknown_used_codes"] == [9]
+
+
+def test_device_report_without_external_tasks_keeps_one_completed_outcome():
+    participants = [
+        participant(
+            "a",
+            study_started_at=datetime(2026, 1, 2, 8),
+            study_submitted_at=datetime(2026, 1, 4, 12),
+            device=IPHONE,
+            all_tasks_confirmed=False,
+        )
+    ]
+    report = ss.build_participation_report(
+        participants,
+        [],
+        {},
+        [],
+        [],
+        day_labels=labels(),
+        configured_codes=0,
+        distinct_used_codes=0,
+        study_start=STUDY_START,
+        study_end=STUDY_END,
+        today=TODAY,
+    )
+
+    devices = report["devices"]
+    assert devices["has_external_tasks"] is False
+    assert [row["key"] for row in devices["outcomes"]] == [
+        "completed_all",
+        "skipped_logged",
+        "skipped_never_logged",
+        "incomplete_logged",
+        "incomplete_never_logged",
+        "not_started",
+    ]
+    outcomes = {row["key"]: row for row in devices["outcomes"]}
+    assert outcomes["completed_all"]["participants"] == 1
+    assert outcomes["completed_all"]["label"] == "Completed"
+    assert report["unused_activities"] == []
+    assert report["unknown_used_codes"] == []
+
+
+def test_device_models_beyond_the_limit_are_combined():
+    participants = [
+        participant(
+            f"p{index}",
+            device={"device": "Phone", "model": f"Model {index}"},
+        )
+        for index in range(4)
+    ]
+    devices = ss.build_device_breakdown(
+        participants,
+        {f"p{index}": "not_started" for index in range(4)},
+        ["not_started"],
+        {},
+        {},
+        has_external_tasks=False,
+        model_limit=2,
+    )
+
+    assert [row["model"] for row in devices["models"]] == [
+        "Model 0",
+        "Model 1",
+        "Other models",
+    ]
+    assert devices["models"][-1]["total"] == 2
+    assert devices["models_limited"] is True
+
+
+def test_unused_activities_keep_catalogue_order_and_ignore_unknown_codes():
+    participants = [participant("a", study_started_at=datetime(2026, 1, 2, 8))]
+    catalogue = [
+        {"code": 5, "name": "Alpha", "category": "C1", "timeline": "T1"},
+        {"code": 2, "name": "Beta", "category": "C1", "timeline": "T1"},
+        {"code": 9, "name": "Gamma", "category": "C2", "timeline": "T2"},
+    ]
+    report = ss.build_participation_report(
+        participants,
+        [_group("a")],
+        {0: 1},
+        [],
+        [],
+        day_labels=labels(),
+        configured_codes=3,
+        distinct_used_codes=2,
+        study_start=STUDY_START,
+        study_end=STUDY_END,
+        today=TODAY,
+        configured_activities=catalogue,
+        used_codes=[5, 99],
+    )
+
+    assert [entry["code"] for entry in report["unused_activities"]] == [2, 9]
+    assert report["unknown_used_codes"] == [99]

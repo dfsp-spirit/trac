@@ -171,6 +171,159 @@
                 </div>
             </div>
 
+            <div class="study-section">
+                <div class="study-header">
+                    <h2>Devices by participation outcome</h2>
+                    <p class="muted">
+                        Device data comes from the per-participant browser snapshot
+                        (<code>save_browser_identification</code>), parsed server-side from the
+                        stored user agent when this page is rendered. "No snapshot" means no
+                        snapshot is stored (the participant never loaded the app, has not
+                        consented, or the snapshot was removed); those participants are not
+                        counted as an unknown device. Class shares are of the participants in
+                        the row that have a snapshot.
+                        {% if report.devices.has_external_tasks %}
+                        Completed is split into diary and tasks done versus diary done with
+                        tasks pending, so device problems on external tasks show up separately.
+                        {% endif %}
+                    </p>
+                </div>
+                {% if not report.devices.snapshots %}
+                    <div class="card">
+                        <p class="muted">
+                            {% if study.save_browser_identification %}
+                                This study collects browser/device snapshots, but no participant
+                                has a stored snapshot yet.
+                            {% else %}
+                                This study does not collect browser/device snapshots
+                                (<code>save_browser_identification</code> is off), so there is no
+                                device data to split by outcome. Already stored snapshots stay
+                                visible if the flag is turned off later.
+                            {% endif %}
+                        </p>
+                    </div>
+                {% else %}
+                <div class="table-container">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Outcome</th>
+                            <th class="num">Participants</th>
+                            <th class="num">With snapshot</th>
+                            <th class="num">No snapshot</th>
+                            {% for device_class in report.devices.classes %}
+                            <th class="num">{{ device_class }}</th>
+                            {% endfor %}
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {% for outcome in report.devices.outcomes %}
+                            <tr>
+                                <td>{{ outcome.label }}</td>
+                                <td class="num">{{ outcome.participants }}</td>
+                                <td class="num">{{ outcome.with_snapshot }}</td>
+                                <td class="num">{{ outcome.no_snapshot }}</td>
+                                {% for entry in outcome.classes %}
+                                <td class="num">
+                                    {{ entry.count }}{% if entry.share is not none %} <span class="muted">({{ entry.share }}%)</span>{% endif %}
+                                </td>
+                                {% endfor %}
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="study-header mt-sm">
+                    <h2>Device models by participation outcome</h2>
+                    <p class="muted">
+                        Phones and tablets use the brand and model the user agent reports (for
+                        example "Apple iPhone" or "Samsung SM-A525F"); a reduced Android user
+                        agent falls into "Android phone"/"Android tablet"; desktops are labelled
+                        by operating system family. No exact OS version is shown.
+                        {% if report.devices.models_limited %}
+                        Top {{ report.devices.model_limit }} models by participant count; the
+                        rest are combined as "Other models".
+                        {% endif %}
+                    </p>
+                </div>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Device model</th>
+                            <th>Class</th>
+                            <th class="num">Participants</th>
+                            <th class="num">Share</th>
+                            {% for outcome in report.devices.outcomes %}
+                            <th class="num" title="{{ outcome.label }}">{{ outcome.short_label }}</th>
+                            {% endfor %}
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {% for row in report.devices.models %}
+                            <tr>
+                                <td>{{ row.model }}</td>
+                                <td>{{ row.device or '–' }}</td>
+                                <td class="num">{{ row.total }}</td>
+                                <td class="num">{% if row.share is not none %}{{ row.share }}%{% else %}–{% endif %}</td>
+                                {% for outcome in report.devices.outcomes %}
+                                <td class="num">{{ row.counts.get(outcome.key, 0) }}</td>
+                                {% endfor %}
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% endif %}
+
+                {% if report.devices.never_logged.participants %}
+                <div class="study-header mt-sm">
+                    <h2>Participants with no logged activity: where they stopped</h2>
+                    <p class="muted">
+                        Participants who started the study and saved no activity (still
+                        incomplete or skipped), by device model. Stages are the furthest stage
+                        reached, so each participant appears in one column. "Activity page
+                        reached" means the diary stage was opened but no activity was ever saved —
+                        the place to look for entry problems such as the time picker. Study
+                        Insights validation refusals (<code>diary.blocked</code>) are unlinked and
+                        cannot be split by device. Participants whose stage-entry timestamps
+                        predate the timing columns fall into "Start only".
+                    </p>
+                </div>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Device model</th>
+                            <th class="num">Never logged</th>
+                            {% for stage in report.devices.never_logged.stages %}
+                            <th class="num">{{ stage.label }}</th>
+                            {% endfor %}
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {% for row in report.devices.never_logged.rows %}
+                            <tr>
+                                <td>{{ row.model }}</td>
+                                <td class="num">{{ row.participants }}</td>
+                                {% for stage in row.stages %}
+                                <td class="num">{{ stage.count }}</td>
+                                {% endfor %}
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <p class="muted text-sm mt-sm">
+                    {{ report.devices.never_logged.participants }} started participant(s) saved
+                    no activity. A device whose "Activity page reached" count is high points at
+                    problems inside the diary page (for example the time picker), while a high
+                    "Start only" count points at an earlier hurdle.
+                </p>
+                {% endif %}
+            </div>
+
             {% if report.cohort_retention %}
             <div class="study-section">
                 <div class="study-header">
@@ -434,6 +587,54 @@
                     <div class="empty-state">No activities logged yet.</div>
                 {% endif %}
             </div>
+
+            {% if kpis.configured_codes %}
+            <div class="study-section">
+                <div class="study-header">
+                    <h2>Unused activities</h2>
+                    <p class="muted">
+                        {% if report.unused_activities %}
+                            {{ report.unused_activities|length }} of {{ kpis.configured_codes }}
+                            configured activities have no saved entries in this study. Names come
+                            from the study catalogue in the default language.
+                        {% else %}
+                            Every configured activity has at least one saved entry.
+                        {% endif %}
+                    </p>
+                </div>
+                {% if report.unused_activities %}
+                <div class="table-container">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Activity</th>
+                            <th class="num">Code</th>
+                            <th>Category</th>
+                            <th>Timeline</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {% for entry in report.unused_activities %}
+                            <tr>
+                                <td>{{ entry.name }}{% if entry.is_custom_input %} <span class="muted">(custom input)</span>{% endif %}</td>
+                                <td class="num">{{ entry.code }}</td>
+                                <td>{{ entry.category or '–' }}</td>
+                                <td>{{ entry.timeline or '–' }}</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% endif %}
+                {% if report.unknown_used_codes %}
+                <p class="muted text-sm mt-sm">
+                    Saved rows also reference {{ report.unknown_used_codes|length }} activity
+                    code(s) that are not in the current catalogue:
+                    {{ report.unknown_used_codes|join(', ') }}.
+                </p>
+                {% endif %}
+            </div>
+            {% endif %}
 
             <div class="study-section">
                 <div class="study-header">

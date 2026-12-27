@@ -14,6 +14,24 @@ from trac_timeuse.settings import settings
 BASE_SCHEME = os.getenv("TUD_BASE_SCHEME", "http://localhost:3000")
 BASE_URL = f"{BASE_SCHEME}/{settings.rootpath.strip('/')}".rstrip("/")
 ADMIN_AUTH = (settings.admin_username, settings.admin_password)
+IPHONE_UA = (
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) "
+    "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 "
+    "Safari/604.1"
+)
+SAMSUNG_UA = (
+    "Mozilla/5.0 (Linux; Android 14; SM-A525F) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+)
+
+
+def _all_activity_names(cfg: dict) -> list:
+    names = []
+    for timeline_cfg in cfg["timeline"].values():
+        for category_cfg in timeline_cfg["categories"]:
+            for activity in category_cfg["activities"]:
+                names.append(activity["name"])
+    return names
 
 
 def _load_activities_template() -> dict:
@@ -61,7 +79,9 @@ async def test_statistics_page_aggregates_and_never_renders_a_participant_id(
 ):
     study = f"it_stats_{uuid.uuid4().hex[:8]}"
     participant_id = f"it_statspid_{uuid.uuid4().hex[:8]}"
+    silent_participant_id = f"it_statssilent_{uuid.uuid4().hex[:8]}"
     created_studies_for_cleanup.append(study)
+    activities_cfg = _load_activities_template()
 
     payload = {
         "mode": "create_only",
@@ -85,9 +105,10 @@ async def test_statistics_page_aggregates_and_never_renders_a_participant_id(
                 ],
                 "study_participant_ids": [],
                 "allow_unlisted_participants": True,
+                "save_browser_identification": True,
                 "default_language": "en",
                 "supported_languages": ["en"],
-                "activities_json_data": {"en": _load_activities_template()},
+                "activities_json_data": {"en": activities_cfg},
                 "data_collection_start": "2024-01-01T00:00:00Z",
                 "data_collection_end": "2028-12-31T23:59:59Z",
             }
@@ -118,6 +139,32 @@ async def test_statistics_page_aggregates_and_never_renders_a_participant_id(
             json={"completed": True},
         )
         assert instructions.status_code == 200, instructions.text
+        snapshot = await client.post(
+            f"{BASE_URL}/api/studies/{study}/participants/{participant_id}/client-info",
+            json={"user_agent": IPHONE_UA, "client_info": {"max_touch_points": 5}},
+            headers={"User-Agent": IPHONE_UA},
+        )
+        assert snapshot.status_code == 200, snapshot.text
+        assert snapshot.json()["saved"] is True
+
+        # A second participant starts and opens the diary but never saves an
+        # activity: the cohort the device breakdown is meant to explain.
+        silent_started = await client.post(
+            f"{BASE_URL}/api/studies/{study}/participants/{silent_participant_id}/study/start"
+        )
+        assert silent_started.status_code == 200, silent_started.text
+        silent_entered = await client.post(
+            f"{BASE_URL}/api/studies/{study}/participants/{silent_participant_id}/stage/entered",
+            json={"stage": "diary"},
+        )
+        assert silent_entered.status_code == 200, silent_entered.text
+        silent_snapshot = await client.post(
+            f"{BASE_URL}/api/studies/{study}/participants/{silent_participant_id}/client-info",
+            json={"user_agent": SAMSUNG_UA, "client_info": {"max_touch_points": 5}},
+            headers={"User-Agent": SAMSUNG_UA},
+        )
+        assert silent_snapshot.status_code == 200, silent_snapshot.text
+        assert silent_snapshot.json()["saved"] is True
 
         config = await client.get(
             f"{BASE_URL}/api/studies/{study}/activities-config",
@@ -125,6 +172,11 @@ async def test_statistics_page_aggregates_and_never_renders_a_participant_id(
         )
         assert config.status_code == 200, config.text
         selection = _first_activity_selection(config.json())
+        unused_activity_name = next(
+            name
+            for name in _all_activity_names(activities_cfg)
+            if name != selection["activity_name"]
+        )
 
         for day_index in (0, 1):
             response = await client.post(
@@ -165,8 +217,20 @@ async def test_statistics_page_aggregates_and_never_renders_a_participant_id(
     assert "Activity entries per participant and study day" in body
     assert "Day 1" in body and "Day 2" in body
     assert "Most logged activities" in body
-    # The page is built from aggregates only.
+    assert "Devices by participation outcome" in body
+    assert "Device models by participation outcome" in body
+    assert "Apple iPhone" in body
+    assert "Samsung SM-A525F" in body
+    assert "Incomplete, no activities" in body
+    assert "Participants with no logged activity: where they stopped" in body
+    assert "Activity page reached" in body
+    assert "Unused activities" in body
+    assert unused_activity_name in body
+    # The page is built from aggregates only: no participant ids and no raw UA.
     assert participant_id not in body
+    assert silent_participant_id not in body
+    assert IPHONE_UA not in body
+    assert SAMSUNG_UA not in body
     # The embedded chart data drives the canvas, not inline script.
     assert 'id="statistics-data"' in body
     assert '"started"' in body

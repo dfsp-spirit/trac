@@ -30,6 +30,12 @@ def _as_date(value: Any) -> Optional[date]:
     return None
 
 
+def _share(numerator: float, denominator: float) -> Optional[float]:
+    if not denominator:
+        return None
+    return round(numerator / denominator * 100.0, 1)
+
+
 def _quantile(values: Sequence[float], fraction: float) -> float:
     """Linear-interpolated quantile of an already sorted, non-empty sequence."""
     if len(values) == 1:
@@ -402,6 +408,36 @@ COHORT_LABELS = {
     "not_started": "Not started",
 }
 
+#: Device classes used on the device breakdown, matching ``browser_insights``.
+DEVICE_CLASS_ORDER = ("Phone", "Tablet", "Desktop", "Unknown")
+NO_SNAPSHOT_LABEL = "No snapshot"
+DEVICE_MODEL_LIMIT = 30
+NEVER_LOGGED_STAGE_ORDER = ("started", "consent", "instructions", "diary")
+NEVER_LOGGED_STAGE_LABELS = {
+    "started": "Start only",
+    "consent": "Consent",
+    "instructions": "Instructions",
+    "diary": "Activity page reached",
+}
+OUTCOME_LABELS = {
+    "completed_all": "Completed",
+    "completed_tasks_pending": "Diary done, tasks pending",
+    "skipped_logged": "Skipped, logged activities",
+    "skipped_never_logged": "Skipped, no activities",
+    "incomplete_logged": "Incomplete, logged activities",
+    "incomplete_never_logged": "Incomplete, no activities",
+    "not_started": "Not started",
+}
+OUTCOME_SHORT_LABELS = {
+    "completed_all": "Completed",
+    "completed_tasks_pending": "Tasks pending",
+    "skipped_logged": "Skipped (logged)",
+    "skipped_never_logged": "Skipped (none)",
+    "incomplete_logged": "Incomplete (logged)",
+    "incomplete_never_logged": "Incomplete (none)",
+    "not_started": "Not started",
+}
+
 
 def participant_cohort(
     participant: Mapping[str, Any],
@@ -422,6 +458,231 @@ def participant_cohort(
     return "not_started"
 
 
+def outcome_key(
+    participant: Mapping[str, Any],
+    cohort: str,
+    *,
+    has_activity: bool,
+    has_external_tasks: bool,
+) -> str:
+    """Device-outcome bucket: the cohort, refined by task state and zero activity."""
+    if cohort == "completed":
+        if has_external_tasks and not participant.get("all_tasks_confirmed"):
+            return "completed_tasks_pending"
+        return "completed_all"
+    if cohort == "skipped":
+        return "skipped_logged" if has_activity else "skipped_never_logged"
+    if cohort == "incomplete":
+        return "incomplete_logged" if has_activity else "incomplete_never_logged"
+    return "not_started"
+
+
+def outcome_keys(has_external_tasks: bool) -> List[str]:
+    keys = ["completed_all"]
+    if has_external_tasks:
+        keys.append("completed_tasks_pending")
+    keys.extend(
+        [
+            "skipped_logged",
+            "skipped_never_logged",
+            "incomplete_logged",
+            "incomplete_never_logged",
+            "not_started",
+        ]
+    )
+    return keys
+
+
+def _outcome_label(key: str, has_external_tasks: bool) -> str:
+    if key == "completed_all" and has_external_tasks:
+        return "Completed (diary and tasks)"
+    return OUTCOME_LABELS[key]
+
+
+def _outcome_short_label(key: str, has_external_tasks: bool) -> str:
+    if key == "completed_all" and has_external_tasks:
+        return "Completed (all)"
+    return OUTCOME_SHORT_LABELS[key]
+
+
+def furthest_stage(participant: Mapping[str, Any]) -> str:
+    """The last flow stage a participant reached, from the timing columns."""
+    if participant.get("diary_entered_at") is not None:
+        return "diary"
+    if (
+        participant.get("instructions_completed")
+        or participant.get("instructions_completed_at") is not None
+        or participant.get("instructions_entered_at") is not None
+    ):
+        return "instructions"
+    if (
+        participant.get("consent_decided_at") is not None
+        or participant.get("consent_entered_at") is not None
+        or participant.get("consent_given") is not None
+    ):
+        return "consent"
+    return "started"
+
+
+def build_device_breakdown(
+    participants: Iterable[Mapping[str, Any]],
+    outcome_by_pid: Mapping[str, str],
+    keys: Sequence[str],
+    bounds_by_pid: Mapping[str, Tuple[Optional[datetime], Optional[datetime]]],
+    activity_by_pid: Mapping[str, Any],
+    *,
+    has_external_tasks: bool,
+    model_limit: int = DEVICE_MODEL_LIMIT,
+) -> Dict[str, Any]:
+    """Device class and model by participation outcome, plus where the never-logged stopped.
+
+    Everything returned is an aggregate: no participant id and no raw user agent
+    leaves this function. ``device`` on a participant row is the parsed snapshot
+    (from ``browser_insights.parse_device_detail``) or ``None`` when no snapshot
+    is stored; participants without a snapshot are never counted as an unknown
+    device.
+    """
+    outcome_counts: Dict[str, Dict[str, Any]] = {
+        key: {"participants": 0, "with_snapshot": 0, "classes": Counter()}
+        for key in keys
+    }
+    model_counts: Dict[str, Counter] = {}
+    model_classes: Dict[str, str] = {}
+    never_logged_by_model: Dict[str, Dict[str, Any]] = {}
+    snapshot_total = 0
+
+    for row in participants:
+        pid = str(row.get("participant_id"))
+        key = outcome_by_pid.get(pid)
+        if key not in outcome_counts:
+            continue
+        stats = outcome_counts[key]
+        stats["participants"] += 1
+
+        device = row.get("device")
+        model_label: Optional[str] = None
+        if isinstance(device, Mapping):
+            stats["with_snapshot"] += 1
+            snapshot_total += 1
+            class_name = str(device.get("device") or "Unknown")
+            if class_name not in DEVICE_CLASS_ORDER:
+                class_name = "Unknown"
+            stats["classes"][class_name] += 1
+            model_label = str(device.get("model") or "Unknown")
+            model_counts.setdefault(model_label, Counter())[key] += 1
+            model_classes.setdefault(model_label, class_name)
+
+        started = participant_started_at(row, bounds_by_pid) is not None
+        if started and pid not in activity_by_pid:
+            label = model_label or NO_SNAPSHOT_LABEL
+            entry = never_logged_by_model.setdefault(
+                label, {"participants": 0, "stages": Counter()}
+            )
+            entry["participants"] += 1
+            entry["stages"][furthest_stage(row)] += 1
+
+    outcomes = []
+    for key in keys:
+        stats = outcome_counts[key]
+        with_snapshot = stats["with_snapshot"]
+        outcomes.append(
+            {
+                "key": key,
+                "label": _outcome_label(key, has_external_tasks),
+                "short_label": _outcome_short_label(key, has_external_tasks),
+                "participants": stats["participants"],
+                "with_snapshot": with_snapshot,
+                "no_snapshot": stats["participants"] - with_snapshot,
+                "classes": [
+                    {
+                        "device": device_name,
+                        "count": stats["classes"].get(device_name, 0),
+                        "share": _share(
+                            stats["classes"].get(device_name, 0), with_snapshot
+                        ),
+                    }
+                    for device_name in DEVICE_CLASS_ORDER
+                ],
+            }
+        )
+
+    ranked_models = sorted(
+        model_counts.items(),
+        key=lambda item: (-sum(item[1].values()), item[0].lower()),
+    )
+    limited = len(ranked_models) > model_limit
+    models = []
+    for model_label, counts in ranked_models[:model_limit]:
+        total = sum(counts.values())
+        models.append(
+            {
+                "model": model_label,
+                "device": model_classes.get(model_label, "Unknown"),
+                "total": total,
+                "share": _share(total, snapshot_total),
+                "counts": {key: counts.get(key, 0) for key in keys},
+            }
+        )
+    if limited:
+        other_counts: Counter = Counter()
+        for _, counts in ranked_models[model_limit:]:
+            other_counts.update(counts)
+        other_total = sum(other_counts.values())
+        models.append(
+            {
+                "model": "Other models",
+                "device": "",
+                "total": other_total,
+                "share": _share(other_total, snapshot_total),
+                "counts": {key: other_counts.get(key, 0) for key in keys},
+            }
+        )
+
+    never_rows = []
+    never_total = 0
+    for model_label, entry in sorted(
+        never_logged_by_model.items(),
+        key=lambda item: (-item[1]["participants"], item[0].lower()),
+    ):
+        total = int(entry["participants"])
+        never_total += total
+        stages = entry["stages"]
+        never_rows.append(
+            {
+                "model": model_label,
+                "participants": total,
+                "reached_diary": stages.get("diary", 0),
+                "reached_diary_share": _share(stages.get("diary", 0), total),
+                "stages": [
+                    {
+                        "key": stage,
+                        "label": NEVER_LOGGED_STAGE_LABELS[stage],
+                        "count": stages.get(stage, 0),
+                    }
+                    for stage in NEVER_LOGGED_STAGE_ORDER
+                ],
+            }
+        )
+
+    return {
+        "has_external_tasks": bool(has_external_tasks),
+        "snapshots": snapshot_total,
+        "classes": list(DEVICE_CLASS_ORDER),
+        "outcomes": outcomes,
+        "models": models,
+        "models_limited": limited,
+        "model_limit": model_limit,
+        "never_logged": {
+            "participants": never_total,
+            "stages": [
+                {"key": stage, "label": NEVER_LOGGED_STAGE_LABELS[stage]}
+                for stage in NEVER_LOGGED_STAGE_ORDER
+            ],
+            "rows": never_rows,
+        },
+    }
+
+
 def build_participation_report(
     participants: Iterable[Mapping[str, Any]],
     activity_groups: Iterable[Mapping[str, Any]],
@@ -435,6 +696,9 @@ def build_participation_report(
     study_start: datetime,
     study_end: datetime,
     today: datetime,
+    configured_activities: Optional[Iterable[Mapping[str, Any]]] = None,
+    used_codes: Optional[Iterable[int]] = None,
+    has_external_tasks: bool = False,
 ) -> Dict[str, Any]:
     """The aggregate report behind the study statistics page.
 
@@ -442,6 +706,11 @@ def build_participation_report(
     of saved activities, the number of distinct activity codes and the saved
     minutes. That is at most participants x study days rows, which is what keeps
     this affordable for a study of 20,000 participants.
+
+    ``configured_activities``/``used_codes`` drive the unused-activity list, and
+    ``has_external_tasks`` splits completed into all-tasks-done versus tasks
+    pending. A participant row may carry a parsed ``device`` snapshot (from
+    ``browser_insights.parse_device_detail``) and ``all_tasks_confirmed``.
     """
     participant_rows = list(participants)
     group_rows = list(activity_groups)
@@ -635,10 +904,54 @@ def build_participation_report(
         key: [] for key in COHORT_ORDER
     }
     cohort_by_pid: Dict[str, str] = {}
+    outcome_by_pid: Dict[str, str] = {}
+    device_outcome_keys = outcome_keys(has_external_tasks)
     for row in participant_rows:
+        pid = str(row.get("participant_id"))
         key = participant_cohort(row, bounds_by_pid)
         cohort_members[key].append(row)
-        cohort_by_pid[str(row.get("participant_id"))] = key
+        cohort_by_pid[pid] = key
+        outcome_by_pid[pid] = outcome_key(
+            row,
+            key,
+            has_activity=pid in activity_by_pid,
+            has_external_tasks=has_external_tasks,
+        )
+
+    device_report = build_device_breakdown(
+        participant_rows,
+        outcome_by_pid,
+        device_outcome_keys,
+        bounds_by_pid,
+        activity_by_pid,
+        has_external_tasks=has_external_tasks,
+    )
+
+    catalogue = list(configured_activities or [])
+    used_code_set = {int(code) for code in (used_codes or [])}
+    unused_activities: List[Dict[str, Any]] = []
+    unknown_used_codes: List[int] = []
+    if configured_activities is not None or used_codes is not None:
+        catalogue_codes = {
+            int(entry["code"])
+            for entry in catalogue
+            if entry.get("code") is not None
+        }
+        unused_activities = [
+            {
+                "code": int(entry["code"]),
+                "name": entry.get("name") or f"Activity {int(entry['code'])}",
+                "category": entry.get("category") or "",
+                "timeline": entry.get("timeline") or "",
+                "is_custom_input": bool(entry.get("is_custom_input")),
+            }
+            for entry in catalogue
+            if entry.get("code") is not None
+            and int(entry["code"]) not in used_code_set
+        ]
+        unknown_used_codes = sorted(
+            code for code in used_code_set if code not in catalogue_codes
+        )
 
     retention_counts: Dict[int, Dict[str, int]] = {
         label["day_index"]: {key: 0 for key in COHORT_ORDER} for label in labels
@@ -859,6 +1172,9 @@ def build_participation_report(
         "skip_reasons": skip_reasons,
         "cohorts": cohorts,
         "cohort_retention": cohort_retention,
+        "devices": device_report,
+        "unused_activities": unused_activities,
+        "unknown_used_codes": unknown_used_codes,
         "timing": timing,
         "has_timing": any(
             row["participants"] or row["late_count"] for row in timing
