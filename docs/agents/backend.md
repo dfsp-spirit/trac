@@ -70,7 +70,7 @@
 - `tests/integration/test_admin_scientist_scope.py` contains an exhaustive endpoint matrix that fails when a study-scoped route is added without protection.
 - See README.md, section "Study ownership and scientist accounts", for the user-facing behaviour and the explicit non-goals of this isolation.
 
-- **Study Statistics:** `/admin/study/{name_short}/statistics` is the lifetime participation view for one study (study navigation → *Statistics*, and a link on the detail Progress tab). `_build_study_statistics()` runs two grouped queries — participant rows, and activities grouped by `(day_label, participant)` — plus small aggregates for day code counts, top activities, start-minute counts and the configured catalogue size, then hands the rows to `study_stats.build_participation_report()`. The pure module owns the quantiles, funnel, cumulative series, hour bucketing and the **cohort breakdown** (`completed` = submitted, `skipped` = opted out, `incomplete` = started without a close signal, `not_started` = roster row that never touched the app), including per-cohort medians, participation by study day and the last day incomplete participants reached. The page is aggregate-only and must never render a participant id; activity names in the top table can contain a custom entry's own words and are therefore research data, not anonymised signal data. The study-detail chart uses the same module's `build_study_progress()`; it now counts completion from `study_submitted_at` (skips separately) and starts from the earliest of first saved activity, instructions completion and consent decision. Cohort labels link to the participant roster with the matching `diary_status` filter (see below).
+- **Study Statistics:** `/admin/study/{name_short}/statistics` is the lifetime participation view for one study (study navigation → *Statistics*, and a link on the detail Progress tab). `_build_study_statistics()` runs two grouped queries — participant rows, and activities grouped by `(day_label, participant)` — plus small aggregates for day code counts, top activities, start-minute counts and the configured catalogue size, then hands the rows to `study_stats.build_participation_report()`. The pure module owns the quantiles, funnel, cumulative series, hour bucketing and the **cohort breakdown** (`completed` = submitted, `skipped` = opted out, `incomplete` = started without a close signal, `not_started` = roster row that never touched the app), including per-cohort medians, participation by study day and the last day incomplete participants reached. The page also has a **device breakdown** (`devices`): the per-participant browser snapshot (`study_participants.client_info`) is parsed at render time with `browser_insights.parse_device_detail()` into device class and a model label (iPhone/Samsung/Android phone/...; Chrome's reduced Android UA has no model), and aggregated by participation outcome — completed split into diary-and-tasks done versus diary done with tasks pending when the study has external tasks, skipped and incomplete each split into logged activities versus none, and not started. The never-logged table shows the furthest stage reached by device model (`started`/`consent`/`instructions`/`diary` from the timing columns); UX validation refusals stay unlinked and are not split by device. A second block lists **unused activities**: configured catalogue codes with no saved rows (plus saved codes absent from the current catalogue). The page is aggregate-only and must never render a participant id or a raw user agent; activity names in the top and unused tables can contain a custom entry's own words and are therefore research data, not anonymised signal data. The study-detail chart uses the same module's `build_study_progress()`; it now counts completion from `study_submitted_at` (skips separately) and starts from the earliest of first saved activity, instructions completion and consent decision. Cohort labels link to the participant roster with the matching `diary_status` filter (see below).
 ## Participant identity (alias vs supplied)
 
 A participant row has `participant_id` (the app key: URLs, API paths, logs,
@@ -306,10 +306,14 @@ call entirely when the study has the flag off (it answers `saved: false`).
   on a study that does not collect the data.
 - **Reading it:** `/admin/ux-signals` → *Browsers & devices* tab, aggregated per
   study and window by `browser_insights.py` and
-  `…/export.csv?dataset=browsers`. The user agent is parsed at read time with
-  `ua-parser`, so improved parsing rules apply retroactively. The denominator is
-  the number of participants with a latest snapshot, not page loads, and the page
-  renders no participant id and no raw user agent. The window filters on
+  `…/export.csv?dataset=browsers`; the study **Statistics** page also splits the
+  snapshots by participation outcome (see *Study Statistics* above). The user
+  agent is parsed at read time with `ua-parser`, so improved parsing rules apply
+  retroactively; `parse_device_detail()` adds a model label and uses
+  `max_touch_points` to classify an iPadOS desktop user agent as a tablet. The
+  denominator is the number of participants with a latest snapshot, not page
+  loads, and the page renders no participant id and no raw user agent. The
+  window filters on
   `client_info_captured_at`, which only moves when the snapshot changes; a
   returning participant on the same device is therefore not a new capture.
   Historical snapshots stay visible after the flag is turned off until retention
