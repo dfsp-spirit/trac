@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="/src/styles/components.css" />
     <link rel="stylesheet" href="/src/styles/dialogs.css" />
     <link rel="stylesheet" href="/src/styles/help.css" />
+    <link rel="stylesheet" href="/src/styles/helpFaq.css" />
   </head>
   <body>
     <button id="opener" type="button">open</button>
@@ -17,6 +18,7 @@
         lang     de (default) | en | sv - picks the locale and the screenshot.
         skip     '' (default) | menu | review - the study's skip settings.
         contact  1 adds a study contact address (default: none).
+        track    1 records help.searched into window.__events (default: off).
     -->
     <script type="module">
       import { context, param } from './fixture.js';
@@ -31,11 +33,18 @@
         ...(param('contact') === '1' ? { study_contact_email: 'study@example.org' } : {}),
       };
       const { root, t } = await context(language);
+      window.__events = [];
+      const tracking = param('track', '') === '1';
+      const signals = {
+        enabled: tracking,
+        track: (name, props) => window.__events.push({ name, props }),
+      };
       const dialog = createHelpDialog({
         root,
         t,
         getLanguage: () => language,
         getSession: () => session,
+        signals,
       });
 
       document.getElementById('opener')?.addEventListener('click', () => {

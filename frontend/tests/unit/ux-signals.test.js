@@ -167,6 +167,21 @@ test('help and instruction reopens accept only the known entry points', () => {
   assert.equal(normaliseProps('help.opened', { source: 'somewhere else' }), null);
 });
 
+test('a help search keeps the query and a boolean match flag only', () => {
+  assert.deepEqual(
+    normaliseProps('help.searched', { query: 'time', matched: true, note: 'with Anna' }),
+    { query: 'time', matched: true }
+  );
+  assert.deepEqual(normaliseProps('help.searched', { query: 'time', matched: false }), {
+    query: 'time',
+    matched: false,
+  });
+  // A string in a boolean slot is dropped rather than stored as free text.
+  assert.deepEqual(normaliseProps('help.searched', { query: 'time', matched: 'yes' }), {
+    query: 'time',
+  });
+});
+
 test('the session.started event carries only the stage and the layout tier', () => {
   const sender = fakeSender();
   const signals = signalsWith(sender);

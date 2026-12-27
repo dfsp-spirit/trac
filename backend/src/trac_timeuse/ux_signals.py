@@ -23,6 +23,7 @@ from .ux_events import (
     CLIENT_ERROR,
     DIARY_BLOCKED,
     HELP_OPENED,
+    HELP_SEARCHED,
     INSTRUCTIONS_OPENED,
     SEARCH_NO_RESULT,
     SESSION_STARTED,
@@ -211,6 +212,40 @@ def no_result_queries(
     ]
 
 
+def help_searches(rows: List[Dict[str, Any]], limit: int = 50) -> List[Dict[str, Any]]:
+    """What participants searched for in the app help.
+
+    The term is folded server-side, so spellings group. ``matched`` counts the
+    searches that found at least one help entry; the remaining no-match count is
+    the backlog for new FAQ entries or clearer instructions.
+    """
+    counts: Counter = Counter()
+    matched: Counter = Counter()
+    loads: Dict[str, set] = defaultdict(set)
+    for row in rows:
+        if row["name"] != HELP_SEARCHED:
+            continue
+        props = _props(row)
+        query = props.get("query")
+        if not isinstance(query, str) or not query:
+            continue
+        counts[query] += 1
+        if props.get("matched") is True:
+            matched[query] += 1
+        loads[query].add(row.get("load_id"))
+
+    return [
+        {
+            "query": query,
+            "count": count,
+            "loads": len(loads[query]),
+            "matched": matched[query],
+            "unmatched": count - matched[query],
+        }
+        for query, count in counts.most_common(limit)
+    ]
+
+
 def api_errors(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     counts: Counter = Counter()
     for row in rows:
@@ -366,6 +401,7 @@ def build_report(rows: List[Dict[str, Any]], start: date, days: int) -> Dict[str
         "daily_totals": daily_totals(rows, start, days),
         "blocked_codes": blocked_codes(rows),
         "no_result_queries": no_result_queries(rows),
+        "help_searches": help_searches(rows),
         "api_errors": api_errors(rows),
         "client_errors": client_errors(rows),
         "form_by_source": form_by_source(rows),

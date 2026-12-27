@@ -64,7 +64,7 @@ import { createTypedTimeEntry } from './typedTimeEntry.js';
  *   onCopy: () => void,
  *   onReview: () => void,
  *   toastRegion: HTMLElement,
- *   signals?: { track: (name: string, props?: Record<string, any>) => void },
+ *   signals?: { track: (name: string, props?: Record<string, any>) => void, enabled?: boolean },
  * }} deps
  */
 export function createShellChrome({

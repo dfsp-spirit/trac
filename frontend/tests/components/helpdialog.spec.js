@@ -62,6 +62,89 @@ test('the contact sentence appears only when a contact address is configured', a
   await expect(page.locator('.t-help__contact')).toBeHidden();
 });
 
+test('the FAQ lists every topic and expands an answer', async ({ page }) => {
+  await open(page);
+  const help = (await messages(page)).diary.help;
+  const dialog = page.locator('#help-dialog');
+
+  await expect(dialog.locator('.t-help__faq-title')).toHaveText(help.faq.title);
+  const items = dialog.locator('.t-help__faq-item');
+  await expect(items).toHaveCount(Object.keys(help.faq.items).length);
+  const timeEntry = dialog.locator('.t-help__faq-item[data-topic="timeEntry"]');
+  await expect(timeEntry.locator('summary')).toHaveText(help.faq.items.timeEntry.question);
+  await expect(timeEntry.locator('p')).toBeHidden();
+  await timeEntry.locator('summary').click();
+  await expect(timeEntry.locator('p')).toHaveText(help.faq.items.timeEntry.answer);
+});
+
+test('searching the help shows matching answers and hides the default content', async ({ page }) => {
+  await open(page);
+  const help = (await messages(page)).diary.help;
+  const search = page.locator('#help-search');
+
+  await search.fill('picker');
+  const first = page.locator('.t-help__results .t-help__result').first();
+  await expect(first).toHaveAttribute('data-topic', 'timeEntry');
+  await expect(first).toContainText(help.faq.items.timeEntry.question);
+  await expect(first).toContainText(help.faq.items.timeEntry.answer);
+  await expect(page.locator('.t-help__default')).toBeHidden();
+  await expect(page.locator('.t-help__results')).toBeVisible();
+
+  await search.fill('');
+  await expect(page.locator('.t-help__default')).toBeVisible();
+  await expect(page.locator('.t-help__results')).toBeHidden();
+  await expect(page.locator('.t-help__steps > li')).toHaveCount(4);
+});
+
+test('a search with no match says so and names the query', async ({ page }) => {
+  await open(page);
+  const search = page.locator('#help-search');
+  await search.fill('qqqqzzzz');
+  await expect(page.locator('.t-help__no-results')).toBeVisible();
+  await expect(page.locator('.t-help__no-results')).toContainText('qqqqzzzz');
+  await expect(page.locator('.t-help__result')).toHaveCount(0);
+});
+
+test('Escape clears a search first and closes only on the second press', async ({ page }) => {
+  await open(page);
+  await page.locator('#help-search').fill('picker');
+  await expect(page.locator('.t-help__results')).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#help-dialog')).toHaveAttribute('open', '');
+  await expect(page.locator('.t-help__default')).toBeVisible();
+  await expect(page.locator('#help-search')).toHaveValue('');
+
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#help-dialog')).not.toHaveAttribute('open', '');
+});
+
+test('a settled search reports help.searched with the match flag', async ({ page }) => {
+  await open(page, '?track=1');
+  const search = page.locator('#help-search');
+
+  await search.fill('picker');
+  await expect
+    .poll(() => page.evaluate(() => window.__events))
+    .toEqual([{ name: 'help.searched', props: { query: 'picker', matched: true } }]);
+
+  await search.fill('qqqqzzzz');
+  await expect
+    .poll(() => page.evaluate(() => window.__events.length))
+    .toBe(2);
+  expect(
+    await page.evaluate(() => window.__events[1])
+  ).toEqual({ name: 'help.searched', props: { query: 'qqqqzzzz', matched: false } });
+});
+
+test('search stays silent when signal collection is off', async ({ page }) => {
+  await open(page);
+  await page.locator('#help-search').fill('picker');
+  await expect(page.locator('.t-help__result').first()).toBeVisible();
+  await page.waitForTimeout(900);
+  expect(await page.evaluate(() => window.__events)).toEqual([]);
+});
+
 test('the skip sentence follows the study settings', async ({ page }) => {
   await open(page);
   const help = (await messages(page)).diary.help;

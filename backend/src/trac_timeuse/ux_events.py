@@ -40,6 +40,7 @@ ACTIVITY_FORM_OPENED = "activity.form.opened"
 ACTIVITY_FORM_CLOSED = "activity.form.closed"
 DIARY_BLOCKED = "diary.blocked"
 SEARCH_NO_RESULT = "search.no_result"
+HELP_SEARCHED = "help.searched"
 HELP_OPENED = "help.opened"
 INSTRUCTIONS_OPENED = "instructions.opened"
 API_ERROR = "api.error"
@@ -59,6 +60,7 @@ EVENT_PROPS: Dict[str, Tuple[str, ...]] = {
     ),
     DIARY_BLOCKED: ("stage", "codes"),
     SEARCH_NO_RESULT: ("query",),
+    HELP_SEARCHED: ("query", "matched"),
     HELP_OPENED: ("source",),
     INSTRUCTIONS_OPENED: ("source",),
     API_ERROR: ("method", "route", "status", "code"),
@@ -84,6 +86,9 @@ ENUM_PROPS: Dict[str, Tuple[str, ...]] = {
     "kind": ("js", "promise"),
     "method": ("GET", "POST", "PATCH", "PUT", "DELETE"),
 }
+
+#: Properties that must be booleans, never free text.
+BOOL_PROPS = ("is_custom_input", "had_child_choice", "matched")
 
 #: Event names that may carry the (only) free-text property.
 QUERY_PROP = "query"
@@ -198,6 +203,8 @@ def _clean_prop(key: str, value: Any) -> Tuple[bool, Any]:
         return (isinstance(value, int) and 100 <= value <= 599, value)
     if key == "line":
         return (isinstance(value, int) and 0 <= value <= 10_000_000, value)
+    if key in BOOL_PROPS:
+        return (isinstance(value, bool), value)
     if key in ENUM_PROPS:
         text = clean_text(value, 32)
         return (text is not None and text in ENUM_PROPS[key], text)

@@ -13,12 +13,14 @@
  *
  * The picture follows the layout: the desktop screenshot above 1200px, the phone
  * screenshot below it, and each ships per language because the interface in it
- * is translated too.
+ * is translated too. The FAQ list and the search box live in ui/helpFaq.js; the
+ * search covers the four steps and the FAQ in the current interface language.
  */
 import { config } from '../config.js';
 import { hasContact } from '../domain/contact.js';
 import { helpSkipTextKey } from '../domain/help.js';
 import { el, icon } from './dom.js';
+import { createHelpFaq } from './helpFaq.js';
 
 /** Layouts and languages the screenshots exist in. */
 const LANGUAGES = new Set(['de', 'en', 'sv']);
@@ -70,10 +72,18 @@ const STEPS = [
  *   t: Translator,
  *   getLanguage: () => string,
  *   getSession?: () => any,
+ *   signals?: { track: (name: string, props?: Record<string, any>) => void, enabled?: boolean },
  * }} deps `getSession` makes the skip sentence follow the study's skip
  *   settings instead of advertising a route the participant does not have.
+ *   `signals` receives the unlinked `help.searched` event when collection is on.
  */
-export function createHelpDialog({ root, t, getLanguage, getSession = () => null }) {
+export function createHelpDialog({
+  root,
+  t,
+  getLanguage,
+  getSession = () => null,
+  signals,
+}) {
   if (IMAGE_BASE === null) {
     console.warn(
       '[help] config.assetsUrl is missing from the deployment config.js; the help dialog is shown without screenshots.'
@@ -150,12 +160,25 @@ export function createHelpDialog({ root, t, getLanguage, getSession = () => null
   const browser = el('p', 't-help__browser');
   const contact = el('p', 't-help__contact');
 
+  /** @type {import('../domain/helpSearch.js').HelpTopic[]} */
+  let stepTopics = [];
+  const defaultContent = el('div', 't-help__default');
+  const faq = createHelpFaq({
+    t,
+    getStepTopics: () => stepTopics,
+    onSearchChange: (searching) => {
+      defaultContent.hidden = searching;
+    },
+    signals,
+  });
+
   const foot = el('div', 't-modal__foot');
   const done = el('button', 't-btn t-btn--primary t-btn--block');
   done.type = 'button';
   foot.append(done);
 
-  body.append(lead, layout, steps, figure, note, browser, contact);
+  defaultContent.append(lead, layout, steps, figure, note, browser, faq.faqSection, contact);
+  body.append(faq.searchField, defaultContent, faq.resultsSection);
   dialog.append(head, body, foot);
   dialog.setAttribute('aria-labelledby', title.id);
   root.append(dialog);
@@ -166,7 +189,16 @@ export function createHelpDialog({ root, t, getLanguage, getSession = () => null
 
   closeButton.addEventListener('click', close);
   done.addEventListener('click', close);
-  dialog.addEventListener('cancel', close);
+  dialog.addEventListener('cancel', (event) => {
+    // Escape clears a search first; with no query it closes the dialog.
+    if (faq.active()) {
+      event.preventDefault();
+      faq.clear();
+    } else {
+      close();
+    }
+  });
+  dialog.addEventListener('close', () => faq.commit());
 
   function render() {
     const language = getLanguage();
@@ -201,17 +233,32 @@ export function createHelpDialog({ root, t, getLanguage, getSession = () => null
     contact.hidden = !showContact;
     contact.textContent = showContact ? t('diary.help.contact') : '';
     done.textContent = t('diary.help.close');
+    stepTopics = STEPS.map((step, index) => ({
+      id: `help-step-${index}`,
+      source: /** @type {'step'} */ ('step'),
+      title: t(step.title),
+      text: t(step.text),
+      textMobile: step.textMobile ? t(step.textMobile) : null,
+      keywords: [
+        step.extra ? t(step.extra) : '',
+        step.sub === 'skip' && skipKey ? t(skipKey) : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
+    }));
   }
 
   return {
     open() {
       render();
+      faq.reset();
       body.scrollTop = 0;
       if (!dialog.open) dialog.showModal();
     },
     close,
     isOpen: () => dialog.open,
     destroy() {
+      faq.destroy();
       dialog.remove();
     },
   };

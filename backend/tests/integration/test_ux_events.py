@@ -158,11 +158,19 @@ async def test_signals_are_stored_and_show_up_as_aggregates(
                 },
                 {"name": "help.opened", "props": {"source": "topbar"}},
                 {"name": "instructions.opened", "props": {"source": "menu"}},
+                {
+                    "name": "help.searched",
+                    "props": {"query": "Uhrzeit", "matched": False},
+                },
+                {
+                    "name": "help.searched",
+                    "props": {"query": "Uhrzeit", "matched": True},
+                },
             ],
         )
         assert response.status_code == 200, response.text
         body = response.json()
-        assert body["accepted"] == 5, body
+        assert body["accepted"] == 7, body
         assert body["dropped"] == 0, body
 
         page = await client.get(
@@ -178,6 +186,10 @@ async def test_signals_are_stored_and_show_up_as_aggregates(
         assert "Help and instructions" in page.text
         assert "<code>topbar</code>" in page.text
         assert "<code>menu</code>" in page.text
+        # Help searches are grouped by the folded term and split by whether the
+        # client found anything; the query is folded server-side again.
+        assert "Help searches" in page.text
+        assert "uhrzeit" in page.text
         # And nothing that identifies a person is rendered anywhere.
         assert LOAD_ID not in page.text
 
@@ -189,6 +201,17 @@ async def test_signals_are_stored_and_show_up_as_aggregates(
         assert csv_response.status_code == 200
         assert csv_response.text.splitlines()[0].startswith("query,count,loads")
         assert "fruhstuck" in csv_response.text
+
+        help_csv = await client.get(
+            f"{BASE_URL}/admin/ux-signals/export.csv",
+            params={"study_name_short": study, "dataset": "help_searches", "days": 7},
+            auth=ADMIN_AUTH,
+        )
+        assert help_csv.status_code == 200
+        assert (
+            help_csv.text.splitlines()[0] == "query,count,loads,matched,unmatched"
+        )
+        assert "uhrzeit" in help_csv.text
 
 
 @pytest.mark.asyncio

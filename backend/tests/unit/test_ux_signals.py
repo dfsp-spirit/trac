@@ -129,6 +129,24 @@ def test_no_result_queries_are_ranked():
     assert queries[1]["query"] == "kaffee"
 
 
+def test_help_searches_group_terms_and_count_matches():
+    rows = [
+        row("help.searched", "a", query="zeit", matched=False),
+        row("help.searched", "a", query="zeit", matched=True),
+        row("help.searched", "b", query="zeit", matched=True),
+        row("help.searched", "b", query="kopieren", matched=False),
+        row("help.searched", "b"),
+        row("search.no_result", "c", query="kaffee"),
+    ]
+
+    result = us.help_searches(rows)
+    assert result == [
+        {"query": "zeit", "count": 3, "loads": 2, "matched": 2, "unmatched": 1},
+        {"query": "kopieren", "count": 1, "loads": 1, "matched": 0, "unmatched": 1},
+    ]
+    assert us.help_searches([]) == []
+
+
 def test_api_errors_group_by_method_route_status_code():
     errors = us.api_errors(sample_rows())
     assert len(errors) == 1

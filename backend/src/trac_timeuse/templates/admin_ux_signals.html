@@ -292,6 +292,44 @@
 
                         <div class="study-section">
                             <div class="study-header">
+                                <h2>Help searches</h2>
+                                <p class="muted">
+                                    What participants typed into the search inside the app help.
+                                    Queries are folded and capped at 48 characters by the server.
+                                    Rows with no match are the backlog for new FAQ entries or
+                                    clearer instructions.
+                                </p>
+                                {% if report.help_searches %}
+                                    <a class="btn-secondary"
+                                       href="{{ request.scope.root_path }}/admin/ux-signals/export.csv?study_name_short={{ selected.name_short|urlencode }}&dataset=help_searches&days={{ days }}">CSV</a>
+                                {% endif %}
+                            </div>
+                            {% if report.help_searches %}
+                                <div class="table-container">
+                                    <table>
+                                        <thead>
+                                        <tr><th>Term</th><th class="num">Searches</th><th class="num">Loads</th><th class="num">Matched</th><th class="num">No match</th></tr>
+                                        </thead>
+                                        <tbody>
+                                        {% for entry in report.help_searches %}
+                                            <tr>
+                                                <td>{{ entry.query }}</td>
+                                                <td class="num">{{ entry.count }}</td>
+                                                <td class="num">{{ entry.loads }}</td>
+                                                <td class="num">{{ entry.matched }}</td>
+                                                <td class="num">{{ entry.unmatched }}</td>
+                                            </tr>
+                                        {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            {% else %}
+                                <div class="empty-state">Nobody searched the help in this window.</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="study-section">
+                            <div class="study-header">
                                 <h2>Errors</h2>
                                 <p class="muted">Server responses the diary did not accept, and
                                     client-side exceptions. Routes are templated, so no participant

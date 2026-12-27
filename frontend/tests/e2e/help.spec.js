@@ -69,4 +69,20 @@ test.describe('app help', () => {
     await expect(dialog).not.toHaveAttribute('open', '');
     await expect(page.locator('#help-open')).toBeFocused();
   });
+
+  test('the help offers a searchable FAQ', async ({ page }) => {
+    await openDiary(page, 'diary_02');
+    await page.locator('#menu-open').click();
+    await page.locator('#menu-help').click();
+
+    const dialog = page.locator('#help-dialog');
+    await expect(dialog.locator('.t-help__faq-item')).toHaveCount(10);
+    const search = dialog.locator('#help-search');
+    await expect(search).toBeVisible();
+    // "08:30" appears in the time-entry answers in every locale.
+    await search.fill('08:30');
+    await expect(dialog.locator('.t-help__result').first()).toBeVisible();
+    await search.fill('');
+    await expect(dialog.locator('.t-help__steps > li')).toHaveCount(4);
+  });
 });

@@ -296,7 +296,68 @@
       "note": "Dina poster sparas automatiskt medan du redigerar. Du kan stänga sidan och komma tillbaka senare via samma inbjudningslänk.",
       "browser": "Om något inte fungerar på telefonen, öppna din inbjudningslänk i telefonens webbläsare (t.ex. Chrome eller Safari) i stället för i en e-post- eller meddelandeapp. Det du redan har lagt till sparas, så du kan fortsätta där du slutade.",
       "contact": "Fastnar du? Öppna ”Kontakt” i menyn för att hitta rätt kontaktadress.",
-      "close": "Uppfattat"
+      "close": "Uppfattat",
+      "faq": {
+        "title": "Vanliga frågor",
+        "items": {
+          "timeEntry": {
+            "question": "Jag har problem med att ange tiden för en aktivitet. Vad kan jag göra?",
+            "answer": "Vissa telefoner visar en egen tidsväljare som kan täcka knappar eller vara svår att använda. Du kan i stället skriva tiderna: öppna menyn och välj Inställningar → Ange tider genom att skriva. Nya aktivitetsformulär visar då vanliga textfält; skriv en tid i 24-timmarsformat, t.ex. 08:30 eller 0830, med siffertangentbordet. Inställningen gäller den här enheten och formulär som du öppnar efteråt – stäng och öppna ett formulär som redan är öppet igen. Du kan växla tillbaka till tidsväljaren via samma menypost när du vill.",
+            "keywords": "tid, tidsväljare, klocka, hjul, skriva, skriv, telefon, täcker, överlappar, start, slut, 24 timmar"
+          },
+          "cannotSave": {
+            "question": "Jag kan inte spara en aktivitet – formuläret visar ett meddelande. Vad betyder det?",
+            "answer": "Formuläret kontrollerar posten när du sparar, och meddelandet anger vad du ska ändra: slutet måste vara efter starten; tiderna måste passa studiens tidssteg och minsta längd; tiden kan redan vara full eftersom studien bara tillåter ett begränsat antal aktiviteter samtidigt; den sista dagen kan en aktivitet inte gå förbi midnatt; aktiviteten kan redan finnas i tidslinjen; eller så saknas ett val av underaktivitet eller ett fritextsvar. Rätta fältet som meddelandet pekar på och spara igen. Om du skriver tider använder du 24-timmarsformat, t.ex. 08:30 eller 0830.",
+            "keywords": "spara, kan inte, fel, meddelande, problem, överlappning, full, för kort, steg, minut, midnatt, val, text"
+          },
+          "nextDay": {
+            "question": "Sluttiden hoppade till nästa dag, eller min aktivitet går över midnatt. Varför?",
+            "answer": "En tid på dygnet säger inte vilken dag den tillhör, så om slutet är tidigare än starten behandlar appen det som nästa dag – formuläret visar ”(nästa dag)” bredvid längden. Den sista dagen i din dagbok kan en aktivitet inte gå förbi midnatt: slutet stannar vid 00:00 och formuläret säger åt dig att lägga till resten i nästa dagbok. En enskild aktivitet kan inte vara längre än 24 timmar.",
+            "keywords": "midnatt, nästa dag, slut, start, längd, längre, 24 timmar, över natten, sista dagen"
+          },
+          "parallel": {
+            "question": "Hur registrerar jag något som jag gjorde samtidigt som en annan aktivitet?",
+            "answer": "Om studien tillåter det kan du registrera två saker samtidigt: öppna en post och välj ”Samtidigt…”, klicka på ”+ Samtidigt” på ett block på datorn, eller lägg till en ny aktivitet med tider som överlappar en befintlig post. Din studie bestämmer hur många aktiviteter som får pågå samtidigt; när gränsen är nådd säger formuläret ”Den tiden är full” – ändra tiden eller ta bort en post. Båda aktiviteterna visas sedan på tidslinjen för den tiden.",
+            "keywords": "samtidigt, parallellt, samma tid, överlappning, tillsammans, dubbelt, gräns"
+          },
+          "selection": {
+            "question": "Endast på dator: vad används urvalet till?",
+            "answer": "På en bred skärm finns ”Välj aktiviteter…” i sidopanelen. I urvalsläget klickar du på aktiviteter för att välja dem; skift-klick lägger till ett intervall och siffran i en dagrubrik väljer hela dagen. Sedan kan du ta bort, kopiera, flytta eller ändra alla valda aktiviteter på en gång i stället för att redigera dem en och en. Esc eller ”Klar” avslutar urvalsläget. På telefoner finns inget urvalsläge.",
+            "keywords": "urval, välj, välja, flera, alla, ta bort, kopiera, flytta, ändra, dator, skift, intervall"
+          },
+          "copyDay": {
+            "question": "Måste jag lägga in samma aktiviteter igen? Kan jag kopiera en dag?",
+            "answer": "Du kan kopiera poster i stället för att skriva dem igen: använd ”Kopiera dagen” i en dags rubrik, eller ”Kopiera dagar…” i menyn under Verktyg för att kopiera från en dag till en eller flera andra dagar. Du väljer källdag och måldagar; dagar som redan har poster skrivs bara över efter en bekräftelse som listar dem, och poster som inte kan kopieras nämns. Kopierade poster är vanliga poster, så kontrollera och justera dem efteråt. Att kopiera skickar inget. För en enskild post erbjuder aktivitetsformuläret också ”Även andra dagar?”.",
+            "keywords": "kopiera, duplicera, upprepa, igår, samma, igen, snabbare, andra dagar"
+          },
+          "continueLater": {
+            "question": "Jag stängde sidan – finns dagboken kvar? Hur fortsätter jag?",
+            "answer": "Ja. Dina poster sparas automatiskt medan du redigerar; du behöver inte skicka in för att behålla dem. För att fortsätta öppnar du din inbjudningslänk igen (samma länk som du använde tidigare). Avslutades sidan på grund av inaktivitet behålls allt som redan sparats – öppna inbjudningslänken igen så kommer du tillbaka. Om något inte fungerar i en e-post- eller meddelandeapp öppnar du inbjudningslänken i telefonens webbläsare (Chrome eller Safari) i stället.",
+            "keywords": "sparas, sparad, förlorad, stängde, fortsätta, senare, länk, inbjudan, webbläsare, session, tidsgräns, tillbaka"
+          },
+          "checkSubmit": {
+            "question": "Hur vet jag om mina dagar är kompletta, och hur skickar jag in?",
+            "answer": "Dagsöversikten visar hur mycket som återstår varje dag, om studien har ett minimum. ”Kontrollera din dagbok” (även under Verktyg i menyn) visar status för varje dag och vad som saknas; använd Redigera för att lägga till det som saknas. När alla dagar är kompletta kan du skicka in, och du bekräftar en gång till innan något skickas. Efter inskickning kan du fortfarande läsa dagboken, men inte längre ändra den.",
+            "keywords": "skicka in, skicka, klar, komplett, kontrollera, granska, minimum, saknas, minuter, låst, ändra"
+          },
+          "skip": {
+            "question": "Jag vill inte fortsätta. Kan jag hoppa över dagboken?",
+            "answer": "Om din studie erbjuder det visas ”Hoppa över dagboken…” i menyn under Verktyg. Dina poster behålls och skickas till forskargruppen, och gruppen ser att du hoppade över; du kan ange en valfri anledning. Att hoppa över stänger dagboken, så den kan inte längre redigeras. Om det inte finns någon post för att hoppa över i din meny erbjuder din studie inte det.",
+            "keywords": "hoppa över, sluta, stoppa, avbryta, avsluta, vill inte, stänga"
+          },
+          "contact": {
+            "question": "Något fungerar fortfarande inte, eller jag har en fråga om studien. Vem kan jag kontakta?",
+            "answer": "Öppna ”Kontakt” i menyn om din studie tillhandahåller kontaktadresser: där finns forskargruppens adress och, där det är inställt, teknisk support för problem med appen. Om din studie tillhandahåller instruktioner innehåller ”Studieinstruktioner” i menyn också studiens egna regler – titta där först om frågan gäller vad du ska fylla i. Om din studie samlar in feedback om appen kan du beskriva vad som hände med ”Ge feedback om appen”; feedbacken sparas utan ditt deltagar-id och är inte en del av din dagbok, så skriv inga namn eller andra personuppgifter.",
+            "keywords": "kontakt, support, hjälp, problem, fel, trasig, e-post, feedback, fastnat, instruktioner, fråga"
+          }
+        }
+      },
+      "search": {
+        "label": "Sök i hjälpen",
+        "placeholder": "Skriv ett ord, t.ex. tid, kopiera, skicka in",
+        "results": "Sökresultat",
+        "noResults": "Inget hittades för ”{{query}}”. Prova ett annat ord, titta i menyn under Hjälp eller använd ”Kontakt” om den visas i din meny."
+      }
     },
     "feedback": {
       "menuEntry": "Ge feedback om appen",

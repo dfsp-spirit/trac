@@ -16753,6 +16753,7 @@ _UX_SIGNAL_EXPORTS = {
     "events": ("event", lambda report: report["by_name"]),
     "blocked": ("code", lambda report: report["blocked_codes"]),
     "queries": ("query", lambda report: report["no_result_queries"]),
+    "help_searches": ("query", lambda report: report["help_searches"]),
     "api_errors": ("route", lambda report: report["api_errors"]),
     "client_errors": ("name", lambda report: report["client_errors"]),
     "form": ("source", lambda report: report["form_by_source"]),

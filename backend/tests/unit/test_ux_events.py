@@ -140,6 +140,31 @@ def test_empty_query_is_dropped():
     assert event["props"] is None
 
 
+def test_help_search_folds_the_query_and_keeps_a_boolean_match_flag():
+    event = ux.clean_event(
+        {
+            "name": "help.searched",
+            "props": {"query": "  ZEIT Picker ", "matched": True, "note": "with Anna"},
+        },
+        now=NOW,
+    )
+    assert event["props"] == {"query": "zeit picker", "matched": True}
+
+    unmatched = ux.clean_event(
+        {"name": "help.searched", "props": {"query": "x" * 500, "matched": False}},
+        now=NOW,
+    )
+    assert len(unmatched["props"]["query"]) == ux.MAX_QUERY_CHARS
+    assert unmatched["props"]["matched"] is False
+
+    # `matched` is a boolean slot: a string is dropped, never stored as text.
+    free_text = ux.clean_event(
+        {"name": "help.searched", "props": {"query": "kaffee", "matched": "yes"}},
+        now=NOW,
+    )
+    assert free_text["props"] == {"query": "kaffee"}
+
+
 def test_blocked_codes_are_deduped_and_capped():
     codes = ["overlap.limit_reached", "overlap.limit_reached"] + [
         f"code.{i}" for i in range(10)
