@@ -590,10 +590,19 @@
   only say how far from it a day is. A study with `min_coverage` 0 still requires
   something on every day (`meetsRequirement` refuses a day without entries), so
   that case says "each day needs at least one entry" instead of implying that
-  nothing is needed. The same paragraph mentions that two activities at once may
-  be recorded, but only when `max_overlap >= 2` - it is the one place a
-  participant learns the parallel option exists on the review screen. The lead
-  belongs to the week and is hidden on the confirmation step.
+  nothing is needed. The requirement names the minute figure beside the hours
+  ("8 h (480 min)"), because the per-day state and the rail say how many minutes
+  are still to add; those readouts stay in minutes, since a rail row is 260 px
+  wide and "1 h 12 min" would wrap the day label. Recording two activities at
+  once is taught in the diary only (the dismissible inline notice and the form's
+  "At the same time…" control); the review does not repeat it, because nothing
+  there records an entry. The lead belongs to the week and is hidden on the
+  confirmation step.
+- A strip runs **left to right**, unlike the diary's vertical timeline, so the
+  list carries **one axis above the first day** (`ui/reviewList.js`, `dayAxis`):
+  `formatClock` of 0, 720 and 1440 against the study's day start (04:00 / 16:00 /
+  04:00 for a window starting at 04:00). It is `aria-hidden` like the strips;
+  the lead's hint sentence says how to read the bars.
 - Each day's picture is the **coloured, one-row-per-lane strip**
   (`ui/dayStrip.js`, `aria-hidden`), the same component the add-activity form
   uses - not the single-line coverage bar. At review size both scan equally

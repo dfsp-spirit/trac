@@ -430,6 +430,10 @@ html:has(dialog[open]) { overflow: hidden; }
 /* The coloured strip sits where a single-line bar would; its first row carries
    the day's shape, the extra rows say how many entries ran in parallel. */
 .t-review__day .t-daystrip { margin-block: 1px; }
+/* The day's axis, once above the list: every strip shares the left and right
+   edges, so start, middle and end hold for every row. Muted and small, like the
+   largest-gap line - it orients, it is not content. */
+.t-review__axis { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 0.75rem; line-height: 1rem; color: var(--ink-muted); }
 .t-review__day { display: grid; gap: var(--space-1); padding-bottom: var(--space-2); border-bottom: 1px solid var(--line); }
 .t-review__day:last-child { padding-bottom: 0; border-bottom: 0; }
 .t-review__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
