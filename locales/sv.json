@@ -326,6 +326,11 @@
             "answer": "På en bred skärm finns ”Välj aktiviteter…” i sidopanelen. I urvalsläget klickar du på aktiviteter för att välja dem; skift-klick lägger till ett intervall och siffran i en dagrubrik väljer hela dagen. Sedan kan du ta bort, kopiera, flytta eller ändra alla valda aktiviteter på en gång i stället för att redigera dem en och en. Esc eller ”Klar” avslutar urvalsläget. På telefoner finns inget urvalsläge.",
             "keywords": "urval, välj, välja, flera, alla, ta bort, kopiera, flytta, ändra, dator, skift, intervall"
           },
+          "dragResize": {
+            "question": "Endast på dator: kan jag ändra en aktivitets tider direkt på tidslinjen?",
+            "answer": "På en dator med mus slår du på ”Dra i aktivitetskanter för att ändra tider” ovanför ”Kopiera dagar…” i dagkolumnen. Varje placerad aktivitet visar då ett litet handtag på sin övre och nedre kant: dra i det övre handtaget för att ändra starttiden, eller i det nedre för att ändra sluttiden. Blocket visar de nya tiderna medan du drar och snäpper till studiens tidsrutnät; Esc avbryter. Om ändringen inte är tillåten – till exempel är tiden upptagen eller skulle aktiviteten bli för kort – går blocket tillbaka till de gamla tiderna och appen förklarar varför. Ett klick på en aktivitet öppnar fortfarande formuläret. Gesten finns bara på dator; på mobilen trycker du på en aktivitet och ändrar tiderna i formuläret.",
+            "keywords": "dra, kant, handtag, storlek, ändra tider, justera, start, slut, tidslinje, dator, mus"
+          },
           "copyDay": {
             "question": "Måste jag lägga in samma aktiviteter igen? Kan jag kopiera en dag?",
             "answer": "Du kan kopiera poster i stället för att skriva dem igen: använd ”Kopiera dagen” i en dags rubrik, eller ”Kopiera dagar…” i menyn under Verktyg för att kopiera från en dag till en eller flera andra dagar. Du väljer källdag och måldagar; dagar som redan har poster skrivs bara över efter en bekräftelse som listar dem, och poster som inte kan kopieras nämns. Kopierade poster är vanliga poster, så kontrollera och justera dem efteråt. Att kopiera skickar inget. För en enskild post erbjuder aktivitetsformuläret också ”Även andra dagar?”.",
