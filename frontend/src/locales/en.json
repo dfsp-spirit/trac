@@ -436,9 +436,9 @@
       "confirmNo": "Not yet, keep checking",
       "sending": "Sending…",
       "largestGap": "Largest gap:",
-      "requirement": "Each day needs at least {{duration}} of activities.",
+      "requirement": "Each day needs at least {{duration}} ({{minutes}} min) of activities.",
       "noRequirement": "This study has no daily minimum — each day needs at least one entry.",
-      "parallelAllowed": "If you did two things at once, you can record both (e.g. listening to music while riding the tram)."
+      "axisHint": "Each day is one bar, read from left to right: the labels above show the start, middle and end of the day."
     },
     "shortcuts": {
       "title": "Keyboard shortcuts",

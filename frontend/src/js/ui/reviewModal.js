@@ -155,8 +155,10 @@ export function createReviewModal({
   }
 
   /**
-   * "Each day needs at least 8 h of activities." - and, when the study allows
-   * it, that two things at once may be recorded.
+   * "Each day needs at least 8 h (480 min) of activities." - the minute figure
+   * beside the hours, because the per-day state and the rail say how many
+   * minutes are still to add. Plus how to read the bars below, which run left to
+   * right rather than downwards as in the diary.
    *
    * A study with `min_coverage` 0 still requires *something* on every day: a day
    * without a single entry is not complete (`meetsRequirement`), so the sentence
@@ -171,13 +173,14 @@ export function createReviewModal({
         'p',
         null,
         required > 0
-          ? t('diary.review.requirement', { duration: durationText(t, required) })
+          ? t('diary.review.requirement', {
+              duration: durationText(t, required),
+              minutes: required,
+            })
           : t('diary.review.noRequirement')
       ),
+      el('p', 't-hint', t('diary.review.axisHint')),
     ];
-    if ((diary.timeline.max_overlap ?? 2) >= 2) {
-      nodes.push(el('p', 't-hint', t('diary.review.parallelAllowed')));
-    }
     lead.replaceChildren(...nodes);
   }
 

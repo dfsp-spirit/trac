@@ -436,9 +436,9 @@
       "confirmNo": "Inte än, fortsätt kontrollera",
       "sending": "Skickar …",
       "largestGap": "Största luckan:",
-      "requirement": "Varje dag behöver minst {{duration}} aktiviteter.",
+      "requirement": "Varje dag behöver minst {{duration}} ({{minutes}} min) aktiviteter.",
       "noRequirement": "Den här studien har inget dagligt minimum – det räcker att varje dag har minst en post.",
-      "parallelAllowed": "Om du gjorde två saker samtidigt kan du registrera båda (t.ex. lyssna på musik på spårvagnen)."
+      "axisHint": "Varje dag är en stapel som läses från vänster till höger: märkena ovanför visar dagens början, mitt och slut."
     },
     "shortcuts": {
       "title": "Tangentbordsgenvägar",

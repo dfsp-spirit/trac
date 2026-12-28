@@ -13,7 +13,7 @@
     <!--
       Query parameters:
         min        the study's min_coverage (default 600)
-        max        the study's max_overlap (default 2)
+        daystart   the study's day_start_minutes (default 0, midnight)
         subject    the child's name, as the proxy study's title shows it
         seeded     the diary was just filled from a sibling's copy (1/0)
         boot       create the modal before the locale loads, as the app does (1/0)
@@ -27,7 +27,7 @@
 
       const { root, messages, t: loadedT } = await context('de');
       const required = Number(param('min', '600'));
-      const maxOverlap = Number(param('max', '2'));
+      const dayStart = Number(param('daystart', '0'));
 
       /**
        * @param {string} id @param {number} day @param {number} start
@@ -51,8 +51,8 @@
       const incomplete = flag('incomplete');
       const diary = {
         schema_version: 1,
-        study: { day_start_minutes: 0, submitted_at: null },
-        timeline: { min_coverage: required, max_overlap: maxOverlap },
+        study: { day_start_minutes: dayStart, submitted_at: null },
+        timeline: { min_coverage: required, max_overlap: 2 },
         days: names.map((name, index) => ({
           index,
           name: name.toLowerCase(),

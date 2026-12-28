@@ -12,8 +12,10 @@
  * The strip is the coloured, one-row-per-lane picture rather than a coverage
  * bar: at this size it is just as quick to scan across a week, and it also shows
  * *where* the time went - which is what makes a day that "looks wrong" worth
- * opening at all.
+ * opening at all. Unlike the diary's vertical timeline, a strip runs left to
+ * right, so the list carries one axis above the first day.
  */
+import { MINUTES_PER_DAY } from '../domain/time.js';
 import { buildDayStrip } from './dayStrip.js';
 
 /**
@@ -39,6 +41,25 @@ function stateText(day, t) {
   if (day.meets) return t('diary.review.dayComplete');
   if (!day.runs.length) return t('diary.review.dayEmpty');
   return t('diary.review.dayToGo', { minutes: day.minutesToGo });
+}
+
+/**
+ * The day's axis, once above the first bar: every strip spans the same left and
+ * right edges, so the start, middle and end of the day hold for all rows.
+ *
+ * Decorative like the strips: the sentence in the lead says which way to read
+ * them, and the "Largest gap" line names times in words.
+ *
+ * @param {(minutes: number) => string} clock
+ * @returns {HTMLElement}
+ */
+function dayAxis(clock) {
+  const axis = el('div', 't-review__axis');
+  axis.setAttribute('aria-hidden', 'true');
+  for (const minutes of [0, MINUTES_PER_DAY / 2, MINUTES_PER_DAY]) {
+    axis.append(el('span', null, clock(minutes)));
+  }
+  return axis;
 }
 
 /**
@@ -109,6 +130,7 @@ function dayRow(day, { review, clock, onEdit, t }) {
  */
 export function renderReviewList(host, view) {
   const list = el('div', 't-review');
+  list.append(dayAxis(view.clock));
   for (const day of view.review.days) list.append(dayRow(day, view));
   host.replaceChildren(list);
 }

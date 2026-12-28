@@ -12,13 +12,13 @@ test.use({ viewport: { width: 400, height: 800 } });
 
 /**
  * @param {import('@playwright/test').Page} page
- * @param {{min?: number, max?: number, subject?: string, seeded?: boolean, boot?: boolean, incomplete?: boolean, skip?: boolean}} [options]
+ * @param {{min?: number, dayStart?: number, subject?: string, seeded?: boolean, boot?: boolean, incomplete?: boolean, skip?: boolean}} [options]
  */
 async function open(
   page,
-  { min = 600, max = 2, subject = '', seeded = false, boot = false, incomplete = false, skip = false } = {}
+  { min = 600, dayStart = 0, subject = '', seeded = false, boot = false, incomplete = false, skip = false } = {}
 ) {
-  const query = new URLSearchParams({ min: String(min), max: String(max) });
+  const query = new URLSearchParams({ min: String(min), daystart: String(dayStart) });
   if (subject) query.set('subject', subject);
   if (seeded) query.set('seeded', '1');
   if (boot) query.set('boot', '1');
@@ -48,7 +48,7 @@ test('the requirement is stated once, above the days', async ({ page }) => {
   await open(page, { min: 600 });
 
   await expect(page.locator('.t-review__requirement p').first()).toHaveText(
-    'Für jeden Tag sind mindestens 10 Std. Aktivitäten nötig.'
+    'Für jeden Tag sind mindestens 10 Std. (600 Min.) Aktivitäten nötig.'
   );
 });
 
@@ -60,14 +60,24 @@ test('a study without a daily minimum says so, including that a day needs an ent
   );
 });
 
-test('recording two things at once is mentioned only when the study allows it', async ({ page }) => {
-  await open(page, { max: 2 });
-  await expect(page.locator('.t-review__requirement .t-hint')).toHaveText(
-    'Wenn Sie zwei Dinge gleichzeitig gemacht haben, können Sie beide eintragen (z. B. Musik hören in der Tram).'
-  );
+test('the lead explains how to read the bars, whose axis names the ends of the day', async ({
+  page,
+}) => {
+  await open(page);
 
-  await open(page, { max: 1 });
-  await expect(page.locator('.t-review__requirement .t-hint')).toHaveCount(0);
+  await expect(page.locator('.t-review__requirement .t-hint')).toHaveText(
+    'Jeder Tag ist ein Balken, gelesen von links nach rechts: Die Angaben darüber zeigen Beginn, Mitte und Ende des Tages.'
+  );
+  // The labels are the visual counterpart of the sentence: one axis above the
+  // first day, hidden from assistive tech like the strips it describes.
+  await expect(page.locator('.t-review__axis')).toHaveAttribute('aria-hidden', 'true');
+  await expect(page.locator('.t-review__axis span')).toHaveText(['00:00', '12:00', '00:00']);
+});
+
+test('the axis follows a day window that does not start at midnight', async ({ page }) => {
+  await open(page, { dayStart: 240 });
+
+  await expect(page.locator('.t-review__axis span')).toHaveText(['04:00', '16:00', '04:00']);
 });
 
 test('the requirement belongs to the week, not to the confirmation', async ({ page }) => {

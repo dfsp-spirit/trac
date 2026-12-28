@@ -25,6 +25,11 @@ test('one row per day, no activity list', async ({ page }) => {
   await expect(page.locator('.t-review .t-daystrip')).toHaveCount(3);
 });
 
+test('one day axis above the list, not one per day', async ({ page }) => {
+  await expect(page.locator('.t-review__axis')).toHaveCount(1);
+  await expect(page.locator('.t-review__axis span')).toHaveText(['00:00', '12:00', '00:00']);
+});
+
 test('a complete day says so and has nothing to point at', async ({ page }) => {
   const monday = day(page, 0);
   await expect(monday.locator('.t-review__state')).toHaveText('Vollständig');
