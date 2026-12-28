@@ -7,6 +7,7 @@
  * is untouched.
  */
 import { test, expect } from '@playwright/test';
+import { HELP_FAQ_TOPICS } from '../../src/js/domain/helpFaq.js';
 import { isPhone, openDiary } from './helpers.js';
 
 test.describe('app help', () => {
@@ -76,7 +77,7 @@ test.describe('app help', () => {
     await page.locator('#menu-help').click();
 
     const dialog = page.locator('#help-dialog');
-    await expect(dialog.locator('.t-help__faq-item')).toHaveCount(10);
+    await expect(dialog.locator('.t-help__faq-item')).toHaveCount(HELP_FAQ_TOPICS.length);
     const search = dialog.locator('#help-search');
     await expect(search).toBeVisible();
     // "08:30" appears in the time-entry answers in every locale.
