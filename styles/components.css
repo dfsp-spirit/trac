@@ -245,6 +245,24 @@ html:has(dialog[open]) { overflow: hidden; }
 .t-event { --lane: 0; --lanes: 1; inset-inline-start: calc(var(--lane) * 100% / var(--lanes)); width: calc(100% / var(--lanes)); }
 .t-event__btn { display: flex; flex-direction: column; justify-content: flex-start; gap: 0; width: 100%; height: 100%; overflow: hidden; padding: 6px var(--space-2); border: 1.5px solid var(--event-line, var(--ink)); border-radius: var(--radius-sm); background: var(--event-fill, var(--surface-100)); color: var(--event-ink, var(--ink)); text-align: start; cursor: pointer; }
 .t-event__btn:active { background: var(--surface-300); }
+/* Optional drag handles: slim grips on the block's upper and lower border,
+   rendered only when the participant turned the setting on and shown only on a
+   desktop with a fine pointer (ui/dragResize.js owns the gesture and hides them
+   in selection mode as well). */
+.t-event__handle { display: none; position: absolute; inset-inline: 0; z-index: 2; height: clamp(5px, 45%, 10px); cursor: ns-resize; touch-action: none; }
+.t-event__handle--start { inset-block-start: 0; }
+.t-event__handle--end { inset-block-end: 0; }
+.t-event__handle::after { content: ""; position: absolute; inset-inline-start: 50%; width: min(28px, 60%); height: 3px; border-radius: var(--radius-pill); background: var(--ink-muted); opacity: 0.45; transform: translateX(-50%); }
+.t-event__handle--start::after { inset-block-start: 0; }
+.t-event__handle--end::after { inset-block-end: 0; }
+.t-event:hover .t-event__handle::after,
+.t-event--resizing .t-event__handle::after { opacity: 1; background: var(--ink); }
+@media (min-width: 1200px) and (pointer: fine) {
+  .t-event__handle { display: block; }
+  .t-app[data-selecting="true"] .t-event__handle { display: none; }
+}
+.t-event--resizing { z-index: 2; }
+.t-event--resizing .t-event__btn { box-shadow: var(--shadow-2); }
 .t-event__top { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .t-event__title { min-width: 0; font-size: 0.875rem; line-height: 1.125rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .t-event__time { padding-inline-start: 22px; font-family: var(--font-mono); font-size: 0.75rem; line-height: 1rem; color: var(--ink-muted); white-space: nowrap; }
@@ -284,6 +302,7 @@ html:has(dialog[open]) { overflow: hidden; }
 @media (min-width: 1200px) {
   .t-parallel-chip {
     position: absolute;
+    z-index: 3;
     inset-block-start: 4px;
     inset-inline-end: calc(2px + var(--space-1));
     display: inline-flex;

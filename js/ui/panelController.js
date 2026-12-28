@@ -9,6 +9,7 @@
  */
 import { timelineKeysFor } from '../domain/timelines.js';
 import { createActivityPanel } from './activityPanel.js';
+import { createDragResize } from './dragResize.js';
 import { createFirstActivityHint } from './firstActivityHint.js';
 import { createNudgeController } from './nudgeController.js';
 import { createToast } from './toast.js';
@@ -20,12 +21,12 @@ const NO_PARTICIPANT = {
   update: () => Promise.reject(new Error('no participant')),
   removeWithUndo: () => Promise.reject(new Error('no participant')),
 };
-
 /**
  * @param {{
  *   hostPanel: () => HTMLElement | null,
  *   sectionHost: HTMLElement | null,
  *   dialogHost: HTMLDialogElement | null,
+ *   timelineHost?: HTMLElement | null,
  *   isWide: () => boolean,
  *   isLocked: () => boolean,
  *   getDiary: () => import('../domain/diary.js').ApiDiary,
@@ -51,6 +52,7 @@ export function createPanelController({
   hostPanel,
   sectionHost,
   dialogHost,
+  timelineHost = null,
   isWide,
   isLocked,
   getDiary,
@@ -234,10 +236,20 @@ export function createPanelController({
     toast,
     signals,
   });
+  const dragResize = timelineHost
+    ? createDragResize({
+        timelineHost, isWide, isLocked, getDiary, t, toast, signals,
+        onUpdate: (clientUuid, changes) => actions.update(clientUuid, changes),
+      })
+    : null;
 
   return {
     /** Rebuild after a breakpoint change or a submitted/live transition. */
     create,
+
+    destroy() {
+      dragResize?.destroy();
+    },
 
     /** @param {{ show: (pending: any) => void, clear: () => void, resync: () => void }} next */
     attachPreview(next) {

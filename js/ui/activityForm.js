@@ -1,10 +1,8 @@
 // @ts-check
 /**
  * Step 2 of the activity panel: the chosen activity, its options and the time.
- *
- * Validation runs on submit, never while typing (the design-system rule), and it
- * uses the same domain functions the rest of the app uses, so an overlap the form
- * accepts is not refused by the server for a different reason.
+ * Validation runs on submit, never while typing, using the same domain rules
+ * the rest of the app uses.
  */
 import { timingFor } from '../domain/timing.js';
 import { Codes, validateActivity } from '../domain/validation.js';
@@ -19,7 +17,6 @@ import { pendingRangeOf } from './pendingRange.js';
 import { createTimeNeighbours } from './timeNeighbours.js';
 import { createTimeRange } from './timeRange.js';
 import { createFormError } from './formError.js';
-
 /**
  * @param {HTMLElement} host
  * @param {{
@@ -49,8 +46,8 @@ export function renderActivityForm(host, view) {
   const timing = view.timing || timingFor(null);
   // A stored row is never invalidated by a later setting change: its own times
   // may still be saved even if today's grid or minimum would refuse them.
-  const initialStart = view.activity ? view.activity.start_minutes : prefill.startMinutes;
-  const initialEnd = view.activity ? view.activity.end_minutes : prefill.endMinutes;
+  let initialStart = view.activity ? view.activity.start_minutes : prefill.startMinutes;
+  let initialEnd = view.activity ? view.activity.end_minutes : prefill.endMinutes;
   const lastIndex = days.length - 1;
   const current = view.activity || null;
 
@@ -286,14 +283,17 @@ export function renderActivityForm(host, view) {
     read,
     showError,
     form,
-    /** The committed range in the form's own (day-relative) coordinates. */
+    /** @returns {{ dayIndex: number, startMinutes: number, endMinutes: number }} */
     selection: () => {
       const chosen = timeRange.selection();
-      return {
-        dayIndex: chosen.dayIndex,
-        startMinutes: chosen.start,
-        endMinutes: chosen.end,
-      };
+      return { dayIndex: chosen.dayIndex, startMinutes: chosen.start, endMinutes: chosen.end };
+    },
+    /** @param {number} dayIndex @param {number} startMinutes @param {number} endMinutes */
+    setRange(dayIndex, startMinutes, endMinutes) {
+      daySelect.value = String(dayIndex);
+      initialStart = startMinutes;
+      initialEnd = endMinutes;
+      timeRange.setRange(dayIndex, startMinutes, endMinutes);
     },
   };
 }

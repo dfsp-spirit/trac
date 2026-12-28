@@ -229,6 +229,27 @@ export function createTimeRange({
     controls: { start: startInput, end: endInput },
     /** @returns {{ dayIndex: number, start: number, end: number }} */
     selection: () => ({ ...state }),
+    /**
+     * Replace both fields after an external change (edge drag, keyboard nudge).
+     * Unlike the field handlers this never snaps or re-derives a duration: the
+     * stored range is already valid and the form should simply show it.
+     *
+     * @param {number} nextDayIndex
+     * @param {number} nextStart
+     * @param {number} nextEnd
+     */
+    setRange(nextDayIndex, nextStart, nextEnd) {
+      state.dayIndex = nextDayIndex;
+      state.start = nextStart;
+      state.end = nextEnd;
+      state.preserve = false;
+      startInput.value = formatClock(nextStart, dayStartMinutes);
+      endInput.value = formatClock(nextEnd, dayStartMinutes);
+      endHint.hidden = nextDayIndex !== lastIndex;
+      if (nextDayIndex === lastIndex) endHint.textContent = t('diary.form.lastDayHint');
+      renderSummary(nextStart, nextEnd);
+      onCommit();
+    },
     /** @param {number} nextDayIndex */
     setDay(nextDayIndex) {
       state.dayIndex = nextDayIndex;

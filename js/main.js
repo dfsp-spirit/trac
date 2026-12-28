@@ -22,6 +22,7 @@ import { boot } from './ui/bootReport.js';
 import { createCopyDay } from './ui/copyDay.js';
 import { createDiaryScreen } from './ui/diaryScreen.js';
 import { createDiaryView } from './ui/diaryView.js';
+import { getDragResize } from './ui/devicePreferences.js';
 import { adoptParticipantId } from './ui/identity.js';
 import { createPanelController } from './ui/panelController.js';
 import { createPanelHost } from './ui/panelHost.js';
@@ -38,7 +39,6 @@ import { createShortcuts } from './ui/shortcuts.js';
 import { createShellChrome } from './ui/shellChrome.js';
 import { applyTranslations } from './ui/i18n-dom.js';
 import { watchTopbarHeight } from './ui/topbarHeight.js';
-
 /** @param {{ root: HTMLElement, params: URLSearchParams }} inputs */
 export function mount({ root, params }) {
   assertConfig(config);
@@ -52,14 +52,13 @@ export function mount({ root, params }) {
   });
   const studyName = identity.study || config.studyName;
   const participantId = adoptParticipantId({ studyName, participantId: identity.participant || config.participantId });
-  const store = createStore(createInitialState({ language }));
+  const store = createStore(createInitialState({ language, dragResize: getDragResize() }));
   // Opt-in usability signals, unlinked and silent until the study asks (domain/uxEvents.js).
   const signals = createSignals({
     send: studyName ? createSignalSender(config.apiBaseUrl, studyName) : null,
     getLanguage: () => store.get().language,
   });
   let translator = createTranslator({});
-
   /** @type {(key: string, values?: Record<string, string | number>) => string} */
   const t = (key, values) => translator.t(key, values);
   const tCount = /** @type {(k: string, n: number) => string} */ ((k, n) => translator.tCount(k, n));
@@ -69,7 +68,6 @@ export function mount({ root, params }) {
     t,
     load: (language) => loadMessages(config.apiBaseUrl, { studyName, language }),
   });
-
   const handles = readShell(root);
   const {
     topbar,
@@ -89,7 +87,6 @@ export function mount({ root, params }) {
     menuShortcuts,
     nav,
   } = handles;
-
   const wide = window.matchMedia('(min-width: 1200px)');
   let copy = /** @type {ReturnType<typeof createCopyDay> | null} */ (null); // wired below
   const api = studyName && participantId
@@ -144,6 +141,7 @@ export function mount({ root, params }) {
     hostPanel,
     sectionHost,
     dialogHost,
+    timelineHost: daysHost,
     isWide: () => wide.matches,
     isLocked,
     getDiary: () => /** @type {import('./domain/diary.js').ApiDiary} */ (store.get().diary),
@@ -229,6 +227,7 @@ export function mount({ root, params }) {
     isLocked,
     copy,
     copyDays: { button: handles.copyDays, hint: handles.copyDaysHint },
+    dragResizeToggle: handles.railDragResize,
     selection: selectionMode.selection,
   });
 
@@ -291,6 +290,7 @@ export function mount({ root, params }) {
       review.destroy();
       copy?.destroy();
       selectionMode.destroy();
+      panels.destroy();
       chrome.destroy();
       signals.destroy();
     },

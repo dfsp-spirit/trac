@@ -36,6 +36,7 @@
  *   getFormController: () => {
  *     setSlot: (next: { dayIndex: number, startMinutes: number, endMinutes: number }) => void,
  *     setAnchor: (next: { dayIndex: number, anchorMinutes: number }) => void,
+ *     refresh: () => void,
  *   },
  *   showForm: (
  *     entry: CatalogueEntry,
@@ -200,8 +201,12 @@ export function createPanelCommands({
     },
 
     refresh() {
-      if (getMode() === 'catalogue') showCatalogue({ preserveScroll: true });
-      else updateContext();
+      if (getMode() === 'catalogue') {
+        showCatalogue({ preserveScroll: true });
+        return;
+      }
+      getFormController().refresh();
+      updateContext();
     },
 
     /** `/`: a fresh catalogue; never a stale parallel or change flow after a reopen. */

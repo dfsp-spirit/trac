@@ -1,10 +1,8 @@
 // @ts-check
 /**
  * The form half of the activity panel: render the form, own its footer (save,
- * save-and-another, delete) and perform the write.
- *
- * Split from the panel frame so each file stays small enough to read, and so the
- * write path - which is where a mistake costs data - sits in one place.
+ * save-and-another, delete) and perform the write. Kept apart from the panel
+ * frame so each file stays small and the write path sits in one place.
  */
 import { toTimedActivity } from '../domain/diary.js';
 import { formatClock } from '../domain/time.js';
@@ -14,6 +12,7 @@ import { renderActivityForm } from './activityForm.js';
 import { createEntrySlot } from './entrySlot.js';
 import { describeError, describeSkipped } from './messages.js';
 import { createFormFooter } from './activityFooter.js';
+import { syncEditedActivity } from './editedActivitySync.js';
 
 /** @typedef {(key: string, params?: Record<string, string | number>) => string} Translator */
 
@@ -284,12 +283,15 @@ export function createFormController(deps) {
       entrySlot.anchor(next);
     },
 
+    /** Re-read the edited row after an external change (edge drag, nudge). */
+    refresh() {
+      if (editing && form) editing = syncEditedActivity(editing, form, getDiary());
+    },
     /** The day the form is currently editing, for the panel's context line. */
     get dayIndex() {
       const select = /** @type {HTMLSelectElement | null} */ (content.querySelector('#form-day'));
       return select ? Number(select.value) : entrySlot.dayIndex;
     },
-
     get active() {
       return form !== null;
     },

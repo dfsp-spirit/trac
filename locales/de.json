@@ -8,22 +8,22 @@
     "welcomeTitle": "Willkommen zu Ihrem 1-wöchigen Zeit-Tagebuch. Vielen Dank für Ihre Teilnahme!",
     "generalInfoTitle": "Allgemeine Informationen zur Studie",
     "studyIntroDefault": "Dies ist unsere Zeitnutzungsstudie.<br><br>Wir bitten Sie, <b>eine typische Woche</b> Ihrer täglichen Aktivitäten mit unserem Zeitnutzungstool zu rekonstruieren.<br><br>Welche Woche soll ich wählen? Bitte denken Sie an die vergangene Woche (die letzten 7 Tage).<br>Ausnahme: Wenn Sie letzte Woche krank waren oder im Urlaub, wählen Sie bitte eine andere kürzliche Woche, die Ihren normalen Alltag besser widerspiegelt.",
-    "instructionsDefault": "## So füllen Sie das Tagebuch aus\n\nAm unteren Bildschirmrand sehen Sie eine Liste von Aktivitäten. Klicken Sie eine Aktivität an, um sie auszuwählen, und klicken Sie dann auf die Zeitleiste, um anzugeben, was Sie im Laufe des Tages gemacht haben.\n\n- **Dauer anpassen:** Ziehen Sie den linken oder rechten Rand einer platzierten Aktivität, um die Dauer festzulegen.\n- **Aktivität löschen:** Klicken Sie auf dem Desktop mit der rechten Maustaste auf eine Aktivität oder drücken Sie auf dem Mobilgerät lange darauf und wählen Sie „Löschen\".\n\nJe nach Studie kann es mehr als eine Zeitleiste pro Tag geben. Diese erfassen verschiedene Aspekte Ihres Tages oder ermöglichen es Ihnen, parallel ausgeführte Aktivitäten aufzuzeichnen.\n\n**Zeitsparfunktion:** Sie müssen nicht jeden Tag von vorne beginnen. Nachdem Sie den ersten Tag ausgefüllt haben, wird Ihr Zeitplan automatisch als Vorlage für den nächsten Tag übernommen. Bitte passen Sie diese Vorlage an, um Änderungen in Ihren Aktivitäten für diesen Tag widerzuspiegeln.",
+    "instructionsDefault": "## So füllen Sie das Tagebuch aus\n\nSie sehen eine Liste mit Aktivitäten in der rechten Spalte (auf dem Mobilgerät tippen Sie auf „Aktivität hinzufügen“). Wählen Sie eine Aktivität und legen Sie Beginn und Ende fest, oder klicken Sie auf eine freie Stelle in der Zeitleiste, um dort eine Aktivität hinzuzufügen.\n\n- **Aktivität ändern:** Klicken Sie eine platzierte Aktivität in der Zeitleiste an, um ihre Zeiten oder Aktivität zu ändern oder sie zu löschen.\n- **Tag kopieren:** Verwenden Sie „Tag kopieren“ neben dem Tagestitel oder „Tage kopieren…“, um Einträge auf andere Tage zu kopieren.\n\nJe nach Studie kann es mehr als eine Zeitleiste pro Tag geben. Diese erfassen verschiedene Aspekte Ihres Tages oder ermöglichen es Ihnen, parallel ausgeführte Aktivitäten aufzuzeichnen.",
     "visualGuideTitle": "Visuelle Darstellungen zur Nutzung der Oberfläche",
     "howToSummary": "Wie fülle ich das Tagebuch aus?",
     "step1": {
       "title": "Aktivität auswählen und platzieren",
-      "horizontal": "Wählen Sie eine Aktivität aus dem Menü am unteren Bildschirmrand und platzieren Sie sie auf der Zeitleiste.",
-      "imageAltHorizontal": "Auswahl einer Aktivität aus dem unteren Menü",
-      "vertical": "Tippen Sie auf die (+)-Schaltfläche unten rechts, um das Aktivitätsmenü zu öffnen, wählen Sie eine Aktivität aus und tippen Sie auf die gewünschte Stelle in der Zeitleiste.",
-      "imageAltVertical": "Auswahl einer Aktivität in der vertikalen Ansicht"
+      "horizontal": "Wählen Sie rechts eine Aktivität und legen Sie Beginn und Ende fest.",
+      "imageAltHorizontal": "Aktivität auswählen und ihre Zeit festlegen",
+      "vertical": "Tippen Sie unten rechts auf „Aktivität hinzufügen“, wählen Sie eine Aktivität und legen Sie Beginn und Ende fest.",
+      "imageAltVertical": "Aktivität auswählen und ihre Zeit auf dem Mobilgerät festlegen"
     },
     "step2": {
-      "title": "Dauer der Aktivität anpassen",
-      "horizontal": "Klicken und ziehen Sie die Ränder horizontal, um die Dauer festzulegen. Auf dem Desktop können Sie außerdem mit der rechten Maustaste auf eine Aktivität klicken und \"Info anzeigen\" oder \"Löschen\" wählen.",
-      "imageAltHorizontal": "Aktivität platzieren und Dauer horizontal anpassen",
-      "vertical": "Ziehen Sie die Ränder vertikal, um die Dauer festzulegen.",
-      "imageAltVertical": "Aktivität platzieren und Dauer vertikal anpassen"
+      "title": "Aktivität ändern oder entfernen",
+      "horizontal": "Klicken Sie eine platzierte Aktivität in der Zeitleiste an, um ihre Zeiten oder Aktivität zu ändern oder sie zu löschen.",
+      "imageAltHorizontal": "Aktivität in der Zeitleiste ändern",
+      "vertical": "Tippen Sie eine platzierte Aktivität in der Zeitleiste an, um ihre Zeiten oder Aktivität zu ändern oder sie zu löschen.",
+      "imageAltVertical": "Aktivität in der Zeitleiste auf dem Mobilgerät ändern"
     },
     "step3": {
       "title": "Einen Tag kopieren",
@@ -34,8 +34,8 @@
     },
     "step4": {
       "title": "Tagebuch automatisch speichern und absenden",
-      "description": "Sie müssen Ihren Tag nicht speichern: Ihre Einträge werden während der Bearbeitung automatisch gespeichert. Sie können den Tag später weiterhin bearbeiten. Wenn alle Tage der Studie vollständig sind, klicken Sie auf \"Studie absenden\", um Ihr Tagebuch zu senden und die Studie abzuschließen.",
-      "submitStudyHelp": "Klicken Sie, um Ihr Tagebuch abzusenden, sobald alle Tage vollständig sind"
+      "description": "Sie müssen Ihren Tag nicht speichern: Ihre Einträge werden während der Bearbeitung automatisch gespeichert. Sie können den Tag später weiterhin bearbeiten. Wenn alle Tage der Studie vollständig sind, prüfen Sie sie unter „Tagebuch prüfen“ und senden Sie Ihr Tagebuch dort ab.",
+      "submitStudyHelp": "Prüfen und senden Sie Ihr Tagebuch ab, sobald alle Tage vollständig sind"
     },
     "helpfulTools": "Hilfreiche Werkzeuge",
     "clearTimelineHelp": "Neu beginnen? Zeitleiste leeren",
@@ -146,8 +146,8 @@
     "timelineHoverActiveWithSelection": "Klicken Sie, um die ausgewählte Aktivität hier zu platzieren.",
     "invalidPlacement": "Aktivität kann aufgrund einer ungültigen Position hier nicht platziert werden.",
     "timelineValidationError": "Fehler bei der Zeitleistenvalidierung: {{message}}",
-    "templateLoadedBannerMobile": "Wir haben Ihre Aktivitäten von <strong>{{day}}</strong> als Ausgangspunkt geladen. Tippen Sie auf <strong>'Zeitleiste leeren'</strong>, um neu zu beginnen, oder bearbeiten Sie Ihre Aktivitäten. Um eine Aktivität zu löschen, halten Sie sie gedrückt und wählen Sie <strong>'Löschen'</strong>.",
-    "templateLoadedBannerDesktop": "Wir haben Ihre Aktivitäten von <strong>{{day}}</strong> als Ausgangspunkt geladen. Klicken Sie auf <strong>'Zeitleiste leeren'</strong>, um neu zu beginnen, oder bearbeiten Sie die untenstehenden Aktivitäten. Um eine Aktivität zu löschen, klicken Sie mit der rechten Maustaste darauf und wählen Sie <strong>'Löschen'</strong>.",
+    "templateLoadedBannerMobile": "Wir haben Ihre Aktivitäten von <strong>{{day}}</strong> als Ausgangspunkt geladen. Tippen Sie auf <strong>'Zeitleiste leeren'</strong>, um neu zu beginnen, oder bearbeiten Sie Ihre Aktivitäten. Um eine Aktivität zu löschen, tippen Sie sie an und wählen Sie <strong>'Löschen'</strong>.",
+    "templateLoadedBannerDesktop": "Wir haben Ihre Aktivitäten von <strong>{{day}}</strong> als Ausgangspunkt geladen. Klicken Sie auf <strong>'Zeitleiste leeren'</strong>, um neu zu beginnen, oder bearbeiten Sie die untenstehenden Aktivitäten. Um eine Aktivität zu löschen, klicken Sie sie an und wählen Sie <strong>'Löschen'</strong>.",
     "templateCopiedBanner": "Wir haben Ihr Tagebuch mit Aktivitäten eines Vorlagen-Teilnehmers vorausgefüllt. Klicken Sie auf <strong>'Zeitleiste leeren'</strong>, um neu zu beginnen, oder bearbeiten Sie die untenstehenden Aktivitäten.",
     "studyDayOf": "Tag {{current}} von {{total}}",
     "currentDayTooltip": "{{dayName}} (Tag {{current}} von {{total}})",
@@ -174,8 +174,8 @@
     "loadingActivitiesShort": "Fehler beim Laden der Aktivitäten. Bitte laden Sie die Seite neu und versuchen Sie es erneut. Fehler:"
   },
   "banner": {
-    "instructionsMobile": "Anleitung: Tippen Sie auf den + Button unten rechts, um eine neue Aktivität auszuwählen, und tippen Sie dann auf die Zeitleiste, um sie zu platzieren. Ziehen Sie an den Rändern, um sie zu verlängern. Um eine Aktivität zu löschen, halten Sie sie gedrückt und wählen Sie Löschen.",
-    "instructionsDesktop": "Anleitung: Wählen Sie unten eine Aktivität aus und klicken Sie dann auf die Zeitleiste, um sie zu platzieren. Ziehen Sie an den Rändern, um sie zu verlängern. Um eine Aktivität zu löschen, klicken Sie mit der rechten Maustaste darauf und wählen Sie Löschen."
+    "instructionsMobile": "Anleitung: Tippen Sie unten rechts auf „Aktivität hinzufügen“, wählen Sie eine Aktivität und legen Sie Beginn und Ende fest. Tippen Sie eine platzierte Aktivität an, um ihre Zeiten zu ändern oder sie zu löschen.",
+    "instructionsDesktop": "Anleitung: Wählen Sie rechts eine Aktivität und legen Sie Beginn und Ende fest. Klicken Sie eine platzierte Aktivität an, um ihre Zeiten zu ändern oder sie zu löschen."
   },
   "thankYou": {
     "title": "Vielen Dank",
@@ -258,7 +258,8 @@
       "language": "Sprache",
       "noScript": "Diese Seite benötigt JavaScript, um Ihr Tagebuch anzuzeigen.",
       "studyInstructions": "Studienanleitung",
-      "typedTimeEntry": "Zeiten eintippen"
+      "typedTimeEntry": "Zeiten eintippen",
+      "dragResize": "Ränder von Aktivitäten zum Ändern der Zeiten ziehen"
     },
     "contact": {
       "title": "Kontakt",
