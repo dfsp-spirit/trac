@@ -484,6 +484,11 @@
   and keyboard nudge, shows the usual refusal toast, and restores the block if
   the save is refused. The handles are a shortcut, never the only route: a click
   still opens the form and arrow keys still nudge the focused block.
+  If the edit form for that activity is open while it is dragged (or nudged),
+  `ui/editedActivitySync.js` refreshes its start/end fields and derived summary
+  from the stored row on the panel's next `refresh()`, so the form and timeline
+  cannot drift apart; an unrelated activity changing never overwrites the form's
+  own unsaved fields.
 - Guards: `tests/unit/resize-range.test.js`,
   `tests/unit/device-preferences.test.js` and
   `tests/components/dragresize.spec.js` (handle rendering including a midnight

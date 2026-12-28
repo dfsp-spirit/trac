@@ -62,6 +62,20 @@ test('adds an activity at the source range and keeps a sensible back stack', asy
   await expect(page.locator('[data-slot="back"]')).toBeHidden();
 });
 
+test('an external time change updates the open edit form', async ({ page }) => {
+  await open(page, 2);
+  await expect(page.locator('#form-start')).toHaveValue('08:00');
+  await expect(page.locator('#form-end')).toHaveValue('09:00');
+
+  // The drag gesture writes a new server row; the panel refreshes from it.
+  await page.evaluate(() => window.__panel.syncSource({ start_minutes: 450, end_minutes: 570 }));
+
+  await expect(page.locator('#form-start')).toHaveValue('07:30');
+  await expect(page.locator('#form-end')).toHaveValue('09:30');
+  await expect(page.locator('#form-time-summary')).toContainText('07:30 – 09:30');
+  await expect(page.locator('#form-time-summary')).toContainText('2 Std.');
+});
+
 test('Escape follows the same back stack as the back button', async ({ page }) => {
   await open(page, 2);
 

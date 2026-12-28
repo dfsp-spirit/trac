@@ -163,7 +163,17 @@
         panel.openEdit(source);
       }
 
-      window.__panel = { panel, created: () => created };
+      window.__panel = {
+        panel,
+        created: () => created,
+        /** Simulate an external write replacing the stored row, then refresh. */
+        syncSource(changes) {
+          diary.activities = diary.activities.map((item) =>
+            item.client_uuid === source.client_uuid ? { ...item, ...changes } : item
+          );
+          panel.refresh();
+        },
+      };
       window.__done = true;
     </script>
   </body>
