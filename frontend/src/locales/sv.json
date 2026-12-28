@@ -8,22 +8,22 @@
     "welcomeTitle": "Välkommen till din veckovisa tidsdagbok. Tack för att du deltar!",
     "generalInfoTitle": "Allmän information om studien",
     "studyIntroDefault": "Detta är vår tidsanvändningsstudie.<br><br>Vi ber dig att <b>återskapa en typisk vecka</b> av dina dagliga aktiviteter med hjälp av vårt tidsanvändningsverktyg.<br><br>Vilken vecka ska jag välja? Tänk på din senaste vecka (de senaste 7 dagarna).<br>Undantag: Om du var sjuk eller på semester förra veckan, välj en annan nylig vecka som bättre representerar din vanliga rutin.",
-    "instructionsDefault": "## Så fyller du i dagboken\n\nDu ser en lista med aktiviteter längst ner på skärmen. Klicka på en aktivitet för att välja den, och klicka sedan på tidslinjen för att visa vad du gjorde under dagen.\n\n- **Justera varaktighet:** Dra i vänster eller höger kant av en placerad aktivitet för att ställa in hur länge den varade.\n- **Ta bort en aktivitet:** Högerklicka på en aktivitet på datorn, eller tryck länge på den på mobilen, och välj \"Ta bort\".\n\nBeroende på studien kan det finnas mer än en tidslinje för varje dag. Dessa fångar olika aspekter av din dag eller låter dig registrera aktiviteter du gjorde parallellt.\n\n**Tidsbesparande funktion:** Du behöver inte börja från början varje dag. Efter att du har slutfört den första dagen kopieras ditt schema automatiskt till nästa dag som en mall. Anpassa gärna mallen så att den speglar förändringar i dina aktiviteter den dagen.",
+    "instructionsDefault": "## Så fyller du i dagboken\n\nDu ser en lista med aktiviteter i högra kolumnen (på mobilen trycker du på ”Lägg till aktivitet”). Välj en aktivitet och ange start och slut, eller klicka på en ledig plats på tidslinjen för att lägga till en aktivitet där.\n\n- **Ändra en aktivitet:** Klicka på en placerad aktivitet på tidslinjen för att ändra dess tider eller aktivitet, eller för att ta bort den.\n- **Kopiera en dag:** Använd ”Kopiera dagen” bredvid dagens rubrik eller ”Kopiera dagar…” för att kopiera poster till andra dagar.\n\nBeroende på studien kan det finnas mer än en tidslinje för varje dag. Dessa fångar olika aspekter av din dag eller låter dig registrera aktiviteter du gjorde parallellt.",
     "visualGuideTitle": "Visuella illustrationer av hur du använder gränssnittet",
     "howToSummary": "Hur fyller jag i dagboken?",
     "step1": {
       "title": "Välj och placera en aktivitet",
-      "horizontal": "Välj en aktivitet från menyn längst ner på skärmen och placera den på tidslinjen.",
-      "imageAltHorizontal": "Välja en aktivitet från menyn längst ned",
-      "vertical": "Tryck på (+) knappen i det nedre högra hörnet för att öppna aktivitetsmenyn, välj sedan en aktivitet och tryck där du vill placera den på tidslinjen.",
-      "imageAltVertical": "Välja en aktivitet i vertikal vy"
+      "horizontal": "Välj en aktivitet till höger och ange start och slut.",
+      "imageAltHorizontal": "Välja en aktivitet och ange dess tid",
+      "vertical": "Tryck på ”Lägg till aktivitet” längst ned till höger, välj en aktivitet och ange start och slut.",
+      "imageAltVertical": "Välja en aktivitet och ange dess tid på mobilen"
     },
     "step2": {
-      "title": "Justera aktivitetens längd",
-      "horizontal": "Klicka och dra kanterna horisontellt för att ställa in längden. På dator kan du också högerklicka på en aktivitet och välja \"Visa info\" eller \"Ta bort\".",
-      "imageAltHorizontal": "Placera och justera aktivitetens varaktighet horisontellt",
-      "vertical": "Dra kanterna vertikalt för att ställa in längden.",
-      "imageAltVertical": "Placera och justera aktivitetens varaktighet vertikalt"
+      "title": "Ändra eller ta bort en aktivitet",
+      "horizontal": "Klicka på en placerad aktivitet på tidslinjen för att ändra dess tider eller aktivitet, eller för att ta bort den.",
+      "imageAltHorizontal": "Ändra en aktivitet på tidslinjen",
+      "vertical": "Tryck på en placerad aktivitet på tidslinjen för att ändra dess tider eller aktivitet, eller för att ta bort den.",
+      "imageAltVertical": "Ändra en aktivitet på tidslinjen på mobilen"
     },
     "step3": {
       "title": "Kopiera en dag",
@@ -34,8 +34,8 @@
     },
     "step4": {
       "title": "Spara automatiskt och skicka in din dagbok",
-      "description": "Du behöver inte spara dagen: dina uppgifter sparas automatiskt medan du redigerar. Du kan fortfarande redigera dagen senare. När alla dagar i studien är kompletta klickar du på \"Skicka studien\" för att skicka in din dagbok och avsluta studien.",
-      "submitStudyHelp": "Klicka för att skicka in din dagbok när alla dagar är kompletta"
+      "description": "Du behöver inte spara dagen: dina uppgifter sparas automatiskt medan du redigerar. Du kan fortfarande redigera dagen senare. När alla dagar i studien är kompletta kontrollerar du dem under ”Kontrollera din dagbok” och skickar in din dagbok där.",
+      "submitStudyHelp": "Kontrollera och skicka in din dagbok när alla dagar är kompletta"
     },
     "helpfulTools": "Användbara verktyg",
     "clearTimelineHelp": "Vill du börja om? Rensa tidslinjen",
@@ -146,8 +146,8 @@
     "timelineHoverActiveWithSelection": "Klicka för att placera den valda aktiviteten här.",
     "invalidPlacement": "Kan inte placera aktiviteten här på grund av ogiltig position.",
     "timelineValidationError": "Valideringsfel i tidslinje: {{message}}",
-    "templateLoadedBannerMobile": "Vi har laddat dina aktiviteter från <strong>{{day}}</strong> som utgångspunkt. Tryck på <strong>'Rensa tidslinjen'</strong> för att börja om eller redigera dina aktiviteter. För att ta bort en aktivitet, håll den intryckt och välj <strong>'Ta bort'</strong>.",
-    "templateLoadedBannerDesktop": "Vi har laddat dina aktiviteter från <strong>{{day}}</strong> som utgångspunkt. Klicka på <strong>'Rensa tidslinjen'</strong> för att börja om eller redigera aktiviteterna nedan. För att ta bort en aktivitet, högerklicka på den och välj <strong>'Ta bort'</strong>.",
+    "templateLoadedBannerMobile": "Vi har laddat dina aktiviteter från <strong>{{day}}</strong> som utgångspunkt. Tryck på <strong>'Rensa tidslinjen'</strong> för att börja om eller redigera dina aktiviteter. För att ta bort en aktivitet, tryck på den och välj <strong>'Ta bort'</strong>.",
+    "templateLoadedBannerDesktop": "Vi har laddat dina aktiviteter från <strong>{{day}}</strong> som utgångspunkt. Klicka på <strong>'Rensa tidslinjen'</strong> för att börja om eller redigera aktiviteterna nedan. För att ta bort en aktivitet, klicka på den och välj <strong>'Ta bort'</strong>.",
     "templateCopiedBanner": "Vi har fyllt i din dagbok med aktiviteter från en malldeltagare. Klicka på <strong>'Rensa tidslinjen'</strong> för att börja om eller redigera aktiviteterna nedan.",
     "studyDayOf": "Dag {{current}} av {{total}}",
     "currentDayTooltip": "{{dayName}} (Dag {{current}} av {{total}})",
@@ -174,8 +174,8 @@
     "loadingActivitiesShort": "Fel vid laddning av aktiviteter. Uppdatera sidan och försök igen. Fel:"
   },
   "banner": {
-    "instructionsMobile": "Instruktioner: tryck på +-knappen längst ned till höger för att välja en aktivitet och tryck sedan på tidslinjen för att placera den. Dra i kanterna för att förlänga den. För att ta bort en aktivitet, håll den intryckt och välj Ta bort.",
-    "instructionsDesktop": "Instruktioner: välj en aktivitet nedan och klicka sedan på tidslinjen för att placera den. Dra i kanterna för att förlänga den. För att ta bort en aktivitet, högerklicka på den och välj Ta bort."
+    "instructionsMobile": "Instruktioner: tryck på ”Lägg till aktivitet” längst ned till höger för att välja en aktivitet och ange start och slut. Tryck på en placerad aktivitet för att ändra dess tider eller ta bort den.",
+    "instructionsDesktop": "Instruktioner: välj en aktivitet till höger och ange start och slut. Klicka på en placerad aktivitet för att ändra dess tider eller ta bort den."
   },
   "thankYou": {
     "title": "Tack",

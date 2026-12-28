@@ -8,22 +8,22 @@
     "welcomeTitle": "Welcome to Your Weekly Time Diary. Thank you for participating!",
     "generalInfoTitle": "General Information on the Study",
     "studyIntroDefault": "This is our time use study.<br><br>We are asking you to <b>reconstruct a typical week</b> of your daily activities using our time use tool.<br><br>Which week should I choose? Please think of your past week (the last 7 days).<br>Exception: If you were sick or on holiday last week, please choose a different recent week that better represents your normal routine.",
-    "instructionsDefault": "## How to fill out the diary\n\nYou will see a list of activities at the bottom of the screen. Click an activity to select it, then click on the timeline to place it, indicating what you were doing throughout the day.\n\n- **Adjust duration:** Drag the left or right edge of a placed activity to set how long it lasted.\n- **Delete an activity:** Right-click an activity on desktop, or long-press it on mobile, and choose \"Delete\".\n\nDepending on the study, there may be more than one timeline for each day. These capture different aspects of your day or allow you to record activities you were doing in parallel.\n\n**Time-Saving Feature:** You do not need to start from scratch every day. After you complete the first day, your schedule will automatically copy over to the next day as a template. Please adapt this template to reflect any changes in your activities for that day.",
+    "instructionsDefault": "## How to fill out the diary\n\nYou will see a list of activities in the right-hand column (on a phone, tap \"Add activity\"). Choose an activity and set its start and end time, or click a free spot on the timeline to add an activity there.\n\n- **Change an activity:** Click a placed activity on the timeline to change its times or activity, or to delete it.\n- **Copy a day:** Use \"Copy this day\" next to a day's title, or \"Copy days…\", to copy entries to other days.\n\nDepending on the study, there may be more than one timeline for each day. These capture different aspects of your day or allow you to record activities you were doing in parallel.",
     "visualGuideTitle": "Visual Illustrations of how to use the Interface",
     "howToSummary": "How do I fill out the diary?",
     "step1": {
       "title": "Select and Place an Activity",
-      "horizontal": "Choose an activity from the menu at the bottom of the screen, then place it on the timeline.",
-      "imageAltHorizontal": "Selecting an activity from the bottom menu",
-      "vertical": "Tap the (+) button in the bottom right corner to open the activity menu, then select an activity and tap where you want to place it on the timeline.",
-      "imageAltVertical": "Selecting an activity in vertical layout"
+      "horizontal": "Choose an activity in the right-hand column and set its start and end time.",
+      "imageAltHorizontal": "Choosing an activity and setting its time",
+      "vertical": "Tap “Add activity” in the bottom right corner, choose an activity and set its start and end time.",
+      "imageAltVertical": "Choosing an activity and setting its time on a phone"
     },
     "step2": {
-      "title": "Adjust Activity Duration",
-      "horizontal": "Click and drag the edges horizontally to set the duration. On desktop, you can also right-click an activity and choose \"Show info\" or \"Delete\".",
-      "imageAltHorizontal": "Placing and adjusting activity duration horizontally",
-      "vertical": "Drag the edges vertically to set the duration.",
-      "imageAltVertical": "Placing and adjusting activity duration vertically"
+      "title": "Change or Remove an Activity",
+      "horizontal": "Click a placed activity on the timeline to change its times or activity, or to delete it.",
+      "imageAltHorizontal": "Changing an activity on the timeline",
+      "vertical": "Tap a placed activity on the timeline to change its times or activity, or to delete it.",
+      "imageAltVertical": "Changing an activity on the timeline on a phone"
     },
     "step3": {
       "title": "Copy a Day",
@@ -34,8 +34,8 @@
     },
     "step4": {
       "title": "Saving and Submitting Your Diary",
-      "description": "You do not need to save your day: your entries are saved automatically while you edit. You can still edit a day later. When all days of the study are complete, click the \"Submit Study\" button to send your diary and finish the study.",
-      "submitStudyHelp": "Click to submit your diary when every day is complete"
+      "description": "You do not need to save your day: your entries are saved automatically while you edit. You can still edit a day later. When all days of the study are complete, use “Check your diary” to review them and submit your diary.",
+      "submitStudyHelp": "Review and submit your diary when every day is complete"
     },
     "helpfulTools": "Helpful tools",
     "clearTimelineHelp": "Want to start over? Clear the timeline",
@@ -146,8 +146,8 @@
     "timelineHoverActiveWithSelection": "Click to place the selected activity here.",
     "invalidPlacement": "Cannot place activity here due to invalid position.",
     "timelineValidationError": "Timeline validation error: {{message}}",
-    "templateLoadedBannerMobile": "We loaded your activities from <strong>{{day}}</strong> as a starting point. Tap <strong>'Clear timeline'</strong> to start fresh, or edit your activities. To delete an activity, long-press it and choose <strong>'Delete'</strong>.",
-    "templateLoadedBannerDesktop": "We loaded your activities from <strong>{{day}}</strong> as a starting point. Click <strong>'Clear timeline'</strong> to start fresh, or edit the activities below. To delete an activity, right-click it and choose <strong>'Delete'</strong>.",
+    "templateLoadedBannerMobile": "We loaded your activities from <strong>{{day}}</strong> as a starting point. Tap <strong>'Clear timeline'</strong> to start fresh, or edit your activities. To delete an activity, tap it and choose <strong>'Delete'</strong>.",
+    "templateLoadedBannerDesktop": "We loaded your activities from <strong>{{day}}</strong> as a starting point. Click <strong>'Clear timeline'</strong> to start fresh, or edit the activities below. To delete an activity, click it and choose <strong>'Delete'</strong>.",
     "templateCopiedBanner": "We pre-filled your diary with activities from a template participant. Click <strong>'Clear timeline'</strong> to start fresh or edit the activities below.",
     "studyDayOf": "Day {{current}} of {{total}}",
     "currentDayTooltip": "{{dayName}} (Day {{current}} of {{total}})",
@@ -174,8 +174,8 @@
     "loadingActivitiesShort": "Error loading activities. Please refresh the page to try again. Error:"
   },
   "banner": {
-    "instructionsMobile": "Instructions: tap the + button in the bottom right corner to choose an activity, then tap the timeline to place it. Drag its edges to extend it. To delete an activity, long-press it and choose Delete.",
-    "instructionsDesktop": "Instructions: select an activity below, then click the timeline to place it. Drag its edges to extend it. To delete an activity, right-click it and choose Delete."
+    "instructionsMobile": "Instructions: tap “Add activity” in the bottom right corner to choose an activity and set its start and end time. Tap a placed activity to change its times or delete it.",
+    "instructionsDesktop": "Instructions: choose an activity in the right-hand column and set its start and end time. Click a placed activity to change its times or delete it."
   },
   "thankYou": {
     "title": "Thank You",
