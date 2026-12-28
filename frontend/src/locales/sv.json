@@ -258,7 +258,8 @@
       "language": "Språk",
       "noScript": "Den här sidan behöver JavaScript för att visa din dagbok.",
       "studyInstructions": "Studieinstruktioner",
-      "typedTimeEntry": "Ange tider genom att skriva"
+      "typedTimeEntry": "Ange tider genom att skriva",
+      "dragResize": "Dra i aktivitetskanter för att ändra tider"
     },
     "contact": {
       "title": "Kontakt",

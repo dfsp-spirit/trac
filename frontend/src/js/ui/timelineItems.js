@@ -42,9 +42,13 @@ function el(tag, className, text) {
  *   once the diary already contains a parallel entry.
  * @param {boolean} [showNudgeHint] Whether the block explains its arrow keys on
  *   hover (desktop only, and only where there is room for the words).
+ * @param {boolean} [showResizeGrips] Whether the block carries its two draggable
+ *   edge handles (desktop, fine pointer, and only when the participant opted
+ *   in). A continued edge has no handle: its real start/end lies on the other
+ *   day, so dragging the clipped border would change the wrong thing.
  * @returns {HTMLElement}
  */
-export function renderEvent(activity, segment, dayStart, t, frequencyLabel = null, canAddParallel = false, showParallelHint = false, showNudgeHint = false) {
+export function renderEvent(activity, segment, dayStart, t, frequencyLabel = null, canAddParallel = false, showParallelHint = false, showNudgeHint = false, showResizeGrips = false) {
   const start = segment.start;
   const end = segment.end;
   const duration = end - start;
@@ -123,6 +127,10 @@ export function renderEvent(activity, segment, dayStart, t, frequencyLabel = nul
   item.append(button);
   // Sibling of the entry button, not a child of it: a button inside a button is
   // not a document, and the two actions must stay separately focusable.
+  if (showResizeGrips) {
+    if (!continuesBefore) item.append(resizeHandle(activity.client_uuid, 'start'));
+    if (!continuesAfter) item.append(resizeHandle(activity.client_uuid, 'end'));
+  }
   //
   // Only on two-line blocks. A one-line row puts its time where the chip would
   // sit, so hovering it would hide the time behind the chip; those entries are
@@ -160,6 +168,25 @@ export function renderEvent(activity, segment, dayStart, t, frequencyLabel = nul
     item.append(hint);
   }
   return item;
+}
+
+/**
+ * A drag handle riding on one border of an activity block.
+ *
+ * Decoration and a pointer affordance only: it is not focusable and is hidden
+ * from assistive tech, because the same change is reachable from the form and
+ * from the keyboard's arrow keys. `ui/dragResize.js` owns the gesture.
+ *
+ * @param {string} uuid
+ * @param {'start' | 'end'} edge
+ * @returns {HTMLElement}
+ */
+function resizeHandle(uuid, edge) {
+  const handle = el('span', `t-event__handle t-event__handle--${edge}`);
+  handle.setAttribute('aria-hidden', 'true');
+  handle.dataset.resizeUuid = uuid;
+  handle.dataset.resizeEdge = edge;
+  return handle;
 }
 
 /**

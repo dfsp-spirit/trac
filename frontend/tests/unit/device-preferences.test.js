@@ -47,3 +47,16 @@ test('broken or missing storage falls back to the default', () => {
   assert.doesNotThrow(() => preferences.setTypedTimeEntry(true));
   assert.equal(createDevicePreferences(null).getTypedTimeEntry(), false);
 });
+
+test('the optional drag-resize preference defaults off and survives a new instance', () => {
+  const storage = fakeStorage();
+  const preferences = createDevicePreferences(storage);
+
+  assert.equal(preferences.getDragResize(), false);
+  preferences.setDragResize(true);
+  assert.equal(preferences.getDragResize(), true);
+  assert.equal(createDevicePreferences(storage).getDragResize(), true);
+
+  preferences.setDragResize(false);
+  assert.equal(createDevicePreferences(storage).getDragResize(), false);
+});

@@ -11,6 +11,7 @@
  * @property {'idle' | 'saving' | 'saved' | 'error'} saveState
  * @property {string} language
  * @property {boolean} shortcuts Whether the keyboard shortcuts respond (D31).
+ * @property {boolean} dragResize Whether desktop drag handles are offered.
  * @property {number} revision Bumped by every change to the diary.
  * @property {boolean} seededFromCopy Whether the open diary was seeded from a
  *   sibling's copy and has not been changed since (proxy studies).
@@ -20,10 +21,10 @@
  * The state a fresh page starts from. Lives here so the shape has one owner and
  * the composition root only says which language it starts in.
  *
- * @param {{ language: string }} input
+ * @param {{ language: string, dragResize?: boolean }} input
  * @returns {DiaryState}
  */
-export function createInitialState({ language }) {
+export function createInitialState({ language, dragResize = false }) {
   return {
     status: 'idle',
     error: null,
@@ -33,6 +34,7 @@ export function createInitialState({ language }) {
     saveState: 'idle',
     language,
     shortcuts: true,
+    dragResize: dragResize === true,
     revision: 0,
     seededFromCopy: false,
   };

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>mount: drag resize</title>
+    <!-- The optional edge-drag gesture: the timeline handles plus the gesture
+         controller, without the rest of the diary shell. -->
+    <link rel="stylesheet" href="/src/styles/tokens.css" />
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/components.css" />
+  </head>
+  <body>
+    <div class="t-app" id="app">
+      <div class="t-timeline" id="root"></div>
+    </div>
+    <!--
+      Two days, so a midnight-crossing activity also exercises the clipped
+      handle rule: a continued edge has no handle because its real start/end is
+      on the other day.
+        a       Monday 08:00-10:00  two handles
+        night   Monday 23:00-Tuesday 01:00  Monday gets the start handle only,
+                                            Tuesday the end handle only
+    -->
+    <script type="module">
+      import { renderTimeline } from '/src/js/ui/timeline.js';
+      import { createDragResize } from '/src/js/ui/dragResize.js';
+
+      const t = (key, values) =>
+        values && typeof values.minutes === 'number' ? `${key}:${values.minutes}` : key;
+
+      /** @param {string} id @param {number} day @param {number} start @param {number} end */
+      const activity = (id, day, start, end) => ({
+        client_uuid: id,
+        group_id: null,
+        day_label_index: day,
+        activity_code: 100,
+        activity_name: `Activity ${id}`,
+        category: 'General',
+        color: '#3366cc',
+        parent_activity_code: null,
+        frequency_key: null,
+        start_minutes: start,
+        end_minutes: end,
+      });
+
+      const day = (index, name, display) => ({
+        index,
+        name,
+        display_name: display,
+        display_names: { en: display },
+        has_data: true,
+        coverage_minutes: 120,
+        meets_requirement: true,
+      });
+
+      const diary = {
+        schema_version: 1,
+        study: {
+          day_start_minutes: 0,
+          submitted_at: null,
+          time_step_minutes: 10,
+          min_duration_minutes: 10,
+        },
+        timeline: { min_coverage: 0, max_overlap: 2 },
+        days: [day(0, 'monday', 'Monday'), day(1, 'tuesday', 'Tuesday')],
+        activities: [activity('a', 0, 480, 600), activity('night', 0, 1380, 1500)],
+      };
+
+      const root = document.getElementById('root');
+      renderTimeline(root, { diary, language: 'en', t, showResizeGrips: true });
+
+      window.__updates = [];
+      window.__clicks = 0;
+      window.__toast = null;
+      root.addEventListener('click', () => {
+        window.__clicks += 1;
+      });
+
+      window.__drag = createDragResize({
+        timelineHost: root,
+        isWide: () => window.matchMedia('(min-width: 1200px)').matches,
+        isLocked: () => false,
+        getDiary: () => diary,
+        onUpdate: async (uuid, changes) => {
+          window.__updates.push({ uuid, changes });
+          return {};
+        },
+        t,
+        toast: {
+          show: (message) => {
+            window.__toast = message;
+          },
+        },
+      });
+      window.__done = true;
+    </script>
+  </body>
+</html>

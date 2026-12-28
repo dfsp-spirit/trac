@@ -463,6 +463,33 @@
   `ui/dismissedMessages.js` (a device-storage module). It is
   desktop-only: on a phone the FAB already is the call to action.
 
+## Optional drag on activity edges (desktop)
+- The rail's **Drag activity edges to change times** checkbox (`#drag-resize`,
+  above "Copy days…") is off by default and stored on the device through
+  `ui/devicePreferences.js` (`trac.preferences.v1`), mirrored into
+  `store.dragResize`. It is only offered at 1200px and above; a submitted diary
+  disables it and renders no handles.
+- When it is on, `renderTimeline` (`showResizeGrips`) adds a `.t-event__handle`
+  on each block's upper and lower border - siblings of the entry button, never
+  focusable and `aria-hidden`. CSS shows them only for
+  `(min-width: 1200px) and (pointer: fine)` and hides them in selection mode.
+  A midnight-crossing entry gets only the handle whose real edge is on that day
+  (head start, tail end).
+- `ui/dragResize.js` owns the pointer gesture: pointer capture, live preview via
+  `ui/dragResizePreview.js`, auto-scroll near the viewport edges, Escape to
+  cancel, and suppression of the click that would otherwise open the edit form.
+  `domain/resizeRange.js` snaps and clamps the proposed edge to the study's
+  step, minimum duration, day bounds and the one-day maximum;
+  `ui/dragResizeSave.js` then runs the same `validateActivity` path as the form
+  and keyboard nudge, shows the usual refusal toast, and restores the block if
+  the save is refused. The handles are a shortcut, never the only route: a click
+  still opens the form and arrow keys still nudge the focused block.
+- Guards: `tests/unit/resize-range.test.js`,
+  `tests/unit/device-preferences.test.js` and
+  `tests/components/dragresize.spec.js` (handle rendering including a midnight
+  crossing, start/end drag saving, Escape restore, click suppression, mobile
+  hiding).
+
 ## The compact day strip
 - **What it answers.** On a phone the activity panel is a modal over the
   timeline, so while choosing times the participant cannot see the day they are

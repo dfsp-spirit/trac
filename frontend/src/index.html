@@ -108,6 +108,10 @@
     <aside class="t-rail" aria-labelledby="rail-title">
       <h2 class="t-rail__title" id="rail-title" data-i18n="diary.shell.days">Days</h2>
       <ol class="t-rail__list" id="rail-list"></ol>
+      <label class="t-rail__setting" for="drag-resize">
+        <input type="checkbox" id="drag-resize" />
+        <span data-i18n="diary.shell.dragResize">Drag activity edges to change times</span>
+      </label>
       <!-- Always present, inert while no day has entries: a button that appears
            out of nowhere is harder to find than one that explains itself. -->
       <button class="t-btn t-btn--ghost t-btn--block t-rail__copy" type="button" id="copy-days"

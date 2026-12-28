@@ -258,7 +258,8 @@
       "language": "Language",
       "noScript": "This page needs JavaScript to show your diary.",
       "studyInstructions": "Study instructions",
-      "typedTimeEntry": "Enter times by typing"
+      "typedTimeEntry": "Enter times by typing",
+      "dragResize": "Drag activity edges to change times"
     },
     "contact": {
       "title": "Contact",

@@ -35,6 +35,7 @@ export function readShell(root) {
     dayNav: must('.t-daynav'),
     noticesHost: must('#timeline-notices'),
     railList: must('#rail-list'),
+    railDragResize: /** @type {HTMLInputElement | null} */ (maybe('#drag-resize')),
     copyDays: maybe('#copy-days'),
     copyDaysHint: maybe('#copy-days-hint'),
     selectActivities: maybe('#select-activities'),

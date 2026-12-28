@@ -258,7 +258,8 @@
       "language": "Sprache",
       "noScript": "Diese Seite benötigt JavaScript, um Ihr Tagebuch anzuzeigen.",
       "studyInstructions": "Studienanleitung",
-      "typedTimeEntry": "Zeiten eintippen"
+      "typedTimeEntry": "Zeiten eintippen",
+      "dragResize": "Ränder von Aktivitäten zum Ändern der Zeiten ziehen"
     },
     "contact": {
       "title": "Kontakt",

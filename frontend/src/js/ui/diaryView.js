@@ -78,10 +78,13 @@ export function createDiaryView({
    *   locked: boolean,
    *   catalogue: any,
    *   shortcuts?: boolean,
+   *   dragResize?: boolean,
    *   seeded?: boolean,
    * }} view `catalogue` is where the words for a stored frequency key live.
    *   `shortcuts` is the participant's switch (D31): the block's arrow-key hint
-   *   advertises nothing while it is off. `seeded` is a diary filled from a
+   *   advertises nothing while it is off. `dragResize` is the optional desktop
+   *   edge-drag switch (`ui/dragResize.js`); handles are only rendered while it
+   *   is on and the diary is editable. `seeded` is a diary filled from a
    *   sibling's copy and not changed yet: complete, but the parent has to adapt
    *   it before "ready to send" is the right thing to say.
    */
@@ -93,6 +96,7 @@ export function createDiaryView({
     locked,
     catalogue,
     shortcuts = true,
+    dragResize = false,
     seeded = false,
   }) {
     lastDiary = diary;
@@ -109,11 +113,13 @@ export function createDiaryView({
     // The block explains its arrow keys on hover; a submitted diary has no
     // editable block and a switched-off keyboard has nothing to advertise.
     const showNudgeHint = !locked && shortcuts !== false;
+    const showResizeGrips = !locked && dragResize === true;
     const upToDate =
       timelineHost.childElementCount > 0 &&
       timelineHost.dataset.language === language &&
       timelineHost.dataset.revision === String(revision) &&
-      timelineHost.dataset.nudgeHint === String(showNudgeHint);
+      timelineHost.dataset.nudgeHint === String(showNudgeHint) &&
+      timelineHost.dataset.resizeGrips === String(showResizeGrips);
 
     if (!upToDate) {
       sections = renderTimeline(timelineHost, {
@@ -124,10 +130,12 @@ export function createDiaryView({
         parallelIds,
         showParallelHint: !locked && !parallelUsed,
         showNudgeHint,
+        showResizeGrips,
       });
       timelineHost.dataset.language = language;
       timelineHost.dataset.revision = String(revision);
       timelineHost.dataset.nudgeHint = String(showNudgeHint);
+      timelineHost.dataset.resizeGrips = String(showResizeGrips);
       stopSpy?.();
       stopSpy = watchDayInView(sections, topbar, onDayInView);
       onTimelineRendered();

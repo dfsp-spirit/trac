@@ -43,4 +43,8 @@
    columns, exactly where the black bar sat. Rows, gaps and colours are
    daystrip.css's job; the rail only places it. */
 .t-rail__row .t-daystrip { grid-column: 1 / -1; margin-block: 1px; }
+.t-rail__setting { display: flex; align-items: flex-start; gap: var(--space-2); margin-top: var(--space-3); padding: 0 var(--space-1); font-size: 0.875rem; line-height: 1.25rem; color: var(--ink); cursor: pointer; }
+.t-rail__setting input { flex: none; inline-size: 1.15rem; block-size: 1.15rem; margin: 0; accent-color: var(--ink); }
+.t-rail__setting:has(input:disabled) { opacity: 0.6; cursor: default; }
+.t-app[data-selecting="true"] .t-rail__setting { display: none; }
 .t-rail__copy { margin-top: var(--space-3); } .t-rail__copy-hint { margin-top: var(--space-2); }

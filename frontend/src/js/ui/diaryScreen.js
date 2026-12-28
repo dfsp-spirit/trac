@@ -8,6 +8,7 @@
  * than a list of parts plus their behaviour.
  */
 import { copyableDays } from '../domain/dayCopy.js';
+import { setDragResize } from './devicePreferences.js';
 import { scrollToDay } from './timeline.js';
 
 /**
@@ -26,6 +27,7 @@ import { scrollToDay } from './timeline.js';
  *   isLocked: () => boolean,
  *   copy: { open: (options?: { sourceDay?: number | null }) => void },
  *   copyDays: { button: HTMLElement | null, hint: HTMLElement | null },
+ *   dragResizeToggle?: HTMLInputElement | null,
  *   selection: {
  *     sync: () => void,
  *     exit: () => boolean,
@@ -49,6 +51,7 @@ export function createDiaryScreen({
   isLocked,
   copy,
   copyDays,
+  dragResizeToggle = null,
   selection,
 }) {
   /** @param {number} dayIndex */
@@ -71,6 +74,7 @@ export function createDiaryScreen({
     if (!state.diary) return;
     const locked = isLocked();
     stageMachine.setLocked(locked);
+    const dragResize = state.dragResize === true;
     view.render({
       diary: state.diary,
       language: state.language,
@@ -79,8 +83,13 @@ export function createDiaryScreen({
       locked,
       catalogue: state.catalogue,
       shortcuts: state.shortcuts,
+      dragResize,
       seeded: state.seededFromCopy === true,
     });
+    if (dragResizeToggle) {
+      dragResizeToggle.checked = dragResize;
+      dragResizeToggle.disabled = locked;
+    }
     panels.sync(locked);
     // The timeline keeps its DOM while the diary does not change, but a change
     // rebuilds it from scratch; the selection's rings, pressed state and day
@@ -134,7 +143,14 @@ export function createDiaryScreen({
     copy.open();
   }
 
+  function onDragResizeChange() {
+    const enabled = Boolean(dragResizeToggle?.checked);
+    setDragResize(enabled);
+    store.set({ dragResize: enabled });
+  }
+
   fab.addEventListener('click', addActivity);
+  dragResizeToggle?.addEventListener('change', onDragResizeChange);
   for (const entry of review.entries) entry.addEventListener('click', review.open);
   daysHost.addEventListener('click', onTimelineClick);
   copyDays?.button?.addEventListener('click', onCopyDays);
@@ -150,6 +166,7 @@ export function createDiaryScreen({
     onEscape,
     destroy() {
       fab.removeEventListener('click', addActivity);
+      dragResizeToggle?.removeEventListener('change', onDragResizeChange);
       for (const entry of review.entries) entry.removeEventListener('click', review.open);
       daysHost.removeEventListener('click', onTimelineClick);
       copyDays?.button?.removeEventListener('click', onCopyDays);

@@ -4,8 +4,9 @@
  *
  * This is a preference of the browser, not a fact about a participant: there is
  * no pid, study name or diary content here. It exists because a few rare
- * fallbacks (currently the typed time entry) should survive a reload without
- * becoming server state or bloating the app store.
+ * fallbacks (currently the typed time entry) and the optional drag-to-resize
+ * gesture should survive a reload without becoming server state or bloating
+ * the app store.
  *
  * Broken or unavailable storage simply falls back to the defaults; the diary
  * must never break because a preference could not be saved.
@@ -73,6 +74,18 @@ export function createDevicePreferences(storage = browserStorage()) {
       preferences.typedTimeEntry = enabled === true;
       writePreferences(storage, preferences);
     },
+
+    /** @returns {boolean} */
+    getDragResize() {
+      return readPreferences(storage).dragResize === true;
+    },
+
+    /** @param {boolean} enabled */
+    setDragResize(enabled) {
+      const preferences = readPreferences(storage);
+      preferences.dragResize = enabled === true;
+      writePreferences(storage, preferences);
+    },
   };
 }
 
@@ -83,3 +96,9 @@ export const getTypedTimeEntry = () => shared.getTypedTimeEntry();
 
 /** @param {boolean} enabled */
 export const setTypedTimeEntry = (enabled) => shared.setTypedTimeEntry(enabled);
+
+/** @returns {boolean} */
+export const getDragResize = () => shared.getDragResize();
+
+/** @param {boolean} enabled */
+export const setDragResize = (enabled) => shared.setDragResize(enabled);
