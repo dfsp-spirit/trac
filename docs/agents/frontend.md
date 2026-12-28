@@ -981,7 +981,8 @@
   FAQ (`diary.help.faq.items.*`; topic order in `domain/helpFaq.js`): time
   entry and the typed fallback, refused saves, the next-day/midnight rule,
   parallel activities (as a study-permitting condition, with the overlap limit),
-  desktop selection, copying days, continuing later, reviewing/submitting,
+  desktop selection, desktop edge dragging (opt-in, naming the checkbox and the
+  pointer-only gesture), copying days, continuing later, reviewing/submitting,
   skipping, and contact. A search box at the top (`ui/helpFaq.js`,
   `domain/helpSearch.js`) runs entirely client-side over the four steps and the
   FAQ in the current interface language, folding accents/`ß` like the catalogue

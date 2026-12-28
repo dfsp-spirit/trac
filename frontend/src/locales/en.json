@@ -326,6 +326,11 @@
             "answer": "On a wide screen, the sidebar has “Select activities…”. In selection mode, click activities to select them; Shift-click adds a range, and the number in a day heading selects the whole day. You can then delete, copy, move or change all selected activities at once instead of editing them one by one. Esc or Done ends selection mode. Selection mode is only available on wide screens.",
             "keywords": "selection, select, multiple, several, bulk, delete, copy, move, change, desktop, shift, range"
           },
+          "dragResize": {
+            "question": "Desktop only: can I change an activity’s times directly on the timeline?",
+            "answer": "On a desktop with a mouse, turn on “Drag activity edges to change times” above “Copy days…” in the day column. Each placed activity then shows a small handle on its upper and lower border: drag the upper handle to change the start time, or the lower handle to change the end time. The block previews the new times while you drag and snaps to the study’s time grid; Esc cancels. If the change is not allowed — for example the time is full or the activity would become too short — the block returns to its old times and the app explains why. Clicking an activity still opens the form, as before. This gesture is only available on desktop; on a phone, tap an activity and change its times in the form.",
+            "keywords": "drag, edge, border, handle, resize, change time, adjust, start, end, timeline, desktop, mouse"
+          },
           "copyDay": {
             "question": "Do I have to enter the same activities again? Can I copy a day?",
             "answer": "You can copy entries instead of typing them again: use “Copy this day” in a day’s heading, or “Copy days…” in the menu under Tools to copy from one day to one or more other days. You pick the source day and the target days; days that already have entries are only overwritten after a confirmation lists them, and entries that cannot be copied are named. Copied entries are normal entries, so check and adjust them afterwards. Copying does not submit anything. For a single entry, the activity form also offers “Also on other days?”.",

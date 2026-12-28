@@ -12,6 +12,7 @@ export const HELP_FAQ_TOPICS = Object.freeze([
   'nextDay',
   'parallel',
   'selection',
+  'dragResize',
   'copyDay',
   'continueLater',
   'checkSubmit',

@@ -103,6 +103,7 @@ test('a keyword finds the FAQ entry even when the visible words do not match', (
   const hits = searchEnglishFaq('picker');
   assert.equal(hits[0].topic.id, 'timeEntry');
   assert.equal(searchEnglishFaq('shift').at(0)?.topic.id, 'selection');
+  assert.equal(searchEnglishFaq('drag').at(0)?.topic.id, 'dragResize');
 });
 
 test('accents and case are folded, and empty queries return nothing', () => {
